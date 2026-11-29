@@ -153,7 +153,8 @@ function cbDivGrowthFromEvents(events, today){
     .map(e=>({date:String(e.date).slice(0,10),amount:Number(e.amount)}))
     .sort((a,b)=>a.date.localeCompare(b.date));
   if(!ev.length) return {value:null,status:'none',basis:null,years:0,events:0};
-  const now=today instanceof Date?today:new Date(), curY=now.getFullYear();
+  // 테스트 vm 처럼 다른 실행 환경의 Date 도 받는다(instanceof 는 실행 환경마다 달라 실제 오늘로 떨어졌다)
+  const now=(today&&typeof today.getFullYear==='function'&&!isNaN(today.getTime()))?today:new Date(), curY=now.getFullYear();
   const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   const sum={}, cnt={};
   ev.forEach(e=>{const y=+e.date.slice(0,4); sum[y]=(sum[y]||0)+e.amount; cnt[y]=(cnt[y]||0)+1;});
