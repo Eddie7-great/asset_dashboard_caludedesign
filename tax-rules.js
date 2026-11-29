@@ -13,8 +13,8 @@
       id: 'income-tax-stock-rate',
       authority: '법제처 국가법령정보센터',
       title: '소득세법 제104조 · 주식 양도소득세율',
-      url: 'https://www.law.go.kr/LSW/lsLawLinkInfo.do?chrClsCd=010202&lsId=001565&lsJoLnkSeq=1001062655&print=print',
-      expected: ['제104조', '100분의 20'],
+      url: 'https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=280405&chrClsCd=010202&urlMode=lsInfoP&viewCls=lsInfoP&efYd=20260101&ancYnChk=0',
+      expected: ['제104조(양도소득세의 세율)', '100분의 20'],
     },
     {
       id: 'income-tax-withholding',
@@ -76,15 +76,15 @@
       id: 'gift-annuity-discount',
       authority: '법제처 국가법령정보센터',
       title: '상속세 및 증여세법 시행규칙 제19조의2 · 정기금 평가 이자율',
-      url: 'https://www.law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=02&joNo=0019&lsiSeq=284609&urlMode=lsScJoRltInfoR',
-      expected: ['제19조의2', '1,000분의 30'],
+      url: 'https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=284609&chrClsCd=010202&urlMode=lsInfoP&viewCls=lsInfoP&efYd=20260320&ancYnChk=0',
+      expected: ['제19조의2(신탁의 이익 및 정기금을 받을 권리의 평가)', '1,000분의 30'],
     },
     {
       id: 'securities-transaction-tax-2026',
       authority: '법제처 국가법령정보센터',
       title: '증권거래세법 시행령 제5조 · 2026년 탄력세율',
-      url: 'https://www.law.go.kr/LSW/lsSideInfoP.do?docCls=jo&joBrNo=00&joNo=0005&lsiSeq=280901&urlMode=lsScJoRltInfoR',
-      expected: ['제5조', '1만분의 5', '1만분의 20'],
+      url: 'https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=280901&chrClsCd=010202&urlMode=lsInfoP&viewCls=lsInfoP&efYd=20260102&ancYnChk=0',
+      expected: ['제5조(탄력세율)', '1만분의 5', '1만분의 20'],
     },
     {
       id: 'securities-transaction-tax-history',
@@ -323,8 +323,8 @@
       id: version,
       effectiveFrom: `${year}-01-01`,
       effectiveTo: `${year}-12-31`,
-      verifiedAt: '2026-10-28',
-      nextReviewAt: archived ? null : '2026-11-28',
+      verifiedAt: '2026-11-30',
+      nextReviewAt: archived ? null : '2026-12-30',
       archived: Boolean(archived),
       values: valuesForYear(year),
       disclosures: disclosuresForYear(year),
@@ -338,7 +338,7 @@
 
   const MANIFEST = {
     schemaVersion: 1,
-    manifestVersion: 'kr-tax-gift-2026.7',
+    manifestVersion: 'kr-tax-gift-2026.8',
     jurisdiction: '대한민국',
     timezone: 'Asia/Seoul',
     monitoring: {
@@ -350,7 +350,7 @@
     periods: [
       makePeriod(2024, 'kr-tax-gift-2024.1', true),
       makePeriod(2025, 'kr-tax-gift-2025.1', true),
-      makePeriod(2026, 'kr-tax-gift-2026.7', false),
+      makePeriod(2026, 'kr-tax-gift-2026.8', false),
     ],
   };
 
