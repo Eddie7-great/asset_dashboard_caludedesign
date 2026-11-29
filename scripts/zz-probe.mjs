@@ -5,8 +5,9 @@ const jobs = [
   ['https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=280901&chrClsCd=010202&urlMode=lsInfoP&viewCls=lsInfoP&efYd=20260102&ancYnChk=0', '제5조(', ['1만분의 5', '1만분의 20', '1만분의 15', '1만분의 25']],
 ]
 for (const [u, head, kws] of jobs) {
-  const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'ko' } })
-  const html = await r.text()
+  let r, html
+  for (let t = 0; t < 4; t++) { try { r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'ko' }, signal: AbortSignal.timeout(30000) }); html = await r.text(); break } catch (e) { console.log('retry', t, e.cause?.code || e.message); await new Promise(z => setTimeout(z, 3000)) } }
+  if (!html) { console.log('=====', u, 'FAILED'); continue }
   const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&middot;/g, '·').replace(/\s+/g, ' ')
   console.log('=====', u, 'status', r.status, 'bytes', html.length, 'text', text.length)
   console.log('TITLE:', text.slice(0, 300))
