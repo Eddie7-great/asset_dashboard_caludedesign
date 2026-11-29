@@ -1,15 +1,18 @@
 // 임시 조회 (지울 것)
-const urls = process.argv.slice(2)
-const kws = ['제104조', '100분의 20', '100분의 22', '100분의 25', '제19조의2', '1,000분의 30', '1천분의 30', '1만분의 5', '1만분의 20', '1만분의 15', '시행', '개정']
-for (const u of urls) {
-  try {
-    const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'ko' }, redirect: 'follow' })
-    const html = await r.text()
-    const seqs = [...new Set([...html.matchAll(/lsiSeq[=:'" ]+(\d{5,7})/g)].map(m => m[1]))].slice(0, 10)
-    const jl = [...new Set([...html.matchAll(/lsJoLnkSeq[=:'" ]+(\d{8,12})/g)].map(m => m[1]))].slice(0, 10)
-    const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ')
-    console.log('=====', u); console.log('status', r.status, 'final', r.url, 'len', text.length, 'lsiSeq', seqs.join(','), 'joLnk', jl.join(','))
-    for (const k of kws) { const i = text.indexOf(k); if (i >= 0) console.log(`[${k}]`, text.slice(Math.max(0, i - 150), i + 250)) }
-    console.log('HEAD:', text.slice(0, 600))
-  } catch (e) { console.log('=====', u, 'ERR', e.message) }
+const jobs = [
+  ['https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=280405&chrClsCd=010202&urlMode=lsInfoP&viewCls=lsInfoP&efYd=20260101&ancYnChk=0', '제104조(양도소득세의 세율)', ['100분의 20', '100분의 22', '100분의 25', '100분의 10']],
+  ['https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=284609&chrClsCd=010202&urlMode=lsInfoP&viewCls=lsInfoP&ancYnChk=0', '제19조의2', ['1,000분의 30', '1천분의 30', '1,000분의 35', '1,000분의 25']],
+  ['https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=280901&chrClsCd=010202&urlMode=lsInfoP&viewCls=lsInfoP&ancYnChk=0', '제5조(', ['1만분의 5', '1만분의 20', '1만분의 15', '1만분의 25']],
+]
+for (const [u, head, kws] of jobs) {
+  const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'ko' } })
+  const html = await r.text()
+  const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&middot;/g, '·').replace(/\s+/g, ' ')
+  console.log('=====', u, 'status', r.status, 'bytes', html.length, 'text', text.length)
+  console.log('TITLE:', text.slice(0, 300))
+  let i = text.indexOf(head)
+  // 조문 목록이 아닌 본문 쪽 위치를 찾는다(마지막 등장 직전까지 여러 번 출력)
+  let n = 0
+  while (i >= 0 && n < 3) { console.log(`--[${head}] @${i}:`, text.slice(i, i + 1800)); i = text.indexOf(head, i + 1); n++ }
+  for (const k of kws) { let c = 0, j = text.indexOf(k); while (j >= 0) { c++; j = text.indexOf(k, j + 1) } console.log(`count[${k}]=${c}`) }
 }
