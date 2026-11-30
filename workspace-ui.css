@@ -2229,6 +2229,18 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
   body::after{display:none}
 }
 
+/* ===== 위에 붙는 표 머리줄이 있는 유리판(2026-11-30 사용자 지적 — 스크롤하면 머리줄 뒤로 글자가 겹쳐 보였다) =====
+   크롬은 뒤 흐림(backdrop-filter)이 걸린 판 '안'의 요소에는 뒤 흐림을 다시 그리지 않는다 — 그래서 반투명 머리줄(--sticky-bg) 뒤로
+   아래 줄 글자가 흐려지지 않고 그대로 비쳤다. 이 판들은 흐림을 판 자신이 아니라 판 뒤에 깐 ::before 로 옮긴다(보이는 모양은 같다).
+   새로 sticky 머리줄을 가진 유리판을 만들면 이 목록에 더한다. test_layout_guards.mjs 가 지킨다. */
+.home-table-column,.holdings-card,.cb-table-panel,.cf-detail-panel,.cf-fixed-table-panel,.cb-tax-history-panel,.cb-div-history-panel{
+  position:relative;isolation:isolate;-webkit-backdrop-filter:none;backdrop-filter:none}
+.home-table-column::before,.holdings-card::before,.cb-table-panel::before,.cf-detail-panel::before,.cf-fixed-table-panel::before,.cb-tax-history-panel::before,.cb-div-history-panel::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat))}
+@media(prefers-reduced-transparency:reduce){
+  .home-table-column::before,.holdings-card::before,.cb-table-panel::before,.cf-detail-panel::before,.cf-fixed-table-panel::before,.cb-tax-history-panel::before,.cb-div-history-panel::before{display:none}}
+
 /* ===== 테마 맞춤 다듬기(2026-11-25 사용자 요청) — 리퀴드 글래스에 어울리지 않던 기본색·겹친 판을 정리 =====
    ① 브라우저 기본 부품(스크롤바·선택 목록·체크박스·숫자 칸 화살표)이 테마 밝기를 따르게 color-scheme 을 준다.
    ② 입력란 예시 글씨(placeholder)는 브라우저 기본 회색 대신 보조 글자색 --t3.
