@@ -78,7 +78,8 @@ function _normalizeCfRows(rows){
       const ia=item.importAcct;
       if(ia&&typeof ia==='object'&&!Array.isArray(ia)){
         const acct={};
-        ['salary','spare','check'].forEach(k=>{ const v=_safeStoredNumber(ia[k],{min:0,max:1_000_000_000_000}); if(v>0) acct[k]=v; });
+        // 열쇠: 예전 칸 이름(salary·spare·check) 또는 계좌 기호·이번만 쓰는 열쇠(영소문자·숫자 16자 이하, 2026-11-30 4차)
+        Object.keys(ia).filter(k=>/^[a-z0-9]{1,16}$/.test(k)).slice(0,12).forEach(k=>{ const v=_safeStoredNumber(ia[k],{min:0,max:1_000_000_000_000}); if(v>0) acct[k]=v; });
         if(Object.keys(acct).length) row.importAcct=acct;
       }
     }
@@ -355,7 +356,11 @@ function _normalizeCfImport(value){
   Object.keys(ms).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().slice(-240).forEach(k=>{
     const d=String(ms[k]||''); months[k]=/^\d{4}-\d{2}-\d{2}$/.test(d)?d:k+'-01';
   });
-  return Object.keys(map).length||Object.keys(months).length?{map,months}:null;
+  // 파일마다 붙인 통장 이름(2026-11-30 4차) — 열쇠는 계좌 기호(번호가 아니다), 최근 40개
+  const accts={};
+  const as=value.accts&&typeof value.accts==='object'&&!Array.isArray(value.accts)?value.accts:{};
+  Object.keys(as).filter(k=>/^[a-z0-9]{1,16}$/.test(k)).slice(-40).forEach(k=>{ const n=_boundedStoredText(as[k],20); if(n) accts[k]=n; });
+  return Object.keys(map).length||Object.keys(months).length||Object.keys(accts).length?{map,months,accts}:null;
 }
 function _normalizeGiftActual(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return null;

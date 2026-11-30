@@ -1,11 +1,10 @@
 // pages/bank-import.js — 현금 흐름 > 거래내역 올리기(2026-11-30 사용자 결정)
 //
-// 본인은 지출을 하나씩 적지 않는다. 한 달에 한 번 통장의 거래내역 파일을 올리면
-//   급여 통장(은행 '거래실적증명서' PDF — 그 은행은 엑셀 양식을 고를 수 없다)
-//   남은 돈 통장(거래내역 엑셀)
-//   체크카드 통장(선택, 거래내역증명서 PDF — 회사 식비 체크카드·비트코인 모으기가 빠진다, 2026-11-30 3차)
-// 를 이 화면(브라우저) 안에서만 읽어, 달마다 '같은 적요끼리 묶은 줄'로 본인 수입·지출을 만든다.
-// 파일은 서버로 보내지 않고 저장하지도 않는다 — 저장되는 것은 묶은 줄과 '적요 → 카테고리' 기억(ext_data.cfImport)뿐이다.
+// 본인은 지출을 하나씩 적지 않는다. 한 달에 한 번 쓰는 통장들의 거래내역 파일(PDF·엑셀)을 '파일 넣는 곳 하나'에
+// 한꺼번에 올리면(통장 수·은행 제한 없음 — 2026-11-30 4차 사용자 결정, 은행을 바꿔도 양식을 정해 두지 않는다)
+// 이 화면(브라우저) 안에서만 읽어, 달마다 '같은 적요끼리 묶은 줄'로 본인 수입·지출을 만든다.
+// 파일은 서버로 보내지 않고 저장하지도 않는다 — 저장되는 것은 묶은 줄과 '적요 → 카테고리' 기억,
+// 파일마다 붙인 이름(ext_data.cfImport)뿐이다. 이름은 계좌번호가 아니라 그 번호로 만든 짧은 기호(cfImpAcctFingerprint)에 붙여 기억한다.
 //
 // 규칙(사용자 결정):
 //  - 두 통장 사이를 오간 돈(같은 금액이 한쪽에서 나가고 하루 안에 다른 쪽에 들어옴)은 지출·수입으로 세지 않는다.
@@ -13,12 +12,13 @@
 //  - 올린 달의 본인 기록은 파일 내용으로 '바꾼다'(파일이 더 정확하다 — 금액이 두 번 들어가지 않게).
 //    바꾸지 않는 것: 아내 송금 묶음(xferRole), 배당(divKey·'배당금' — 증권 계좌로 들어온다).
 //    그 달 본인 자동이체 예정·증여 이체 채움 줄은 다시 생기지 않는다(cfImportCovers — 통장 파일에 이미 들어 있다).
-//  - 은행 이름은 화면에 쓰지 않는다('급여 통장'·'남은 돈 통장') — 은행을 바꾸면 파일 읽는 부분만 고친다.
+//  - 은행 이름은 화면에 쓰지 않는다. 파일은 '통장 1·2·3'으로 붙고 사용자가 이름을 바꿀 수 있다(통장별로 맞춰 보기에 쓰인다).
 // 카드 명세서 탭은 메뉴만 있다 — 카드사 파일 양식을 받으면 그 카드 줄 안에서 나누기만 하도록 붙인다(합계 불변).
 
+// 예전(칸 셋) 판에서 올린 줄의 통장 열쇠 → 이름. 새로 올리는 파일은 계좌 기호 열쇠를 쓴다.
 const CF_IMP_ACCTS = { salary: '급여 통장', spare: '남은 돈 통장', check: '체크카드 통장' };
-const CF_IMP_ACCT_KEYS = Object.keys(CF_IMP_ACCTS);
-const CF_IMP_REQUIRED = ['salary', 'spare'];   // 이 둘이 다 있어야 달을 기본으로 고른다. 체크카드 통장은 있으면 함께 센다.
+const CF_IMP_FILES_MAX = 8;          // 한 번에 올릴 수 있는 파일 수
+const CF_IMP_NAMES_MAX = 40;         // 기억하는 통장 이름 수
 const CF_IMP_SKIP = '세지 않음';
 const CF_IMP_PAIR_DAYS = 1;          // 두 통장 사이 이체로 볼 날짜 차이(일)
 const CF_IMP_MAP_MAX = 2000;         // 기억하는 적요 수 상한
@@ -58,6 +58,21 @@ function cfImpDate(v){
   if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
+// 계좌 기호 — 표 머리줄 위(파일 머리말)의 '계좌' 줄에 찍힌 번호를 짧은 기호로 바꾼다. 번호 자체는 어디에도 남기지 않는다.
+// 32비트 FNV 해시라 기호에서 번호를 되찾을 수 없다(같은 기호가 되는 번호가 수백 개). 번호를 못 찾으면 null — 그 파일은 이름을 기억하지 않는다.
+function cfImpAcctFingerprint(lines){
+  for (const raw of (lines || [])) {
+    const line = String(raw == null ? '' : raw);
+    if (!/계좌/.test(line)) continue;
+    const m = line.match(/\d[\d*\-\s]{6,}[\d*]/g);
+    const tok = m && m.map(t => t.replace(/[\s-]/g, '')).find(t => (t.match(/\d/g) || []).length >= 6 && t.length >= 9 && t.length <= 20);
+    if (!tok) continue;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < tok.length; i++) { h ^= tok.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return 'a' + h.toString(36);
+  }
+  return null;
+}
 function cfImpDayDiff(a, b){ return Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000); }
 
 // ── 표 머리줄 → 칸 번호 ──
@@ -83,10 +98,11 @@ function cfImpHeaderIndex(cells){
 }
 // 행 배열 → 거래 목록. 머리줄이 쪽마다 다시 나와도 다시 잡는다. 금액 0·날짜 없는 줄은 건너뛴다.
 function cfImpRowsFromTable(rows, acct){
-  const txs = []; let h = null, skipped = 0, seenHead = false;
+  const txs = [], pre = []; let h = null, skipped = 0, seenHead = false;
   (Array.isArray(rows) ? rows : []).forEach(cells => {
     const head = cfImpHeaderIndex(cells);
     if (head) { h = head; seenHead = true; return; }
+    if (!seenHead && Array.isArray(cells)) { pre.push(cells.map(c => String(c == null ? '' : c)).join(' ')); return; }   // 머리말(계좌 기호만 뽑고 버린다)
     if (!h || !Array.isArray(cells)) return;
     const date = cfImpDate(cells[h.date]);
     if (!date) return;
@@ -105,7 +121,7 @@ function cfImpRowsFromTable(rows, acct){
     const bal = h.bal >= 0 && String(cells[h.bal] == null ? '' : cells[h.bal]).trim() !== '' ? cfImpNum(cells[h.bal]) : null;   // 빈 잔액 칸은 0 이 아니라 '없음'
     txs.push({ acct, date, memo, kind, amt: Math.round(amt), bal });
   });
-  return { txs, skipped, header: seenHead };
+  return { txs, skipped, header: seenHead, pre };
 }
 // 잔액 대조 — 앞 줄 잔액 + 이번 금액 = 이번 잔액이어야 한다(읽기가 어긋났는지 보는 검사, 순서는 파일 그대로 · 거꾸로 둘 다 본다)
 function cfImpBalanceCheck(txs){
@@ -130,6 +146,7 @@ function cfImpBalanceCheck(txs){
 // 같은 높이의 조각을 한 줄로 모으고, 머리줄(거래일시·적요…)을 찾아 그 아래 줄을 칸에 나눈다(쪽마다 머리줄을 다시 잡는다).
 function cfImpPdfRows(items){
   const out = [];
+  out.pre = [];      // 첫 머리줄 위의 줄(파일 머리말) — 계좌 기호만 뽑고 버린다
   const pages = new Map();
   (items || []).forEach(it => {
     if (!it || !String(it.str || '').trim()) return;
@@ -202,7 +219,7 @@ function cfImpPdfRows(items){
         out.push(cols.map(c => c.label));
         return;
       }
-      if (!cols) return;
+      if (!cols) { out.pre.push(labels.join(' ')); return; }
       const ws = splitDate(raw);
       const lh = Math.max(6, ...l.items.map(it => it.h || 10));
       const first = ws[0], fc = first ? first.x + first.w / 2 : 0;
@@ -318,15 +335,23 @@ async function cfImpPdfItems(buf){
   try { doc.destroy(); } catch (e) {}
   return items;
 }
-async function cfImpReadFile(file, acct){
+// 파일 하나 → { acct(통장 열쇠), known(계좌 기호를 찾았나), name, kind, txs, skipped, from, to, check }.
+// 열쇠는 계좌 기호, 못 찾으면 이번에만 쓰는 열쇠(fallback, 'f…') — 같은 열쇠의 거래끼리는 '내 통장끼리 오간 돈'으로 짝짓지 않는다.
+function cfImpFileResult(rows, name, kind, fallback){
+  const r = cfImpRowsFromTable(rows, '');
+  if (!r.header) throw new Error('표 머리줄(거래일시·적요·금액)을 찾지 못했습니다 — 은행 거래내역 파일이 맞는지 확인해 주세요');
+  if (!r.txs.length) throw new Error('거래를 하나도 읽지 못했습니다');
+  const fp = cfImpAcctFingerprint([...(rows.pre || []), ...r.pre]);
+  const acct = fp || fallback;
+  r.txs.forEach(t => { t.acct = acct; });
+  const dates = r.txs.map(t => t.date).sort();
+  return { acct, known: !!fp, name: String(name || '').slice(0, 80), kind, txs: r.txs, skipped: r.skipped, from: dates[0], to: dates[dates.length - 1], check: cfImpBalanceCheck(r.txs) };
+}
+async function cfImpReadFile(file, fallback){
   const buf = await file.arrayBuffer();
   const isPdf = /\.pdf$/i.test(file.name) || new Uint8Array(buf.slice(0, 4)).every((b, i) => b === [0x25, 0x50, 0x44, 0x46][i]);
   const rows = isPdf ? cfImpPdfRows(await cfImpPdfItems(buf)) : await cfImpXlsxRows(buf);
-  const r = cfImpRowsFromTable(rows, acct);
-  if (!r.header) throw new Error('표 머리줄(거래일시·적요·금액)을 찾지 못했습니다 — 은행 거래내역 파일이 맞는지 확인해 주세요');
-  if (!r.txs.length) throw new Error('거래를 하나도 읽지 못했습니다');
-  const dates = r.txs.map(t => t.date).sort();
-  return { name: String(file.name || '').slice(0, 80), kind: isPdf ? 'PDF' : 'XLS', txs: r.txs, skipped: r.skipped, from: dates[0], to: dates[dates.length - 1], check: cfImpBalanceCheck(r.txs) };
+  return cfImpFileResult(rows, file.name, isPdf ? 'PDF' : 'XLS', fallback);
 }
 
 // ── 순수 함수: 두 통장 사이 이체 짝짓기 ──
@@ -347,16 +372,16 @@ function cfImpPair(txs){
 }
 // 처음 보는 적요의 카테고리 짐작(사용자가 바꾼다)
 const CF_IMP_COIN = /업비트|빗썸|코인원|코빗|두나무|비트코인|코인|UPBIT|BITHUMB|COINONE|KORBIT/;
-function cfImpSuggest(dir, memo, kind, accts){
+function cfImpSuggest(dir, memo, kind){
   const s = cfImpNorm(memo) + ' ' + cfImpNorm(kind);
   if (dir === 'in') {
     if (/급여|상여|월급|보너스|PAY/.test(s)) return '급여';
     return '기타';
   }
   if (CF_IMP_COIN.test(s)) return '저축/투자';    // 비트코인 모으기 — 돈이 코인으로 옮겨 간 것(자산 이동)
-  // 체크카드 통장의 카드 결제는 주로 회사 식비다(사용자 설명) — 다른 통장의 체크카드는 그대로 '카드값'
-  const only = accts && accts.size === 1 && accts.has('check');
-  if (only && CF_IMP_CARD_KIND.test(cfImpNorm(kind))) return '식비';
+  // 체크카드로 가게에서 바로 낸 돈은 주로 회사 식비다(사용자 설명) — 카드사로 한 번에 나가는 '카드값'(대금)과 다르다.
+  // 통장 종류로 가르지 않는다(통장 칸이 없다). 다르면 한 번 바꾸면 다음부터 기억한다.
+  if (CF_IMP_CARD_KIND.test(cfImpNorm(kind))) return '식비';
   if (/카드/.test(s)) return '카드값';
   if (/대출|이자상환|원리금|주담/.test(s)) return '대출납입금';
   if (/국세|지방세|국고|세무|자동차세|재산세|소득세|주민세|건강보험|국민연금/.test(s)) return '세금';
@@ -395,7 +420,7 @@ function cfImpGroups(txs, map, internal){
     x.label = [...x.labels.entries()].sort((a, b) => b[1] - a[1])[0][0].slice(0, 60);
     const saved = map && map[x.key];
     x.known = !!saved;
-    x.pick = saved ? { cat: saved.cat, name: saved.name || x.label } : { cat: cfImpSuggest(x.dir, x.label, x.kind, x.accts), name: x.label };
+    x.pick = saved ? { cat: saved.cat, name: saved.name || x.label } : { cat: cfImpSuggest(x.dir, x.label, x.kind), name: x.label };
     return x;
   }).sort((a, b) => b.total - a.total);
 }
@@ -424,7 +449,7 @@ function cfImpPlan(txs, picks, internal){
     if (!pick || pick.cat === CF_IMP_SKIP) { M.skipN++; return; }
     const r = M.rows.get(key) || { date: t.date, type: dir === 'in' ? '수입' : '지출', cat: pick.cat, desc: String(pick.name || '').slice(0, 60) || '(적요 없음)', amt: 0, owner: '본인', importMonth: ym, importN: 0, importAcct: {} };
     r.amt += Math.abs(t.amt); r.importN++;
-    if (CF_IMP_ACCTS[t.acct]) r.importAcct[t.acct] = (r.importAcct[t.acct] || 0) + Math.abs(t.amt);   // 통장별로 맞춰 보기
+    if (t.acct) r.importAcct[t.acct] = (r.importAcct[t.acct] || 0) + Math.abs(t.amt);   // 통장별로 맞춰 보기
     if (t.date > r.date) r.date = t.date;
     M.rows.set(key, r);
     if (dir === 'in') M.inSum += Math.abs(t.amt); else M.outSum += Math.abs(t.amt);
@@ -462,7 +487,7 @@ function cfImportOpen(tab){
   const modal = document.getElementById('cf-import-modal');
   if (!modal) return;
   if (!modal.classList.contains('active')) _cfImpReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  _cfImp = { tab: tab === 'card' ? 'card' : 'bank', step: 1, files: { salary: null, spare: null, check: null }, picks: {}, showAll: false, months: {}, busy: '', error: '', msg: '' };
+  _cfImp = { tab: tab === 'card' ? 'card' : 'bank', step: 1, files: [], seq: 0, picks: {}, showAll: false, months: {}, busy: '', error: '', msg: '' };
   cfImportRender();
   modal.classList.add('active'); modal.setAttribute('aria-hidden', 'false');
   requestAnimationFrame(() => modal.querySelector('.modal-content')?.focus());
@@ -480,7 +505,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.addEventListener('click', e => { if (e.target && e.target.id === 'cf-import-modal' && _cfImpDownOutside) cfImportClose(); _cfImpDownOutside = false; });
 }
 function cfImportTab(tab){ if (!_cfImp) return; _cfImp.tab = tab === 'card' ? 'card' : 'bank'; cfImportRender(); document.querySelector(`#cf-import-tabs [data-tab="${_cfImp.tab}"]`)?.focus(); }
-function _cfImpAllTxs(){ return CF_IMP_ACCT_KEYS.flatMap(a => _cfImp?.files[a]?.txs || []); }
+function _cfImpAllTxs(){ return (_cfImp?.files || []).flatMap(f => f.txs || []); }
 function _cfImpState(){
   const txs = _cfImpAllTxs();
   const { internal } = cfImpPair(txs);
@@ -495,17 +520,72 @@ function _cfImpState(){
   const picks = {}; groups.forEach(g => { picks[g.key] = g.pick; });
   return { txs, internal, groups, picks };
 }
-async function cfImportFile(acct, input){
-  const f = input && input.files && input.files[0];
-  if (!_cfImp || !f || !CF_IMP_ACCTS[acct]) return;
-  if (f.size > 20 * 1024 * 1024) { _cfImp.error = '파일이 너무 큽니다(20MB 이하)'; cfImportRender(); return; }
-  _cfImp.busy = acct; _cfImp.error = ''; cfImportRender();
-  try { _cfImp.files[acct] = await cfImpReadFile(f, acct); }
-  catch (e) { if (_cfImp) _cfImp.error = `${CF_IMP_ACCTS[acct]} 파일을 읽지 못했습니다 — ${e && e.message ? e.message : '형식을 확인해 주세요'}`; }
-  if (input) input.value = '';
+// 파일 이름 — 기억한 이름(계좌 기호) → '통장 N'(지금 목록에 없는 가장 작은 번호)
+function cfImpDefaultLabel(files, acct){
+  const saved = acct && window._cfImport && window._cfImport.accts && window._cfImport.accts[acct];
+  if (saved) return saved;
+  const used = new Set((files || []).map(f => f.label));
+  let n = 1; while (used.has('통장 ' + n)) n++;
+  return '통장 ' + n;
+}
+// 새 파일을 목록에 넣는다 — 같은 통장(같은 계좌 기호)이거나 같은 파일을 다시 넣으면 앞의 것을 바꾼다(거래가 두 번 들어가지 않게).
+function cfImpAddFile(files, f){
+  const same = files.findIndex(x => (f.known && x.acct === f.acct) || (x.name === f.name && x.txs.length === f.txs.length && x.from === f.from && x.to === f.to));
+  if (same >= 0) {
+    const old = files[same];
+    f.label = old.label;
+    if (!f.known) { f.acct = old.acct; f.txs.forEach(t => { t.acct = old.acct; }); }
+    files.splice(same, 1, f);
+    return 'replaced';
+  }
+  f.label = cfImpDefaultLabel(files, f.known ? f.acct : null);
+  files.push(f);
+  return 'added';
+}
+async function cfImportFiles(list){
+  if (!_cfImp || _cfImp.busy) return;
+  const all = [...(list || [])].filter(Boolean);
+  if (!all.length) return;
+  _cfImp.error = ''; _cfImp.msg = '';
+  const errs = [];
+  let replaced = 0;
+  for (const f of all) {
+    if (!_cfImp) return;
+    if (_cfImp.files.length >= CF_IMP_FILES_MAX) { errs.push(`파일은 한 번에 ${CF_IMP_FILES_MAX}개까지 올릴 수 있습니다`); break; }
+    if (f.size > 20 * 1024 * 1024) { errs.push(`${String(f.name).slice(0, 40)} — 파일이 너무 큽니다(20MB 이하)`); continue; }
+    _cfImp.busy = 'read'; cfImportRender();
+    try {
+      const r = await cfImpReadFile(f, 'f' + Date.now().toString(36) + (++_cfImp.seq));
+      if (!_cfImp) return;
+      if (cfImpAddFile(_cfImp.files, r) === 'replaced') replaced++;
+    } catch (e) { errs.push(`${String(f.name).slice(0, 40)} 파일을 읽지 못했습니다 — ${e && e.message ? e.message : '형식을 확인해 주세요'}`); }
+  }
   if (!_cfImp) return;
   _cfImp.busy = ''; _cfImp.months = {};
+  _cfImp.error = errs.join(' · ');
+  _cfImp.msg = replaced ? `같은 통장 파일 ${replaced}개는 앞에 올린 것을 바꿨습니다` : '';
   cfImportRender();
+}
+function cfImportFile(input){
+  const files = input && input.files ? [...input.files] : [];
+  if (input) input.value = '';
+  return cfImportFiles(files);
+}
+function cfImportDrop(e){
+  if (!e) return;
+  e.preventDefault();
+  e.currentTarget?.classList?.remove('is-over');
+  cfImportFiles(e.dataTransfer && e.dataTransfer.files);
+}
+function cfImportRemove(acct){
+  if (!_cfImp || _cfImp.busy) return;
+  _cfImp.files = _cfImp.files.filter(f => f.acct !== acct); _cfImp.months = {}; _cfImp.msg = '';
+  cfImportRender();
+  document.querySelector('#cf-import-body .cf-imp-pick input')?.focus();
+}
+function cfImportName(acct, value){
+  const f = _cfImp && _cfImp.files.find(x => x.acct === acct);
+  if (f) f.label = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 20);   // 다시 그리지 않는다(입력 칸 포커스 유지)
 }
 function cfImportPick(key, field, value){
   if (!_cfImp) return;
@@ -524,15 +604,25 @@ function cfImportStep(n){
 }
 function cfImportMonth(ym, on){ if (_cfImp) { _cfImp.months[ym] = !!on; cfImportRender(); } }
 function cfImportShowAll(on){ if (_cfImp) { _cfImp.showAll = !!on; cfImportRender(); } }
-// 달 기본 선택: 급여·남은 돈 두 통장 파일이 모두 그 달을 덮을 때만 켠다(한 통장만 있으면 다른 통장 기록이 빠지므로 끈 채로 묻는다).
-// 체크카드 통장 파일을 올렸다면 그 파일의 기간도 그 달에 걸쳐야 한다(걸치지 않는 달을 바꾸면 체크카드 지출이 빠진다).
+// 달 기본 선택: 올린 파일 모두의 기간(첫 거래일~마지막 거래일)이 그 달에 걸칠 때만 켠다 — 한 파일이라도 그 달을 덮지 않으면
+// 그 통장 기록이 빠지므로 끈 채로 묻는다. 어떤 통장을 올릴지는 사용자가 정한다(칸이 없다).
 function cfImpMonthCovered(M, files){ return !cfImpMonthLack(M, files).length; }
 function _cfImpMonthDefault(M){ return cfImpMonthCovered(M, _cfImp.files); }
-// 그 달에 기록이 빠진 통장 — 급여·남은 돈은 파일이 없거나 그 달 거래가 없으면, 체크카드 통장은 올린 파일의 기간 밖이면
+// 그 달을 덮지 않는 파일들
 function cfImpMonthLack(M, files){
-  const f = files || {};
-  return CF_IMP_ACCT_KEYS.filter(a => CF_IMP_REQUIRED.includes(a) ? !(f[a] && M.accts.has(a))
-    : !!f[a] && !(String(f[a].from || '').slice(0, 7) <= M.ym && String(f[a].to || '').slice(0, 7) >= M.ym));
+  return (files || []).filter(f => !(String(f.from || '').slice(0, 7) <= M.ym && String(f.to || '').slice(0, 7) >= M.ym));
+}
+// 이름 기억 — 반영할 때 파일마다(최근 것부터 상한까지). 계좌 기호를 찾은 파일은 다음에 같은 통장 파일을 올릴 때 이 이름이 붙고,
+// 기호를 못 찾은 파일은 이번에만 쓰는 열쇠라 '통장별로 맞춰 보기'에 이름을 보이는 데만 쓴다.
+function cfImpRememberNames(state, files){
+  const names = Object.assign({}, state.accts || {});
+  (files || []).forEach(f => {
+    delete names[f.acct];
+    if (f.label) names[f.acct] = f.label;
+  });
+  const keys = Object.keys(names);
+  keys.slice(0, Math.max(0, keys.length - CF_IMP_NAMES_MAX)).forEach(k => delete names[k]);
+  state.accts = names;
 }
 async function cfImportApplyNow(){
   if (!_cfImp || _cfImp.busy) return;
@@ -544,6 +634,8 @@ async function cfImportApplyNow(){
   if (!window._cfImport) window._cfImport = { map: {}, months: {} };
   // 적요 → 카테고리 기억(이번에 본 항목 전부). 상한을 넘으면 오래된 것부터 버린다.
   groups.forEach(g => { window._cfImport.map[g.key] = { cat: g.pick.cat, name: String(g.pick.name || g.label).slice(0, 60) }; });
+  _cfImp.files.forEach((f, i) => { if (!f.label) f.label = '통장 ' + (i + 1); });
+  cfImpRememberNames(window._cfImport, _cfImp.files);
   const keys = Object.keys(window._cfImport.map); if (keys.length > CF_IMP_MAP_MAX) keys.slice(0, keys.length - CF_IMP_MAP_MAX).forEach(k => delete window._cfImport.map[k]);
   const today = typeof finLocalDateKey === 'function' ? finLocalDateKey(new Date()) : new Date().toISOString().slice(0, 10);
   const res = cfImpApply(plan, chosen, cfData, window._cfImport, today);
@@ -563,14 +655,24 @@ async function cfImportApplyNow(){
 // ── 그리기 ──
 function _cfImpWon(v){ return '₩' + Math.round(v || 0).toLocaleString(); }
 function _cfImpMd(d){ return d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : ''; }
-function _cfImpSlotHtml(acct){
-  const f = _cfImp.files[acct], busy = _cfImp.busy === acct;
-  const hint = acct === 'salary' ? '거래실적증명서 PDF 또는 엑셀' : acct === 'check' ? '선택 · 거래내역증명서 PDF 또는 엑셀' : '거래내역 엑셀 또는 PDF';
-  const body = busy ? `<div class="cf-imp-file is-busy" role="status">읽는 중…</div>`
-    : f ? `<div class="cf-imp-file"><span class="cf-imp-ico${f.kind === 'PDF' ? ' is-pdf' : ''}">${f.kind}</span><div><b>${escHtml(f.name)}</b><small>${f.txs.length}건 · ${_cfImpMd(f.from)} ~ ${_cfImpMd(f.to)}${f.check.bad ? ` · <span class="is-warn" data-tip="잔액이 앞뒤 줄과 맞지 않는 곳이 ${f.check.bad}군데 있습니다. 파일 읽기가 어긋났을 수 있으니 달별 합계를 은행 앱과 견줘 보세요.">잔액 불일치 ${f.check.bad}</span>` : ''}</small></div><span class="cf-imp-ok">읽음 ✓</span></div>`
-    : `<div class="cf-imp-file is-empty">아직 없음</div>`;
-  return `<div class="cf-imp-slot"><div class="cf-imp-slot-h"><b>${CF_IMP_ACCTS[acct]}</b><small>${hint}</small></div>${body}`
-    + `<label class="cb-btn cf-imp-pick">${f ? '다른 파일' : '파일 고르기'}<input type="file" accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr-only" onchange="cfImportFile('${acct}',this)" aria-label="${CF_IMP_ACCTS[acct]} 파일 고르기"></label></div>`;
+const CF_IMP_ACCEPT = '.pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function _cfImpFileRowHtml(f){
+  const id = escHtml(f.acct);
+  const bad = f.check.bad ? ` · <span class="is-warn" data-tip="잔액이 앞뒤 줄과 맞지 않는 곳이 ${f.check.bad}군데 있습니다. 파일 읽기가 어긋났을 수 있으니 달별 합계를 은행 앱과 견줘 보세요.">잔액 불일치 ${f.check.bad}</span>` : '';
+  const saved = f.known && window._cfImport && window._cfImport.accts && window._cfImport.accts[f.acct];
+  const tip = f.known ? (saved ? '지난번에 붙인 이름입니다. 같은 계좌 파일이면 다음에도 이 이름이 붙습니다.' : '바꾼 이름은 같은 계좌 파일을 다음에 올릴 때 다시 붙습니다(계좌번호가 아니라 번호로 만든 짧은 기호로 기억).')
+    : '파일 머리말에서 계좌를 알아보지 못해 이름을 다음에 기억하지 않습니다. 이번 달 \'통장별로 맞춰 보기\'에는 이 이름이 쓰입니다.';
+  return `<div class="cf-imp-file"><span class="cf-imp-ico${f.kind === 'PDF' ? ' is-pdf' : ''}">${f.kind}</span>`
+    + `<div><b title="${escHtml(f.name)}">${escHtml(f.name)}</b><small>${f.txs.length}건 · ${_cfImpMd(f.from)} ~ ${_cfImpMd(f.to)}${bad}</small></div>`
+    + `<input class="form-input cf-imp-label" value="${escHtml(f.label)}" maxlength="20" placeholder="통장 이름" aria-label="${escHtml(f.name)} 통장 이름" data-tip="${escHtml(tip)}" oninput="cfImportName('${id}',this.value)">`
+    + `<span class="cf-imp-ok">읽음 ✓</span>`
+    + `<button type="button" class="cf-imp-del" aria-label="${escHtml(f.name)} 빼기" onclick="cfImportRemove('${id}')">✕</button></div>`;
+}
+function _cfImpDropHtml(){
+  const busy = _cfImp.busy === 'read', has = _cfImp.files.length > 0;
+  return `<div class="cf-imp-drop${has ? ' is-more' : ''}" ondragover="event.preventDefault();this.classList.add('is-over')" ondragleave="this.classList.remove('is-over')" ondrop="cfImportDrop(event)">`
+    + (busy ? `<b role="status">읽는 중…</b>` : `<label class="cf-imp-pick"><b>＋ ${has ? '통장 파일 더 넣기' : '통장 거래내역 파일 넣기'}</b><input type="file" multiple accept="${CF_IMP_ACCEPT}" class="sr-only" onchange="cfImportFile(this)" aria-label="통장 거래내역 파일 고르기"></label>`)
+    + `<small>PDF·엑셀 · 여러 개를 한꺼번에 골라도 됩니다 · 은행·통장 수 제한 없음${has ? '' : ' · 여기에 끌어다 놓아도 됩니다'}</small></div>`;
 }
 function _cfImpStepsHtml(){
   const s = _cfImp.step, lab = ['파일 올리기', '처음 보는 항목 정하기', '확인 후 반영'];
@@ -590,20 +692,21 @@ function cfImportBodyHtml(){
   const err = st.error ? `<p class="trade-error" role="alert">${escHtml(st.error)}</p>` : '';
   const has = !!_cfImpAllTxs().length;
   if (st.step === 1) {
-    const both = st.files.salary && st.files.spare;
     let sum = '';
     if (has) {
       const { internal } = cfImpPair(_cfImpAllTxs());
-      sum = `<div class="cf-imp-sum">${both ? `<span>내 통장끼리 오간 돈 <b>${internal.size}건</b>은 지출·수입으로 세지 않습니다</span>` : `<span class="is-warn">급여 통장·남은 돈 통장 파일을 모두 올려야 합니다 — 한쪽 기록이 빠진 달은 기본으로 반영하지 않습니다</span>`}</div>`;
+      sum = `<div class="cf-imp-sum">${st.files.length > 1 ? `<span>파일 ${st.files.length}개 · 내 통장끼리 오간 돈 <b>${internal.size}건</b>은 지출·수입으로 세지 않습니다(서로 다른 파일 사이에서 찾음)</span>` : `<span class="is-warn">파일이 하나뿐입니다 — 돈을 쓰는 통장이 더 있으면 함께 넣으세요. 빠진 통장의 수입·지출은 셈에 들어가지 않습니다</span>`}</div>`
+        + `<p class="cf-imp-note">이름은 '통장별로 맞춰 보기'에 쓰입니다. 처음엔 '통장 1·2·3'으로 붙고, 한 번 바꾸면 같은 계좌 파일을 다음에 올릴 때 기억합니다.</p>`;
     }
-    return `<div class="cf-imp-files">${CF_IMP_ACCT_KEYS.map(_cfImpSlotHtml).join('')}</div>${sum}${err}`
+    const msg = st.msg ? `<p class="cf-imp-note" role="status">${escHtml(st.msg)}</p>` : '';
+    return `${has ? `<div class="cf-imp-files">${st.files.map(_cfImpFileRowHtml).join('')}</div>` : ''}${_cfImpDropHtml()}${sum}${msg}${err}`
       + `<div class="cf-entry-foot"><span class="cf-imp-note">파일은 이 화면에서만 읽고 서버로 보내거나 저장하지 않습니다</span><button type="button" class="cb-btn" onclick="cfImportClose()">취소</button><button type="button" class="btn-submit" onclick="cfImportStep(2)"${has && !st.busy ? '' : ' disabled'}>다음</button></div>`;
   }
   const { groups } = _cfImpState();
   if (st.step === 2) {
     const fresh = groups.filter(g => !g.known || (g.xfer && g.pick.cat !== CF_IMP_SKIP));
     const list = st.showAll ? groups : fresh;
-    const rows = list.map(g => `<div class="cf-imp-cat${g.pick.cat === CF_IMP_SKIP ? ' is-skip' : ''}"><div class="cf-imp-cat-name"><input class="form-input" value="${escHtml(g.pick.name)}" aria-label="${escHtml(g.label)} 표시 이름" maxlength="60" oninput="cfImportPick('${escHtml(g.key).replace(/'/g, '&#39;')}','name',this.value)"><small>${g.dir === 'in' ? '들어온 돈' : '나간 돈'} · ${[...g.accts].map(a => CF_IMP_ACCTS[a]).join('·')} · ${g.n}건 · ${_cfImpWon(g.total)}${g.known ? ' · 기억한 항목' : ''}${g.xfer ? ` · <span class="is-warn" data-tip="아내 월급·송금에 적은 송금과 금액·날짜가 같습니다. 송금은 따로 세므로 '${CF_IMP_SKIP}'이어야 두 번 들어가지 않습니다.">아내 송금과 같은 금액</span>` : ''}</small></div>`
+    const rows = list.map(g => `<div class="cf-imp-cat${g.pick.cat === CF_IMP_SKIP ? ' is-skip' : ''}"><div class="cf-imp-cat-name"><input class="form-input" value="${escHtml(g.pick.name)}" aria-label="${escHtml(g.label)} 표시 이름" maxlength="60" oninput="cfImportPick('${escHtml(g.key).replace(/'/g, '&#39;')}','name',this.value)"><small>${g.dir === 'in' ? '들어온 돈' : '나간 돈'} · ${[...g.accts].map(a => escHtml((st.files.find(f => f.acct === a) || {}).label || '통장')).join('·')} · ${g.n}건 · ${_cfImpWon(g.total)}${g.known ? ' · 기억한 항목' : ''}${g.xfer ? ` · <span class="is-warn" data-tip="아내 월급·송금에 적은 송금과 금액·날짜가 같습니다. 송금은 따로 세므로 '${CF_IMP_SKIP}'이어야 두 번 들어가지 않습니다.">아내 송금과 같은 금액</span>` : ''}</small></div>`
       + `<select class="form-input" aria-label="${escHtml(g.label)} 카테고리" onchange="cfImportPick('${escHtml(g.key).replace(/'/g, '&#39;')}','cat',this.value)">${_cfImpCatOptions(g.dir, g.pick.cat)}</select></div>`).join('');
     const empty = list.length ? '' : `<p class="cf-imp-note" role="status">처음 보는 항목이 없습니다 — 모두 지난번에 정한 카테고리로 들어갑니다.</p>`;
     return `<div class="cf-imp-cat-h"><span>${fresh.length ? `처음 보는 적요 <b>${fresh.length}개</b> — 한 번 정하면 다음 달부터 기억합니다` : '모든 적요를 이미 정해 두었습니다'}</span><label class="cf-imp-all"><input type="checkbox"${st.showAll ? ' checked' : ''} onchange="cfImportShowAll(this.checked)"> 이미 정한 항목도 보기(${groups.length})</label></div>`
@@ -612,14 +715,15 @@ function cfImportBodyHtml(){
   }
   const { txs, internal, picks } = _cfImpState();
   const plan = cfImpPlan(txs, picks, internal);
-  const firsts = CF_IMP_ACCT_KEYS.map(a => st.files[a]).filter(Boolean);
+  const firsts = st.files;
   const rows = plan.map(M => {
     const on = st.months[M.ym] ?? _cfImpMonthDefault(M);
     const old = cfData.filter(r => cfImpReplaceable(r, M.ym)).length;
     const partial = firsts.some(f => f.from.slice(0, 7) === M.ym && Number(f.from.slice(8)) > 1);
     const left = M.inSum - M.outSum;
     const lack = cfImpMonthLack(M, st.files);
-    const flag = lack.length ? `<small class="is-warn" data-tip="${lack.map(a => CF_IMP_ACCTS[a]).join('·')} 기록이 이 달에 없습니다. 반영하면 그 통장 지출이 빠집니다.">${lack.map(a => CF_IMP_ACCTS[a]).join('·')} 없음</small>` : partial ? '<small class="is-warn" data-tip="파일이 이 달 중간부터 시작합니다. 그 전 거래가 있었다면 이 달 합계가 작게 잡힙니다.">달 중간부터</small>' : '';
+    const lackN = lack.map(f => escHtml(f.label || '통장')).join('·');
+    const flag = lack.length ? `<small class="is-warn" data-tip="${lackN} 파일이 이 달을 덮지 않습니다. 반영하면 그 통장 지출이 빠집니다.">${lackN} 없음</small>` : partial ? '<small class="is-warn" data-tip="파일이 이 달 중간부터 시작합니다. 그 전 거래가 있었다면 이 달 합계가 작게 잡힙니다.">달 중간부터</small>' : '';
     return `<tr><td><label class="cf-imp-mon"><input type="checkbox"${on ? ' checked' : ''} onchange="cfImportMonth('${M.ym}',this.checked)"> ${Number(M.ym.slice(0, 4))}년 ${Number(M.ym.slice(5))}월</label>${flag}</td><td class="r">${_cfImpWon(M.inSum)}</td><td class="r">${_cfImpWon(M.outSum)}</td><td class="r" style="color:${left < 0 ? 'var(--dn)' : 'var(--t1)'}">${left < 0 ? '−' : ''}${_cfImpWon(Math.abs(left))}</td><td class="r">${M.rows.length}줄</td><td>${old ? `기존 ${old}줄 바꿈` : '새로 만듦'}</td></tr>`;
   }).join('');
   return `<div class="cf-imp-table-wrap"><table class="cf-imp-table"><thead><tr><th>달</th><th class="r">들어온 돈</th><th class="r">나간 돈</th><th class="r">남은 돈</th><th class="r">만들 줄</th><th>본인 기록</th></tr></thead><tbody>${rows}</tbody></table></div>`

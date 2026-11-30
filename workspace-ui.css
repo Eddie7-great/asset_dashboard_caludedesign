@@ -1015,18 +1015,23 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cf-imp-steps>li{flex:1;padding:6px 8px;border-radius:var(--r-sm);background:var(--inner-bg);white-space:nowrap}
 .cf-imp-steps>li.is-on{color:var(--t1);font-weight:700;box-shadow:inset 0 -2px 0 var(--nav-on)}
 .cf-imp-steps>li.is-done{color:var(--t2)}
-.cf-imp-files{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.cf-imp-slot{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--bd2);border-radius:var(--r-md);background:var(--inner-bg)}
-.cf-imp-slot-h{display:flex;flex-direction:column;gap:2px}
-.cf-imp-slot-h>small{font-size:var(--fs-cap);color:var(--lab)}
-.cf-imp-file{display:flex;align-items:center;gap:8px;min-height:44px;font-size:var(--fs-cap);color:var(--t2)}
-.cf-imp-file.is-empty,.cf-imp-file.is-busy{color:var(--lab)}
+.cf-imp-files{display:flex;flex-direction:column;gap:8px}
+.cf-imp-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--bd2);border-radius:var(--r-md);background:var(--inner-bg);font-size:var(--fs-cap);color:var(--t2)}
 .cf-imp-file>div{display:flex;flex-direction:column;min-width:0;flex:1}
 .cf-imp-file b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t1);font-size:var(--fs-body)}
+.cf-imp-file small{font-size:var(--fs-cap);color:var(--lab)}
 .cf-imp-ico{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:var(--r-sm);background:var(--acct-gen);color:var(--on-acc);font-size:var(--fs-cap);font-weight:800}
 .cf-imp-ico.is-pdf{background:var(--dn)}
+.cf-imp-file .cf-imp-label{flex:none;width:180px;height:32px;box-sizing:border-box}
 .cf-imp-ok{flex:none;color:var(--up);font-weight:700}
-.cf-imp-pick{align-self:flex-start;cursor:pointer}
+.cf-imp-del{flex:none;width:28px;height:28px;border:1px solid var(--bd2);border-radius:var(--r-sm);background:var(--inner);color:var(--lab);cursor:pointer}
+.cf-imp-del:hover,.cf-imp-del:focus-visible{color:var(--dn)}
+.cf-imp-drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px 12px;border:1px dashed var(--bd2);border-radius:var(--r-md);text-align:center;color:var(--t1)}
+.cf-imp-drop.is-more{padding:14px 12px}
+.cf-imp-drop.is-over{border-color:var(--acc);background:var(--acc-soft)}
+.cf-imp-drop small{font-size:var(--fs-cap);color:var(--lab)}
+.cf-imp-pick{cursor:pointer;font-size:var(--fs-body)}
+.cf-imp-pick:focus-within{outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--r-sm)}
 .cf-imp-sum{padding:8px 12px;border-radius:var(--r-md);background:var(--inner-bg);font-size:var(--fs-cap);color:var(--t2)}
 .cf-import-modal .is-warn{color:var(--warn);font-weight:700}
 .cf-imp-note{margin:0;flex:1;font-size:var(--fs-cap);line-height:1.5;color:var(--lab)}
@@ -1047,7 +1052,6 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cf-imp-mon{display:inline-flex;align-items:center;gap:6px;color:var(--t1);font-weight:700}
 .cf-imp-card-empty{padding:18px;border-radius:var(--r-md);background:var(--inner-bg)}
 .cf-imp-card-empty p{margin:6px 0 0;font-size:var(--fs-body);line-height:1.6;color:var(--t2)}
-@media (max-width:768px){.cf-imp-files{grid-template-columns:1fr}}
 /* 생키 설명 상자 — 오른쪽 카테고리에 마우스를 올리면 항목별 금액(다른 설명 상자와 같은 --tip* 토큰) */
 .cf-sankey{position:relative}
 .cf-sk-tip{position:absolute;z-index:3;display:flex;flex-direction:column;gap:6px;min-width:220px;max-width:300px;padding:10px 12px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);color:var(--tiptx);font-size:var(--fs-cap);pointer-events:none}

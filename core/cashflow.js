@@ -1207,10 +1207,11 @@ function cfImportRecon(ym, owner){
   const rows=(typeof cfData!=='undefined'?cfData:[]).filter(r=>r&&r.owner===owner&&_cfRowYm(r)===ym);
   const imp=rows.filter(r=>r.importMonth===ym&&!r.xferRole);
   if(!imp.length) return null;
-  const acct={salary:{in:0,out:0},spare:{in:0,out:0},check:{in:0,out:0}}; let unsplit=0;
+  const acct={}; let unsplit=0;   // 통장 열쇠 → {in,out} — 열쇠는 파일마다(계좌 기호) 또는 예전 칸 이름
   imp.forEach(r=>{
     const sgn=r.type==='수입'?'in':'out', a=r.importAcct;
-    if(a&&(a.salary||a.spare||a.check)){ Object.keys(acct).forEach(k=>{ acct[k][sgn]+=Number(a[k])||0; }); }
+    const ks=a?Object.keys(a).filter(k=>Number(a[k])>0):[];
+    if(ks.length) ks.forEach(k=>{ (acct[k]=acct[k]||{in:0,out:0})[sgn]+=Number(a[k])||0; });
     else unsplit++;
   });
   const me=cfPersonMonth(owner,ym);
@@ -1220,17 +1221,25 @@ function cfImportRecon(ym, owner){
   const xferDup=me.xferIn>0&&imp.some(r=>r.type==='수입'&&Math.round(Number(r.amt)||0)===Math.round(me.xferIn));
   return {acct, unsplit, xferIn:me.xferIn, other, left, xferDup};
 }
+// 통장 열쇠 → 이름: 올릴 때 붙인 이름(ext_data.cfImport.accts) → 예전 칸 이름 → '통장 N'
+function cfImportAcctNames(keys){
+  const saved=(typeof window!=='undefined'&&window._cfImport&&window._cfImport.accts)||{};
+  const legacy={salary:'급여 통장',spare:'남은 돈 통장',check:'체크카드 통장'};
+  const o={}; let n=0;
+  (keys||[]).forEach(k=>{ o[k]=saved[k]||legacy[k]||`통장 ${++n}`; });
+  return o;
+}
 function cfImportReconHtml(ym){
   if(_cfOwner===CF_XFER_FROM) return '';
   const r=cfImportRecon(ym); if(!r) return '';
   const won=v=>(v<0?'−₩':'₩')+Math.abs(Math.round(v)).toLocaleString();
-  const names=(typeof CF_IMP_ACCTS!=='undefined')?CF_IMP_ACCTS:{salary:'급여 통장',spare:'남은 돈 통장',check:'체크카드 통장'};
+  const names=cfImportAcctNames(Object.keys(r.acct));
   const line=(label,v,tip,cls)=>`<div class="cf-recon-row${cls?' '+cls:''}"><span${tip?` data-tip="${_cfEsc(tip)}"`:''}>${label}</span><b>${v>0&&!cls?'+':''}${won(v)}</b></div>`;
   let h='';
   if(r.unsplit){
-    h+=`<p class="cf-recon-note">이 달은 통장 구분 없이 올린 기록입니다. 같은 통장 파일을 다시 올리면 통장별로 나눠 보입니다(줄이 늘지 않습니다).</p>`;
+    h+=`<p class="cf-recon-note">이 달은 통장 구분 없이 올린 기록입니다. 같은 통장 파일들을 다시 올리면 통장별로 나눠 보입니다(줄이 늘지 않습니다).</p>`;
   }else{
-    Object.keys(r.acct).forEach(k=>{ const a=r.acct[k]; if(a.in||a.out) h+=line(names[k],a.in-a.out,`${names[k]}: 들어온 ${won(a.in)} − 나간 ${won(a.out)}. 내 통장끼리 오간 돈은 빼고 셉니다.`); });
+    Object.keys(r.acct).forEach(k=>{ const a=r.acct[k]; if(a.in||a.out) h+=line(_cfEsc(names[k]),a.in-a.out,`${names[k]}: 들어온 ${won(a.in)} − 나간 ${won(a.out)}. 내 통장끼리 오간 돈은 빼고 셉니다.`); });
   }
   if(r.xferIn) h+=line(`${CF_XFER_FROM}가 보낸 돈`,r.xferIn,`＋ 수입 › ${CF_XFER_FROM} 월급·송금에 적은 송금입니다(통장 파일에서는 '세지 않음').`);
   if(Math.round(r.other)) h+=line('파일 밖 기록',r.other,'배당금·손으로 적은 기록·아직 카드값이 없는 달의 예정 고정비처럼 통장 파일에 없는 줄입니다.');
