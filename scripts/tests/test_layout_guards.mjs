@@ -137,4 +137,19 @@ const RENDER_FILES = ['cobalt.js', 'finance.js', 'script.js']
   )
 }
 
+// 위에 붙는 표 머리줄이 있는 유리판은 흐림을 ::before 로 옮긴다(2026-11-30) — 판 자체에 backdrop-filter 가 있으면
+// 크롬이 안쪽 머리줄의 뒤 흐림을 그리지 않아 스크롤할 때 아래 줄 글자가 머리줄 뒤로 그대로 비친다.
+{
+  const css = read('workspace-ui.css')
+  const panels = ['.home-table-column', '.holdings-card', '.cb-table-panel', '.cf-detail-panel', '.cf-fixed-table-panel', '.cb-tax-history-panel', '.cb-div-history-panel']
+  const i = css.indexOf('위에 붙는 표 머리줄이 있는 유리판')
+  assert.ok(i > 0, '머리줄 유리판 블록이 없다')
+  const block = css.slice(i, css.indexOf('테마 맞춤 다듬기', i))
+  for (const p of panels) {
+    assert.ok(block.includes(p + '::before'), `${p} 의 흐림이 ::before 로 옮겨지지 않았다`)
+    assert.ok(new RegExp(p.replace('.', '\\.') + '[,{][^}]*backdrop-filter:none').test(block), `${p} 판 자체의 흐림을 끄지 않았다`)
+  }
+  assert.ok(css.indexOf('위에 붙는 표 머리줄이 있는 유리판') > css.indexOf('===== 리퀴드 글래스'), '리퀴드 글래스 블록보다 뒤에 있어야 덮어쓴다')
+}
+
 console.log('PASS: 레이아웃 폭 제약·CDN 가드·키보드 활성화 정적 검사')
