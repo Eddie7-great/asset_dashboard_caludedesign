@@ -139,6 +139,17 @@ runSetFail = false
 assert.match(src, /message !== 'fred_timeout'/)
 assert.match(src, /throw controller\.signal\.aborted \? new Error\('fred_timeout'\)/)
 
+// 하나도 못 받은 날은 '오늘 확인함'을 적지 않아 같은 날 예비 실행이 다시 받는다
+const monAfter = Date.parse('2026-11-30T23:07:00Z')
+for (const id of M.FRED_SERIES) fredFail.add(id)
+r = await M.refreshFredCache({ now: monAfter, fetchImpl: fakeFetch, retryDelayMs: 0 })
+assert.equal(r.cacheUpdated, false); assert.notEqual(kv.get(M.CHECK_KEY), '2026-11-30', '전부 실패면 확인 표시 안 함')
+assert.equal(JSON.parse(kv.get(M.RUN_KEY)).failed, 10)
+fredFail.clear(); fredCalls = []
+r = await M.refreshFredCache({ now: Date.parse('2026-12-01T01:30:00Z'), fetchImpl: fakeFetch, retryDelayMs: 0 })
+assert.ok(!r.skipped && fredCalls.length === 10, '예비 실행이 다시 받는다'); assert.equal(kv.get(M.CHECK_KEY), '2026-11-30')
+assert.equal((await M.refreshFredCache({ now: Date.parse('2026-12-01T02:30:00Z'), fetchImpl: fakeFetch })).skipped, 'already_checked')
+
 // ── 화면용 값 ──
 const P = M.macroPayload(JSON.parse(kv.get(M.CACHE_KEY)))
 assert.equal(P.success, true); assert.equal(P.t10, 4.2); assert.equal(P.series.DGS10.source, 'FRED · DGS10')
@@ -168,8 +179,11 @@ try {
 
 // ── vercel.json: 함수 제한시간·평일 예약 실행(UTC 22:30 = 뉴욕 장 마감 뒤) ──
 const vj = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'))
-assert.ok(vj.functions['api/macro.ts'].maxDuration <= 30)
-assert.deepEqual(vj.crons, [{ path: '/api/macro', schedule: '30 22 * * 1-5' }])
+assert.ok(vj.functions['api/macro.ts'].maxDuration <= 60)
+// 두 번째는 같은 뉴욕 날짜 저녁 20:30(EST)의 예비 실행 — 첫 실행이 하나도 못 받았을 때만 실제로 받는다
+assert.deepEqual(vj.crons, [{ path: '/api/macro', schedule: '30 22 * * 1-5' }, { path: '/api/macro', schedule: '30 1 * * 2-6' }])
+assert.equal(M.easternClock(Date.parse('2026-12-01T01:30:00Z')).day, '2026-11-30', '예비 실행은 첫 실행과 같은 뉴욕 날짜')
+assert.equal(M.easternClock(Date.parse('2026-11-28T01:30:00Z')).weekday, 'Fri')
 
 // ── 화면: 기존 판정 기준 그대로, 카드마다 날짜·직전 대비·출처 ──
 const page = readSource('pages/minervini.js')

@@ -19,9 +19,10 @@ export const CHECK_KEY = 'macro_fred_checked';
 // 2026-11-27·28 두 번의 예약 실행이 왜 아무것도 바꾸지 않았는지 알 수 없었다.
 export const RUN_KEY = 'macro_fred_lastrun';
 const HISTORY_DAYS = 400;          // 12개월 최저·3개월 전 값을 재려고 13개월 남짓 보관
-const FETCH_TIMEOUT_MS = 8000;
+// 2026-12-01 예약 실행에서 10개 모두 8초 시간 초과(같은 코드가 다른 때는 0.1~0.3초) — FRED 가 장 마감 뒤 갱신하는 동안 느려진다고 보고 넉넉히 기다린다(함수 제한 60초).
+const FETCH_TIMEOUT_MS = 25000;
 // 빨리 실패한 지표(5xx·연결 끊김)만 1초 뒤 한 번 더 받는다 — 첫 시도가 이 시간 안에 끝났을 때만(함수 제한 20초 안에 들도록).
-const RETRY_WITHIN_MS = 6000, RETRY_DELAY_MS = 1000;
+const RETRY_WITHIN_MS = 30000, RETRY_DELAY_MS = 1000;
 const CLOSE_HOUR_ET = 16;          // 뉴욕 시간 16시(장 마감) 이후에만 확인
 
 type Obs = [string, number];
@@ -155,7 +156,9 @@ export async function refreshFredCache(opts: { now?: number; force?: boolean; fe
   const nowIso = new Date(now).toISOString();
   const merged = mergeCache(cache, fetched, nowIso);
   if (merged.changed) await kvCommand(['SET', CACHE_KEY, JSON.stringify(merged.cache)], f);
-  if (!opts.force) await kvCommand(['SET', CHECK_KEY, clock.day], f);
+  // 하나도 못 받았으면 '오늘 확인함'을 적지 않는다 — 같은 날 늦은 예비 실행(vercel.json 두 번째 crons)이 다시 받는다.
+  const allFailed = FRED_SERIES.every(id => merged.report[id] && merged.report[id].status === 'failed');
+  if (!opts.force && !allFailed) await kvCommand(['SET', CHECK_KEY, clock.day], f);
   const run = runRecord(merged.report, { at: new Date().toISOString(), day: clock.day, force: !!opts.force, ms: Date.now() - t0, cacheUpdated: merged.changed, retried: retried ? retry : [] });
   console.log('[Macro FRED refresh]', runSummary(run));
   // 기록 쓰기가 실패해도 자료 갱신은 끝난 것으로 본다(기록은 원인 찾기용일 뿐).
