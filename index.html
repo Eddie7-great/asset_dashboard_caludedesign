@@ -10,7 +10,7 @@
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
   <script defer src="https://cdn.plot.ly/plotly-2.26.0.min.js" integrity="sha384-xuh4dD2xC9BZ4qOrUrLt8psbgevXF2v+K+FrXxV4MlJHnWKgnaKoh74vd/6Ik8uF" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="style.css?v=71">
-  <link rel="stylesheet" href="workspace-ui.css?v=30">
+  <link rel="stylesheet" href="workspace-ui.css?v=31">
 <link rel="stylesheet" href="etf-explorer.css?v=4">
 </head>
 <body>
@@ -284,6 +284,10 @@
             <div class="glass-panel cf-fixed-dist-panel">
               <div class="cb-label">카테고리별 고정비 분포</div>
               <div id="cf-fixed-dist"></div>
+            </div>
+            <div class="glass-panel cf-fixed-when-panel">
+              <div class="cb-label">한 달 중 언제 빠지나</div>
+              <div id="cf-fixed-when"></div>
             </div>
           </div>
         </div>
@@ -596,7 +600,7 @@
 <script defer src="core/data.js?v=1"></script>
 <script defer src="core/dividend.js?v=1"></script>
 <script defer src="core/stored-data.js?v=6"></script>
-<script defer src="core/transfers.js?v=5"></script>
+<script defer src="core/transfers.js?v=6"></script>
 <script defer src="core/ui-shell.js?v=2"></script>
 <script defer src="core/stock-search.js?v=1"></script>
 <script defer src="core/holdings.js?v=3"></script>
