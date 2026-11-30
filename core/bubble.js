@@ -9,7 +9,6 @@ function loadMonthlyPL(){try{const d=localStorage.getItem('monthlyPLData');if(d)
 
 // ── 버블 차트 (Plotly) ──────────────────────
 let _bubbleOwner = '전체';
-let _bubbleChart = null;
 
 // ── view-bubble 용 Owner 스위처 ──
 function setBubbleOwnerX(owner, btn) {

@@ -1099,7 +1099,6 @@ window.addEventListener('resize', () => {
     if (!isMobileLayout()) closeSidebar(); // 데스크톱 복귀 시 드로어 잔상 제거
     const active = document.querySelector('.view-section.active');
     if (!active) return;
-    _fitActiveCharts();
     if (active.id === 'view-bubble') { try { renderBubbleChart('weight'); } catch (e) {} }
   }, 200);
 });

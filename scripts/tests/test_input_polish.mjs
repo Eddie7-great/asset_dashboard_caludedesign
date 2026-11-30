@@ -62,25 +62,8 @@ gctx.finGoalNoDateToggle()
 assert.equal(dateEl.value, '', '체크하면 날짜를 비운다')
 assert.equal(dateEl.disabled, true)
 
-// ── 테마 전환 뒤 차트 축 색 ─────────────────────────────────────
-const made = () => ({ options: { scales: { x: { ticks: { color: '#c2c8d2' }, grid: { color: '#2a2f39' } }, y: { ticks: { color: '#c2c8d2' }, grid: { color: 'rgba(150,150,150,.15)' } } }, plugins: {} }, updated: 0, update() { this.updated++ } })
-const plain = made(), masked = made()
-masked.options.scales.x.ticks.color = masked.options.scales.y.ticks.color = 'rgba(0,0,0,0)'
-const state = new Map([[masked, { ticks: [{ key: 'x', color: '#c2c8d2' }, { key: 'y', color: '#c2c8d2' }] }]])
-const tctx = {
-  Chart: { defaults: { plugins: { tooltip: {} } }, instances: { 0: plain, 1: masked } },
-  cssVar: name => ({ '--t1': '#18213a', '--t2': '#4a5878', '--glass': '#fff', '--panel-border': '#e2e7f0', '--grid': '#e6eaf2' })[name],
-  _amountPrivacyChartState: state,
-}
-vm.createContext(tctx)
-vm.runInContext(extractFunction(script, 'applyChartTheme'), tctx)
-tctx.applyChartTheme()
-assert.equal(plain.options.scales.x.ticks.color, '#4a5878', '이미 만든 차트의 축 글자도 새 테마 색으로 바뀐다(다크 색에 굳지 않는다)')
-assert.equal(plain.options.scales.x.grid.color, '#e6eaf2', '눈금선도 따라온다')
-assert.equal(plain.options.scales.y.grid.color, 'rgba(150,150,150,.15)', '차트가 직접 준 반투명 눈금선은 그대로')
-assert.equal(plain.updated, 1)
-assert.equal(masked.options.scales.x.ticks.color, 'rgba(0,0,0,0)', '금액 가리기 중에는 축 글자를 드러내지 않는다')
-assert.equal(state.get(masked).ticks[0].color, '#4a5878', '가리기를 풀 때 돌아갈 색을 새 테마 값으로 바꿔 둔다')
+// ── Chart.js 는 2026-11-30 걷어냈다(그리는 차트가 없었다) — 테마 전환 축 색 보정도 함께 없앴다 ──
+assert.doesNotMatch(script, /applyChartTheme|Chart\.defaults/)
 
 // ── 고정비 분포: 막대와 내역 사이 간격 ──────────────────────────
 assert.match(style, /#cf-fixed-dist\{display:flex;flex-direction:column;gap:16px\}/)

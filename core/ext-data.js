@@ -221,57 +221,8 @@ async function loadExtDataFromKV() {
   return {ok:false,error:'확장 데이터 형식이 올바르지 않습니다.'};
 }
 
-// =============================================
-// Chart.js 공통 기본값
-// =============================================
-// Chart.js CDN 로드가 실패하면 여기서 ReferenceError가 나고, 최상위 실행이 중단되어
-// 이 아래에서 선언되는 let/const(monthlyPLData·_bubbleOwner·KR_CODE_RE 등)가 영구 TDZ에
-// 갇힌다 — 차트뿐 아니라 양도소득세·비중 차트 페이지가 통째로 죽는다. 차트만 포기하고
-// 나머지 앱은 계속 뜨도록 가드한다.
-if (typeof Chart === "undefined") {
-  console.error('[Chart.js] 라이브러리 로드 실패 — 차트 없이 계속합니다.');
-} else {
-  Chart.defaults.responsive=true;
-  Chart.defaults.maintainAspectRatio=false;
-  Chart.defaults.font.family="'Manrope','Noto Sans KR',sans-serif";
-  Chart.defaults.plugins.tooltip.padding = 12;
-  Chart.defaults.plugins.tooltip.cornerRadius = 10;
-}
-
-// ── 차트 테마: CSS 토큰을 단일 소스로 (라이트/다크 자동 일치) ──
+// ── CSS 토큰 읽기(Plotly 처럼 CSS 변수를 못 읽는 곳에 hex 로 넘긴다) ──
 function cssVar(name, fallback){
   try{ const v=getComputedStyle(document.body).getPropertyValue(name).trim(); return v||fallback; }
   catch(e){ return fallback; }
 }
-function applyChartTheme(){
-  if(typeof Chart==='undefined') return;
-  const t1=cssVar('--t1','#0f172a'), t2=cssVar('--t2','#475569'),
-        glass=cssVar('--tipbg','#ffffff'), border=cssVar('--tipbd','#e3e8ef'),
-        grid=cssVar('--grid','rgba(120,120,120,.15)');
-  Chart.defaults.color=t2;
-  Chart.defaults.borderColor=grid;
-  const tp=Chart.defaults.plugins.tooltip;
-  tp.backgroundColor=glass; tp.titleColor=t1; tp.bodyColor=t2; tp.borderColor=border; tp.borderWidth=1;
-  // 이미 만든 차트는 축 색을 자기 설정에 복사해 들고 있다 — 전역 기본값만 바꾸고 update() 해도
-  // 만들 때의 테마 색(다크에서 만든 차트는 밝은 글자)이 그대로 남는다. 축마다 지금 테마 색을 다시 써 넣는다.
-  for(const id in Chart.instances){
-    const chart=Chart.instances[id];
-    try{
-      // 금액 가리기 중에는 축 글자가 투명이고 원래 색이 보관돼 있다 — 보관된 색을 새 테마 값으로 바꾼다.
-      const masked=typeof _amountPrivacyChartState!=='undefined'&&_amountPrivacyChartState.get(chart);
-      Object.entries(chart.options?.scales||{}).forEach(([key,scale])=>{
-        if(!scale) return;
-        if(scale.ticks){
-          if(masked){ const kept=masked.ticks.find(x=>x.key===key); if(kept) kept.color=t2; }
-          else scale.ticks.color=t2;
-        }
-        // 차트가 직접 준 반투명 눈금선(rgba)은 두 테마에서 모두 보이므로 그대로 둔다
-        if(scale.grid&&!/^rgba\(/.test(String(scale.grid.color||''))) scale.grid.color=grid;
-        if(scale.border) scale.border.color=grid;
-      });
-      const legend=chart.options?.plugins?.legend?.labels; if(legend) legend.color=t2;
-      chart.update();
-    }catch(e){}
-  }
-}
-applyChartTheme();

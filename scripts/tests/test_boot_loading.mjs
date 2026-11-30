@@ -53,7 +53,7 @@ function run({ reduce = false, loginShown = false } = {}) {
     matchMedia: () => ({ matches: reduce }),
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: n => { if (timers[n - 1]) timers[n - 1].cleared = true; },
     requestAnimationFrame: fn => fn(),
-    cbMarkEntering: id => calls.push('enter:' + id), cbCountUp: id => calls.push('count:' + id), _fitActiveCharts: () => calls.push('fit'),
+    cbMarkEntering: id => calls.push('enter:' + id), cbCountUp: id => calls.push('count:' + id),
   });
   vm.runInContext(boot.replace(/^const /gm, 'var ').replace(/^let /gm, 'var '), ctx);
   return { ctx, els, layout, dots, timers, calls };

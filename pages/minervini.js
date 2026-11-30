@@ -883,19 +883,6 @@ function cbRenderScreen(){
       </ul>
     </div>`;
 }
-function trdMacroHtml(MC){
-  const word = {g:'좋음', y:'보통', r:'나쁨', n:'모름'};
-  const items = MC.items.length ? MC.items.map(x=>`<li class="is-${x.light}" data-tip="${cbEsc(x.tip)}"><i class="trd-mini is-${x.light}" aria-label="${word[x.light]}"></i><b>${cbEsc(x.name)}</b><span>${cbEsc(x.text)}</span></li>`).join('')
-    : `<li class="is-n"><span>${_trdMacroBusy || _trdMacro===undefined ? '시장 자료를 불러오는 중…' : '시장 자료(FRED)를 받지 못했습니다'}</span></li>`;
-  return `<section class="cb-panel trd-macro is-${MC.light}" aria-label="시장 신호등">
-    <div class="trd-macro-head">
-      <span class="trd-lamps">${['g','y','r'].map(c=>`<i class="trd-lamp is-${c}${MC.light===c?' is-on':''}"></i>`).join('')}</span>
-      <div><div class="trd-macro-title">시장 신호등 <em>매크로 — 소로스 · 드러켄밀러</em></div>
-      <div class="trd-macro-word">${MC.light==='n' ? '판정 보류' : MC.word}<small>${cbEsc(MC.text)}</small></div></div>
-    </div>
-    <ul class="trd-macro-items">${items}</ul>
-  </section>`;
-}
 function trdValueCardHtml(title, R){
   const word = {g:'좋음', y:'보통', r:'나쁨', n:'모름'}[R.light];
   return `<div class="trd-light trd-vcard is-${R.light}">

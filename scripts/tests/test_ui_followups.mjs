@@ -488,7 +488,7 @@ assert.match(workspaceSource, /#cf-monthly-section \.cf-chart-column\{grid-colum
 assert.match(financeSource, /fin-data-card-main[\s\S]*fin-data-card-meta[\s\S]*fin-data-support-grid/, '데이터 상태 카드와 안내 패널을 컴팩트 가로형으로 구성')
 assert.match(scriptSource, /표시할 자산이 없습니다\./, '비중 차트 빈 상태도 테마 글꼴과 한글 문구 사용')
 assert.match(indexSource, /toggleAmountPrivacy\(\)[\s\S]*id="sidebar-privacy-btn"[\s\S]*금액 가리기/, '좌하단에 전역 금액 가리기 버튼 추가')
-assert.match(scriptSource, /AMOUNT_PRIVACY_KEY[\s\S]*MutationObserver[\s\S]*_syncAmountPrivacyCharts[\s\S]*localStorage\.setItem/, '금액 가리기 상태를 저장하고 동적 화면·차트에도 지속 적용')
+assert.match(scriptSource, /AMOUNT_PRIVACY_KEY[\s\S]*MutationObserver[\s\S]*localStorage\.setItem/, '금액 가리기 상태를 저장하고 동적 화면에도 지속 적용')
 assert.match(styleSource, /body\.amount-privacy canvas,[\s\S]*body\.amount-privacy \.js-plotly-plot\{pointer-events:none!important\}/, '금액 가리기 중 차트 툴팁으로 금액이 노출되지 않게 차단')
 const privacyContext = {}
 vm.createContext(privacyContext)

@@ -38,7 +38,7 @@ const ctx = vm.createContext({
   document: { body: { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) } },
     querySelector: (s) => (s === '.menu-col' ? side : null), getElementById: (id) => (id === 'side-collapse-btn' ? btn : null) },
   window: { dispatchEvent: (e) => events.push(e.type) }, Event: class { constructor(t) { this.type = t; } },
-  setTimeout: (fn) => fn(), clearTimeout: () => {}, _fitActiveCharts: () => events.push('fit'),
+  setTimeout: (fn) => fn(), clearTimeout: () => {}, 
 });
 for (const n of ['_sideCollapsedSaved', 'applySideCollapsed', 'toggleSideCollapsed']) vm.runInContext(grab(n), ctx);
 assert.equal(ctx._sideCollapsedSaved(), false);
@@ -48,7 +48,7 @@ assert.equal(attrs.get('inert'), '', '접힌 사이드바에는 포커스가 들
 assert.equal(btnAttrs.get('aria-expanded'), 'false');
 assert.equal(btnAttrs.get('aria-label'), '사이드 메뉴 펴기');
 assert.equal(store.get('sideCollapsed'), '1', '화면 설정이라 localStorage 에만');
-assert.deepEqual(events, ['resize', 'fit'], '전환이 끝나면 차트를 새 폭에 맞춘다');
+assert.deepEqual(events, ['resize'], '전환이 끝나면 화면에 새 폭을 알린다');
 ctx.toggleSideCollapsed();
 assert.ok(!classes.has('side-collapsed')); assert.ok(!attrs.has('inert')); assert.equal(store.get('sideCollapsed'), '0');
 assert.doesNotMatch(grab('applySideCollapsed'), /setKV|saveExtDataToKV/, 'KV 에 쓰지 않는다');

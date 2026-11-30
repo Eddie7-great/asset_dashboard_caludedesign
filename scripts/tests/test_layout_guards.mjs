@@ -55,7 +55,6 @@ const RENDER_FILES = ['cobalt.js', 'finance.js', 'script.js']
 // 새 CDN 을 추가했다면 전역 이름을 이 표에 등록하고 사용부에 가드를 넣어야 한다.
 {
   const CDN_GLOBALS = [
-    { match: /chart\.?js/i, global: 'Chart', use: /new Chart\s*\(/g },
     { match: /plotly/i, global: 'Plotly', use: /\bPlotly\.[A-Za-z]/g },
   ]
   const html = read('index.html')

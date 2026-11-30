@@ -511,6 +511,72 @@ function _fixedCostDistributionHtml(included, y, m, dcaTotal = 0) {
   ).join('')}</div>`;
   return bar + legend;
 }
+// ── 한 달 중 언제 빠지나(2026-11-30 사용자 결정 A안) — 분포 카드 아래 ──
+// 이번 달 날짜마다 고정비가 얼마 나가는지를 막대로 보이고, 월급일(점선)과 견준다.
+// 새 일정 규칙을 만들지 않는다: 자동이체는 _autoTransferOccursOn·_effectiveAutoTransferAmt(일정 화면과 같다),
+// 적립식은 cbDcaScheduledOn·cbDcaPerOrderKRW. 그래서 매주 항목은 이 달에 실제로 걸리는 횟수만큼 잡히고,
+// 막대 합은 월 환산 합계(위 카드)와 조금 다를 수 있다 — 카드 설명에 '이번 달 날짜 기준'이라고 적는다.
+// 월급일은 그 사람의 '급여' 수입 자동이체가 이 달에 걸리는 날, 없으면 최근 석 달 '급여' 기록 중 가장 큰 줄의 날짜.
+function _fixedCostPayday(owner, y, m){
+  const days=new Date(y,m,0).getDate();
+  const at=(autoTransferData||[]).find(a=>a&&a.type==='수입'&&a.cat==='급여'&&a.owner===owner&&_autoTransferActiveInMonth(a,y,m));
+  if(at){for(let d=1;d<=days;d++){if(_autoTransferOccursOn(at,new Date(y,m-1,d)))return d;}}
+  for(let k=0;k<3;k++){
+    const t=new Date(y,m-1-k,1), ym=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}`;
+    const best=(cfData||[]).filter(r=>r&&r.type==='수입'&&r.cat==='급여'&&r.owner===owner&&!r.xferRole&&_cfRowYm(r)===ym&&/^\d{4}-\d{2}-\d{2}/.test(String(r.date)))
+      .sort((a,b)=>(Number(b.amt)||0)-(Number(a.amt)||0))[0];
+    if(best) return Math.min(Number(String(best.date).slice(8,10))||1,days);
+  }
+  return null;
+}
+function _fixedCostByDay(included, dcaRows, y, m){
+  const n=new Date(y,m,0).getDate();
+  const days=Array.from({length:n},(_,k)=>({d:k+1,bank:0,card:0,items:[]}));
+  const add=(d,amt,item)=>{if(!(amt>0))return;const s=days[d-1];if(item.card)s.card+=amt;else s.bank+=amt;s.items.push({...item,amt});};
+  (included||[]).forEach(at=>{
+    const amt=_effectiveAutoTransferAmt(at,y,m);
+    for(let d=1;d<=n;d++) if(_autoTransferOccursOn(at,new Date(y,m-1,d))) add(d,amt,{name:at.desc||at.cat||'',owner:at.owner||'',card:at.payCard===true});
+  });
+  (dcaRows||[]).forEach(r=>{
+    const i=(pfolioData||[])[r.idx]; if(!i||typeof cbDcaScheduledOn!=='function') return;
+    const amt=cbDcaPerOrderKRW(i);
+    for(let d=1;d<=n;d++) if(cbDcaScheduledOn(i,new Date(y,m-1,d,12))) add(d,amt,{name:`${r.name} 적립식`,owner:r.owner,card:false});
+  });
+  const owners=_cfOwner==='전체'?(typeof CF_OWNERS!=='undefined'?CF_OWNERS:['본인','아내']):[_cfOwner];
+  const paydays=owners.map(o=>({owner:o,day:_fixedCostPayday(o,y,m)})).filter(p=>p.day);
+  // 월급 전 통장에서: 사람마다 자기 월급일 전에 통장에서 나가는 몫(카드 결제는 카드값 날 빠지므로 뺀다)
+  let beforePay=0;
+  paydays.forEach(p=>days.forEach(s=>{if(s.d<p.day)s.items.forEach(it=>{if(!it.card&&it.owner===p.owner)beforePay+=it.amt;});}));
+  const total=days.reduce((a,s)=>a+s.bank+s.card,0), card=days.reduce((a,s)=>a+s.card,0);
+  const peak=days.reduce((b,s)=>(s.bank+s.card)>(b?b.bank+b.card:0)?s:b,null);
+  return {days,paydays,beforePay,total,card,peak};
+}
+function _fixedCostWhenHtml(included, dcaRows, y, m){
+  const r=_fixedCostByDay(included,dcaRows,y,m);
+  if(!(r.total>0)) return '<p class="cf-fixed-dist-empty">이번 달에 나갈 고정비가 없습니다.</p>';
+  const won=v=>`₩${Math.round(v).toLocaleString()}`;
+  const max=Math.max(...r.days.map(s=>s.bank+s.card));
+  const payAt=new Map(); r.paydays.forEach(p=>payAt.set(p.day,[...(payAt.get(p.day)||[]),p.owner]));
+  const bars=r.days.map(s=>{
+    const t=s.bank+s.card;
+    const pay=payAt.get(s.d);
+    const tip=t>0?`${m}월 ${s.d}일 · ${won(t)}\n`+s.items.map(it=>`${it.owner?it.owner+' · ':''}${it.name}${it.card?' (카드)':''} ${won(it.amt)}`).join('\n'):'';
+    return `<div class="cf-when-day${pay?' is-payday':''}"${tip?` data-tip="${_cfEsc(tip)}"`:''}>${pay?`<span class="cf-when-pay" aria-hidden="true"><em>월급</em></span>`:''}`+
+      (s.card>0?`<i class="is-card" style="height:${(s.card/max*100).toFixed(1)}%"></i>`:'')+
+      (s.bank>0?`<i style="height:${(s.bank/max*100).toFixed(1)}%"></i>`:'')+`</div>`;
+  }).join('');
+  const n=r.days.length;
+  const ticks=[1,10,20,n].map(d=>`<span style="left:${((d-.5)/n*100).toFixed(2)}%">${d}일</span>`).join('');
+  const payText=!r.paydays.length?'':(new Set(r.paydays.map(p=>p.day)).size===1?`${r.paydays[0].day}일`:r.paydays.map(p=>`${p.owner} ${p.day}일`).join(' · '));
+  const left=r.paydays.length
+    ?`<div class="cf-when-stat" data-tip="${_cfEsc(`월급이 들어오기 전(${r.paydays.map(p=>`${p.owner} ${p.day}일 전`).join(', ')})에 통장에서 나가는 고정비입니다. 카드 결제는 카드값 날 빠지므로 뺐습니다. 이만큼은 통장에 남아 있어야 합니다.`)}"><small>월급 전 통장에서</small><b>${won(r.beforePay)}</b></div>`
+    :`<div class="cf-when-stat"><small>가장 많이 빠지는 날 · ${r.peak.d}일</small><b>${won(r.peak.bank+r.peak.card)}</b></div>`;
+  const right=`<div class="cf-when-stat" data-tip="카드로 결제 표시한 고정비입니다. 그 날 통장에서 빠지지 않고 카드값 날 한꺼번에 빠집니다."><small>카드값으로 나가는 몫</small><b>${won(r.card)}</b></div>`;
+  return `<p class="cf-when-note">이번 달 날짜 기준 · <i class="cf-when-key"></i>통장에서 · <i class="cf-when-key is-card"></i>카드로${payText?` · <i class="cf-when-key is-pay"></i>월급 ${payText}`:''}</p>`+
+    `<div class="cf-when-bars" role="img" aria-label="${m}월 날짜별 고정비. 합계 ${won(r.total)}${payText?`, 월급 ${payText}`:''}">${bars}</div>`+
+    `<div class="cf-when-axis" aria-hidden="true">${ticks}</div>`+
+    `<div class="cf-when-stats">${left}${right}</div>`;
+}
 // ── 적립식 매수(2026-11-24 사용자 결정: 부부 적립식을 고정비에 포함) ──
 // 부부 월급에서 나가는 돈이라 본인·아내 적립식만 고정비 내역·합계·분포·수입 대비 비율에 넣는다.
 // 자녀1·아버지 적립식은 뺀다 — 자녀1 은 이미 고정비에 있는 증여 이체로 사므로 넣으면 같은 돈이 두 번 빠진다.
@@ -560,6 +626,7 @@ function renderFixedCostView() {
   const badge=document.getElementById('cf-fixed-pending-badge');if(badge){badge.style.display=pending.length?'inline-flex':'none';badge.textContent=String(pending.length);}
   const excludedToggle=document.getElementById('cf-fixed-excluded-toggle');if(excludedToggle){excludedToggle.style.display=excluded.length?'':'none';excludedToggle.textContent=_cfShowExcluded?`제외 항목 숨기기`:`제외 항목 ${excluded.length}건`;excludedToggle.classList.toggle('active',_cfShowExcluded);}
   const distEl=document.getElementById('cf-fixed-dist');if(distEl)distEl.innerHTML=_fixedCostDistributionHtml(included,y,m,dcaGroup.total);
+  const whenEl=document.getElementById('cf-fixed-when');if(whenEl)whenEl.innerHTML=_fixedCostWhenHtml(included,dcaGroup.rows,y,m);
   // 카드 아래 한 줄: 그중 적립식이 얼마인지. '저축/투자' 고정비가 같이 있으면 증권계좌 이체와 적립식이 같은 돈일 수 있어 '중복 주의'.
   // 증여 이체는 자녀 계좌로 가는 돈이라(그 적립식은 이 합계에 없다) 겹침 대상에서 뺀다.
   const savingCount=included.filter(at=>(typeof FIN_SAVING_CATS!=='undefined'?FIN_SAVING_CATS:['저축/투자']).includes(at.cat)&&!_autoTransferIsGift(at)).length;
