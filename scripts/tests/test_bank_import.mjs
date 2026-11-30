@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+// 거래내역 올리기(2026-11-30 사용자 결정, pages/bank-import.js) — 급여 통장 PDF·남은 돈 통장 엑셀을 브라우저에서만 읽어
+// 달마다 같은 적요끼리 묶은 본인 수입·지출 줄로 바꾼다. 두 통장 사이 이체는 세지 않고, 올린 달의 본인 기록은 '바꾼다'
+// (금액이 두 번 들어가지 않게) — 아내 송금 묶음·배당은 남긴다. 숫자는 모두 지어낸 예시다.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import vm from 'node:vm'
+import zlib from 'node:zlib'
+import { readSource } from './_source.mjs'
+
+const src = fs.readFileSync(new URL('../../pages/bank-import.js', import.meta.url), 'utf8')
+const script = readSource('script.js')
+const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+const css = fs.readFileSync(new URL('../../workspace-ui.css', import.meta.url), 'utf8')
+const vercel = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'))
+
+function extractFunction(source, name) {
+  const start = source.indexOf(`function ${name}(`)
+  assert.notEqual(start, -1, `${name} 함수를 찾을 수 없음`)
+  const open = source.indexOf('{', start)
+  let depth = 0
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++
+    if (source[i] === '}') { depth--; if (depth === 0) return source.slice(start, i + 1) }
+  }
+  throw new Error(`${name} 닫는 괄호 없음`)
+}
+
+const same = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m)
+const ctx = {
+  console, TextDecoder, Blob, Response, DecompressionStream, Uint8Array, DataView,
+  CF_IN_CATS: ['급여', '배당금', '기타'],
+  CF_OUT_CATS: ['카드값', '식비', '문화/생활', '교통/차량', '주거/통신', '관리비', '교육', '의료/건강', '대출납입금', '세금', '저축/투자', '기타'],
+  escHtml: v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
+}
+ctx.window = ctx
+vm.createContext(ctx)
+vm.runInContext(extractFunction(script, '_cfRowYm'), ctx)
+vm.runInContext(src, ctx)
+
+// ── 글자·날짜·금액 ──
+assert.equal(ctx.cfImpNorm('ＣＭＳ  삼성카드 11월'), 'CMS 삼성카드 월', '전각 → 반각, 숫자 지움, 공백 하나')
+assert.equal(ctx.cfImpNorm('현대카드(1234)'), ctx.cfImpNorm('현대카드(5678)'), '카드 번호가 달라도 같은 적요')
+assert.equal(ctx.cfImpDate('2026-01-1712:34:56'), '2026-01-17', '급여 통장 PDF — 날짜와 시각이 붙어 있다')
+assert.equal(ctx.cfImpDate('2026.11.30 08:01:02'), '2026-11-30', '남은 돈 통장 엑셀')
+assert.equal(ctx.cfImpDate(45658), '2025-01-01', '엑셀 날짜 숫자')
+assert.equal(ctx.cfImpDate('합계'), '')
+assert.equal(ctx.cfImpNum('1,234,000'), 1234000)
+assert.equal(ctx.cfImpNum('-'), 0, '빈 금액 칸은 0')
+assert.equal(ctx.cfImpNum('-50,000'), -50000)
+assert.equal(ctx.cfImpNum('abc'), null)
+
+// ── 표 → 거래: 급여 통장 모양(지급·입금 두 칸), 쪽마다 머리줄 반복 ──
+const salaryRows = [
+  ['계좌번호', '1002-***'],
+  ['거래일시', '구분', '적요', '지급금액', '입금금액', '잔액'],
+  ['2026-10-2509:00:00', '타행대량', '급여', '-', '4,000,000', '4,100,000'],
+  ['2026-10-2610:00:00', 'CMS', '삼성카드', '500,000', '-', '3,600,000'],
+  ['2026-10-2610:05:00', 'ＣＭＳ', '현대카드', '1,000,000', '-', '2,600,000'],
+  ['계좌번호', '1002-***'],
+  ['거래일시', '구분', '적요', '지급금액', '입금금액', '잔액'],
+  ['2026-10-2711:00:00', '국고이체', '국세', '300,000', '-', '2,300,000'],
+  ['2026-10-2711:10:00', '지로자동', '지방세', '200,000', '-', '2,100,000'],
+  ['2026-10-2810:00:00', '모바일', '남은돈통장', '1,000,000', '-', '1,100,000'],
+  ['2026-10-3001:00:00', '예금결산', '이자', '-', '0', '1,100,000'],
+]
+const sal = ctx.cfImpRowsFromTable(salaryRows, 'salary')
+assert.equal(sal.header, true)
+assert.equal(sal.txs.length, 6, '금액 0(이자 0원) 줄과 머리줄·계좌 정보 줄은 거래가 아니다')
+same(sal.txs.map(t => t.amt), [4000000, -500000, -1000000, -300000, -200000, -1000000])
+assert.equal(ctx.cfImpBalanceCheck(sal.txs).bad, 0, '잔액 사슬이 맞다')
+
+// 남은 돈 통장 모양(부호 있는 한 칸, A열 비움, 9행째 머리줄)
+const spareRows = [
+  [], [], ['', '거래내역'], [], [], [], [], [],
+  ['', '거래 일시', '적요', '거래 유형', '거래 기관', '계좌번호', '거래 금액', '거래 후 잔액', '메모'],
+  ['', '2026.10.28 10:00:30', '급여통장', '입금', '', '', 1000000, 1500000, ''],
+  ['', '2026.10.29 12:00:00', 'GS25 역삼점', '체크카드결제', '', '', -8000, 1492000, ''],
+  ['', '2026.10.30 09:00:00', 'KT 통신요금', '자동이체', '', '', -60000, 1432000, ''],
+  ['', '2026.10.31 20:00:00', '아내', '입금', '', '', 700000, 2132000, ''],
+  ['', '2026.11.01 09:00:00', 'GS25 강남점', '체크카드결제', '', '', -5000, 2127000, ''],
+]
+const spare = ctx.cfImpRowsFromTable(spareRows, 'spare')
+assert.equal(spare.txs.length, 5)
+assert.equal(ctx.cfImpBalanceCheck(spare.txs).bad, 0)
+assert.equal(ctx.cfImpRowsFromTable([['날짜', '메모']], 'x').header, false, '금액 칸이 없으면 머리줄이 아니다')
+
+// ── 두 통장 사이 이체 짝짓기 ──
+const all = [...sal.txs, ...spare.txs]
+const { internal } = ctx.cfImpPair(all)
+assert.equal(internal.size, 2, '급여 통장 −100만(10/28) ↔ 남은 돈 통장 +100만(10/28) 만 짝')
+assert.ok(internal.has(5) && internal.has(6))
+assert.equal(ctx.cfImpPair([
+  { acct: 'salary', date: '2026-10-01', amt: -50000 }, { acct: 'spare', date: '2026-10-05', amt: 50000 },
+]).internal.size, 0, '하루를 넘으면 짝이 아니다')
+assert.equal(ctx.cfImpPair([
+  { acct: 'salary', date: '2026-10-01', amt: -50000 }, { acct: 'salary', date: '2026-10-01', amt: 50000 },
+]).internal.size, 0, '같은 통장 안의 출입은 짝이 아니다')
+
+// ── 묶기·짐작·기억 ──
+const groups = ctx.cfImpGroups(all, { 'in|아내': { cat: '세지 않음', name: '아내 송금' } }, internal)
+const by = Object.fromEntries(groups.map(g => [g.label, g]))
+assert.equal(by['삼성카드'].pick.cat, '카드값')
+assert.equal(by['국세'].pick.cat, '세금')
+assert.equal(by['지방세'].pick.cat, '세금')
+assert.equal(by['급여'].pick.cat, '급여')
+assert.equal(by['KT 통신요금'].pick.cat, '주거/통신')
+assert.equal(by['아내'].known, true, '기억한 항목')
+assert.equal(by['아내'].pick.cat, '세지 않음')
+assert.equal(by['체크카드결제'].n, 2, '체크카드 결제는 가게가 달라도 한 묶음')
+assert.equal(by['체크카드결제'].pick.cat, '카드값')
+assert.equal(groups.some(g => g.label === '남은돈통장' || g.label === '급여통장'), false, '두 통장 사이 이체는 묶지 않는다')
+
+// ── 달별 계획 ──
+const picks = {}; groups.forEach(g => { picks[g.key] = g.pick })
+const plan = ctx.cfImpPlan(all, picks, internal)
+same(plan.map(M => M.ym), ['2026-10', '2026-11'])
+const oct = plan[0]
+assert.equal(oct.inSum, 4000000, '아내 송금은 세지 않음 → 들어온 돈은 급여만')
+assert.equal(oct.outSum, 500000 + 1000000 + 300000 + 200000 + 8000 + 60000)
+assert.equal(oct.internalN, 2)
+assert.equal(oct.skipN, 1)
+const tax = oct.rows.filter(r => r.cat === '세금')
+same(tax.map(r => r.desc).sort(), ['국세', '지방세'], '세금은 종류(적요)마다 한 줄')
+assert.ok(oct.rows.every(r => r.owner === '본인' && r.importMonth === '2026-10'))
+assert.equal(oct.rows.find(r => r.desc === '삼성카드').date, '2026-10-26')
+
+// ── 반영: 그 달 본인 기록을 바꾸되 송금 묶음·배당·다른 달·아내 기록은 남긴다 ──
+const rows = [
+  { date: '2026-10-25', type: '수입', cat: '급여', desc: '월급(손으로)', amt: 3_900_000, owner: '본인' },
+  { date: '2026-10-10', type: '지출', cat: '식비', desc: '생활비', amt: 2_000_000, owner: '본인' },
+  { date: '2026-10-25', type: '지출', cat: '대출납입금', desc: '[자동] 주담대', amt: 900_000, owner: '본인', isAuto: true, atId: 'a1' },
+  { date: '2026-10-15', type: '지출', cat: '저축/투자', desc: '[증여] 자녀', amt: 100_000, owner: '본인', giftRecId: 'g1' },
+  { date: '2026-10-31', type: '수입', cat: '부부 송금', desc: '송금', amt: 700_000, owner: '본인', xferMonth: '2026-10', xferRole: 'in' },
+  { date: '2026-10-15', type: '수입', cat: '배당금', desc: '[자동배당] SCHD', amt: 50_000, owner: '본인', divKey: 'div_SCHD_본인_일반_2026_10' },
+  { date: '2026-10-12', type: '지출', cat: '식비', desc: '아내 장보기', amt: 80_000, owner: '아내' },
+  { date: '2026-09-25', type: '수입', cat: '급여', desc: '9월 월급', amt: 3_900_000, owner: '본인' },
+]
+const state = { map: {}, months: {} }
+const res = ctx.cfImpApply(plan, new Set(['2026-10']), rows, state, '2026-11-30')
+assert.equal(res.removed, 4, '본인 급여·생활비·자동이체 줄·증여 줄을 지운다')
+assert.equal(res.added, oct.rows.length)
+assert.ok(rows.some(r => r.xferRole === 'in'), '아내 송금 묶음은 남는다')
+assert.ok(rows.some(r => r.divKey), '배당 기록은 남는다(증권 계좌로 들어온다)')
+assert.ok(rows.some(r => r.owner === '아내'), '아내 기록은 건드리지 않는다')
+assert.ok(rows.some(r => r.desc === '9월 월급'), '고르지 않은 달은 그대로')
+assert.equal(rows.filter(r => r.owner === '본인' && r.type === '수입' && r.cat === '급여' && r.date.startsWith('2026-10')).reduce((s, r) => s + r.amt, 0), 4_000_000, '급여가 두 번 들어가지 않는다')
+assert.equal(state.months['2026-10'], '2026-11-30')
+assert.equal(state.months['2026-11'], undefined)
+
+// 덮어쓴 달은 자동이체·증여 채움이 다시 생기지 않는다
+ctx._cfImport = state
+assert.equal(ctx.cfImportCovers('본인', '2026-10'), true)
+assert.equal(ctx.cfImportCovers('아내', '2026-10'), false, '아내 자동이체는 그대로')
+assert.equal(ctx.cfImportCovers('본인', '2026-11'), false)
+// 두 번 올려도 같은 결과 — 앞서 만든 줄(importMonth)도 바꾼다
+const before = rows.length
+const res2 = ctx.cfImpApply(plan, new Set(['2026-10']), rows, state, '2026-11-30')
+assert.equal(res2.removed, oct.rows.length)
+assert.equal(rows.length, before, '다시 올려도 줄이 늘지 않는다')
+
+// ── PDF 글자 조각 → 행(칸 가운데 기준) ──
+const items = []
+const put = (page, y, cells) => cells.forEach(([x, str, w = 40]) => items.push({ page, y, x, w, str }))
+put(1, 700, [[40, '거래'], [60, '일시', 20], [140, '구분'], [220, '적요'], [330, '지급금액'], [420, '입금금액'], [510, '잔액']])
+put(1, 680, [[40, '2026-10-25', 50], [92, '09:00:00', 40], [140, 'CMS'], [215, '삼성카드'], [340, '500,000'], [440, '-', 5], [505, '3,600,000']])
+put(2, 700, [[40, '거래일시', 60], [140, '구분'], [220, '적요'], [330, '지급금액'], [420, '입금금액'], [510, '잔액']])
+put(2, 680, [[40, '2026-10-26', 50], [92, '10:00:00', 40], [140, '모바일'], [215, '현대카드'], [340, '1,000,000'], [440, '-', 5], [505, '2,600,000']])
+const pdfRows = ctx.cfImpPdfRows(items)
+const pdfTx = ctx.cfImpRowsFromTable(pdfRows, 'salary').txs
+same(pdfTx.map(t => [t.date, t.memo, t.amt]), [['2026-10-25', '삼성카드', -500000], ['2026-10-26', '현대카드', -1000000]], '쪽마다 머리줄을 다시 잡고 칸에 넣는다')
+
+// ── 엑셀(xlsx) — 압축 해제·공유 문자열·칸 번호 ──
+function zip(files) {
+  const enc = new TextEncoder(); let off = 0; const locals = []; const centrals = []
+  for (const [name, text] of Object.entries(files)) {
+    const nb = enc.encode(name), raw = enc.encode(text), data = zlib.deflateRawSync(raw)
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(nb.length, 26)
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(8, 10); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(raw.length, 24); ch.writeUInt16LE(nb.length, 28); ch.writeUInt32LE(off, 42)
+    locals.push(lh, nb, data); centrals.push(ch, nb); off += 30 + nb.length + data.length
+  }
+  const cd = Buffer.concat(centrals), e = Buffer.alloc(22)
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(Object.keys(files).length, 8); e.writeUInt16LE(Object.keys(files).length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16)
+  return Buffer.concat([...locals, cd, e])
+}
+const shared = '<sst><si><t>거래 일시</t></si><si><t>적요</t></si><si><t>거래 금액</t></si><si><t>거래 후 잔액</t></si><si><t>2026.10.29 12:00:00</t></si><si><r><t>GS25 </t></r><r><t>역삼점</t></r></si></sst>'
+const sheet = '<worksheet><sheetData><row r="9"><c r="B9" t="s"><v>0</v></c><c r="C9" t="s"><v>1</v></c><c r="D9" t="s"><v>2</v></c><c r="E9" t="s"><v>3</v></c></row>'
+  + '<row r="10"><c r="B10" t="s"><v>4</v></c><c r="C10" t="s"><v>5</v></c><c r="D10"><v>-8000</v></c><c r="E10"><v>1492000</v></c></row></sheetData></worksheet>'
+const buf = zip({ 'xl/sharedStrings.xml': shared, 'xl/worksheets/sheet1.xml': sheet, 'docProps/app.xml': '<x/>' })
+const xrows = await ctx.cfImpXlsxRows(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length))
+const xtx = ctx.cfImpRowsFromTable(xrows, 'spare').txs
+same(xtx.map(t => [t.date, t.memo, t.amt, t.bal]), [['2026-10-29', 'GS25 역삼점', -8000, 1492000]])
+
+// ── 연결: 자동이체 예정·자동 반영·증여 채움·저장 필드·화면 ──
+assert.match(script, /function _cfAutoTransferMonthAmount[\s\S]{0,400}cfImportCovers\(at\.owner\|\|'미지정', ymKey\)\) return 0/, '덮어쓴 달은 자동이체 예정을 더하지 않는다')
+assert.match(script, /cfImportCovers\(at\.owner\|\|'미지정', ym\)\) return;\n    let shouldApply/, '덮어쓴 달은 자동이체를 다시 적지 않는다')
+const gift = fs.readFileSync(new URL('../../pages/gift.js', import.meta.url), 'utf8')
+assert.equal((gift.match(/cfImportCovers\(/g) || []).length, 2, '증여 채움 두 곳(연결 자동이체·손으로 적은 기록)')
+assert.match(script, /cfImport:window\._cfImport\|\|null\}\);/, '_extSnapshot 에 cfImport')
+assert.match(script, /window\._cfImport=d\.cfImport\|\|null;/, '_extRestore')
+assert.match(script, /cfImport: window\._cfImport \|\| null,/, '저장 payload')
+assert.match(script, /'taxSaving','cfImport'\]/, '로드 objectFields')
+assert.match(script, /window\._cfImport=_normalizeCfImport\(normalized\.cfImport\);/)
+assert.match(script, /row\.importMonth=importMonth;row\.importN=/, '_normalizeCfRows 가 묶은 줄 표식을 지킨다')
+const normSrc = extractFunction(script, '_normalizeCfImport')
+const nctx = { _boundedStoredText: (v, n) => String(v == null ? '' : v).trim().slice(0, n) }
+vm.createContext(nctx); vm.runInContext(normSrc, nctx)
+same(JSON.parse(JSON.stringify(nctx._normalizeCfImport({ map: { 'out|국세': { cat: '세금', name: '국세' }, 'bad': { cat: 'x' }, 'out|y': { cat: '' } }, months: { '2026-10': '2026-11-30', 'x': 1 }, raw: 'drop' }))),
+  { map: { 'out|국세': { cat: '세금', name: '국세' } }, months: { '2026-10': '2026-11-30' } }, '파일 내용 같은 다른 필드는 버린다')
+assert.equal(nctx._normalizeCfImport(null), null)
+assert.match(script, /onclick="cfImportOpen\('bank'\)">거래내역 올리기<\/button>/, '생키 카드 버튼')
+assert.match(script, /'카드값':'#8a94a8'/, '카드값 색')
+assert.match(script, /const CF_OUT_CATS=\['카드값',/, '카드값 카테고리')
+assert.match(html, /id="cf-import-modal"[\s\S]*?role="dialog" aria-modal="true" aria-labelledby="cf-import-title"/)
+assert.match(html, /<script defer src="pages\/bank-import\.js\?v=\d+"><\/script>\n<script defer src="cobalt\.js/, 'cobalt.js 앞에 로드')
+const csp = vercel.headers.flatMap(h => h.headers).find(h => h.key === 'Content-Security-Policy').value
+assert.match(csp, /connect-src[^;]*https:\/\/cdn\.jsdelivr\.net/, 'PDF 글자 표(cmaps)')
+assert.match(csp, /script-src[^;]*https:\/\/cdnjs\.cloudflare\.com/, 'pdf.js')
+assert.match(src, /integrity = sri/, 'pdf.js 는 SRI 로 고정')
+assert.doesNotMatch(src, /fetch\(|authFetch\(|setKV\(/, '파일 내용을 서버로 보내지 않는다(저장은 saveExtDataToKV 의 묶은 줄뿐)')
+assert.doesNotMatch(src, /localStorage/, '파일 내용을 브라우저에 남기지 않는다')
+assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /우리은행|토스/, '화면에 은행 이름을 쓰지 않는다')
+assert.match(css, /\.cf-sk-tip\{[^}]*background:var\(--tipbg\)/, '생키 설명 상자는 공통 설명 상자 토큰')
+assert.match(fs.readFileSync(new URL('../../core/startup.js', import.meta.url), 'utf8'), /cfImportClose\(\)/, 'Esc 로 닫는다')
+
+// 창 그리기(메모리 상태) — 단계·카드 탭
+vm.runInContext("_cfImp = { tab: 'card', step: 1, files: { salary: null, spare: null }, picks: {}, showAll: false, months: {}, busy: '', error: '', msg: '' }", ctx)
+assert.match(ctx.cfImportBodyHtml(), /카드 명세서 나누기는 준비 중입니다/)
+vm.runInContext("_cfImp.tab = 'bank'", ctx)
+assert.match(ctx.cfImportBodyHtml(), /급여 통장[\s\S]*남은 돈 통장/)
+assert.match(ctx.cfImportBodyHtml(), /onclick="cfImportStep\(2\)" disabled/, '파일이 없으면 다음으로 못 간다')
+
+console.log('PASS 거래내역 올리기 — 표 읽기·두 통장 이체 제외·묶기·달별 바꾸기·저장 필드')

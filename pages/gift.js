@@ -131,6 +131,7 @@ function cbGiftSyncCashflow(){
     const ym=r.date.slice(0,7), monthly=['monthly','month-end','month-start'].includes(at.cycle);
     if(cfData.some(c=>c&&String(c.atId)===String(at.id)&&(c.date===r.date||(monthly&&String(c.date||'').slice(0,7)===ym)))) return;
     if(deleted.has(`auto:${at.id}:${ym}`)) return;
+    if(typeof cfImportCovers==='function'&&cfImportCovers(at.owner||'미지정',ym)) return; // 통장 파일로 바꾼 달 — 이미 파일에 들어 있다
     cfData.push({date:r.date,type:'지출',cat:at.cat||'기타',desc:'[자동] '+(at.desc||''),amt:r.amt,owner:at.owner||'미지정',isAuto:true,atId:at.id,scheduleMonth:ym,
       cycleLabel:typeof _getCycleLabel==='function'?_getCycleLabel(at):'',giftBackfill:true});
     changed=true;
@@ -144,6 +145,7 @@ function cbGiftSyncCashflow(){
   const LABEL={child:'자녀',spouse:'배우자'};
   stored.forEach(r=>{
     if(!r||!r.id||cfData.some(c=>c&&String(c.giftRecId)===String(r.id))) return;
+    if(typeof cfImportCovers==='function'&&cfImportCovers('본인',String(r.date||'').slice(0,7))) return; // 통장 파일로 바꾼 달
     cfData.push({date:r.date,type:'지출',cat:'저축/투자',desc:`[증여] ${LABEL[r.kind]||''}${r.memo?' · '+r.memo:''}`.slice(0,240),amt:Number(r.amt)||0,owner:'본인',giftRecId:String(r.id)});
     changed=true;
   });
