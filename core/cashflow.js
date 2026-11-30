@@ -42,6 +42,7 @@ function _cfAutoTransferMonthAmount(at, y, m){
   if (!at || !(at.amt || at.loan) || !at.cycle) return 0;
   const daysInMonth = new Date(y, m, 0).getDate();
   const ymKey = y+'-'+String(m).padStart(2,'0');
+  if (typeof cfImportCovers === 'function' && cfImportCovers(at.owner||'미지정', ymKey)) return 0; // 통장 파일로 바꾼 달
   const monthlyCycle=['monthly','month-end','month-start'].includes(at.cycle);
   if (!monthlyCycle&&at.startMonth) {
     const [sy, sm] = at.startMonth.split('-').map(Number);
@@ -200,6 +201,21 @@ function _cfPersonByCat(owner, ym, type){
   Object.entries(type==='수입'?at.inByCat:at.outByCat).forEach(([k,v])=>{ o[k]=(o[k]||0)+v; });
   return o;
 }
+// 한 사람의 한 달 지출 카테고리 안 항목(생키 설명 상자, 2026-11-30 사용자 요청 — 카드마다·세금 종류마다 얼마인지).
+// _cfPersonByCat 과 같은 줄들을 내용(desc)별로 묶을 뿐이다 — 합계가 그 카테고리 금액과 같다.
+function cfSankeyItems(owner, ym, cats){
+  const [y,m]=ym.split('-').map(Number), want=new Set(cats), o=new Map();
+  const add=(name,v)=>{ const k=String(name||'').replace(/^\[자동\]\s*/,'').trim()||'(내용 없음)'; o.set(k,(o.get(k)||0)+v); };
+  cfData.forEach(c=>{
+    if(!c||c.owner!==owner||c.xferRole||c.type==='수입'||_cfRowYm(c)!==ym||!want.has(c.cat)) return;
+    add(c.desc, Number(c.amt)||0);
+  });
+  (typeof autoTransferData!=='undefined'?autoTransferData:[]).forEach(at=>{
+    if(!at||at.owner!==owner||at.type==='수입'||!want.has(at.cat||'기타')) return;
+    const v=_cfAutoTransferMonthAmount(at,y,m); if(v) add(at.desc, v);
+  });
+  return [...o.entries()].filter(([,v])=>v>0).map(([name,amt])=>({name,amt})).sort((a,b)=>b.amt-a.amt);
+}
 // 들어온 돈 이름 — 급여뿐이면 '본인 급여', 다른 수입이 섞이면 '본인 수입'
 function _cfIncomeLabel(owner, ym){
   const cats=Object.entries(_cfPersonByCat(owner,ym,'수입')).filter(([k,v])=>k!=='배당금'&&v>0).map(([k])=>k);
@@ -225,18 +241,18 @@ function cfSankeyData(ym){
   link('sMe','aMe',me.income); link('sDiv','aMe',me.dividend); link('aWife','aMe',me.xferIn); link('sDraw','aMe',mDraw);
   node('eWest',3,wf.est,CF_XFER_EST_CAT,cfColors[CF_XFER_EST_CAT],{est:true}); link('aWife','eWest',wf.est);
   Object.entries(_cfPersonByCat(CF_XFER_FROM,ym,'지출')).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>{
-    node('w:'+k,3,v,`${CF_XFER_FROM} ${k}`,cfColors[k]||cfColors['기타'],{hatch:savingCats.includes(k)}); link('aWife','w:'+k,v);
+    node('w:'+k,3,v,`${CF_XFER_FROM} ${k}`,cfColors[k]||cfColors['기타'],{hatch:savingCats.includes(k),items:cfSankeyItems(CF_XFER_FROM,ym,[k])}); link('aWife','w:'+k,v);
   });
   const tot=Math.max(1, me.income+wf.income+me.dividend+wf.dividend);
   const mCats=Object.entries(_cfPersonByCat(CF_XFER_TO,ym,'지출')).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   let small=mCats.filter(([k,v])=>v/tot<CF_FLOW_SMALL_SHARE&&!savingCats.includes(k));
   if(small.length<2) small=[];
   mCats.filter(x=>!small.includes(x)).forEach(([k,v])=>{
-    node('m:'+k,3,v,k,cfColors[k]||cfColors['기타'],{hatch:savingCats.includes(k)}); link('aMe','m:'+k,v);
+    node('m:'+k,3,v,k,cfColors[k]||cfColors['기타'],{hatch:savingCats.includes(k),items:cfSankeyItems(CF_XFER_TO,ym,[k])}); link('aMe','m:'+k,v);
   });
   if(small.length){
     const v=small.reduce((s,[,x])=>s+x,0);
-    node('mSmall',3,v,`그 밖 ${small.length}개`,cfColors['기타'],{tip:small.map(([k,x])=>`${k} ${cfShortWon(x)}`).join(' · ')}); link('aMe','mSmall',v);
+    node('mSmall',3,v,`그 밖 ${small.length}개`,cfColors['기타'],{items:small.map(([k,x])=>({name:k,amt:x}))}); link('aMe','mSmall',v);
   }
   node('wRest',3,Math.max(0,wLeft),`${CF_XFER_FROM} 남은 돈`,CF_FLOW_REST_COLOR); link('aWife','wRest',Math.max(0,wLeft));
   node('rest',3,Math.max(0,meLeft),'남은 돈',CF_FLOW_REST_COLOR,{bold:true}); link('aMe','rest',Math.max(0,meLeft));
@@ -255,7 +271,7 @@ function _cfSpreadLabels(items, top, bottom){
   }
   return items;
 }
-let _cfSkSeq=0;
+let _cfSkSeq=0, _cfSkTip={};
 function cfSankeySvg(d, W, H){
   const {N,L,tot}=d;
   const ids=Object.keys(N);
@@ -280,19 +296,21 @@ function cfSankeySvg(d, W, H){
   const won=v=>'₩'+Math.round(v).toLocaleString();
   const ins=cols[0].map(id=>`${N[id].label} ${cfShortWon(N[id].v)}`).join(', ');
   const outs=cols[3].map(id=>`${N[id].label} ${cfShortWon(N[id].v)}`).join(', ');
-  let s=`<svg class="cf-sankey-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${_cfEsc(`${Number(d.ym.slice(5))}월 돈의 흐름 — 들어온 돈: ${ins}. 나간 돈과 남은 돈: ${outs}`)}">`
+  _cfSkTip={}; ids.forEach(id=>{ if(N[id].items) _cfSkTip[id]={label:N[id].label,v:N[id].v,color:N[id].color,items:N[id].items}; });
+  let s=`<svg class="cf-sankey-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${_cfEsc(`${Number(d.ym.slice(5))}월 돈의 흐름 — 들어온 돈: ${ins}. 나간 돈과 남은 돈: ${outs}`)}" onmousemove="cfSkHover(event)" onmouseleave="cfSkHide()">`
     +`<defs><pattern id="${uid}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="rgba(255,255,255,.6)"/></pattern>`;
   Ls.forEach((l,i)=>{ s+=`<linearGradient id="${uid}g${i}"><stop offset="0" stop-color="${N[l.s].color}"/><stop offset="1" stop-color="${N[l.t].color}"/></linearGradient>`; });
   s+='</defs>';
   Ls.forEach((l,i)=>{
     const a=N[l.s], b=N[l.t], h=l.v*k, x0=a.x+nw, x1=b.x, mx=(x0+x1)/2;
-    s+=`<path class="cf-sk-link" d="M${x0},${l.sy.toFixed(1)}C${mx},${l.sy.toFixed(1)} ${mx},${l.ty.toFixed(1)} ${x1},${l.ty.toFixed(1)}L${x1},${(l.ty+h).toFixed(1)}C${mx},${(l.ty+h).toFixed(1)} ${mx},${(l.sy+h).toFixed(1)} ${x0},${(l.sy+h).toFixed(1)}Z" fill="url(#${uid}g${i})"><title>${_cfEsc(`${a.label} → ${b.label} ${won(l.v)}`)}</title></path>`;
+    const hov=b.items?` data-sk="${_cfEsc(l.t)}"`:'';
+    s+=`<path class="cf-sk-link"${hov} d="M${x0},${l.sy.toFixed(1)}C${mx},${l.sy.toFixed(1)} ${mx},${l.ty.toFixed(1)} ${x1},${l.ty.toFixed(1)}L${x1},${(l.ty+h).toFixed(1)}C${mx},${(l.ty+h).toFixed(1)} ${mx},${(l.sy+h).toFixed(1)} ${x0},${(l.sy+h).toFixed(1)}Z" fill="url(#${uid}g${i})">${b.items?'':`<title>${_cfEsc(`${a.label} → ${b.label} ${won(l.v)}`)}</title>`}</path>`;
     if(l.s==='aWife'&&l.t==='aMe') s+=`<text class="cf-sk-xfer" x="${mx}" y="${((l.sy+l.ty)/2+h/2+4).toFixed(1)}" text-anchor="middle">송금 ${cfShortWon(l.v)}</text>`;
   });
-  ids.forEach(id=>{ const n=N[id]; s+=`<rect x="${n.x}" y="${n.y.toFixed(1)}" width="${nw}" height="${n.h.toFixed(1)}" rx="2" fill="${n.color}"/>`+(n.hatch?`<rect x="${n.x}" y="${n.y.toFixed(1)}" width="${nw}" height="${n.h.toFixed(1)}" fill="url(#${uid}h)"/>`:''); });
+  ids.forEach(id=>{ const n=N[id]; s+=`<rect${n.items?` data-sk="${_cfEsc(id)}"`:''} x="${n.x}" y="${n.y.toFixed(1)}" width="${nw}" height="${n.h.toFixed(1)}" rx="2" fill="${n.color}"/>`+(n.hatch?`<rect x="${n.x}" y="${n.y.toFixed(1)}" width="${nw}" height="${n.h.toFixed(1)}" fill="url(#${uid}h)"/>`:''); });
   // 이름표 — 왼쪽 열은 막대 왼쪽, 가운데 두 통장은 막대 오른쪽(띠 위라 글자 둘레를 바탕색으로 두른다), 오른쪽 열은 막대 오른쪽.
   // 막대가 낮으면(24px 미만) 이름과 금액을 한 줄로 적고, 위아래 이름표가 겹치지 않게 민다.
-  const tip=n=>n.tip?`<title>${_cfEsc(n.tip)}</title>`:'';
+  const tip=()=>'';
   [0,1,2,3].forEach(ci=>{
     const items=cols[ci].map(id=>{ const n=N[id]; const one=n.h<24&&ci!==1&&ci!==2; return {n,one,cy:n.y+n.h/2,hh:one?15:30}; });
     _cfSpreadLabels(items, 0, H);
@@ -316,15 +334,37 @@ function cfSankeyListHtml(d){
   const xfer=d.me.xferIn>0?`<div class="cf-sk-list-xfer">${CF_XFER_FROM} → ${CF_XFER_TO} 송금 <b>${cfShortWon(d.me.xferIn)}</b></div>`:'';
   return `<div class="cf-sk-list">${list(0,'들어온 돈')}${xfer}${list(3,'나간 돈 · 남은 돈')}</div>`;
 }
+// 생키 설명 상자 — 오른쪽 카테고리 막대·띠에 마우스를 올리면 그 안 항목별 금액(막대 = 그 카테고리 대비)
+function cfSkTipHtml(t){
+  const top=t.items.slice(0,8), rest=t.items.slice(8), max=Math.max(1,...t.items.map(x=>x.amt));
+  const row=(name,amt)=>`<div class="cf-sk-tip-row"><span>${_cfEsc(name)}</span><b>₩${Math.round(amt).toLocaleString()}</b><i style="width:${(amt/max*100).toFixed(1)}%;background:${t.color}"></i></div>`;
+  return `<div class="cf-sk-tip-h"><i style="background:${t.color}"></i>${_cfEsc(t.label)}<b>₩${Math.round(t.v).toLocaleString()}</b></div>`
+    +top.map(x=>row(x.name,x.amt)).join('')+(rest.length?row(`그 밖 ${rest.length}개`,rest.reduce((s,x)=>s+x.amt,0)):'');
+}
+function cfSkHover(e){
+  const el=e.target&&e.target.closest?e.target.closest('[data-sk]'):null, box=e.currentTarget&&e.currentTarget.parentElement;
+  if(!box) return;
+  let tip=box.querySelector('.cf-sk-tip');
+  const t=el?_cfSkTip[el.getAttribute('data-sk')]:null;
+  if(!t){ if(tip) tip.hidden=true; return; }
+  if(!tip){ tip=document.createElement('div'); tip.className='cf-sk-tip'; tip.setAttribute('role','tooltip'); box.appendChild(tip); }
+  if(tip.dataset.k!==el.getAttribute('data-sk')){ tip.innerHTML=cfSkTipHtml(t); tip.dataset.k=el.getAttribute('data-sk'); }
+  tip.hidden=false;
+  const r=box.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+  let x=e.clientX-r.left-w-16; if(x<0) x=Math.min(r.width-w, e.clientX-r.left+16);
+  const y=Math.max(0,Math.min(r.height-h, e.clientY-r.top-h/2));
+  tip.style.left=x+'px'; tip.style.top=y+'px';
+}
+function cfSkHide(){ document.querySelectorAll('.cf-sk-tip').forEach(t=>{ t.hidden=true; }); }
 let _cfFlowRO=null, _cfFlowW=0;
 function cfFlowCardHtml(y, m, W){
   const ym=`${y}-${String(m).padStart(2,'0')}`;
   const d=cfSankeyData(ym);
   const mobile=isMobileLayout();
-  const btns=mobile?'':`<div class="cf-flow-actions"><button type="button" class="cf-entry-open" onclick="cfEntryOpen('in')">＋ 수입</button><button type="button" class="cf-entry-open" onclick="cfEntryOpen('out')">－ 지출</button></div>`;
+  const btns=mobile?'':`<div class="cf-flow-actions"><button type="button" class="cf-entry-open" onclick="cfEntryOpen('in')">＋ 수입</button><button type="button" class="cf-entry-open" onclick="cfEntryOpen('out')">－ 지출</button><button type="button" class="cf-entry-open cf-import-open" onclick="cfImportOpen('bank')">거래내역 올리기</button></div>`;
   const head=`<div class="cf-flow-head"><span class="cb-label">${m}월 우리 집 돈의 흐름</span>${btns}</div>`;
   if(!Object.keys(d.N).length) return head+(typeof cbEmptyHtml==='function'
-    ? cbEmptyHtml(`${m}월 기록이 없습니다`,'월급·생활비처럼 들어오고 나간 돈을 적으면 이 달 돈이 어디로 갔는지 그려집니다.',mobile?[]:[{label:'＋ 수입',onclick:"cfEntryOpen('in')"},{label:'－ 지출',onclick:"cfEntryOpen('out')"}],{compact:true})
+    ? cbEmptyHtml(`${m}월 기록이 없습니다`,'월급·생활비처럼 들어오고 나간 돈을 적으면 이 달 돈이 어디로 갔는지 그려집니다.',mobile?[]:[{label:'거래내역 올리기',onclick:"cfImportOpen('bank')"},{label:'＋ 수입',onclick:"cfEntryOpen('in')"},{label:'－ 지출',onclick:"cfEntryOpen('out')"}],{compact:true})
     : '<div class="fin-empty">이 달 기록이 없습니다.</div>');
   const n3=Object.values(d.N).filter(n=>n.col===3).length;
   const H=Math.max(300, Math.min(480, 26*n3+60));
@@ -333,7 +373,7 @@ function cfFlowCardHtml(y, m, W){
     ? `<p class="cf-flow-warn">${m}월 송금이 아직 없어 ${CF_XFER_FROM} 월급 전체가 남은 돈으로 잡힙니다 — ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서 적으세요.</p>`:'';
   const note=mobile
     ? `${CF_XFER_FROM} 지출은 기록이 없어 월급 − 보낸 돈으로 추정합니다. 송금은 통장만 옮긴 돈이라 부부 합계에서 빼고 셉니다.`
-    : `띠 굵기 = 금액 · 띠에 마우스를 올리면 정확한 금액 · ${CF_XFER_FROM} 지출은 기록이 없어 <b>월급 − 보낸 돈</b>으로 추정 · 들어온 돈의 2.5% 미만 항목은 '그 밖'으로 묶음 · 송금은 집 안에서 통장만 옮긴 돈이라 부부 합계(아래 요약)에서는 빼고 셉니다.`;
+    : `띠 굵기 = 금액 · 오른쪽 띠에 마우스를 올리면 항목별 금액 · ${CF_XFER_FROM} 지출은 기록이 없어 <b>월급 − 보낸 돈</b>으로 추정 · 들어온 돈의 2.5% 미만 항목은 '그 밖'으로 묶음 · 송금은 집 안에서 통장만 옮긴 돈이라 부부 합계(아래 요약)에서는 빼고 셉니다.`;
   return head+body+missing+`<p class="cf-flow-note">${note}</p>`;
 }
 // 생키는 카드의 실제 폭으로 그린다(좌표계 폭 = 표시 폭 → 글자가 줄거나 커지지 않는다). 폭이 바뀌면 다시 그린다.
@@ -359,7 +399,7 @@ function cfFlowRender(){
 // 새 기록의 소유주는 본인이다 — 아내 몫은 월급과 보낸 돈만 적고 차액은 '아내 지출(추정)' 한 줄(cfSpouseSync)이 맡는다.
 // 수입 자동이체(매달 반복)는 새로 만들지 않는다(사용자 결정) — 이미 등록된 것은 그대로 돈다.
 const CF_IN_CATS=['급여','배당금','기타'];
-const CF_OUT_CATS=['식비','문화/생활','교통/차량','주거/통신','관리비','교육','의료/건강','대출납입금','세금','저축/투자','기타'];
+const CF_OUT_CATS=['카드값','식비','문화/생활','교통/차량','주거/통신','관리비','교육','의료/건강','대출납입금','세금','저축/투자','기타'];
 let _cfEntry=null;   // {kind:'in'|'out', tab:'mine'|'wife'|'once'|'auto', editIdx, ym, xferYm}
 let _cfEntryReturnFocus=null, _cfEntryDownOutside=false;
 function _cfEntryNum(id){ return parseInt(String(document.getElementById(id)?.value||'').replace(/[^\d]/g,''),10)||0; }
@@ -1063,7 +1103,7 @@ function renderCashFlow() {
     let fd=i.date==='미정'?'미정':i.date.substring(5).replace('-','/');
     // 주기 칸은 주기만 적는다 — '자동이체 · 매월 15일'은 칸 폭(88px)을 넘어 '자동이…'로 잘렸다(2026-11-24).
     // 자동이체라는 사실은 내용 칸의 [자동] 머리말과 마우스 설명(title)에 있다.
-    const cycleDisp=i.isAuto?`<span class="cf-cycle-text" title="자동이체${i.cycleLabel?' · '+_cfEsc(i.cycleLabel):''}">${_cfEsc(i.cycleLabel||'자동이체')}</span>`:`<span class="cf-cycle-text">일회성</span>`;
+    const cycleDisp=i.importMonth?`<span class="cf-cycle-text" title="통장 거래내역 파일에서 ${Number(i.importN)||1}건을 묶은 줄">통장 파일</span>`:i.isAuto?`<span class="cf-cycle-text" title="자동이체${i.cycleLabel?' · '+_cfEsc(i.cycleLabel):''}">${_cfEsc(i.cycleLabel||'자동이체')}</span>`:`<span class="cf-cycle-text">일회성</span>`;
     html+=`<tr><td class="text-left">${_cfEsc(fd)}</td><td class="text-left"><span style="color:${cls};font-weight:700">${_cfEsc(i.type)}</span></td><td class="text-left">${_cfEsc(i.cat)}</td><td class="text-left" data-overflow-tip="${_cfEsc(i.desc)}">${_cfEsc(i.desc)}</td><td style="color:${cls}" class="text-right">${sign}₩${amount.toLocaleString()}</td><td class="text-right">${cycleDisp}</td><td class="text-right" style="white-space:nowrap"><button class="btn-action" type="button" aria-label="현금흐름 수정" onclick="editCF(${realIdx})">✎</button><button class="btn-action" type="button" aria-label="현금흐름 삭제" onclick="deleteCF(${realIdx})">✕</button></td></tr>`;
   });
   // 자동이체 가상 행: 각 자동이체별로 해당 월의 실제/레거시 [자동] 항목이 없으면 예정 행 표시(금액은 한 달 합계와 같은 _cfAutoTransferMonthAmount)

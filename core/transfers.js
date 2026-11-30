@@ -32,7 +32,7 @@ function rememberCfDeletion(item){
   }
   return key;
 }
-const cfColors = {'교통/차량':'#4ecdc4','교육':'#f472b6','급여':'#5b9bff','기타':'#94a3c8','문화/생활':'#c084fc','식비':'#f2a33c','의료/건강':'#fb7185','저축/투자':'#56c596','주거/통신':'#e8875a','배당금':'#4ade80','대출납입금':'#fb7185','관리비':'#e8875a','세금':'#e05572','부부 송금':'#94a3c8','아내 지출(추정)':'#f2a33c','적립식':'#3f63c9'};
+const cfColors = {'교통/차량':'#4ecdc4','교육':'#f472b6','급여':'#5b9bff','기타':'#94a3c8','문화/생활':'#c084fc','식비':'#f2a33c','의료/건강':'#fb7185','저축/투자':'#56c596','주거/통신':'#e8875a','배당금':'#4ade80','대출납입금':'#fb7185','관리비':'#e8875a','세금':'#e05572','부부 송금':'#94a3c8','아내 지출(추정)':'#f2a33c','적립식':'#3f63c9','카드값':'#8a94a8'};
 // 자동이체 등록 데이터: {id, owner, type, cat, desc, amt, cycle, dayOfWeek, dayOfMonth,
 // isFixedCost:true|false|undefined(기존 데이터 검토 필요), startMonth, endMonth, lastApplied}
 let autoTransferData = [];
@@ -144,6 +144,8 @@ function applyAutoTransfers() {
       const [ey, em] = at.endMonth.split('-').map(Number);
       if (today.getFullYear() > ey || (today.getFullYear() === ey && (today.getMonth()+1) > em)) return;
     }
+    // 통장 파일로 바꾼 달은 그 사람 자동이체를 다시 더하지 않는다(파일에 이미 들어 있다 — pages/bank-import.js)
+    if (typeof cfImportCovers === 'function' && cfImportCovers(at.owner||'미지정', ym)) return;
     let shouldApply = false;
     if (monthlyCycle && _cfLocalDateKey(today)>=scheduledKey) shouldApply = true;
     else if (at.cycle === 'weekly' || at.cycle === 'daily') shouldApply = true;

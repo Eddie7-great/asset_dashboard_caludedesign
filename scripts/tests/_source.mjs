@@ -36,6 +36,7 @@ export const SOURCE_PARTS = {
     'pages/dca.js',
     'pages/chart-study.js',
     'pages/minervini.js',
+    'pages/bank-import.js',
     'cobalt.js',
   ],
 }

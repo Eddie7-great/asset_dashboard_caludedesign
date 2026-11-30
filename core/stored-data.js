@@ -71,6 +71,9 @@ function _normalizeCfRows(rows){
     // 부부 송금(2026-11-23): 아내 → 본인 송금 한 건이 만드는 줄(in·out)과 아내 지출 추정 줄(est). 같은 달 묶음 키는 xferMonth
     const xferMonth=String(item.xferMonth||'');
     if(/^\d{4}-\d{2}$/.test(xferMonth)&&['in','out','est'].includes(item.xferRole)){row.xferMonth=xferMonth;row.xferRole=item.xferRole;}
+    // 거래내역 올리기(2026-11-30): 통장 파일에서 묶어 만든 줄 — 그 달과 묶은 거래 수
+    const importMonth=String(item.importMonth||'');
+    if(/^\d{4}-\d{2}$/.test(importMonth)){row.importMonth=importMonth;row.importN=_safeStoredNumber(item.importN,{min:1,max:100000,fallback:1});}
     return row;
   }).filter(Boolean);
 }
@@ -326,6 +329,22 @@ function _normalizeTaxSaving(value){
     if(Object.keys(out).length) years[y]=out;
   });
   return Object.keys(years).length?{years}:null;
+}
+// 거래내역 올리기(2026-11-30) — {map:{'out|적요 열쇠':{cat,name}}, months:{'YYYY-MM':'반영한 날'}}. 파일 내용은 담지 않는다.
+function _normalizeCfImport(value){
+  if(!value||typeof value!=='object'||Array.isArray(value)) return null;
+  const map={}, months={};
+  const src=value.map&&typeof value.map==='object'&&!Array.isArray(value.map)?value.map:{};
+  Object.keys(src).slice(-2000).forEach(k=>{
+    const r=src[k]; if(!/^(in|out)\|/.test(k)||k.length>110||!r||typeof r!=='object') return;
+    const cat=_boundedStoredText(r.cat,40); if(!cat) return;
+    map[k]={cat,name:_boundedStoredText(r.name,60)};
+  });
+  const ms=value.months&&typeof value.months==='object'&&!Array.isArray(value.months)?value.months:{};
+  Object.keys(ms).filter(k=>/^\d{4}-\d{2}$/.test(k)).sort().slice(-240).forEach(k=>{
+    const d=String(ms[k]||''); months[k]=/^\d{4}-\d{2}-\d{2}$/.test(d)?d:k+'-01';
+  });
+  return Object.keys(map).length||Object.keys(months).length?{map,months}:null;
 }
 function _normalizeGiftActual(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return null;
