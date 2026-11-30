@@ -78,7 +78,7 @@ function _normalizeCfRows(rows){
       const ia=item.importAcct;
       if(ia&&typeof ia==='object'&&!Array.isArray(ia)){
         const acct={};
-        ['salary','spare'].forEach(k=>{ const v=_safeStoredNumber(ia[k],{min:0,max:1_000_000_000_000}); if(v>0) acct[k]=v; });
+        ['salary','spare','check'].forEach(k=>{ const v=_safeStoredNumber(ia[k],{min:0,max:1_000_000_000_000}); if(v>0) acct[k]=v; });
         if(Object.keys(acct).length) row.importAcct=acct;
       }
     }

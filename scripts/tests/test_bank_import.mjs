@@ -170,6 +170,44 @@ const pdfRows = ctx.cfImpPdfRows(items)
 const pdfTx = ctx.cfImpRowsFromTable(pdfRows, 'salary').txs
 same(pdfTx.map(t => [t.date, t.memo, t.amt]), [['2026-10-25', '삼성카드', -500000], ['2026-10-26', '현대카드', -1000000]], '쪽마다 머리줄을 다시 잡고 칸에 넣는다')
 
+// ── 체크카드 통장 PDF 모양(2026-11-30 3차) — 한 거래가 세 줄(위 날짜 · 가운데 금액·내용 · 아래 시각),
+//    머리줄은 첫 쪽에만, 출금 칸에 '-' 부호, 긴 구분은 다음 줄로 넘어가고 날짜 바로 뒤에 붙어 읽힌다, 잔액이 빈 줄(후불 교통) ──
+const k3 = []
+const kput = (page, y, cells, h = 8) => cells.forEach(([x, str, w]) => k3.push({ page, y, x, w: w ?? str.length * 5, h, str }))
+kput(1, 546, [[48, '거래일자', 34], [102, '구분', 17], [154, '입금액', 25], [222, '출금액', 25], [296, '잔액', 17], [348, '받는사람', 34], [415, '상대은행', 33], [504, '내용', 17]], 9)
+kput(1, 529, [[43, '2026.11.03', 44]]); kput(1, 524, [[95, '체크결제', 30], [243, '-9,000', 25], [307, '191,000', 32], [491, '구내식당', 30]]); kput(1, 518, [[48, '12:01:02', 34]])
+kput(1, 507, [[43, '2026.11.02', 44]]); kput(1, 502, [[95, '전자금융', 30], [169, '200,000', 31], [307, '200,000', 32], [405, '은행', 27], [503, '이체', 19]]); kput(1, 496, [[48, '09:00:00', 34]])
+kput(1, 134, [[526, '1/2', 15]], 14)
+kput(2, 772, [[43, '2026.11.01타행이체(출', 90], [434, '123456789', 30]]); kput(2, 767, [[234, '-100,000', 34], [307, '0', 5], [354, '받는이', 24], [405, '은행', 27], [495, '코인 업비트', 45]]); kput(2, 763, [[48, '08:00:00', 34], [105, '금)', 10], [459, '012', 12]])
+kput(2, 749, [[43, '2026.11.01', 44]]); kput(2, 744, [[95, '후불교통대금', 45], [243, '-5,000', 25], [491, '교통카드', 30]]); kput(2, 738, [[48, '07:00:00', 34]])
+const kRows = ctx.cfImpPdfRows(k3)
+const kTx = ctx.cfImpRowsFromTable(kRows, 'check').txs
+same(kTx.map(t => [t.date, t.kind, t.memo, t.amt, t.bal]), [
+  ['2026-11-03', '체크결제', '구내식당', -9000, 191000],
+  ['2026-11-02', '전자금융', '이체', 200000, 200000],
+  ['2026-11-01', '타행이체(출금)', '코인 업비트', -100000, 0],
+  ['2026-11-01', '후불교통대금', '교통카드', -5000, null],
+], '세 줄 거래·첫 쪽 머리줄 이어 쓰기·출금 부호·넘어간 구분·빈 잔액')
+assert.ok(!kTx.some(t => /받는이/.test(t.memo)), '받는사람 칸은 내용으로 새지 않는다')
+same(ctx.cfImpBalanceCheck(kTx), { checked: 2, bad: 0 }, '잔액이 빈 줄의 금액은 다음 잔액 줄과 함께 본다')
+// 묶기·짐작: 체크카드 통장의 카드 결제는 식비, 비트코인 모으기는 저축/투자, 다른 통장 체크카드는 그대로 카드값
+assert.equal(ctx.cfImpKey(kTx[0]).key, 'out|#체크결제', "'체크결제'도 체크카드 한 묶음")
+const kGroups = ctx.cfImpGroups(kTx, {}, new Set())
+const kCat = label => kGroups.find(g => g.label === label)?.pick.cat
+assert.equal(kCat('체크결제'), '식비')
+assert.equal(kCat('코인 업비트'), '저축/투자')
+assert.equal(ctx.cfImpSuggest('out', '', '체크카드결제', new Set(['spare'])), '카드값')
+// 달 기본 선택 — 급여·남은 돈 둘 다 있어야 하고, 체크카드 통장 파일을 올렸다면 그 기간 안이어야 한다
+const M = { ym: '2026-11', accts: new Set(['salary', 'spare']) }
+const F = { salary: { from: '2026-01-01', to: '2026-11-30' }, spare: { from: '2026-01-01', to: '2026-11-30' } }
+assert.equal(ctx.cfImpMonthCovered(M, F), true, '체크카드 통장은 선택')
+assert.equal(ctx.cfImpMonthCovered(M, { ...F, check: { from: '2026-11-01', to: '2026-11-30' } }), true)
+same(ctx.cfImpMonthLack(M, { ...F, check: { from: '2026-01-01', to: '2026-10-31' } }), ['check'], '올린 체크카드 파일 기간 밖')
+same(ctx.cfImpMonthLack({ ym: '2026-11', accts: new Set(['salary']) }, F), ['spare'])
+// 통장별 금액에 체크카드 통장도 남는다
+const kPlan = ctx.cfImpPlan(kTx, Object.fromEntries(kGroups.map(g => [g.key, g.pick])), new Set())
+assert.equal(kPlan[0].rows.find(r => r.cat === '식비').importAcct.check, 9000)
+
 // ── 엑셀(xlsx) — 압축 해제·공유 문자열·칸 번호 ──
 function zip(files) {
   const enc = new TextEncoder(); let off = 0; const locals = []; const centrals = []
@@ -288,6 +326,7 @@ const me = cctx.cfPersonMonth('본인', '2026-10')
 assert.equal(rc.left, me.income + me.dividend + me.xferIn - me.expense, '생키의 남은 돈과 같은 값')
 assert.equal(Math.round(rc.acct.salary.in - rc.acct.salary.out + rc.acct.spare.in - rc.acct.spare.out + rc.xferIn + rc.other), Math.round(rc.left), '통장별 + 송금 + 파일 밖 = 남은 돈')
 assert.equal(rc.xferDup, false)
+assert.equal(rc.acct.check.in + rc.acct.check.out, 0, '체크카드 통장 파일이 없는 달은 그 줄을 그리지 않는다')
 const reconHtml = cctx.cfImportReconHtml('2026-10')
 assert.match(reconHtml, /급여 통장<\/span><b>\+₩2,000,000/)
 assert.match(reconHtml, /아내가 보낸 돈/)
