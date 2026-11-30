@@ -83,7 +83,6 @@ function bootReveal(){
   const id=document.querySelector('.view-section.active')?.id?.replace('view-','');
   if(id&&typeof cbMarkEntering==='function') cbMarkEntering(id);
   if(id&&typeof cbCountUp==='function') cbCountUp(id);
-  if(typeof _fitActiveCharts==='function') requestAnimationFrame(()=>_fitActiveCharts());
 }
 function bootFinish(){
   if(!_boot) return;
@@ -101,8 +100,6 @@ function _startDashboardAfterAuth(){
   _dashboardInitStarted = true;
   bootStart();
   initDashboard();
-  setTimeout(_fitActiveCharts, 800);
-  setTimeout(_fitActiveCharts, 2500);
 }
 
 // 로그인 화면 편의 기능 — 인증 경로(attemptLogin → /api/auth)는 건드리지 않는다.

@@ -9,6 +9,14 @@
 - 새 작업을 마치면 `CLAUDE.md` 의 해당 주제 절을 고치고, 바뀐 이유와 예전 모습은 이 파일 맨 위에 새 절로 적는다.
 
 
+## 2026-11-30 (7차) — 기능 그대로 코드 정리: Chart.js·안 쓰는 함수·죽은 디자인 규칙·덮어쓴 선언
+
+- 사용자 요청 '기능은 유지하면서 코드 줄 수를 줄여 달라' → 조사 결과 절반은 의미가 없고(겹치는 코드 37줄, 안 쓰는 함수 1개), 확실히 죽은 것만 지웠다.
+- **Chart.js 제거**: 2026-11-26 현금 흐름 추이를 HTML 막대로 바꾼 뒤 그리는 차트가 없었는데 CDN(약 200KB)을 계속 받고, 금액 가리기·테마 전환·화면 크기 보정이 매번 없는 차트를 찾았다. CDN 태그·`Chart.defaults`·`applyChartTheme`·`_syncAmountPrivacyCharts`·`_amountPrivacyChartState`·`_fitActiveCharts`·쓰이지 않던 `_bubbleChart` 를 지웠다. CSP 의 cdnjs 는 pdf.js 가 쓰므로 남긴다.
+- **안 쓰는 함수**: `trdMacroHtml`(pages/minervini.js, 매크로 화면이 자기 카드로 바뀐 뒤 부르는 곳이 없었다)과 그것만 쓰던 `.trd-macro*` 규칙.
+- **죽은 디자인 규칙**: 어디서도 만들지 않는 클래스(`chart-container`·`chs-pick`·`mnv-foot`·`mnv-sw-*`·`trd-search/form/chips/size/three`·`mobile-topbar`·`toast`)와 `#btn-cf-submit` 규칙. 동적으로 만드는 이름(`ma20`·`usd`·`is-*` 등)과 Plotly 자체 클래스는 남겼다.
+- **덮어쓴 선언**: 같은 선택자·같은 미디어 조건에서 뒤에 같은 속성이 다시 나와 효과가 없던 앞 선언 약 200개를 지웠다(뒤 값이 `dvh`·`color-mix` 같은 새 문법이면 앞 값이 대체값이라 남김, 테스트가 문자 그대로 고정한 선택자도 남김). 22개 화면 × 세 테마(+휴대폰)에서 모든 요소의 계산된 스타일이 전과 같음을 비교해 확인했다.
+
 ## 2026-11-30 (6차) — 고정비 '한 달 중 언제 빠지나'
 
 - Eddie 요청: 고정비 분포 카드 아래 빈 공간을 채울 것. 시안 A(결제일 막대·월급 전 통장 몫)·B(12개월 추이)·C(등록 폼 옮김) 중 A안. 날짜 판정은 일정 화면과 같은 함수(`_autoTransferOccursOn`·`cbDcaScheduledOn`)를 써 새 일정 규칙을 만들지 않았다. 월급일은 급여 수입 자동이체, 없으면 최근 석 달 급여 기록의 날짜.

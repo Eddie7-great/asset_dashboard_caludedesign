@@ -55,8 +55,6 @@ function setTheme(mode) {
       b.setAttribute('aria-pressed', selected ? 'true' : 'false');
     }
   });
-  applyChartTheme(); // 내부에서 전 차트 재드로우 포함
-  // gift 차트 범례 색상 강제 갱신
   try{localStorage.setItem('theme', mode);}catch(e){}
   const activeView = document.querySelector('.view-section.active');
   if (activeView && activeView.id === 'view-bubble') setTimeout(()=>renderBubbleChart('weight'), 200);
@@ -64,7 +62,7 @@ function setTheme(mode) {
   if (activeView && activeView.id === 'view-cashflow') { try{ renderCashFlow(); }catch(e){} }
 }
 // 스크립트 로드 즉시 테마 적용 — 로그인 화면부터 저장 테마(없으면 기본) 반영.
-// (이 시점엔 파일 후반부 let 변수들이 TDZ 상태라 setTheme→applyChartTheme 전체 호출은 금지)
+// (이 시점엔 파일 후반부 let 변수들이 TDZ 상태라 setTheme 전체 호출은 금지)
 try{
   const _m0=_savedTheme();
   _applyThemeAttr(_m0);
@@ -166,7 +164,7 @@ function applySideCollapsed(collapsed, persist){
   if(btn){ btn.setAttribute('aria-expanded',String(!on)); btn.setAttribute('aria-label',on?'사이드 메뉴 펴기':'사이드 메뉴 접기'); btn.title=on?'사이드 메뉴 펴기':'사이드 메뉴 접기'; }
   if(persist){ try{ localStorage.setItem('sideCollapsed',on?'1':'0'); }catch(e){} }
   clearTimeout(window._sideCollapseTimer);
-  window._sideCollapseTimer=setTimeout(()=>{ try{ window.dispatchEvent(new Event('resize')); if(typeof _fitActiveCharts==='function')_fitActiveCharts(); }catch(e){} },420);
+  window._sideCollapseTimer=setTimeout(()=>{ try{ window.dispatchEvent(new Event('resize')); }catch(e){} },420);
 }
 function toggleSideCollapsed(){ applySideCollapsed(!document.body.classList.contains('side-collapsed'),true); }
 function toggleSidebar() {
@@ -174,16 +172,6 @@ function toggleSidebar() {
 }
 // 첫 방문 기본값 — 자주 여는 '요약'·'분석'만 펼쳐 둔다. 4그룹을 모두 펼치면
 // 항목이 13개라 접기의 이점이 사라진다. 이후에는 사용자가 접은 상태를 그대로 따른다.
-// 활성 뷰의 모든 Chart.js 인스턴스를 컨테이너 크기에 재맞춤
-// — display:none 상태에서 생성/갱신된 캔버스가 잘못된 크기로 남는 문제 보정 (잘림/여백 방지)
-function _fitActiveCharts() {
-  const active = document.querySelector('.view-section.active');
-  if (!active) return;
-  active.querySelectorAll('canvas').forEach(c => {
-    try { if (typeof Chart !== 'undefined' && Chart.getChart) Chart.getChart(c)?.resize(); } catch (e) {}
-  });
-}
-
 let _viewHistoryRestoring=false;
 function _viewMenuButton(id){
   const menuId=id==='cdash'?'dashboard':id;
@@ -225,11 +213,6 @@ function switchView(viewId, btn) {
   if (!viewEl) return;
   // 다른 화면을 열 때도 시세가 10분 넘게 묵었으면 다시 받는다 — 화면을 먼저 그린 뒤(setTimeout) 확인한다.
   if (typeof autoRefreshIfStale==='function') setTimeout(autoRefreshIfStale,0);
-  // 현재 활성 뷰가 bubble이었고 떠나는 경우: Plotly 인스턴스 정리
-  const prevActive = document.querySelector('.view-section.active');
-  if (prevActive && prevActive.id === 'view-bubble' && viewId !== 'bubble') {
-    if (_bubbleChart) { try { _bubbleChart.destroy(); } catch(e){} _bubbleChart = null; }
-  }
   document.querySelectorAll('.menu-btn,.footer-status-btn').forEach(b=>{
     b.classList.remove('active');
     b.removeAttribute('aria-current');
@@ -295,8 +278,5 @@ function switchView(viewId, btn) {
       setTimeout(()=>renderBubbleChart('weight'), 300);
     }));
   }
-  // 뷰 활성화 직후 차트들을 새 컨테이너 크기에 재맞춤 (렌더 함수들이 다음 프레임에 캔버스를 만들 수 있어 2회)
-  requestAnimationFrame(() => _fitActiveCharts());
-  setTimeout(_fitActiveCharts, 350);
   _recordViewHistory(viewId);
 }

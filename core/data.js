@@ -89,7 +89,6 @@ let _amountPrivacyObserver = null;
 let _amountPrivacyMutating = false;
 const _amountPrivacyTextOriginal = new WeakMap();
 const _amountPrivacyAttrOriginal = new WeakMap();
-const _amountPrivacyChartState = new WeakMap();
 
 function _maskAmountText(value){
   let out = String(value == null ? '' : value);
@@ -173,57 +172,6 @@ function _restoreAmountTree(root){
     _amountPrivacyMutating = false;
   }
 }
-function _syncAmountPrivacyCharts(){
-  if (typeof Chart === 'undefined') return;
-  const charts = [];
-  document.querySelectorAll('canvas').forEach(canvas => {
-    let chart = null;
-    try { chart = typeof Chart.getChart === 'function' ? Chart.getChart(canvas) : null; } catch(e){}
-    if (chart && !charts.includes(chart)) charts.push(chart);
-  });
-  if (!charts.length && Chart.instances) {
-    const values = typeof Chart.instances.values === 'function'
-      ? Array.from(Chart.instances.values())
-      : Object.values(Chart.instances);
-    values.forEach(chart => { if (chart && !charts.includes(chart)) charts.push(chart); });
-  }
-  charts.forEach(chart => {
-    try {
-      if (_amountPrivacyEnabled) {
-        if (!_amountPrivacyChartState.has(chart)) {
-          const tooltip = chart.options?.plugins?.tooltip;
-          const scales = Object.entries(chart.options?.scales || {});
-          _amountPrivacyChartState.set(chart, {
-            tooltipEnabled: tooltip ? tooltip.enabled : undefined,
-            ticks: scales.map(([key,scale]) => ({ key, color:scale?.ticks?.color }))
-          });
-        }
-        const tooltip = chart.options?.plugins?.tooltip;
-        if (tooltip) tooltip.enabled = false;
-        Object.values(chart.options?.scales || {}).forEach(scale => {
-          if (scale?.ticks) scale.ticks.color = 'rgba(0,0,0,0)';
-        });
-      } else {
-        const state = _amountPrivacyChartState.get(chart);
-        if (state) {
-          const tooltip = chart.options?.plugins?.tooltip;
-          if (tooltip) {
-            if (state.tooltipEnabled === undefined) delete tooltip.enabled;
-            else tooltip.enabled = state.tooltipEnabled;
-          }
-          state.ticks.forEach(({key,color}) => {
-            const scale = chart.options?.scales?.[key];
-            if (!scale?.ticks) return;
-            if (color === undefined) delete scale.ticks.color;
-            else scale.ticks.color = color;
-          });
-          _amountPrivacyChartState.delete(chart);
-        }
-      }
-      chart.update('none');
-    } catch(e){}
-  });
-}
 function _updateAmountPrivacyButton(){
   const btn = document.getElementById('sidebar-privacy-btn');
   const label = document.getElementById('sidebar-privacy-label');
@@ -239,8 +187,6 @@ function _applyAmountPrivacy(){
   if (_amountPrivacyEnabled) _maskAmountTree(document.body);
   else _restoreAmountTree(document.body);
   _updateAmountPrivacyButton();
-  _syncAmountPrivacyCharts();
-  setTimeout(_syncAmountPrivacyCharts, 250);
 }
 function toggleAmountPrivacy(){
   _amountPrivacyEnabled = !_amountPrivacyEnabled;
@@ -260,8 +206,6 @@ function initAmountPrivacy(){
     _amountPrivacyObserver.observe(document.body, { childList:true, subtree:true, characterData:true });
   }
   _applyAmountPrivacy();
-  setTimeout(_syncAmountPrivacyCharts, 800);
-  setTimeout(_syncAmountPrivacyCharts, 2500);
 }
 
 

@@ -70,8 +70,9 @@ for (const [, attrs, fallback] of canvases) {
 
 const sourcedScripts = [...html.matchAll(/<script\b([^>]*)\bsrc="([^"]+)"([^>]*)><\/script>/g)];
 // 레거시 뷰를 걷어내며 유일한 Highcharts 사용처(히트맵 트리맵)가 사라져 CDN 3개를 제거했다.
-// 남은 외부 스크립트는 Chart.js(현금 흐름 차트)와 Plotly(비중 차트) 둘뿐이다.
-assert.ok(sourcedScripts.length >= 2, `expected at least 2 sourced scripts, found ${sourcedScripts.length}`);
+// 2026-11-30 그리는 차트가 없던 Chart.js 도 걷어내 남은 외부 스크립트는 Plotly(비중 지도) 하나다.
+assert.doesNotMatch(html, /Chart\.js|chart\.umd/, 'Chart.js 는 더 이상 로드하지 않는다');
+assert.ok(sourcedScripts.length >= 1, `expected at least 1 sourced script, found ${sourcedScripts.length}`);
 for (const [, before, src, after] of sourcedScripts) {
   assert.match(`${before} ${after}`, /\bdefer\b/, `${src} must be deferred`);
 }

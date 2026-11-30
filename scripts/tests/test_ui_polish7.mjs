@@ -146,7 +146,7 @@ const plain = v => JSON.parse(JSON.stringify(v))
   assert.doesNotMatch(style, /--tiptx:#0a1733/, '네이비만 따로 진한 글자를 두지 않는다')
   assert.match(ws, /\.cb-trend-tip\{[^}]*background:var\(--tipbg\)/)
   assert.match(ws, /\.chs-tip\{[^}]*background:var\(--tipbg\)/)
-  assert.match(read('core/ext-data.js'), /cssVar\('--tipbg'/, 'Chart.js 말풍선도 같은 토큰')
+  assert.match(read('core/bubble.js'), /cssVar\('--tipbg'/, 'Plotly 말풍선도 같은 토큰')
 }
 
 console.log('ok - ui polish 7 (chart frames·200선·읽는 법 요약·저축률 적자·실현손익 달 줄·세금 순서 접기·설명 상자)')
