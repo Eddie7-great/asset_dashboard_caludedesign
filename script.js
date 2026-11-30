@@ -184,6 +184,11 @@ function clearKvLoadError(source='general'){
 }
 
 async function loadAssetsFromKV(){
+  // 이미 원장을 읽은 세션(새로고침 버튼·데이터 상태 카드)이면 이번 세션에 받은 시세를 이어 싣는다.
+  // KV 에는 마지막 저장 때의 시세(며칠 전 일간 변동일 수 있다)가 들어 있어, 그대로 그리면 새 시세가 올 때까지
+  // '오늘 손익'이 예전 값(예: 마이너스)으로 잠깐 바뀌었다가 돌아왔다(2026-11-30 Eddie 지적).
+  const carryLive=window._kvLoadState.assets==='ready';
+  const liveRows=carryLive?pfolioData:null;
   window._kvLoadState.assets='pending';
   let data;
   try { data=await getKV('assets'); }
@@ -216,6 +221,7 @@ async function loadAssetsFromKV(){
     }
     try{
       pfolioData=fixAssetCurrencies(candidate);
+      if(carryLive) _carryLivePriceFields(pfolioData,liveRows);
     }catch(e){
       window._kvLoadState.assets='failed';
       showKvLoadError('⚠️ 자산 데이터를 해석하지 못했습니다. 저장을 중단했습니다.','assets');
@@ -512,8 +518,11 @@ async function refreshMarketPrices(){
   const domTickers=_domesticQuoteTickers();
   const domPrefetch=domTickers.length?_fetchDomesticQuotes(domTickers):null;
   const priceBefore=typeof livePriceSnap==='function'?livePriceSnap():null;
-  const primary=await liveRefresh();
+  // 국내 시세가 뒤따라 오면 주 시세 단계에서는 다시 그리지 않는다 — 국내 종목에 Yahoo 값이 잠깐 들어간
+  // 중간 상태가 화면에 비치면 '오늘 손익'이 한 번 튀었다가 돌아온다. 두 단계가 끝난 뒤 한 번만 그린다.
+  const primary=await liveRefresh({render:!domPrefetch});
   const domestic=await liveRefreshDomesticEtfs(domPrefetch);
+  if(domPrefetch&&!(domestic&&domestic.updated>0)){ try{ changeOwner(currentOwner, null); }catch(_){} }
   // 다시 그린 뒤 바뀐 칸만 잠깐 밝힌다(첫 로딩 스플래시 중에는 안 보이므로 생략된다)
   if(priceBefore&&typeof liveFlashApply==='function'&&!(typeof _boot!=='undefined'&&_boot)) liveFlashApply(livePriceChanged(priceBefore));
   const marketItems=(pfolioData||[]).filter(i=>i&&(i.grp==='주식'||i.grp==='가상화폐'));

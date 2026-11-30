@@ -89,14 +89,19 @@ function _extRestore(snapshot){
   }catch(e){}
   if(typeof saveCfDeletedKeys==='function') saveCfDeletedKeys();
 }
-function _assetsRestore(snapshot){
-  // 그 사이 받은 시세는 버리지 않는다 — 같은 행(소유주·티커·계좌)의 시세 필드를 옮겨 싣는다.
-  const live=new Map(pfolioData.map(i=>[_splitRowKey(i),i]));
-  pfolioData=JSON.parse(snapshot).map(row=>{
+// 시세 필드(현재가·전일 종가·일간 변동·미조회 표시)를 같은 행(소유주·티커·계좌·증권사)에서 옮겨 싣는다.
+// 원장을 다시 읽거나(loadAssetsFromKV) 저장 실패로 되돌릴 때(_assetsRestore) 이번 세션에 받은 시세를 버리지 않기 위해서다.
+function _carryLivePriceFields(rows,liveRows){
+  const live=new Map((liveRows||[]).map(i=>[_splitRowKey(i),i]));
+  (rows||[]).forEach(row=>{
     const cur=live.get(_splitRowKey(row));
     if(cur)['curP','prevP','dayP','_priceStale'].forEach(k=>{ if(k in cur) row[k]=cur[k]; });
-    return row;
   });
+  return rows;
+}
+function _assetsRestore(snapshot){
+  // 그 사이 받은 시세는 버리지 않는다 — 같은 행(소유주·티커·계좌)의 시세 필드를 옮겨 싣는다.
+  pfolioData=_carryLivePriceFields(JSON.parse(snapshot),pfolioData);
 }
 function _kvShouldRevert(key,res,lastGood,current){
   return !!(lastGood!=null&&current!==lastGood&&!res?.conflict&&!res?.blocked&&!_kvWriteQueues.has(key));
