@@ -339,6 +339,17 @@ function cfImpGroups(txs, map, internal){
     return x;
   }).sort((a, b) => b.total - a.total);
 }
+// 아내가 보낸 돈과 같은 입금 — 송금은 '＋ 수입 › 아내 월급·송금'에 따로 적으므로 파일에서 또 세면 두 번 들어간다(2026-11-30 2차).
+// 기록된 송금(xferRole 'in')과 금액이 같고 날짜가 3일 안인 입금이 든 묶음 열쇠를 돌려준다.
+const CF_IMP_XFER_DAYS = 3;
+function cfImpXferKeys(txs, internal, xfers){
+  const keys = new Set();
+  (txs || []).forEach((t, i) => {
+    if (t.amt <= 0 || (internal && internal.has(i))) return;
+    if ((xfers || []).some(x => Math.round(x.amt) === Math.round(t.amt) && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) && Math.abs(cfImpDayDiff(x.date, t.date)) <= CF_IMP_XFER_DAYS)) keys.add(cfImpKey(t).key);
+  });
+  return keys;
+}
 // 달마다 cfData 줄을 만든다 — (방향·적요 열쇠) 하나당 한 달 한 줄, 날짜는 그 달 마지막 거래일. '세지 않음'은 줄을 만들지 않는다.
 function cfImpPlan(txs, picks, internal){
   const months = new Map();
@@ -351,8 +362,9 @@ function cfImpPlan(txs, picks, internal){
     const { key } = cfImpKey(t);
     const pick = picks[key];
     if (!pick || pick.cat === CF_IMP_SKIP) { M.skipN++; return; }
-    const r = M.rows.get(key) || { date: t.date, type: dir === 'in' ? '수입' : '지출', cat: pick.cat, desc: String(pick.name || '').slice(0, 60) || '(적요 없음)', amt: 0, owner: '본인', importMonth: ym, importN: 0 };
+    const r = M.rows.get(key) || { date: t.date, type: dir === 'in' ? '수입' : '지출', cat: pick.cat, desc: String(pick.name || '').slice(0, 60) || '(적요 없음)', amt: 0, owner: '본인', importMonth: ym, importN: 0, importAcct: {} };
     r.amt += Math.abs(t.amt); r.importN++;
+    if (t.acct === 'salary' || t.acct === 'spare') r.importAcct[t.acct] = (r.importAcct[t.acct] || 0) + Math.abs(t.amt);   // 통장별로 맞춰 보기
     if (t.date > r.date) r.date = t.date;
     M.rows.set(key, r);
     if (dir === 'in') M.inSum += Math.abs(t.amt); else M.outSum += Math.abs(t.amt);
@@ -368,7 +380,12 @@ function cfImpApply(plan, chosen, rows, state, today){
   let removed = 0, added = 0;
   plan.filter(M => chosen.has(M.ym)).forEach(M => {
     for (let k = rows.length - 1; k >= 0; k--) if (cfImpReplaceable(rows[k], M.ym)) { rows.splice(k, 1); removed++; }
-    M.rows.forEach(r => { rows.push(Object.assign({}, r, { amt: Math.round(r.amt) })); added++; });
+    M.rows.forEach(r => {
+      const acct = {}; Object.entries(r.importAcct || {}).forEach(([k, v]) => { if (v > 0) acct[k] = Math.round(v); });
+      const row = Object.assign({}, r, { amt: Math.round(r.amt) });
+      if (Object.keys(acct).length) row.importAcct = acct; else delete row.importAcct;
+      rows.push(row); added++;
+    });
     state.months[M.ym] = today;
   });
   return { removed, added };
@@ -409,7 +426,12 @@ function _cfImpState(){
   const { internal } = cfImpPair(txs);
   const map = (window._cfImport && window._cfImport.map) || {};
   const groups = cfImpGroups(txs, map, internal);
-  groups.forEach(g => { if (_cfImp.picks[g.key]) g.pick = _cfImp.picks[g.key]; });
+  const xfers = (typeof cfData !== 'undefined' ? cfData : []).filter(r => r && r.xferRole === 'in').map(r => ({ date: r.date, amt: Number(r.amt) || 0 }));
+  const xk = cfImpXferKeys(txs, internal, xfers);
+  groups.forEach(g => {
+    if (xk.has(g.key)) { g.xfer = true; if (!g.known) g.pick = { cat: CF_IMP_SKIP, name: g.pick.name }; }
+    if (_cfImp.picks[g.key]) g.pick = _cfImp.picks[g.key];
+  });
   const picks = {}; groups.forEach(g => { picks[g.key] = g.pick; });
   return { txs, internal, groups, picks };
 }
@@ -514,9 +536,9 @@ function cfImportBodyHtml(){
   }
   const { groups } = _cfImpState();
   if (st.step === 2) {
-    const fresh = groups.filter(g => !g.known);
+    const fresh = groups.filter(g => !g.known || (g.xfer && g.pick.cat !== CF_IMP_SKIP));
     const list = st.showAll ? groups : fresh;
-    const rows = list.map(g => `<div class="cf-imp-cat${g.pick.cat === CF_IMP_SKIP ? ' is-skip' : ''}"><div class="cf-imp-cat-name"><input class="form-input" value="${escHtml(g.pick.name)}" aria-label="${escHtml(g.label)} 표시 이름" maxlength="60" oninput="cfImportPick('${escHtml(g.key).replace(/'/g, '&#39;')}','name',this.value)"><small>${g.dir === 'in' ? '들어온 돈' : '나간 돈'} · ${[...g.accts].map(a => CF_IMP_ACCTS[a]).join('·')} · ${g.n}건 · ${_cfImpWon(g.total)}${g.known ? ' · 기억한 항목' : ''}</small></div>`
+    const rows = list.map(g => `<div class="cf-imp-cat${g.pick.cat === CF_IMP_SKIP ? ' is-skip' : ''}"><div class="cf-imp-cat-name"><input class="form-input" value="${escHtml(g.pick.name)}" aria-label="${escHtml(g.label)} 표시 이름" maxlength="60" oninput="cfImportPick('${escHtml(g.key).replace(/'/g, '&#39;')}','name',this.value)"><small>${g.dir === 'in' ? '들어온 돈' : '나간 돈'} · ${[...g.accts].map(a => CF_IMP_ACCTS[a]).join('·')} · ${g.n}건 · ${_cfImpWon(g.total)}${g.known ? ' · 기억한 항목' : ''}${g.xfer ? ` · <span class="is-warn" data-tip="아내 월급·송금에 적은 송금과 금액·날짜가 같습니다. 송금은 따로 세므로 '${CF_IMP_SKIP}'이어야 두 번 들어가지 않습니다.">아내 송금과 같은 금액</span>` : ''}</small></div>`
       + `<select class="form-input" aria-label="${escHtml(g.label)} 카테고리" onchange="cfImportPick('${escHtml(g.key).replace(/'/g, '&#39;')}','cat',this.value)">${_cfImpCatOptions(g.dir, g.pick.cat)}</select></div>`).join('');
     const empty = list.length ? '' : `<p class="cf-imp-note" role="status">처음 보는 항목이 없습니다 — 모두 지난번에 정한 카테고리로 들어갑니다.</p>`;
     return `<div class="cf-imp-cat-h"><span>${fresh.length ? `처음 보는 적요 <b>${fresh.length}개</b> — 한 번 정하면 다음 달부터 기억합니다` : '모든 적요를 이미 정해 두었습니다'}</span><label class="cf-imp-all"><input type="checkbox"${st.showAll ? ' checked' : ''} onchange="cfImportShowAll(this.checked)"> 이미 정한 항목도 보기(${groups.length})</label></div>`

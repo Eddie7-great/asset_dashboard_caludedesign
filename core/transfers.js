@@ -144,6 +144,8 @@ function applyAutoTransfers() {
       const [ey, em] = at.endMonth.split('-').map(Number);
       if (today.getFullYear() > ey || (today.getFullYear() === ey && (today.getMonth()+1) > em)) return;
     }
+    // 카드로 내는 고정비는 줄로 굳히지 않는다 — 통장에서는 카드값 한 줄로 빠진다(예정으로만 보이고, 카드값이 생기면 사라진다)
+    if (typeof cfAutoTransferPaidByCard === 'function' && cfAutoTransferPaidByCard(at)) return;
     // 통장 파일로 바꾼 달은 그 사람 자동이체를 다시 더하지 않는다(파일에 이미 들어 있다 — pages/bank-import.js)
     if (typeof cfImportCovers === 'function' && cfImportCovers(at.owner||'미지정', ym)) return;
     let shouldApply = false;
@@ -168,7 +170,7 @@ function _getCycleLabel(at) {
 }
 
 // 자동이체 등록 — 현금 흐름 기록 창의 '지출 > 자동이체 (매달)' 탭이 값을 넘긴다(2026-11-26: 입력 칸 대신 창).
-// v = {type, cat, desc, amt, cycle, dom, dow, owner, isFixedCost, isGift}
+// v = {type, cat, desc, amt, cycle, dom, dow, owner, isFixedCost, isGift, payCard}
 function addAutoTransfer(v) {
   if (isMobileLayout()) return; // 모바일은 조회 전용
   v = v || {};
@@ -189,12 +191,13 @@ function addAutoTransfer(v) {
   const ym = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
   const at = {id:Date.now(), owner, type, cat, desc, amt, cycle, dayOfMonth:dom, dayOfWeek:dow, isFixedCost, businessDayRule:'next', lastApplied:'', startMonth: ym};
   if (isGift) at.isGift = true;
+  if (type==='지출' && v.payCard) at.payCard = true;
   autoTransferData.push(at);
   saveAutoTransfers(false);
   // 이미 도래한 월간 일정만 실제 예정일로 상세 내역에 추가한다.
   const monthlyCycle=['monthly','month-end'].includes(cycle);
   const scheduledDate=monthlyCycle?_autoTransferScheduledDate(at,today.getFullYear(),today.getMonth()+1):today;
-  if(!monthlyCycle||_cfLocalDateKey(today)>=_cfLocalDateKey(scheduledDate)){
+  if(!at.payCard&&(!monthlyCycle||_cfLocalDateKey(today)>=_cfLocalDateKey(scheduledDate))){
     const dateStr=monthlyCycle?_cfLocalDateKey(scheduledDate):_cfLocalDateKey(today);
     cfData.push({date:dateStr, type, cat, desc: '[자동] ' + desc, amt, owner, isAuto:true, atId:at.id, scheduleMonth:ym, cycleLabel:_getCycleLabel(at)});
     at.lastApplied=ym;
@@ -561,9 +564,14 @@ function renderFixedCostView() {
   // 증여 이체는 자녀 계좌로 가는 돈이라(그 적립식은 이 합계에 없다) 겹침 대상에서 뺀다.
   const savingCount=included.filter(at=>(typeof FIN_SAVING_CATS!=='undefined'?FIN_SAVING_CATS:['저축/투자']).includes(at.cat)&&!_autoTransferIsGift(at)).length;
   const dcaSum=document.getElementById('cf-fixed-dca-sum');
+  // 카드로 내는 고정비 — 고정비 합계에는 넣되(실제로 매달 나가는 돈이다), 현금 흐름에서는 카드값 안에 있으므로 한 번만 센다
+  const cardMonthly=included.filter(at=>at.payCard===true).reduce((sum,at)=>sum+_autoTransferMonthlyEquivalent(at,y,m),0);
   if(dcaSum){
-    dcaSum.hidden=!dcaGroup.rows.length;
-    dcaSum.innerHTML=dcaGroup.rows.length?`그중 적립식 ₩${Math.round(dcaGroup.total).toLocaleString()}${savingCount?` <span class="cal-net-warn" tabindex="0" data-tip="고정비에 '저축/투자' 자동이체가 ${savingCount}건 있습니다. 증권계좌로 보내는 그 돈으로 적립식 매수를 한다면 같은 돈이 두 번 들어갑니다.">중복 주의</span>`:''}`:'';
+    const parts=[];
+    if(dcaGroup.rows.length) parts.push(`그중 적립식 ₩${Math.round(dcaGroup.total).toLocaleString()}${savingCount?` <span class="cal-net-warn" tabindex="0" data-tip="고정비에 '저축/투자' 자동이체가 ${savingCount}건 있습니다. 증권계좌로 보내는 그 돈으로 적립식 매수를 한다면 같은 돈이 두 번 들어갑니다.">중복 주의</span>`:''}`);
+    if(cardMonthly>0) parts.push(`<span data-tip="카드로 결제 표시한 고정비입니다. 통장에서는 카드값 한 줄로 빠지므로, 현금 흐름에서는 카드값이 있는 달에 따로 더하지 않습니다.">그중 카드 결제 ₩${Math.round(cardMonthly).toLocaleString()}</span>`);
+    dcaSum.hidden=!parts.length;
+    dcaSum.innerHTML=parts.join(' · ');
   }
 
   const rows=visible.slice().sort((a,b)=>{
@@ -584,6 +592,7 @@ function renderFixedCostView() {
     // 증여 이체 표식은 그 줄에만 작은 글자로 보인다(2026-11-24, 사용자 요청) — 표에서 켜고 끄는 버튼은 없앴다.
     // 표식은 고정비 등록·수정 폼의 '증여 이체' 체크로 붙이고 뗀다(✎ 수정).
     const giftTag=_autoTransferIsGift(at)?'<span class="cf-fixed-state is-gift" title="증여 이체 — 가족 증여 화면에서 연결할 수 있습니다">증여</span>':'';
+    const cardTag=(at.payCard===true&&at.type==='지출'?'<span class="cf-fixed-state is-card" title="카드로 결제 — 통장에서는 카드값 한 줄로 빠집니다. 현금 흐름에서 카드값이 있는 달에는 따로 더하지 않습니다.">카드</span>':'');
     const actions=(isExcluded
       ?`<button class="btn-action" onclick="restoreFixedCost(${safeId})" title="고정비 검토 대상으로 복원">↺</button>`
       :isPending
@@ -591,7 +600,7 @@ function renderFixedCostView() {
       :`<button class="btn-action" onclick="editFixedCost(${safeId})" title="수정">✎</button><button class="btn-action" onclick="excludeFixedCost(${safeId})" title="고정비에서 제외">✕</button>`);
     // 대출 상환 조건이 있으면 바로 아래 줄(항목 칸부터 끝까지)에 방식·금리·잔여·잔액 — 좁은 항목 칸에 넣으면 잘린다
     const loanRow=at.loan?`<tr class="cf-fixed-loan-row"><td colspan="2"></td><td colspan="5" class="text-left"><small class="cf-fixed-loan-note">${_cfEsc(_loanStatusText(at.loan,y,m))}</small></td></tr>`:'';
-    return `<tr class="${isPending?'cf-fixed-row-pending':''}${isExcluded?' cf-fixed-row-excluded':''}${at.loan?' has-loan':''}"><td class="text-left">${ownerCell}</td><td class="text-left cf-fixed-secondary">${_cfEsc(at.cat||'-')}</td><td class="text-left"><span class="cf-fixed-item"><span class="cf-fixed-item-name" title="${_cfEsc(at.desc||'')}">${_cfEsc(at.desc||'-')}</span>${state}${giftTag}</span></td><td class="text-left">${_cfEsc(_fixedCostCycleText(at))}</td><td class="text-right">${isPending?'-':`₩${Math.round(monthlyAmt).toLocaleString()}`}</td><td class="text-right cf-fixed-secondary">${isPending?'-':`₩${Math.round(monthlyAmt*12).toLocaleString()}`}</td><td class="text-right cf-fixed-actions">${actions}</td></tr>${loanRow}`;
+    return `<tr class="${isPending?'cf-fixed-row-pending':''}${isExcluded?' cf-fixed-row-excluded':''}${at.loan?' has-loan':''}"><td class="text-left">${ownerCell}</td><td class="text-left cf-fixed-secondary">${_cfEsc(at.cat||'-')}</td><td class="text-left"><span class="cf-fixed-item"><span class="cf-fixed-item-name" title="${_cfEsc(at.desc||'')}">${_cfEsc(at.desc||'-')}</span>${state}${giftTag}${cardTag}</span></td><td class="text-left">${_cfEsc(_fixedCostCycleText(at))}</td><td class="text-right">${isPending?'-':`₩${Math.round(monthlyAmt).toLocaleString()}`}</td><td class="text-right cf-fixed-secondary">${isPending?'-':`₩${Math.round(monthlyAmt*12).toLocaleString()}`}</td><td class="text-right cf-fixed-actions">${actions}</td></tr>${loanRow}`;
   }).join('')+dcaGroup.rows.map(_fixedCostDcaRowHtml).join('')
   :(dcaGroup.rows.length?dcaGroup.rows.map(_fixedCostDcaRowHtml).join(''):'<tr><td colspan="7" class="cf-fixed-empty">등록된 고정비가 없습니다.</td></tr>');
 }
@@ -690,6 +699,7 @@ function resetFixedCostForm() {
   const start=document.getElementById('cf-fixed-start');if(start)start.value=_cfMonthKey();
   const owner=document.getElementById('cf-fixed-owner');if(owner)owner.value=_cfOwner==='전체'?'본인':_cfOwner;
   const gift=document.getElementById('cf-fixed-gift');if(gift)gift.checked=false;
+  const card=document.getElementById('cf-fixed-card');if(card)card.checked=false;
   const catSel=document.getElementById('cf-fixed-cat');
   if(catSel){catSel.querySelectorAll('option[data-temp]').forEach(o=>o.remove());if(catSel.selectedIndex<0)catSel.selectedIndex=0;}
   _fixedLoanFillForm(null);
@@ -714,6 +724,7 @@ function submitFixedCost() {
   const dow=Number(document.getElementById('cf-fixed-dow')?.value)||0;
   let start=document.getElementById('cf-fixed-start')?.value||_cfMonthKey();
   const isGift=!!document.getElementById('cf-fixed-gift')?.checked;
+  const payCard=!!document.getElementById('cf-fixed-card')?.checked;
   if(!OWNERS.includes(owner)){alert('소유주를 선택하세요.');return;}
   if(!desc||(!loan&&(!amt||amt<0))){alert('항목과 금액을 입력하세요.');return;}
   // 첫 납입이 앱 시작 월보다 늦으면 그 달부터 센다. 만기 뒤에는 기록하지 않는다.
@@ -725,6 +736,7 @@ function submitFixedCost() {
     const oldMaturity=existing.loan?(loanSchedule(existing.loan).slice(-1)[0]||{}).month:'';
     Object.assign(existing,{owner,type:'지출',cat,desc,cycle,dayOfMonth:day,dayOfWeek:dow,startMonth:start,isFixedCost:true,businessDayRule:existing.businessDayRule||'next'});
     _setAutoTransferGift(existing,isGift);
+    if(typeof _setAutoTransferPayCard==='function') _setAutoTransferPayCard(existing,payCard);
     if(loan){
       existing.loan=loan; existing.amt=amt; existing.endMonth=maturity;
       // 이번 달부터 이미 기록된 이 자동이체의 현금 흐름 줄을 상환 일정 값으로 맞춘다(지난 달 기록은 그대로)
@@ -752,6 +764,7 @@ function submitFixedCost() {
     const row={id:Date.now(),owner,type:'지출',cat,desc,amt,cycle,dayOfMonth:day,dayOfWeek:dow,startMonth:start,endMonth:maturity,lastApplied:'',isFixedCost:true,businessDayRule:'next'};
     if(loan) row.loan=loan;
     if(isGift) row.isGift=true;
+    if(payCard) row.payCard=true;
     autoTransferData.push(row);
   }
   saveAutoTransfers();
@@ -777,6 +790,7 @@ function editFixedCost(id) {
   document.getElementById('cf-fixed-dow').value=String(at.dayOfWeek||0);
   document.getElementById('cf-fixed-start').value=at.startMonth||_cfMonthKey();
   const giftEl=document.getElementById('cf-fixed-gift');if(giftEl)giftEl.checked=_autoTransferIsGift(at);
+  const cardEl=document.getElementById('cf-fixed-card');if(cardEl)cardEl.checked=at.payCard===true;
   // 대출 상환 조건이 있으면 채우고, 없으면 빈 칸 — 기존 대출납입금은 여기서 조건을 적어 다시 등록한다(같은 자동이체 id)
   _fixedLoanFillForm(at.loan||null);
   toggleFixedCostLoanFields();
@@ -795,6 +809,19 @@ function _setAutoTransferGift(at,on){
   if(!at) return;
   if(on&&at.type==='지출'){ at.isGift=true; return; }
   delete at.isGift; delete at.giftKind; delete at.giftFrom;
+}
+// '카드로 결제' 표식(payCard) — 켜면 카드값 줄이 이미 있는 달에 굳혀 둔 이 고정비 줄을 지운다(카드값과 두 번 세지 않게).
+// 카드값이 아직 없는 달의 줄은 남긴다 — 그 달 카드값을 기록(또는 통장 파일로 바꾸기)하면 그때 한 번만 남는다.
+function _setAutoTransferPayCard(at,on){
+  if(!at) return;
+  if(!(on&&at.type==='지출')){ delete at.payCard; return; }
+  at.payCard=true;
+  let removed=0;
+  for(let k=cfData.length-1;k>=0;k--){
+    const c=cfData[k];
+    if(c&&c.atId===at.id&&c.isAuto&&c.owner===at.owner&&cfCardBillCovers(at.owner,_cfRowYm(c))){ cfData.splice(k,1); removed++; }
+  }
+  if(removed) saveCfData();
 }
 function setAutoTransferOwner(id,owner) {
   if(isMobileLayout())return;

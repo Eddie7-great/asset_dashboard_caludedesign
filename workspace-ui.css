@@ -15,7 +15,7 @@
 .cf-fixed-form{grid-template-columns:repeat(auto-fit,minmax(132px,180px));gap:12px;align-items:end}.cf-fixed-form button{height:36px;white-space:nowrap;justify-self:start}
 /* 고정비 등록 한 줄(2026-11-24): 소유주·카테고리·항목·금액·주기·결제일·시작 월·증여 이체·등록이 1280px 이상에서 한 줄이다.
    항목 칸만 남는 폭을 갖고, 대출 조건 칸(fieldset)은 켜지면 그 아래 한 줄 전체(order). */
-@media(min-width:1280px){.cf-fixed-form{grid-template-columns:84px 118px minmax(120px,1fr) 112px 92px 70px 150px auto auto;gap:10px}}
+@media(min-width:1280px){.cf-fixed-form{grid-template-columns:84px 118px minmax(120px,1fr) 104px 92px 64px 140px auto auto auto;gap:8px}}
 .cf-fixed-form>.cf-fixed-loan{order:1}
 .cb-gift-field{flex:0 1 176px!important;min-width:140px!important;max-width:190px}.cb-gift-field>span{min-height:18px;line-height:1.5}
 .cb-gift-panel div:has(>.cb-gift-field){align-items:flex-end}.cb-gift-settings{display:grid!important;grid-template-columns:minmax(130px,160px) minmax(80px,100px) minmax(100px,120px)}.cb-gift-settings .cb-gift-field{min-width:0!important;max-width:none}
@@ -1058,6 +1058,20 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cf-sk-tip-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
 .cf-sk-tip-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cf-sk-tip-row>i{grid-column:1/-1;height:var(--bar-h);border-radius:var(--r-sm);opacity:.8}
+/* 생키 설명 상자의 '그중' 줄 — 카드값 안에 이미 든 고정비(더하지 않는다, 2026-11-30 2차) */
+.cf-sk-tip-sub{display:flex;flex-direction:column;gap:3px;margin-top:4px;padding-top:6px;border-top:1px dashed var(--bd2)}
+.cf-sk-tip-sub>span{color:var(--t3)}
+.cf-sk-tip-row.is-sub{padding-left:10px;color:var(--t2)}
+.cf-sk-tip-row.is-sub>b{font-weight:600}
+/* 이 달 요약 — 통장별로 맞춰 보기(통장 파일로 바꾼 달만) */
+.cf-recon{display:flex;flex-direction:column;gap:4px;padding:9px 11px;border-radius:var(--r-md);background:var(--inner-bg);font-size:var(--fs-cap);color:var(--t2)}
+.cf-recon-h{font-weight:700;color:var(--t1);align-self:flex-start}
+.cf-recon-row{display:flex;justify-content:space-between;gap:10px}
+.cf-recon-row>b{font-variant-numeric:tabular-nums;font-weight:700;color:var(--t1);white-space:nowrap}
+.cf-recon-row.is-total{margin-top:2px;padding-top:5px;border-top:1px dashed var(--bd2)}
+.cf-recon-row.is-total>b{font-weight:800}
+.cf-recon-note{margin:0;color:var(--t3);line-height:1.5}
+.cf-recon-warn{margin:0;color:var(--warn);line-height:1.5}
 [data-sk]{cursor:default}
 
 /* ===== 가독성 점검 (2026-11-17 3차) — 가짜 데이터로 전 화면을 띄워 확인한 잘림·빈칸·막대 ===== */
@@ -1378,11 +1392,12 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-gift-link-name>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cb-gift-link-name>small{color:var(--lab);white-space:nowrap}
 .cb-gift-link-empty{margin:8px 0 2px;font-size:var(--fs-cap);color:var(--lab);line-height:1.6}
-.cf-fixed-gift-check{display:flex;align-self:end}
+.cf-fixed-gift-check,.cf-fixed-card-check{display:flex;align-self:end}
 /* 고정비 내역(2026-11-24): '증여' 켜고 끄기 버튼을 없애고 증여 이체 줄에만 작은 표식 — 관리 칸이 ✎·✕ 두 개(76px)로 줄어
    표가 패널 폭 안에 들어온다(예전 860px 이라 1440px 에서도 관리 칸이 밖으로 밀려 안 보였다). */
 #cf-fixed-table{min-width:620px}
 .cf-fixed-state.is-gift{color:var(--acc);background:var(--acc-soft)}
+.cf-fixed-state.is-card{color:var(--t2);background:var(--inner-bg);box-shadow:inset 0 0 0 1px var(--bd2)}
 .cf-fixed-state+.cf-fixed-state{margin-left:4px}
 /* 항목 칸: 이름이 남는 폭을 먼저 쓰고 표식(합산·증여)은 줄지 않는다 */
 .cf-fixed-item{display:flex;align-items:center;min-width:0}

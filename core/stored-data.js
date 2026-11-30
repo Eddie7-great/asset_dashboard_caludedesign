@@ -73,7 +73,15 @@ function _normalizeCfRows(rows){
     if(/^\d{4}-\d{2}$/.test(xferMonth)&&['in','out','est'].includes(item.xferRole)){row.xferMonth=xferMonth;row.xferRole=item.xferRole;}
     // 거래내역 올리기(2026-11-30): 통장 파일에서 묶어 만든 줄 — 그 달과 묶은 거래 수
     const importMonth=String(item.importMonth||'');
-    if(/^\d{4}-\d{2}$/.test(importMonth)){row.importMonth=importMonth;row.importN=_safeStoredNumber(item.importN,{min:1,max:100000,fallback:1});}
+    if(/^\d{4}-\d{2}$/.test(importMonth)){row.importMonth=importMonth;row.importN=_safeStoredNumber(item.importN,{min:1,max:100000,fallback:1});
+      // 통장별 금액(2026-11-30 2차) — 이 달 요약의 '통장별로 맞춰 보기'가 쓴다. 예전에 올린 줄에는 없다.
+      const ia=item.importAcct;
+      if(ia&&typeof ia==='object'&&!Array.isArray(ia)){
+        const acct={};
+        ['salary','spare'].forEach(k=>{ const v=_safeStoredNumber(ia[k],{min:0,max:1_000_000_000_000}); if(v>0) acct[k]=v; });
+        if(Object.keys(acct).length) row.importAcct=acct;
+      }
+    }
     return row;
   }).filter(Boolean);
 }
@@ -160,11 +168,14 @@ function _normalizeAutoTransfers(rows){
       isGift:item.type!=='수입'&&(item.isGift===true||item.giftKind==='child'||item.giftKind==='spouse'),
       // 대출 상환 조건(2026-11-18 4차) — 있으면 매달 금액을 상환 일정이 정한다
       loan:_normalizeLoanTerms(item.loan),
+      // '카드로 결제'(2026-11-30 사용자 지적) — 카드값에 이미 들어 있는 고정비. 카드값 줄이 있는 달엔 따로 더하지 않는다.
+      payCard:item.type!=='수입'&&item.payCard===true,
     };
     if(row.isFixedCost===undefined)delete row.isFixedCost;
     if(!row.giftKind){delete row.giftKind;delete row.giftFrom;}
     if(!row.isGift)delete row.isGift;
     if(!row.loan)delete row.loan;
+    if(!row.payCard)delete row.payCard;
     return row;
   }).filter(Boolean);
 }

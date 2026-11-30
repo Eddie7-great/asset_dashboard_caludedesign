@@ -169,7 +169,7 @@ assert.match(cobalt, /\$\{cbGiftLedgerHtml\(giftScope\)\}/, '소유주 탭의 �
   // 등록 폼 두 곳 + 고정비 표 버튼 + 저장값 정리
   // 2026-11-26: 월별 화면의 자동이체 등록은 기록 창(－ 지출 › 자동이체 (매달))으로 옮겼다
   assert.match(pick(script, 'cfEntryFieldsHtml'), /<input type="checkbox" id="cf-e-gift"> 증여 이체<\/label>/, '자동이체 기록 창의 증여 이체 체크');
-  assert.match(pick(script, 'cfEntrySave'), /addAutoTransfer\(\{type:'지출'[\s\S]*isGift:!!document\.getElementById\('cf-e-gift'\)\?\.checked\}\)/, '체크 값을 그대로 넘긴다');
+  assert.match(pick(script, 'cfEntrySave'), /addAutoTransfer\(\{type:'지출'[\s\S]*isGift:!!document\.getElementById\('cf-e-gift'\)\?\.checked[,}]/, '체크 값을 그대로 넘긴다');
   assert.match(html, /<input type="checkbox" id="cf-fixed-gift"> 증여 이체<\/label>\s*<button id="cf-fixed-submit"/, '고정비 등록 폼의 증여 이체 체크');
   assert.match(pick(script, 'addAutoTransfer'), /const isGift = type==='지출' && !!v\.isGift;[\s\S]*if \(isGift\) at\.isGift = true;/, '수입에는 붙이지 않는다');
   assert.match(pick(script, 'submitFixedCost'), /_setAutoTransferGift\(existing,isGift\);[\s\S]*if\(isGift\) row\.isGift=true;/);
