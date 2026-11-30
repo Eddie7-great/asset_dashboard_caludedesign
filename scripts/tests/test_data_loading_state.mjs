@@ -89,7 +89,7 @@ const context = {
   syncDivHistory: () => {}, cbRerender: () => { rerenders++ },
 }
 vm.createContext(context)
-for (const name of ['loadAssetsFromKV','saveAssetsToKV','loadExtDataFromKV','saveExtDataToKV','_extSnapshot','_extRestore','_assetsRestore','_kvShouldRevert','_rerenderAfterRevert','_splitRowKey']) {
+for (const name of ['loadAssetsFromKV','saveAssetsToKV','loadExtDataFromKV','saveExtDataToKV','_extSnapshot','_extRestore','_assetsRestore','_kvShouldRevert','_rerenderAfterRevert','_splitRowKey','_carryLivePriceFields']) {
   vm.runInContext(extractFunction(name), context)
 }
 
@@ -116,6 +116,28 @@ result = await context.loadAssetsFromKV()
 assert.equal(result.ok, true, '자산 재시도 성공')
 assert.equal(context.window._kvLoadState.assets, 'ready', '자산 상태 ready 복귀')
 assert.equal(context.pfolioData[0].id, 'remote-asset', '정상 원격 자산 적용')
+
+// 이미 읽은 원장을 다시 읽을 때(새로고침) KV 에 남은 예전 시세로 '오늘 손익'이 잠깐 바뀌지 않게,
+// 같은 행의 이번 세션 시세를 이어 싣는다(2026-11-30). 처음 읽을 때(ready 아님)는 저장된 값을 그대로 쓴다.
+{
+  const keep = context.pfolioData, keepGood = context._assetsLastGood
+  context.pfolioData = [{ id:'s1', owner:'본인', tkr:'005930', acc:'일반', broker:'A', grp:'주식', cur:'KRW', curP:110, prevP:100, dayP:10, _priceStale:false }]
+  context.getKV = async () => [
+    { id:'s1', owner:'본인', tkr:'005930', acc:'일반', broker:'A', grp:'주식', cur:'KRW', curP:95, prevP:100, dayP:-5, _priceStale:false },
+    { id:'s2', owner:'본인', tkr:'000660', acc:'일반', broker:'A', grp:'주식', cur:'KRW', curP:50, prevP:52, dayP:-2 },
+  ]
+  result = await context.loadAssetsFromKV()
+  assert.equal(result.ok, true, '재로드 성공')
+  assert.equal(context.pfolioData[0].dayP, 10, '재로드는 이번 세션의 일간 변동을 유지한다')
+  assert.equal(context.pfolioData[0].curP, 110, '재로드는 이번 세션의 현재가를 유지한다')
+  assert.equal(context.pfolioData[1].dayP, -2, '메모리에 없던 행은 저장된 값을 쓴다')
+  context.window._kvLoadState.assets = 'pending'
+  result = await context.loadAssetsFromKV()
+  assert.equal(context.pfolioData[0].dayP, -5, '첫 로드(ready 아님)는 저장된 시세를 그대로 쓴다')
+  context.window._kvLoadState.assets = 'ready'
+  context.pfolioData = keep
+  context._assetsLastGood = keepGood
+}
 context.setKV = async () => { setCalls++; return {ok:false,status:502} }
 result = await context.saveAssetsToKV()
 assert.equal(result.ok, false, '자산 SET 실패 반환')

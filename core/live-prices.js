@@ -321,7 +321,8 @@ function _quoteToItemCur(q,item){
   const k=rFrom/rTo;
   return {price:price*k, prevClose:Number(q.prevClose)>0?Number(q.prevClose)*k:null};
 }
-async function liveRefresh() {
+async function liveRefresh(opts) {
+  const render=!(opts&&opts.render===false);   // refreshMarketPrices 가 국내 시세 뒤에 한 번만 그릴 때 false
   const tickers=new Set();
   pfolioData.forEach(i=>{if((i.grp==='주식'||i.grp==='가상화폐')&&quoteKey(i.tkr))tickers.add(quoteKey(i.tkr));});
   if(!tickers.size)return {ok:true,skipped:true,stale:0,detail:'조회할 시세 자산 없음'};
@@ -383,7 +384,7 @@ async function liveRefresh() {
         }else{i._priceStale=true;}
       }
     });
-    syncDivHistory();changeOwner(currentOwner, null);
+    syncDivHistory();if(render)changeOwner(currentOwner, null);
     const stale=pfolioData.filter(i=>i&&i._priceStale).length;
     const partial=failedChunks>0?` · 요청 ${chunks.length}건 중 ${failedChunks}건 실패`:'';
     return {ok:stale===0&&failedChunks===0,stale,failedChunks,

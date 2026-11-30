@@ -367,4 +367,13 @@ try {
 } finally {
   if (saved === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = saved
 }
+// 새로고침 때 '오늘 손익'이 중간 값으로 튀지 않는다(2026-11-30): 국내 시세가 뒤따라 오면 주 시세 단계는 그리지 않고,
+// 두 단계가 끝난 뒤 한 번만 그린다.
+{
+  const src = read('script.js')
+  assert.match(src, /const primary=await liveRefresh\(\{render:!domPrefetch\}\);/)
+  assert.match(src, /if\(domPrefetch&&!\(domestic&&domestic\.updated>0\)\)\{ try\{ changeOwner\(currentOwner, null\); \}/)
+  assert.match(src, /syncDivHistory\(\);if\(render\)changeOwner\(currentOwner, null\);/)
+  assert.match(src, /if\(carryLive\) _carryLivePriceFields\(pfolioData,liveRows\);/)
+}
 console.log('PASS 시세 폴백·응답 모양·영숫자 종목코드')
