@@ -36,6 +36,14 @@ function _cfRowYm(item){
   if(item.date==='미정'&&item.divKey){const p=item.divKey.split('_');const y=parseInt(p[p.length-2]),m=parseInt(p[p.length-1]);return y&&m?`${y}-${String(m).padStart(2,'0')}`:'';}
   return /^\d{4}-\d{2}/.test(String(item.date||'')) ? String(item.date).slice(0,7) : '';
 }
+// 카드로 내는 고정비(at.payCard, 2026-11-30 사용자 지적 — 아이폰 할부·X 구독이 카드값 전체와 겹쳤다).
+// 그 사람의 그 달 지출에 '카드값' 줄이 있으면 카드 결제 고정비는 이미 그 안에 들어 있으므로 따로 더하지 않는다.
+// 카드값 줄이 아직 없는 달(카드 대금 전)에는 예정으로만 보인다 — 실제 줄로 굳히지 않는다(applyAutoTransfers).
+const CF_CARD_CAT='카드값';
+function cfCardBillCovers(owner, ym){
+  return (typeof cfData!=='undefined'?cfData:[]).some(r=>r&&r.owner===owner&&r.type!=='수입'&&r.cat===CF_CARD_CAT&&!r.xferRole&&_cfRowYm(r)===ym);
+}
+function cfAutoTransferPaidByCard(at){ return !!at&&at.type!=='수입'&&at.payCard===true; }
 // 자동이체 하나의 한 달 가상 금액(이미 기록된 달·건너뛴 달·종료 뒤는 0) — renderCashFlow 의 예정 줄과 같은 규칙.
 // 한 달 합계(_cfAutoTransferMonthTotals)와 아내 월급 입력(cfWifePaySources)이 같은 판정을 쓰도록 한 곳에 둔다.
 function _cfAutoTransferMonthAmount(at, y, m){
@@ -43,6 +51,7 @@ function _cfAutoTransferMonthAmount(at, y, m){
   const daysInMonth = new Date(y, m, 0).getDate();
   const ymKey = y+'-'+String(m).padStart(2,'0');
   if (typeof cfImportCovers === 'function' && cfImportCovers(at.owner||'미지정', ymKey)) return 0; // 통장 파일로 바꾼 달
+  if (at.payCard===true && at.type!=='수입' && typeof cfCardBillCovers==='function' && cfCardBillCovers(at.owner, ymKey)) return 0;                  // 카드값 안에 들어 있다
   const monthlyCycle=['monthly','month-end','month-start'].includes(at.cycle);
   if (!monthlyCycle&&at.startMonth) {
     const [sy, sm] = at.startMonth.split('-').map(Number);
@@ -214,7 +223,17 @@ function cfSankeyItems(owner, ym, cats){
     if(!at||at.owner!==owner||at.type==='수입'||!want.has(at.cat||'기타')) return;
     const v=_cfAutoTransferMonthAmount(at,y,m); if(v) add(at.desc, v);
   });
-  return [...o.entries()].filter(([,v])=>v>0).map(([name,amt])=>({name,amt})).sort((a,b)=>b.amt-a.amt);
+  const list=[...o.entries()].filter(([,v])=>v>0).map(([name,amt])=>({name,amt})).sort((a,b)=>b.amt-a.amt);
+  // 카드값 안에 든 고정비(카드로 결제 표시) — 합계에 더하지 않는 '그중' 줄. 카드값 줄이 있는 달에만(없으면 제 카테고리에 예정으로 있다).
+  if(want.has('카드값')&&typeof cfCardBillCovers==='function'&&cfCardBillCovers(owner,ym)){
+    (typeof autoTransferData!=='undefined'?autoTransferData:[]).forEach(at=>{
+      if(!(at&&at.payCard===true&&at.type!=='수입')||at.owner!==owner||at.isFixedCost===false) return;
+      if(typeof _autoTransferActiveInMonth==='function'&&!_autoTransferActiveInMonth(at,y,m)) return;
+      const v=typeof _autoTransferMonthlyEquivalent==='function'?_autoTransferMonthlyEquivalent(at,y,m):_effectiveAutoTransferAmt(at,y,m);
+      if(v>0) list.push({name:String(at.desc||'').trim()||'(내용 없음)',amt:v,sub:true});
+    });
+  }
+  return list;
 }
 // 들어온 돈 이름 — 급여뿐이면 '본인 급여', 다른 수입이 섞이면 '본인 수입'
 function _cfIncomeLabel(owner, ym){
@@ -336,10 +355,13 @@ function cfSankeyListHtml(d){
 }
 // 생키 설명 상자 — 오른쪽 카테고리 막대·띠에 마우스를 올리면 그 안 항목별 금액(막대 = 그 카테고리 대비)
 function cfSkTipHtml(t){
-  const top=t.items.slice(0,8), rest=t.items.slice(8), max=Math.max(1,...t.items.map(x=>x.amt));
+  const main=t.items.filter(x=>!x.sub), subs=t.items.filter(x=>x.sub);
+  const top=main.slice(0,8), rest=main.slice(8), max=Math.max(1,...main.map(x=>x.amt));
   const row=(name,amt)=>`<div class="cf-sk-tip-row"><span>${_cfEsc(name)}</span><b>₩${Math.round(amt).toLocaleString()}</b><i style="width:${(amt/max*100).toFixed(1)}%;background:${t.color}"></i></div>`;
+  // '그중' 줄 — 위 카드값 안에 이미 들어 있는 고정비(더하지 않는다)
+  const sub=subs.length?`<div class="cf-sk-tip-sub"><span>그중 카드로 낸 고정비 · 위 금액에 포함</span>${subs.slice(0,8).map(x=>`<div class="cf-sk-tip-row is-sub"><span>${_cfEsc(x.name)}</span><b>₩${Math.round(x.amt).toLocaleString()}</b></div>`).join('')}</div>`:'';
   return `<div class="cf-sk-tip-h"><i style="background:${t.color}"></i>${_cfEsc(t.label)}<b>₩${Math.round(t.v).toLocaleString()}</b></div>`
-    +top.map(x=>row(x.name,x.amt)).join('')+(rest.length?row(`그 밖 ${rest.length}개`,rest.reduce((s,x)=>s+x.amt,0)):'');
+    +top.map(x=>row(x.name,x.amt)).join('')+(rest.length?row(`그 밖 ${rest.length}개`,rest.reduce((s,x)=>s+x.amt,0)):'')+sub;
 }
 function cfSkHover(e){
   const el=e.target&&e.target.closest?e.target.closest('[data-sk]'):null, box=e.currentTarget&&e.currentTarget.parentElement;
@@ -470,7 +492,8 @@ function cfEntryFieldsHtml(){
       +`<div class="form-group f-col" id="cf-e-dom-group"><label class="form-label" for="cf-e-dom">결제일</label><input type="number" class="form-input" id="cf-e-dom" min="1" max="31" value="25" data-no-comma="1"></div>`
       +`<div class="form-group f-col" id="cf-e-dow-group" hidden><label class="form-label" for="cf-e-dow">요일</label><select class="form-input" id="cf-e-dow">${['일','월','화','수','목','금','토'].map((d,i)=>`<option value="${i}"${i===1?' selected':''}>${d}</option>`).join('')}</select></div></div>`
       +`<div class="cf-entry-checks"><label class="cf-fixed-check"><input type="checkbox" id="cf-e-fixed" checked> 고정비에 포함</label>`
-      +`<label class="cf-fixed-check" data-tip="가족 계좌로 보내는 이체라면 체크하세요. 세금·증여 > 가족 증여의 '자동이체를 증여로 연결' 목록에 이 항목만 나타납니다."><input type="checkbox" id="cf-e-gift"> 증여 이체</label></div>`;
+      +`<label class="cf-fixed-check" data-tip="가족 계좌로 보내는 이체라면 체크하세요. 세금·증여 > 가족 증여의 '자동이체를 증여로 연결' 목록에 이 항목만 나타납니다."><input type="checkbox" id="cf-e-gift"> 증여 이체</label>`
+      +`<label class="cf-fixed-check" data-tip="신용·체크카드로 나가는 고정비(할부금·구독료 등)라면 체크하세요. 통장에서는 카드값 한 줄로 빠지므로, 카드값이 있는 달에는 따로 더하지 않습니다."><input type="checkbox" id="cf-e-card"> 카드로 결제</label></div>`;
   }
   const income=t==='mine';
   const cat=item?item.cat:(income?'급여':'식비');
@@ -577,7 +600,7 @@ function cfEntrySave(){
     const dow=parseInt(_cfEntryVal('cf-e-dow'),10)||0;
     cfEntryClose();
     addAutoTransfer({type:'지출',cat,desc,amt,cycle,dom,dow,owner:CF_XFER_TO,
-      isFixedCost:!!document.getElementById('cf-e-fixed')?.checked,isGift:!!document.getElementById('cf-e-gift')?.checked});
+      isFixedCost:!!document.getElementById('cf-e-fixed')?.checked,isGift:!!document.getElementById('cf-e-gift')?.checked,payCard:!!document.getElementById('cf-e-card')?.checked});
     return;
   }
   const date=_cfEntryVal('cf-e-date');
@@ -1172,7 +1195,57 @@ function cfMonthSummaryHtml(tIn, tOut, expByCat){
     + `<b${rate!=null&&rate<0?` class="c-dn" title="저축률 ${Math.round(rate).toLocaleString()}% — 수입보다 지출이 커 비율 대신 적자로 표시"`:''}>${rate==null?'—':rate<0?'적자':rate.toFixed(1)+'%'}</b></div>`
     + `<div class="cf-summary-rate-track"><i style="width:${rate==null?0:Math.max(0,Math.min(100,rate)).toFixed(1)}%"></i></div>`
     + pending
+    + (typeof cfImportReconHtml==='function'?cfImportReconHtml(cfYear+'-'+String(cfMonth).padStart(2,'0')):'')
     + `<div class="cf-summary-note">이 달에 기록된 내역과 예정된 자동이체를 합산한 값입니다. 수입이 없는 달은 저축률을 내지 않습니다.</div>`;
+}
+
+// 통장별로 맞춰 보기(2026-11-30 사용자 요청 — '급여 − 보금자리론 − 카드 − 보험 = 남은 돈'을 직접 셈한 값과 화면이 달랐다).
+// 통장 파일로 바꾼 달에만, 본인 남은 돈(생키의 '남은 돈' = cfPersonMonth)을 통장별 몫과 파일 밖 기록으로 나눠 보인다.
+// 새 계산이 아니다 — 같은 줄을 어느 통장에서 왔는지(importAcct)로 나눌 뿐이고, 마지막 줄은 생키의 값과 같다.
+function cfImportRecon(ym, owner){
+  owner=owner||CF_XFER_TO;
+  const rows=(typeof cfData!=='undefined'?cfData:[]).filter(r=>r&&r.owner===owner&&_cfRowYm(r)===ym);
+  const imp=rows.filter(r=>r.importMonth===ym&&!r.xferRole);
+  if(!imp.length) return null;
+  const acct={}; let unsplit=0;   // 통장 열쇠 → {in,out} — 열쇠는 파일마다(계좌 기호) 또는 예전 칸 이름
+  imp.forEach(r=>{
+    const sgn=r.type==='수입'?'in':'out', a=r.importAcct;
+    const ks=a?Object.keys(a).filter(k=>Number(a[k])>0):[];
+    if(ks.length) ks.forEach(k=>{ (acct[k]=acct[k]||{in:0,out:0})[sgn]+=Number(a[k])||0; });
+    else unsplit++;
+  });
+  const me=cfPersonMonth(owner,ym);
+  const left=me.income+me.dividend+me.xferIn-me.expense;
+  const impNet=imp.reduce((s,r)=>s+(r.type==='수입'?1:-1)*(Number(r.amt)||0),0);
+  const other=left-me.xferIn-impNet;              // 배당·손으로 적은 줄·자동이체 예정(파일 밖)
+  const xferDup=me.xferIn>0&&imp.some(r=>r.type==='수입'&&Math.round(Number(r.amt)||0)===Math.round(me.xferIn));
+  return {acct, unsplit, xferIn:me.xferIn, other, left, xferDup};
+}
+// 통장 열쇠 → 이름: 올릴 때 붙인 이름(ext_data.cfImport.accts) → 예전 칸 이름 → '통장 N'
+function cfImportAcctNames(keys){
+  const saved=(typeof window!=='undefined'&&window._cfImport&&window._cfImport.accts)||{};
+  const legacy={salary:'급여 통장',spare:'남은 돈 통장',check:'체크카드 통장'};
+  const o={}; let n=0;
+  (keys||[]).forEach(k=>{ o[k]=saved[k]||legacy[k]||`통장 ${++n}`; });
+  return o;
+}
+function cfImportReconHtml(ym){
+  if(_cfOwner===CF_XFER_FROM) return '';
+  const r=cfImportRecon(ym); if(!r) return '';
+  const won=v=>(v<0?'−₩':'₩')+Math.abs(Math.round(v)).toLocaleString();
+  const names=cfImportAcctNames(Object.keys(r.acct));
+  const line=(label,v,tip,cls)=>`<div class="cf-recon-row${cls?' '+cls:''}"><span${tip?` data-tip="${_cfEsc(tip)}"`:''}>${label}</span><b>${v>0&&!cls?'+':''}${won(v)}</b></div>`;
+  let h='';
+  if(r.unsplit){
+    h+=`<p class="cf-recon-note">이 달은 통장 구분 없이 올린 기록입니다. 같은 통장 파일들을 다시 올리면 통장별로 나눠 보입니다(줄이 늘지 않습니다).</p>`;
+  }else{
+    Object.keys(r.acct).forEach(k=>{ const a=r.acct[k]; if(a.in||a.out) h+=line(_cfEsc(names[k]),a.in-a.out,`${names[k]}: 들어온 ${won(a.in)} − 나간 ${won(a.out)}. 내 통장끼리 오간 돈은 빼고 셉니다.`); });
+  }
+  if(r.xferIn) h+=line(`${CF_XFER_FROM}가 보낸 돈`,r.xferIn,`＋ 수입 › ${CF_XFER_FROM} 월급·송금에 적은 송금입니다(통장 파일에서는 '세지 않음').`);
+  if(Math.round(r.other)) h+=line('파일 밖 기록',r.other,'배당금·손으로 적은 기록·아직 카드값이 없는 달의 예정 고정비처럼 통장 파일에 없는 줄입니다.');
+  h+=line(`= ${CF_XFER_TO} 남은 돈`,r.left,'위 흐름 그림의 \'남은 돈\'과 같은 값입니다.','is-total');
+  const warn=r.xferDup?`<p class="cf-recon-warn" role="note">통장 파일의 입금 중 하나가 ${CF_XFER_FROM} 송금(${won(r.xferIn)})과 금액이 같습니다. 그 적요를 '세지 않음'으로 바꿔 다시 올리지 않으면 송금이 두 번 들어갑니다.</p>`:'';
+  return `<div class="cf-recon" role="group" aria-label="통장별로 맞춰 보기"><div class="cf-recon-h" data-tip="통장 파일로 바꾼 달입니다. 각 통장의 '들어온 돈 − 나간 돈'을 따로 보여 드려 은행 앱·직접 셈한 값과 바로 견줄 수 있습니다.">통장별로 맞춰 보기</div>${h}${warn}</div>`;
 }
 
 function prevCfMonth(){cfMonth--;if(cfMonth<1){cfMonth=12;cfYear--;}renderCashFlow();}

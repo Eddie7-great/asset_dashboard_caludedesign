@@ -10,7 +10,7 @@
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
   <script defer src="https://cdn.plot.ly/plotly-2.26.0.min.js" integrity="sha384-xuh4dD2xC9BZ4qOrUrLt8psbgevXF2v+K+FrXxV4MlJHnWKgnaKoh74vd/6Ik8uF" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="style.css?v=71">
-  <link rel="stylesheet" href="workspace-ui.css?v=26">
+  <link rel="stylesheet" href="workspace-ui.css?v=29">
 <link rel="stylesheet" href="etf-explorer.css?v=4">
 </head>
 <body>
@@ -260,6 +260,7 @@
               <div class="form-group f-col"><label class="form-label" for="cf-fixed-loan-y">첫 납입 월</label><div class="cf-fixed-loan-pair"><select id="cf-fixed-loan-y" class="form-input" onchange="fixedCostLoanPreview()"></select><select id="cf-fixed-loan-m" class="form-input" aria-label="첫 납입 월(월)" onchange="fixedCostLoanPreview()"></select></div></div>
               <p id="cf-fixed-loan-preview" class="cf-fixed-loan-preview" aria-live="polite"></p>
             </fieldset>
+            <label class="cf-fixed-check cf-fixed-card-check" data-tip="신용·체크카드로 나가는 고정비(할부금·구독료·카드 자동납부 등)라면 체크하세요. 통장에서는 카드값 한 줄로 빠지므로 카드값이 있는 달에는 따로 더하지 않습니다(고정비 합계에는 그대로 들어갑니다)."><input type="checkbox" id="cf-fixed-card"> 카드 결제</label>
             <label class="cf-fixed-check cf-fixed-gift-check" data-tip="가족 계좌로 보내는 이체라면 체크하세요. 가족 증여 화면의 연결 목록에 이 항목만 나타납니다."><input type="checkbox" id="cf-fixed-gift"> 증여 이체</label>
             <button id="cf-fixed-submit" class="btn-submit" type="button" onclick="submitFixedCost()">등록</button>
           </div>
@@ -594,12 +595,12 @@
 <script defer src="tax-rules.js?v=4"></script>
 <script defer src="core/data.js?v=1"></script>
 <script defer src="core/dividend.js?v=1"></script>
-<script defer src="core/stored-data.js?v=3"></script>
-<script defer src="core/transfers.js?v=4"></script>
+<script defer src="core/stored-data.js?v=6"></script>
+<script defer src="core/transfers.js?v=5"></script>
 <script defer src="core/ui-shell.js?v=2"></script>
 <script defer src="core/stock-search.js?v=1"></script>
 <script defer src="core/holdings.js?v=3"></script>
-<script defer src="core/cashflow.js?v=3"></script>
+<script defer src="core/cashflow.js?v=6"></script>
 <script defer src="core/live-prices.js?v=1"></script>
 <script defer src="core/ext-data.js?v=3"></script>
 <script defer src="core/auth-boot.js?v=1"></script>
@@ -620,7 +621,7 @@
 <script defer src="pages/dca.js?v=3"></script>
 <script defer src="pages/chart-study.js?v=2"></script>
 <script defer src="pages/minervini.js?v=1"></script>
-<script defer src="pages/bank-import.js?v=1"></script>
+<script defer src="pages/bank-import.js?v=4"></script>
 <script defer src="cobalt.js?v=51"></script>
 </body>
 </html>
