@@ -422,7 +422,7 @@ function cfFlowRender(){
 // 수입 자동이체(매달 반복)는 새로 만들지 않는다(사용자 결정) — 이미 등록된 것은 그대로 돈다.
 const CF_IN_CATS=['급여','배당금','기타'];
 const CF_OUT_CATS=['카드값','식비','문화/생활','교통/차량','주거/통신','관리비','교육','의료/건강','대출납입금','세금','저축/투자','기타'];
-let _cfEntry=null;   // {kind:'in'|'out', tab:'mine'|'wife'|'once'|'auto', editIdx, ym, xferYm}
+let _cfEntry=null;   // {kind:'in'|'out', tab:'mine'|'wife'|'once'|'auto', editIdx, ym, xferYm, owner}
 let _cfEntryReturnFocus=null, _cfEntryDownOutside=false;
 function _cfEntryNum(id){ return parseInt(String(document.getElementById(id)?.value||'').replace(/[^\d]/g,''),10)||0; }
 function _cfEntryVal(id){ return String(document.getElementById(id)?.value||'').trim(); }
@@ -433,9 +433,12 @@ function cfEntryOpen(kind, tab, editIdx){
   const modal=document.getElementById('cf-entry-modal');
   if(!modal) return;
   const k=kind==='in'?'in':'out';
-  const t=k==='in'?(tab==='wife'?'wife':'mine'):(tab==='auto'?'auto':'once');
+  // 아내 탭에서 연 기록 창은 아내 몫이다 — 수입은 '아내 월급·송금' 탭으로, 지출은 아내 소유로 적는다(2026-12-01).
+  // 예전에는 어느 탭에서 열어도 '내 수입'·본인으로 적혀, 아내 탭에서 넣은 월급이 본인 수입이 됐다.
+  const wifeView=_cfOwner===CF_XFER_FROM;
+  const t=k==='in'?(tab==='wife'||(!tab&&wifeView)?'wife':'mine'):(tab==='auto'?'auto':'once');
   const ym=`${cfYear}-${String(cfMonth).padStart(2,'0')}`;
-  _cfEntry={kind:k,tab:t,editIdx:Number.isInteger(editIdx)&&cfData[editIdx]?editIdx:-1,ym,xferYm:''};
+  _cfEntry={kind:k,tab:t,editIdx:Number.isInteger(editIdx)&&cfData[editIdx]?editIdx:-1,ym,xferYm:'',owner:k==='out'&&wifeView?CF_XFER_FROM:CF_XFER_TO};
   if(!modal.classList.contains('active')) _cfEntryReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   cfEntryRender();
   modal.classList.add('active'); modal.setAttribute('aria-hidden','false');
@@ -484,8 +487,9 @@ function cfEntryFieldsHtml(){
       +`<div class="form-group f-col"><label class="form-label" for="cf-w-date">보낸 날</label><input type="date" class="form-input" id="cf-w-date" data-no-comma="1" value="${_cfEsc(date)}" onchange="cfWifePreview()"></div></div>`
       +`<div class="cf-entry-result" id="cf-w-result" role="status" aria-live="polite"></div>`;
   }
+  const whoLead=e.editIdx<0&&e.owner===CF_XFER_FROM?`<p class="cf-entry-lead">${CF_XFER_FROM} 지출로 적습니다 — 적은 만큼 '${CF_XFER_FROM} 지출(추정)'에서 빠지므로 합계는 그대로입니다.</p>`:'';
   if(t==='auto'){
-    return `<div class="form-row"><div class="form-group f-col"><label class="form-label" for="cf-e-cat">카테고리</label><select class="form-input" id="cf-e-cat">${_cfCatOptions(CF_OUT_CATS,'주거/통신')}</select></div>`
+    return whoLead+`<div class="form-row"><div class="form-group f-col"><label class="form-label" for="cf-e-cat">카테고리</label><select class="form-input" id="cf-e-cat">${_cfCatOptions(CF_OUT_CATS,'주거/통신')}</select></div>`
       +`<div class="form-group f-col"><label class="form-label" for="cf-e-amt">금액</label><input type="text" class="form-input" id="cf-e-amt" inputmode="numeric" placeholder="0"></div></div>`
       +`<div class="form-group f-col"><label class="form-label" for="cf-e-desc">내용</label><input type="text" class="form-input" id="cf-e-desc" placeholder="예: 인터넷·휴대폰"></div>`
       +`<div class="form-row"><div class="form-group f-col"><label class="form-label" for="cf-e-cycle">주기</label><select class="form-input" id="cf-e-cycle" onchange="cfEntryCycle()"><option value="monthly" selected>매월</option><option value="month-end">매월말</option><option value="weekly">매주</option><option value="daily">매일</option></select></div>`
@@ -498,7 +502,7 @@ function cfEntryFieldsHtml(){
   const income=t==='mine';
   const cat=item?item.cat:(income?'급여':'식비');
   const owner=item&&item.owner&&item.owner!==CF_XFER_TO?`<p class="cf-entry-lead">${_cfEsc(item.owner)} 기록입니다 — 소유주는 그대로 둡니다.</p>`:'';
-  return owner
+  return owner+whoLead
     +`<div class="form-row"><div class="form-group f-col"><label class="form-label" for="cf-e-date">날짜</label><input type="date" class="form-input" id="cf-e-date" data-no-comma="1" value="${_cfEsc(item&&item.date!=='미정'?item.date:_cfDefaultDate(e.ym))}"></div>`
     +`<div class="form-group f-col"><label class="form-label" for="cf-e-cat">카테고리</label><select class="form-input" id="cf-e-cat">${_cfCatOptions(income?CF_IN_CATS:CF_OUT_CATS,cat)}</select></div></div>`
     +`<div class="form-group f-col"><label class="form-label" for="cf-e-desc">내용</label><input type="text" class="form-input" id="cf-e-desc" placeholder="${income?'예: 월급':'예: 장보기'}" value="${_cfEsc(item?item.desc:'')}"></div>`
@@ -589,7 +593,7 @@ function cfEntrySave(){
   if (isMobileLayout()||!_cfEntry) return;
   const errEl=document.getElementById('cf-entry-error');
   const fail=msg=>{ if(errEl){ errEl.textContent=msg; errEl.hidden=false; } };
-  const t=_cfEntry.tab;
+  const t=_cfEntry.tab, who=t==='mine'?CF_XFER_TO:(_cfEntry.owner||CF_XFER_TO);
   if(t==='wife') return cfWifeSave(fail);
   const cat=_cfEntryVal('cf-e-cat'), desc=_cfEntryVal('cf-e-desc'), amt=_cfEntryNum('cf-e-amt');
   if(!desc) return fail('내용을 입력하세요.');
@@ -599,7 +603,7 @@ function cfEntrySave(){
     const dom=Math.min(31,Math.max(1,parseInt(_cfEntryVal('cf-e-dom'),10)||1));
     const dow=parseInt(_cfEntryVal('cf-e-dow'),10)||0;
     cfEntryClose();
-    addAutoTransfer({type:'지출',cat,desc,amt,cycle,dom,dow,owner:CF_XFER_TO,
+    addAutoTransfer({type:'지출',cat,desc,amt,cycle,dom,dow,owner:who,
       isFixedCost:!!document.getElementById('cf-e-fixed')?.checked,isGift:!!document.getElementById('cf-e-gift')?.checked,payCard:!!document.getElementById('cf-e-card')?.checked});
     return;
   }
@@ -614,7 +618,7 @@ function cfEntrySave(){
     const keep={};
     ['atId','isAuto','scheduleMonth','cycleLabel'].forEach(k=>{ if(prev[k]!=null) keep[k]=prev[k]; });
     cfData[idx]=Object.assign(keep,{date,type,cat,desc,amt,owner:prev.owner||CF_XFER_TO});
-  } else cfData.push({date,type,cat,desc,amt,owner:CF_XFER_TO});
+  } else cfData.push({date,type,cat,desc,amt,owner:who});
   cfYear=Number(date.slice(0,4)); cfMonth=Number(date.slice(5,7));
   cfEntryClose();
   saveCfData(); renderCashFlow(); saveExtDataToKV();
