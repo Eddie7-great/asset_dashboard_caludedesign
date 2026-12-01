@@ -57,13 +57,17 @@
       "maxDuration": 15
     },
     "api/macro.ts": {
-      "maxDuration": 20
+      "maxDuration": 60
     }
   },
   "crons": [
     {
       "path": "/api/macro",
       "schedule": "30 22 * * 1-5"
+    },
+    {
+      "path": "/api/macro",
+      "schedule": "30 1 * * 2-6"
     }
   ]
 }
