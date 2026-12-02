@@ -1229,7 +1229,8 @@ def run(targets, dry_run=False):
         return prev
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     with open(OUT_PATH, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=True)
+        # 빈칸·줄바꿈 없이 쓴다(3.4MB → 1.8MB). 내용은 indent 판과 같다.
+        json.dump(doc, f, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
         f.write('\n')
     print('→ %s' % os.path.relpath(OUT_PATH, ROOT))
     return doc
