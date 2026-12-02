@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 종목 찾기 > 매크로(시장 신호등) 의 FRED 자료 경로(2026-11-26 사용자 결정)
-//  - 공개 CSV 주소만, 지표 4개(DGS10·T10Y2Y·BAA10Y·DTWEXBGS), 지표마다 한 번씩, API 키 없음
+//  - 공개 CSV 주소만, 지표 10개(신용은 2026-12-02 사용자 결정으로 BAMLH0A0HYM2 → BAMLH0A0HYM2), 지표마다 한 번씩, API 키 없음
 //  - 브라우저용 GET 은 KV 만 읽고 FRED 를 부르지 않는다. 새로 받기는 CRON_SECRET 예약 실행만
 //  - 최신 관측일이 같으면 KV 를 다시 쓰지 않고, 실패하면 마지막 정상 값을 지킨다
 //  - 화면 신호등은 기존 판정 기준(TRD_MACRO)을 그대로 쓰고 카드마다 날짜·직전 대비·출처를 적는다
@@ -29,7 +29,7 @@ const J = x => JSON.parse(JSON.stringify(x))
 
 // ── 키·비밀값이 코드에 없다 ──
 assert.doesNotMatch(src, /api\.stlouisfed\.org|api_key/i, 'API 키가 필요한 주소를 쓰지 않는다')
-assert.deepEqual([...M.FRED_SERIES], ['DGS10', 'T10Y2Y', 'BAA10Y', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS'])
+assert.deepEqual([...M.FRED_SERIES], ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS'])
 assert.equal(M.FRED_CSV_URL, 'https://fred.stlouisfed.org/graph/fredgraph.csv')
 
 // ── CSV 읽기 ──
@@ -41,7 +41,7 @@ assert.throws(() => M.parseFredCsv('observation_date,DGS10\n2026-11-25,', 'DGS10
 // ── 가짜 FRED + 가짜 KV ──
 const mkCsv = (id, rows) => `observation_date,${id}\n` + rows.map(([d, v]) => `${d},${v}`).join('\n') + '\n'
 const series = (base, step, endDay = '2026-11-25', span = 390) => { const out = []; const end = Date.parse(endDay + 'T00:00:00Z'); for (let i = span; i >= 0; i -= 1) { const t = end - i * 86400000; const wd = new Date(t).getUTCDay(); if (wd === 0 || wd === 6) continue; out.push([new Date(t).toISOString().slice(0, 10), +(base + step * (span - i)).toFixed(4)]) } return out }
-let fredData = { DGS10: series(4.0, 0.0004), T10Y2Y: series(0.2, 0.001), BAA10Y: series(1.6, 0.0002), DTWEXBGS: series(118, 0.01), DGS2: series(3.9, 0.0002), DFF: series(3.88, 0), WALCL: series(6700000, -300), SP500: series(6000, 2), SAHMREALTIME: [['2026-09-01', 0.27], ['2026-10-01', 0.3]], VIXCLS: series(18, -0.001) }
+let fredData = { DGS10: series(4.0, 0.0004), T10Y2Y: series(0.2, 0.001), BAMLH0A0HYM2: series(3.1, 0.0002), DTWEXBGS: series(118, 0.01), DGS2: series(3.9, 0.0002), DFF: series(3.88, 0), WALCL: series(6700000, -300), SP500: series(6000, 2), SAHMREALTIME: [['2026-09-01', 0.27], ['2026-10-01', 0.3]], VIXCLS: series(18, -0.001) }
 const kv = new Map(); let sets = 0, fredCalls = [], fredFail = new Set(), fredFlaky = new Map(), runSetFail = false
 const fakeFetch = async (url, init) => {
   const u = String(url)
@@ -113,7 +113,7 @@ assert.equal(r.cacheUpdated, true); assert.equal(sets, 2)
 assert.equal(r.report.DGS10.status, 'updated'); assert.equal(r.report.T10Y2Y.status, 'failed'); assert.equal(r.report.T10Y2Y.date, '2026-11-25')
 const second = JSON.parse(kv.get(M.CACHE_KEY))
 assert.equal(second.series.DGS10.date, '2026-11-27'); assert.equal(second.series.DGS10.prevDate, '2026-11-25')
-assert.equal(second.series.BAA10Y.fetchedAt, first.series.BAA10Y.fetchedAt, '바뀌지 않은 지표의 받은 시각은 그대로')
+assert.equal(second.series.BAMLH0A0HYM2.fetchedAt, first.series.BAMLH0A0HYM2.fetchedAt, '바뀌지 않은 지표의 받은 시각은 그대로')
 assert.equal(second.series.T10Y2Y.date, '2026-11-25', '실패한 지표는 마지막 정상 값')
 
 // 더 오래된 응답은 새 자료를 덮지 않는다
@@ -171,7 +171,7 @@ try {
   let res = recorder(); await M2.default({ method: 'GET', headers: {}, query: {} }, res); assert.equal(res.statusCode, 401)
   res = recorder(); await M2.default({ method: 'GET', headers: { authorization: 'Bearer wrong' }, query: {} }, res); assert.equal(res.statusCode, 401)
   res = recorder(); await M2.default({ method: 'GET', headers: { cookie }, query: { refresh: '1' } }, res)
-  assert.equal(res.statusCode, 200); assert.equal(res.body.success, true); assert.equal(res.body.series.BAA10Y.source, 'FRED · BAA10Y')
+  assert.equal(res.statusCode, 200); assert.equal(res.body.success, true); assert.equal(res.body.series.BAMLH0A0HYM2.source, 'FRED · BAMLH0A0HYM2')
   globalThis.fetch = fakeFetch
   res = recorder(); await M2.default({ method: 'GET', headers: { authorization: 'Bearer cron-test-secret' }, query: {} }, res)
   assert.equal(res.statusCode, 200); assert.equal(res.body.ok, true)
@@ -221,5 +221,30 @@ assert.doesNotMatch(ctx.macSrcHtml({ ...P.series.SAHMREALTIME, date: '2026-10-01
 const html = ctx.macSrcHtml(P.series.DTWEXBGS)
 assert.match(html, /FRED · DTWEXBGS/); assert.match(html, /\d{4}\.\d{2}\.\d{2} 자료/); assert.match(html, /직전 대비/)
 assert.match(ctx.macSrcHtml({ ...P.series.DGS10, date: '2020-01-02' }), /오래됨/)
+
+// 목록에서 빠진 지표(2026-12-02 BAA10Y → 하이일드)는 저장본에서도 걷어 낸다 — 받은 것이 없어도 한 번은 고쳐 쓴다
+{
+  const old = { v: 1, updatedAt: 'x', series: { BAA10Y: { id: 'BAA10Y', date: '2026-11-25', value: 1.6 }, DGS10: { id: 'DGS10', date: '2026-11-25', value: 4 } } }
+  const fails = {}   // 하나도 못 받은 날
+  const m = M.mergeCache(old, fails, '2026-12-02T00:00:00Z')
+  assert.equal(m.changed, true); assert.deepEqual(Object.keys(m.cache.series), ['DGS10'])
+  assert.equal(M.mergeCache(m.cache, fails, '2026-12-02T00:00:00Z').changed, false, '걷어 낸 뒤에는 다시 쓰지 않는다')
+}
+
+// ── GitHub Actions 배치(2026-12-02 — Vercel 에서는 FRED 가 응답하지 않았다) ──
+{
+  const { loadMacro } = await import('../macro_fred_refresh.mjs')
+  const B = loadMacro()
+  assert.equal(typeof B.refreshFredCache, 'function', '배치는 api/macro.ts 의 refreshFredCache 를 그대로 쓴다')
+  const batchSrc = fs.readFileSync(new URL('../macro_fred_refresh.mjs', import.meta.url), 'utf8')
+  assert.doesNotMatch(batchSrc, /fredgraph|stlouisfed/, '배치는 받는 주소를 따로 적지 않는다(중복 구현 금지)')
+  assert.match(batchSrc, /refreshFredCache\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)/, '예약 실행은 force 없이 — 건너뛰기 규칙을 그대로 따른다(손으로 돌릴 때만 고를 수 있다)')
+  const wf = fs.readFileSync(new URL('../../.github/workflows/macro-fred.yml', import.meta.url), 'utf8')
+  assert.match(wf, /cron: '0 23 \* \* 1-5'/); assert.match(wf, /cron: '0 2 \* \* 2-6'/)
+  assert.match(wf, /secrets\.KV_REST_API_URL/); assert.match(wf, /secrets\.KV_REST_API_TOKEN/)
+  assert.match(wf, /contents: read/, '리포에 쓰지 않는다')
+  assert.match(wf, /MACRO_FORCE: \$\{\{ inputs\.force \}\}/, '손으로 돌릴 때만 force 를 켤 수 있다(예약 실행은 inputs 가 비어 false)')
+  assert.match(wf, /node scripts\/tests\/test_macro_fred\.mjs[\s\S]*node scripts\/macro_fred_refresh\.mjs/, '테스트를 먼저 통과시킨다')
+}
 
 console.log('test_macro_fred: ok')

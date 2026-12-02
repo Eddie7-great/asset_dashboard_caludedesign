@@ -421,13 +421,13 @@ function trdMacro(M){
     items.push(it('fed','앞으로의 금리', d>TRD_MACRO.fwd ? 'r' : 'g', d<-TRD_MACRO.fwd ? `시장은 인하 예상 (2년물 ${f(M.t2)}% < 기준 ${f(M.fed.now)}%)` : d>TRD_MACRO.fwd ? `시장은 인상 예상 (2년물 ${f(M.t2)}% > 기준 ${f(M.fed.now)}%)` : `동결 예상 (2년물 ${f(M.t2)}% ≈ 기준 ${f(M.fed.now)}%)`, '2년물 국채금리는 앞으로 2년 기준금리에 대한 시장의 예상. 지금 기준금리(실효 연방기금금리)보다 높으면 시장이 인상(돈 조이기)을 예상하는 것 — 빨강', 'liq', src('DGS2') && src('DFF') ? {...src('DGS2'), source:'FRED · DGS2 · DFF'} : src('DGS2'))); }
   if (M.bs && Number.isFinite(M.bs.now) && M.bs.ago6m>0){ const d = (M.bs.now/M.bs.ago6m-1)*100;
     items.push(it('bs','연준이 푼 돈', d<=TRD_MACRO.bsFast ? 'r' : d<TRD_MACRO.bsWarm ? 'y' : 'g', `연준 자산 6개월 ${d>=0?'+':''}${f(d,1)}% (${d<0?'거둬들이는 중':'푸는 중'})`, `연준 대차대조표 크기. 줄이면(양적 긴축) 시중의 돈이 빠진다. 6개월 ${TRD_MACRO.bsFast}% 이하 빨강, 줄어들면 노랑`, 'liq', src('WALCL'))); }
-  // 금리·금리차·신용·달러 네 장은 FRED 일별 자료(/api/macro, 2026-11-26 사용자 결정 — DGS10·T10Y2Y·BAA10Y·DTWEXBGS).
+  // 금리·금리차·신용·달러 네 장은 FRED 일별 자료(/api/macro, 2026-11-26 사용자 결정 — DGS10·T10Y2Y·DTWEXBGS, 신용은 2026-12-02 사용자 결정으로 BAA10Y → BAMLH0A0HYM2 하이일드).
   // 판정 기준(TRD_MACRO)은 그대로 두고 자료만 바꿨다. 10년 국채금리는 원래 판정 기준이 없어 참고값(회색)으로만 보인다.
   if (Number.isFinite(M.t10)) items.push(it('rate','미국 국채 금리', 'n', `10년물 ${f(M.t10)}%`, '미국 10년 만기 국채 금리. 판정 기준이 없어 신호등은 켜지 않습니다 — 가치투자 화면의 \'국채보다 나은가\' 비교에 씁니다', 'val', src('DGS10')));
   if (M.curve && Number.isFinite(M.curve.now)){ const sp = M.curve.now, mn = M.curve.min12m;
     items.push(it('curve','장단기 금리차', sp<0 ? 'y' : Number.isFinite(mn) && mn<0 ? 'r' : 'g', sp<0 ? `역전 ${f(sp)}%p` : Number.isFinite(mn) && mn<0 ? `역전 뒤 다시 벌어짐 +${f(sp)}%p` : `정상 +${f(sp)}%p`, '10년물 − 2년물. 역전됐다가 다시 벌어질 때 경기 침체가 자주 왔다. 드러켄밀러: 주가가 30% 빠질 때는 거의 늘 침체가 있었다', 'eco', src('T10Y2Y'))); }
   if (M.credit && Number.isFinite(M.credit.now)){ const d = Number.isFinite(M.credit.ago3m) ? M.credit.now - M.credit.ago3m : null;
-    items.push(it('credit','신용 위험', d==null ? 'n' : d>=TRD_MACRO.hyJump ? 'r' : M.credit.now>=TRD_MACRO.hyHigh ? 'y' : 'g', `회사채 가산금리 ${f(M.credit.now)}%${d==null ? '' : ` (3개월 ${d>=0?'+':''}${f(d)}%p)`}`, `Baa 등급 회사채 금리 − 10년 국채 금리. 돈을 빌려주는 쪽이 회사 빚에 얹는 웃돈. 3개월에 ${TRD_MACRO.hyJump}%p 넘게 뛰면 빨강, ${TRD_MACRO.hyHigh}% 이상이면 노랑(앱 기준)`, 'eco', src('BAA10Y'))); }
+    items.push(it('credit','신용 위험', d==null ? 'n' : d>=TRD_MACRO.hyJump ? 'r' : M.credit.now>=TRD_MACRO.hyHigh ? 'y' : 'g', `하이일드 가산금리 ${f(M.credit.now)}%${d==null ? '' : ` (3개월 ${d>=0?'+':''}${f(d)}%p)`}`, `신용등급이 낮은(투기 등급) 미국 회사채가 국채보다 더 내는 금리(ICE BofA 하이일드 지수). 돈을 빌려주는 쪽이 위험한 회사 빚에 얹는 웃돈 — 경기가 나빠질 것 같으면 먼저 뛴다. 3개월에 ${TRD_MACRO.hyJump}%p 넘게 뛰면 빨강, ${TRD_MACRO.hyHigh}% 이상이면 노랑(앱 기준)`, 'eco', src('BAMLH0A0HYM2'))); }
   if (M.dxy && Number.isFinite(M.dxy.now)){ const d = Number.isFinite(M.dxy.ago3m) && M.dxy.ago3m>0 ? (M.dxy.now/M.dxy.ago3m-1)*100 : null;
     items.push(it('dxy','달러', d==null ? 'n' : d>=TRD_MACRO.dxyFast ? 'r' : d>=TRD_MACRO.dxyWarm ? 'y' : 'g', `달러 지수 ${f(M.dxy.now)}${d==null ? '' : ` · 3개월 ${d>=0?'+':''}${f(d,1)}%`}`, `여러 나라 통화 대비 달러 값(무역 가중, 2006년 1월 = 100). 달러가 급히 오르면 세계 돈이 위험자산에서 빠지는 신호(달러 유동성). 3개월 +${TRD_MACRO.dxyFast}% 이상 빨강, +${TRD_MACRO.dxyWarm}% 이상 노랑(앱 기준)`, 'liq', src('DTWEXBGS'))); }
   if (M.pe && Number.isFinite(M.pe.now) && M.pe.med10y>0){ const x = M.pe.now/M.pe.med10y;
@@ -763,7 +763,7 @@ function macBodyHtml(){
         <li>FRED 자료는 미국 평일 장 마감 뒤 하루 한 번 확인하고, 새 관측일이 있을 때만 바꿉니다. 카드마다 자료 날짜를 적습니다 — 받지 못한 날은 마지막으로 받은 값과 그 날짜가 그대로 보입니다.</li>
         <li>이 화면은 종목을 고르지 않습니다. 매크로 투자자는 주식·채권·통화·원자재 사이에서 돈을 옮기는데, 이 앱은 주식 비중의 방향만 봅니다.</li>
       </ul>
-      <small class="fin-callout">출처: Druckenmiller 1988 Barron's 인터뷰·2015 Lost Tree Club 강연. 자료: 미국 연준 FRED — DGS10(10년 국채 금리)·T10Y2Y(10년 − 2년)·BAA10Y(Baa 회사채 − 10년)·DTWEXBGS(무역 가중 달러 지수)·DGS2(2년 국채 금리)·DFF(실효 연방기금금리)·WALCL(연준 총자산)·SP500(S&amp;P 500)·SAHMREALTIME(삼의 법칙)·VIXCLS(VIX). 삼의 법칙: Claudia Sahm(2019).</small>
+      <small class="fin-callout">출처: Druckenmiller 1988 Barron's 인터뷰·2015 Lost Tree Club 강연. 자료: 미국 연준 FRED — DGS10(10년 국채 금리)·T10Y2Y(10년 − 2년)·BAMLH0A0HYM2(ICE BofA 하이일드 회사채 가산금리)·DTWEXBGS(무역 가중 달러 지수)·DGS2(2년 국채 금리)·DFF(실효 연방기금금리)·WALCL(연준 총자산)·SP500(S&amp;P 500)·SAHMREALTIME(삼의 법칙)·VIXCLS(VIX). 삼의 법칙: Claudia Sahm(2019).</small>
     </div>`;
 }
 
