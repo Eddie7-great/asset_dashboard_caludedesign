@@ -56,7 +56,6 @@
     "api/stock-price.js": {
       "maxDuration": 15
     },
-    "api/tmp-sec-probe.ts": { "maxDuration": 30 },
     "api/macro.ts": {
       "maxDuration": 60
     }
