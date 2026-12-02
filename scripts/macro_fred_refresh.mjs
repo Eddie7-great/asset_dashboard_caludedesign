@@ -7,7 +7,7 @@
 // 계산·저장 규칙은 api/macro.ts 의 refreshFredCache 그대로다(중복 구현 금지) — 뉴욕 기준 주말·16시 전·
 // 같은 날 이미 받음(macro_fred_checked)은 건너뛰고, 최신 관측일이 새로울 때만 KV 를 쓰며,
 // 실패한 지표는 마지막 정상 값을 지킨다. Vercel 예약 실행이 먼저 받았으면 여기는 건너뛴다.
-// 필요한 환경변수: KV_REST_API_URL, KV_REST_API_TOKEN(리포 시크릿).
+// 필요한 환경변수: KV_REST_API_URL, KV_REST_API_TOKEN(리포 시크릿). 선택: MACRO_FORCE=true(손으로 돌릴 때).
 import fs from 'node:fs'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
@@ -27,7 +27,9 @@ export function loadMacro() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
   const M = loadMacro()
-  const r = await M.refreshFredCache({})
+  // MACRO_FORCE 는 손으로 돌릴 때만(workflow_dispatch 의 force) — 뉴욕 장 마감 전이나 이미 받은 날에도 받는다.
+  // force 는 최신 관측일이 새로울 때만 바꾸는 규칙은 그대로이고 '오늘 확인함'(macro_fred_checked)을 적지 않는다.
+  const r = await M.refreshFredCache({ force: process.env.MACRO_FORCE === 'true' })
   const failed = r.report ? Object.values(r.report).filter(x => x && x.status === 'failed').length : 0
   console.log(JSON.stringify({ ok: r.ok, skipped: r.skipped || null, day: r.day, cacheUpdated: !!r.cacheUpdated, failed }))
   // 10개 모두 실패한 날은 실행을 빨갛게 — 조용히 넘어가면 아무도 모른다.

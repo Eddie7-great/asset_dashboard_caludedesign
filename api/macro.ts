@@ -5,11 +5,12 @@ const { authenticateRequest, sendAuthFailure, safeEqual } = require('./_auth.js'
 // 종목 찾기 > 매크로(시장 신호등) 자료 — 미국 연준 FRED 의 일별 지표 4개(2026-11-26 사용자 결정).
 //  - 받는 곳은 공개 CSV 다운로드 주소 하나뿐이다(API 키 없음, HTML 을 읽지 않음, 지표마다 한 번씩 — 여러 개를 한 번에 부르면 zip 이 온다).
 //  - 브라우저는 FRED 를 부르지 않는다. 화면은 이 함수의 GET(로그인 세션)으로 KV 에 저장된 값만 읽는다.
-//  - 새로 받는 일은 Vercel 예약 실행(vercel.json crons, 미국 평일 장 마감 뒤 하루 한 번)만 한다 — Authorization: Bearer CRON_SECRET.
+//  - 새로 받는 일은 예약 실행만 한다 — Vercel crons(Authorization: Bearer CRON_SECRET)와 GitHub Actions(macro-fred.yml, Vercel 에서 FRED 가 응답하지 않아 2026-12-02 더함).
 //  - 받은 최신 관측일이 저장된 날짜와 같으면 KV 를 다시 쓰지 않는다. 받기에 실패하면 마지막 정상 값을 그대로 둔다.
 // 처음 네 개(2026-11-26 사용자 지정) + 빈칸 채우기 다섯 카드용 여섯 개(같은 날 사용자 선택): 2년물·기준금리(앞으로의 금리),
 // 연준 총자산(주 1회), S&P 500(200일선), 삼의 법칙(월 1회), VIX.
-export const FRED_SERIES = ['DGS10', 'T10Y2Y', 'BAA10Y', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS'] as const;
+// 신용은 2026-12-02 사용자 결정으로 Baa 회사채(BAA10Y) → 하이일드 회사채 가산금리(BAMLH0A0HYM2, ICE BofA) — 신호등 기준(3개월 +1%p·5%)이 원래 하이일드용이다.
+export const FRED_SERIES = ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS'] as const;
 // 자료가 '오래됐다'고 볼 날 수 — 공표 주기가 다르다(달러 지수·연준 자산은 주 1회, 삼의 법칙은 다음 달 초에 지난달 값).
 export const STALE_DAYS: Record<string, number> = { DTWEXBGS: 14, WALCL: 14, SAHMREALTIME: 75 };
 export const FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv';
@@ -93,9 +94,12 @@ export function entryFrom(id: string, obs: Obs[], fetchedAt: string): SeriesEntr
 
 // 저장된 자료와 새로 받은 자료를 합친다 — 최신 관측일이 더 새로울 때만 그 지표를 바꾼다(같으면 그대로, 더 오래된 응답은 무시).
 export function mergeCache(cache: MacroCache | null, fetched: Record<string, Obs[] | Error>, nowIso: string) {
-  const series: Record<string, SeriesEntry> = { ...(cache && cache.series || {}) };
+  // 목록에서 빠진 지표(예: 2026-12-02 에 바꾼 BAA10Y)는 저장본에서도 걷어 낸다.
+  const old0 = cache && cache.series || {};
+  const series: Record<string, SeriesEntry> = {};
+  for (const id of FRED_SERIES) if (old0[id]) series[id] = old0[id];
   const report: Record<string, { status: 'updated' | 'unchanged' | 'failed'; date: string | null; value: number | null; latest?: string; error?: string }> = {};
-  let changed = false;
+  let changed = Object.keys(old0).some(id => !(FRED_SERIES as readonly string[]).includes(id));
   for (const id of FRED_SERIES) {
     const got = fetched[id], old = series[id];
     if (!got || got instanceof Error) {
@@ -221,7 +225,7 @@ export function macroPayload(cache: MacroCache | null) {
     success: true, source: 'FRED', asOf: ids.map(id => series[id].date).sort().pop(), updatedAt: cache!.updatedAt, series,
     t10: series.DGS10 ? series.DGS10.value : null,
     curve: series.T10Y2Y ? { now: series.T10Y2Y.value, min12m: min12m('T10Y2Y') } : null,
-    credit: series.BAA10Y ? { now: series.BAA10Y.value, ago3m: ago3m('BAA10Y') } : null,
+    credit: series.BAMLH0A0HYM2 ? { now: series.BAMLH0A0HYM2.value, ago3m: ago3m('BAMLH0A0HYM2') } : null,
     dxy: series.DTWEXBGS ? { now: series.DTWEXBGS.value, ago3m: ago3m('DTWEXBGS') } : null,
     t2: series.DGS2 ? series.DGS2.value : null,
     fed: series.DFF ? { now: series.DFF.value } : null,

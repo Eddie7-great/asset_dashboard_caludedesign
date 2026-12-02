@@ -12,6 +12,11 @@ on:
     # 예비: UTC 02:00 = 같은 뉴욕 날짜 21:00(서머타임 22:00). 앞 실행이 받았으면 건너뛴다.
     - cron: '0 2 * * 2-6'
   workflow_dispatch:
+    inputs:
+      force:
+        description: '시각·오늘 받음 여부와 상관없이 받기(최신 관측일이 새로울 때만 바뀜)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,4 +47,5 @@ jobs:
         env:
           KV_REST_API_URL: ${{ secrets.KV_REST_API_URL }}
           KV_REST_API_TOKEN: ${{ secrets.KV_REST_API_TOKEN }}
+          MACRO_FORCE: ${{ inputs.force }}
         run: node scripts/macro_fred_refresh.mjs
