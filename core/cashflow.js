@@ -378,13 +378,51 @@ function cfSkHover(e){
   tip.style.left=x+'px'; tip.style.top=y+'px';
 }
 function cfSkHide(){ document.querySelectorAll('.cf-sk-tip').forEach(t=>{ t.hidden=true; }); }
+// ── 달 초 착시 막기(2026-12-03 사용자 결정 A안) ──
+// 이번 달에 본인 급여(기록 줄 + 예정된 수입 자동이체의 '급여')가 아직 없으면 예정 배당 몇 건뿐이라
+// '저축률 100%' 같은 숫자가 나온다. 그런 달에 현금 흐름을 열면 급여가 있는 지난달을 먼저 연다.
+// 새 줄(띠)은 더하지 않고 생키 제목 옆 작은 버튼('12월은 아직 급여 기록 전 · 12월 보기 ›')만 둔다. 계산은 그대로.
+// 화면에 들어올 때(cfOpenMonthReset)만 고르고, 사용자가 달을 옮기면 그 뒤로는 손대지 않는다.
+let _cfAutoYm=null;   // null = 자동 고르기 꺼짐 · '' = 다음 그리기에서 고름 · 'YYYY-MM' = 자동으로 고른 달
+let _cfOpenEarly=null; // 지난달을 대신 열었으면 {y,m} = 원래 이번 달
+function cfMonthHasPay(y, m){
+  const ym=y+'-'+String(m).padStart(2,'0');
+  return (Number(_cfPersonByCat(CF_XFER_TO, ym, '수입')['급여'])||0)>0;
+}
+function cfOpenMonth(now){
+  const y=now.getFullYear(), m=now.getMonth()+1;
+  const py=m===1?y-1:y, pm=m===1?12:m-1;
+  if(!cfMonthHasPay(y,m)&&cfMonthHasPay(py,pm)) return {y:py,m:pm,early:{y,m}};
+  return {y,m,early:null};
+}
+function cfOpenMonthReset(){ _cfAutoYm=''; _cfOpenEarly=null; }
+function cfApplyOpenMonth(now){
+  if(_cfAutoYm===null) return;
+  const ym=cfYear+'-'+String(cfMonth).padStart(2,'0');
+  if(_cfAutoYm&&_cfAutoYm!==ym){ _cfAutoYm=null; _cfOpenEarly=null; return; }   // 사용자가 달을 옮겼다
+  const o=cfOpenMonth(now||new Date());
+  cfYear=o.y; cfMonth=o.m; _cfAutoYm=o.y+'-'+String(o.m).padStart(2,'0'); _cfOpenEarly=o.early;
+}
+function cfShowCurrentMonth(){
+  const n=new Date();
+  _cfAutoYm=null; _cfOpenEarly=null;
+  cfYear=n.getFullYear(); cfMonth=n.getMonth()+1;
+  renderCashFlow();
+}
+// short = 휴대폰 요약 카드 제목 줄 — 줄이 늘지 않게 '12월 보기 ›'만(까닭은 aria-label·title)
+function cfEarlyBadgeHtml(y, m, short){
+  const e=_cfOpenEarly;
+  if(!e||_cfAutoYm!==y+'-'+String(m).padStart(2,'0')) return '';
+  const why=`${e.m}월은 아직 급여가 기록되지 않아 예정 배당뿐입니다 — 저축률 100% 같은 숫자가 나오지 않게 급여가 있는 지난달을 먼저 엽니다.`;
+  return `<button type="button" class="cf-flow-early${short?' is-short':''}" onclick="cfShowCurrentMonth()" title="${why}"${short?` aria-label="${e.m}월 보기 — ${why}"`:''}>${short?'':`${e.m}월은 아직 급여 기록 전 `}<b>${e.m}월 보기 ›</b></button>`;
+}
 let _cfFlowRO=null, _cfFlowW=0;
 function cfFlowCardHtml(y, m, W){
   const ym=`${y}-${String(m).padStart(2,'0')}`;
   const d=cfSankeyData(ym);
   const mobile=isMobileLayout();
   const btns=mobile?'':`<div class="cf-flow-actions"><button type="button" class="cf-entry-open" onclick="cfEntryOpen('in')">＋ 수입</button><button type="button" class="cf-entry-open" onclick="cfEntryOpen('out')">－ 지출</button><button type="button" class="cf-entry-open cf-import-open" onclick="cfImportOpen('bank')">거래내역 올리기</button></div>`;
-  const head=`<div class="cf-flow-head"><span class="cb-label">${m}월 우리 집 돈의 흐름</span>${btns}</div>`;
+  const head=`<div class="cf-flow-head"><span class="cf-flow-title"><span class="cb-label">${m}월 우리 집 돈의 흐름</span>${mobile?'':cfEarlyBadgeHtml(y,m)}</span>${btns}</div>`;
   if(!Object.keys(d.N).length) return head+(typeof cbEmptyHtml==='function'
     ? cbEmptyHtml(`${m}월 기록이 없습니다`,'월급·생활비처럼 들어오고 나간 돈을 적으면 이 달 돈이 어디로 갔는지 그려집니다.',mobile?[]:[{label:'거래내역 올리기',onclick:"cfImportOpen('bank')"},{label:'＋ 수입',onclick:"cfEntryOpen('in')"},{label:'－ 지출',onclick:"cfEntryOpen('out')"}],{compact:true})
     : '<div class="fin-empty">이 달 기록이 없습니다.</div>');
@@ -1105,6 +1143,7 @@ function cfStackHtml(rows){
 
 function renderCashFlow() {
   cfSpouseSyncAndSave();
+  cfApplyOpenMonth();   // 화면에 막 들어왔으면 급여가 있는 달로(달 초 착시 막기)
   document.getElementById('cf-sel-year').value=cfYear;document.getElementById('cf-sel-month').value=cfMonth;
   // 상세 내역은 한 사람 것만 보인다(2026-11-26 사용자 결정) — 아내 몫은 월급·송금 두 숫자로만 적으므로 평소에는 본인 기록이고,
   // 아내 탭에서만 아내 줄(월급·송금·지출 추정)을 보인다. 그래서 소유주 칸이 없다.
@@ -1164,7 +1203,11 @@ function renderCashFlow() {
   const listTitle=document.getElementById('cf-detail-title');
   if(listTitle) listTitle.innerHTML=`상세 내역 · ${_cfEsc(listOwner)}`+(listOwner===CF_XFER_TO?` <small>${CF_XFER_FROM} 몫은 ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서</small>`:'');
   const sumTitle=document.getElementById('cf-sum-title');
-  if(sumTitle) sumTitle.textContent=`${cfMonth}월 요약 · ${cfScopeLabel()}`;
+  if(sumTitle){
+    sumTitle.textContent=`${cfMonth}월 요약 · ${cfScopeLabel()}`;
+    // 휴대폰은 요약 카드가 맨 위라 작은 버튼을 제목 줄 안에 붙인다 — 줄을 늘리지 않게 '12월 보기 ›'만. 넓은 화면은 생키 제목 옆
+    if(isMobileLayout()) sumTitle.insertAdjacentHTML('beforeend',cfEarlyBadgeHtml(cfYear,cfMonth,true));
+  }
   cfFlowRender();
   const sumEl=document.getElementById('cf-month-summary');
   if(sumEl)sumEl.innerHTML=cfMonthSummaryHtml(tIn,tOut,expByCat);

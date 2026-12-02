@@ -1116,6 +1116,15 @@ button,input,select,textarea{font-family:var(--font-ui)}
 /* 생키 카드 */
 .cf-flow-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
 .cf-flow-actions{display:flex;gap:6px;flex:none}
+/* 달 초에 지난달을 대신 열었다는 작은 표시(2026-12-03 사용자 결정 A안) — 새 줄 없이 제목 옆에만 */
+.cf-flow-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-width:0}
+.cf-flow-early{display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border:1px solid var(--bd2);border-radius:999px;background:var(--inner-bg);font:inherit;font-size:var(--fs-cap);font-weight:600;color:var(--lab);cursor:pointer;white-space:nowrap}
+.cf-flow-early b{color:var(--acc);font-weight:700}
+.cf-flow-early:hover{border-color:var(--acc)}
+/* 휴대폰 요약 카드 제목 줄 — 버튼이 다음 줄로 내려가지 않게(줄이 늘면 ◀ ▶ 와 높이가 어긋난다) */
+#cf-sum-title{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;min-width:0;white-space:nowrap}
+.cf-flow-early.is-short{flex:0 1 auto;min-width:0;padding:2px 9px;overflow:hidden}
+.cf-sum-head>.tf-btns{flex:none;flex-wrap:nowrap}
 .cf-sankey{margin:2px 0 4px}
 .cf-sankey-svg{display:block;height:auto;overflow:visible}
 .cf-sk-link{fill-opacity:.36;transition:fill-opacity var(--dur-fast) var(--ease-out)}
