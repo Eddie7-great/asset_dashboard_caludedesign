@@ -1121,7 +1121,9 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cf-flow-early{display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border:1px solid var(--bd2);border-radius:999px;background:var(--inner-bg);font:inherit;font-size:var(--fs-cap);font-weight:600;color:var(--lab);cursor:pointer;white-space:nowrap}
 .cf-flow-early b{color:var(--acc);font-weight:700}
 .cf-flow-early:hover{border-color:var(--acc)}
-#cf-sum-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+/* 휴대폰 요약 카드 제목 줄 — 버튼이 다음 줄로 내려가지 않게(줄이 늘면 ◀ ▶ 와 높이가 어긋난다) */
+#cf-sum-title{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;min-width:0;white-space:nowrap}
+.cf-flow-early.is-short{flex:0 1 auto;min-width:0;padding:2px 9px;overflow:hidden}
 .cf-sum-head>.tf-btns{flex:none;flex-wrap:nowrap}
 .cf-sankey{margin:2px 0 4px}
 .cf-sankey-svg{display:block;height:auto;overflow:visible}

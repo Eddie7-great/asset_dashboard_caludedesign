@@ -409,10 +409,12 @@ function cfShowCurrentMonth(){
   cfYear=n.getFullYear(); cfMonth=n.getMonth()+1;
   renderCashFlow();
 }
-function cfEarlyBadgeHtml(y, m){
+// short = 휴대폰 요약 카드 제목 줄 — 줄이 늘지 않게 '12월 보기 ›'만(까닭은 aria-label·title)
+function cfEarlyBadgeHtml(y, m, short){
   const e=_cfOpenEarly;
   if(!e||_cfAutoYm!==y+'-'+String(m).padStart(2,'0')) return '';
-  return `<button type="button" class="cf-flow-early" onclick="cfShowCurrentMonth()" title="${e.m}월은 아직 급여가 기록되지 않아 예정 배당뿐입니다 — 저축률 100% 같은 숫자가 나오지 않게 급여가 있는 지난달을 먼저 엽니다.">${e.m}월은 아직 급여 기록 전 <b>${e.m}월 보기 ›</b></button>`;
+  const why=`${e.m}월은 아직 급여가 기록되지 않아 예정 배당뿐입니다 — 저축률 100% 같은 숫자가 나오지 않게 급여가 있는 지난달을 먼저 엽니다.`;
+  return `<button type="button" class="cf-flow-early${short?' is-short':''}" onclick="cfShowCurrentMonth()" title="${why}"${short?` aria-label="${e.m}월 보기 — ${why}"`:''}>${short?'':`${e.m}월은 아직 급여 기록 전 `}<b>${e.m}월 보기 ›</b></button>`;
 }
 let _cfFlowRO=null, _cfFlowW=0;
 function cfFlowCardHtml(y, m, W){
@@ -1203,8 +1205,8 @@ function renderCashFlow() {
   const sumTitle=document.getElementById('cf-sum-title');
   if(sumTitle){
     sumTitle.textContent=`${cfMonth}월 요약 · ${cfScopeLabel()}`;
-    // 휴대폰은 요약 카드가 맨 위라 지난달을 연 까닭(작은 버튼)을 여기 붙인다 — 넓은 화면은 생키 제목 옆
-    if(isMobileLayout()) sumTitle.insertAdjacentHTML('beforeend',cfEarlyBadgeHtml(cfYear,cfMonth));
+    // 휴대폰은 요약 카드가 맨 위라 작은 버튼을 제목 줄 안에 붙인다 — 줄을 늘리지 않게 '12월 보기 ›'만. 넓은 화면은 생키 제목 옆
+    if(isMobileLayout()) sumTitle.insertAdjacentHTML('beforeend',cfEarlyBadgeHtml(cfYear,cfMonth,true));
   }
   cfFlowRender();
   const sumEl=document.getElementById('cf-month-summary');
