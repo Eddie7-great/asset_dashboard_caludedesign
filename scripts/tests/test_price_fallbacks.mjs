@@ -153,7 +153,7 @@ try {
     const out = ts.transpileModule(priceSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
     vm.runInContext(out, vm.createContext({
       module, exports: module.exports, process, console: quiet, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: fetchImpl,
-      require(id) { return id === './_auth.js' ? authHelper : /^\.\/_(fmp|sec)$/.test(id) ? loadApiTs(id.slice(2)) : require(id) },
+      require(id) { return id === './_auth.js' ? authHelper : /^\.\/_(fmp|sec|nasdaq)$/.test(id) ? loadApiTs(id.slice(2)) : require(id) },
     }))
     return module.exports.default
   }
@@ -214,7 +214,7 @@ try {
   {
     const mod = { exports: {} }
     vm.runInContext(ts.transpileModule(priceSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText,
-      vm.createContext({ module: mod, exports: mod.exports, process, console: quiet, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: async () => { throw new Error('no') }, require(id) { return id === './_auth.js' ? authHelper : /^\.\/_(fmp|sec)$/.test(id) ? loadApiTs(id.slice(2)) : require(id) } }))
+      vm.createContext({ module: mod, exports: mod.exports, process, console: quiet, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: async () => { throw new Error('no') }, require(id) { return id === './_auth.js' ? authHelper : /^\.\/_(fmp|sec|nasdaq)$/.test(id) ? loadApiTs(id.slice(2)) : require(id) } }))
     const body = { chart: { result: [{ meta: { currentTradingPeriod: { regular: { start: 1000, end: 2000 } } }, timestamp: [100, 500, 1100], indicators: { quote: [{ close: [10, 11, 12] }] } }] } }
     assert.deepEqual({ ...mod.exports.yahooCompletedCloses(body, 1500) }, { price: 11, prevClose: 10 }, '장중이면 오늘 봉을 버린다')
     assert.deepEqual({ ...mod.exports.yahooCompletedCloses(body, 2100) }, { price: 12, prevClose: 11 }, '마감 뒤에는 오늘 종가')
@@ -267,7 +267,7 @@ try {
   {
     const mod = { exports: {} }
     vm.runInContext(ts.transpileModule(priceSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText,
-      vm.createContext({ module: mod, exports: mod.exports, process, console: quiet, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: async () => { throw new Error('no') }, require(id) { return id === './_auth.js' ? authHelper : /^\.\/_(fmp|sec)$/.test(id) ? loadApiTs(id.slice(2)) : require(id) } }))
+      vm.createContext({ module: mod, exports: mod.exports, process, console: quiet, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: async () => { throw new Error('no') }, require(id) { return id === './_auth.js' ? authHelper : /^\.\/_(fmp|sec|nasdaq)$/.test(id) ? loadApiTs(id.slice(2)) : require(id) } }))
     const parse = mod.exports.parseNaverDividend
     const st = parse(nvStock)
     assert.equal(st.dps, 2630, '주식: 주당배당금')
@@ -324,7 +324,7 @@ try {
   {
     const mod = { exports: {} }
     vm.runInContext(ts.transpileModule(priceSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText,
-      vm.createContext({ module: mod, exports: mod.exports, process, console: quiet, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: async () => { throw new Error('no') }, require(id) { return id === './_auth.js' ? authHelper : /^\.\/_(fmp|sec)$/.test(id) ? loadApiTs(id.slice(2)) : require(id) } }))
+      vm.createContext({ module: mod, exports: mod.exports, process, console: quiet, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: async () => { throw new Error('no') }, require(id) { return id === './_auth.js' ? authHelper : /^\.\/_(fmp|sec|nasdaq)$/.test(id) ? loadApiTs(id.slice(2)) : require(id) } }))
     const { parseStockanalysisDividends, summarizePayDates, addWeekdays } = mod.exports
     const html = 'history:[{dt:"2026-11-30",amt:"$0.274",dec:"n/a",record:"2026-11-30",pay:"2026-12-15"},{dt:"2026-10-30",amt:"$0.2715",dec:"n/a",record:"2026-10-30",pay:"2026-11-13"},{dt:"2026-10-30",amt:"$0.2715",dec:"n/a",record:"2026-10-30",pay:"2026-11-13"}]'
     assert.deepEqual(JSON.parse(JSON.stringify(parseStockanalysisDividends(html))), [{ ex: '2026-11-30', pay: '2026-12-15' }, { ex: '2026-10-30', pay: '2026-11-13' }], '배당락일·지급일 쌍, 중복 제거')

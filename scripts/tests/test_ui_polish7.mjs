@@ -40,7 +40,7 @@ const plain = v => JSON.parse(JSON.stringify(v))
 // ── 차트 공부: 봉 단위·200선·'읽는 법' ──
 {
   const ctx = vm.createContext({ Math, Date, String, Array })
-  for (const c of ['CHS_FRAMES', 'CHS_MA_N', 'CHS_GUIDE']) vm.runInContext(extractConst(chart, c), ctx)
+  for (const c of ['CHS_FRAMES', 'CHS_MA_N', 'CHS_SR', 'CHS_SIG', 'CHS_GUIDE']) vm.runInContext(extractConst(chart, c), ctx)
   for (const f of ['chsMaList', 'chsPeriodKey', 'chsMergeBars', 'chsInProgress', 'chsCacheKey']) vm.runInContext(extractFunction(chart, f), ctx)
 
   assert.deepEqual(plain(ctx.CHS_MA_N), [20, 60, 120, 200], '이동평균은 20·60·120·200 봉')

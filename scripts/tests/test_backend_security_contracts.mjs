@@ -44,7 +44,7 @@ function compileTs(relativePath, overrides = {}) {
     fetch: overrides.fetch || globalThis.fetch,
     require(id) {
       if (id === './_auth.js') return authHelper
-      if (id === './_fmp' || id === './_sec') return loadApiTs(id.slice(2), { fetch: overrides.fetch })
+      if (id === './_fmp' || id === './_sec' || id === './_nasdaq') return loadApiTs(id.slice(2), { fetch: overrides.fetch })
       return require(id)
     },
   }
