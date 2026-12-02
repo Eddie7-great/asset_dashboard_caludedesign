@@ -112,6 +112,9 @@ near(ea.annual.rev3y, (Math.pow(442 / 240, 1 / 3) - 1) * 100, '3년 연평균 �
   assert.equal(S.secQuarterRow(loss, '2025-03-31').epsGrowth, null, '작년 같은 분기가 적자면 증가율 없음')
 }
 
+// 회계연도 이름 — 1월 첫 주에 끝나면 전년(52·53주 회계연도), 1월 말은 그대로
+assert.deepEqual([S.fyLabel('2023-01-01'), S.fyLabel('2021-01-03'), S.fyLabel('2023-12-31'), S.fyLabel('2025-01-26'), S.fyLabel('2026-01-31'), S.fyLabel('2025-09-27')], ['2022', '2020', '2023', '2025', '2026', '2025'])
+
 // 해마다 EPS — 오래된 해가 먼저, 최대 10년
 assert.deepEqual(J(lh.years.map(y => y.fy)), ['2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025'])
 near(lh.years[3].eps, 2.0, '2021년 EPS(분할 맞춤)')
@@ -162,7 +165,25 @@ assert.equal(lh.divFrom, null)
   assert.equal(p.firstYear, 1962)
   assert.equal(S.yahooLongParse({ chart: { result: [{ timestamp: [] }] } }), null, '시세 기록이 없으면 실패(배당 0 으로 단정하지 않는다)')
   assert.equal(S.yahooLongParse({ chart: { error: { code: 'Not Found' } } }), null)
-  assert.match(S.yahooLongUrl('BRK.B'), /chart\/BRK-B\?interval=1mo&range=max&events=div%2Csplits$/, '전체 기간·배당과 분할')
+  const now = Date.parse('2026-12-02T00:00:00Z'), url = new URL(S.yahooLongUrl('BRK.B', now))
+  assert.match(url.pathname, /\/chart\/BRK-B$/)
+  assert.equal(url.searchParams.get('range'), null, 'range=max 는 오래된 종목에서 2004년 뒤 배당을 빠뜨린다(2026-12-02 실측) — 기간을 정해 받는다')
+  assert.equal(url.searchParams.get('interval'), '1mo')
+  near(Number(url.searchParams.get('period2')) - Number(url.searchParams.get('period1')), S.YAHOO_DIV_WINDOW_YEARS * 365.25 * 86400, '최근 31년', 1)
+  assert.equal(url.searchParams.get('events'), 'div,splits')
+}
+
+// 받은 기간(31년) 내내 끊기지 않았으면 'N년 이상' — 1996년부터라고 적으면 1920년부터 준 회사를 틀리게 말한다
+{
+  const yrs = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `${a + i}-03-15`)
+  const ko = S.buildLongHistory(null, 'x', { divDates: yrs(1996, 2026), splits: [], firstYear: 1995, windowFrom: 1995 }, '2026-12-02')
+  assert.equal(ko.divYears, 31)
+  assert.equal(ko.divCapped, true)
+  const ipo = S.buildLongHistory(null, 'x', { divDates: yrs(2005, 2026), splits: [], firstYear: 2004, windowFrom: 1995 }, '2026-12-02')
+  assert.equal(ipo.divCapped, false, '받은 기간 안에 상장한 회사는 정확한 연수')
+  assert.equal(ipo.divFrom, 2005)
+  const brk = S.buildLongHistory(null, 'x', { divDates: yrs(2010, 2026), splits: [], firstYear: 1995, windowFrom: 1995 }, '2026-12-02')
+  assert.equal(brk.divCapped, false, '중간부터 준 회사도 정확한 연수')
 }
 
 // ── 재무(FMP) 위에 얹기 ──
@@ -220,6 +241,8 @@ const T = ctx.T
   const div = g.checks.find(c => /배당/.test(c.label))
   assert.equal(div.pass, true, '27년 연속 ≥ 20년')
   assert.match(div.value, /27년 연속 \(2000년부터\)/)
+  const capped = T.trdGraham(J(S.withLongHistory(fund, { ...tenYears, divYears: 31, divFrom: 1996, divCapped: true })), 60).checks.find(c => /배당/.test(c.label))
+  assert.equal(capped.value, '31년 이상 연속', '받은 기간 내내 이어졌으면 시작 연도를 적지 않는다')
   const none = T.trdGraham(J(S.withLongHistory(fund, { ...tenYears, divYears: 0, divFrom: null })), 60).checks.find(c => /배당/.test(c.label))
   assert.equal(none.pass, false)
   assert.equal(none.value, '배당 없음')

@@ -11,7 +11,13 @@
 
 export const SEC_TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json';
 export const secFactsUrl = (cik: number) => `https://data.sec.gov/api/xbrl/companyfacts/CIK${String(cik).padStart(10, '0')}.json`;
-export const yahooLongUrl = (tkr: string) => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tkr.replace(/\./g, '-'))}?interval=1mo&range=max&events=div%2Csplits`;
+// 배당·분할은 최근 31년만 받는다 — range=max 는 오래된 종목(코카콜라·존슨앤드존슨, 1962년~)에서 봉을 169개로 줄이며 2004년 뒤
+// 배당을 통째로 빠뜨린다(2026-12-02 Vercel 실측). 기간을 정해 주면 월봉 372개·배당 빠짐 없음. 20년 배당을 재기에 넉넉하다.
+export const YAHOO_DIV_WINDOW_YEARS = 31;
+export const yahooLongUrl = (tkr: string, nowMs: number = Date.now()) => {
+  const p2 = Math.floor(nowMs / 1000), p1 = p2 - Math.round(YAHOO_DIV_WINDOW_YEARS * 365.25 * 86400);
+  return `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tkr.replace(/\./g, '-'))}?interval=1mo&period1=${p1}&period2=${p2}&events=div%2Csplits`;
+};
 export const SEC_CACHE_PREFIX = 'sec:v1:';
 export const SEC_TTL_OK = 86400;    // 성공 — 하루
 export const SEC_TTL_FAIL = 3600;   // 일부 실패 — 한 시간 뒤 다시
@@ -151,18 +157,26 @@ export function secEarnings(s: SecSeries, today?: string) {
   };
 }
 
+// 회계연도 이름 — 끝난 해. 52·53주 회계연도가 1월 첫 주에 끝나면(존슨앤드존슨 2023-01-01 = 2022 회계연도) 전년.
+// 1월 말에 끝나는 회사(엔비디아·월마트)는 끝난 해 그대로 부른다.
+export function fyLabel(end: string): string {
+  const y = Number(end.slice(0, 4)), md = end.slice(5);
+  return String(md <= '01-07' ? y - 1 : y);
+}
+
 // 해마다 EPS(그레이엄 10년 흑자·이익 성장) — 오래된 해가 먼저
 export function secYears(s: SecSeries, today?: string) {
   const ends = endsOf(s.epsA);
   if (!ends.length || (today && spanDays(ends[0], today) > SEC_STALE_Y_DAYS)) return [];
   return ends.slice(0, SEC_MAX_YEARS).reverse().map(end => {
     const e = firstAt(s.epsA, end)!;
-    return { fy: end.slice(0, 4), end, eps: r4(e.val) };
+    return { fy: fyLabel(end), end, eps: r4(e.val) };
   });
 }
 
 // ── Yahoo 배당·분할(월봉 전체 기간) ──
-export function yahooLongParse(d: any): { divDates: string[]; splits: Split[]; firstYear: number | null } | null {
+export type YahooLong = { divDates: string[]; splits: Split[]; firstYear: number | null; windowFrom?: number | null };
+export function yahooLongParse(d: any): YahooLong | null {
   const r = d && d.chart && Array.isArray(d.chart.result) ? d.chart.result[0] : null;
   if (!r || !Array.isArray(r.timestamp) || !r.timestamp.length) return null;
   const ev = r.events || {};
@@ -189,14 +203,15 @@ export function divStreak(dates: string[], today: string): { years: number; from
 }
 
 // ── 화면이 받는 모양으로 합치기 ──
-export type LongHistory = { earnings: any; years: { fy: string; end: string; eps: number }[] | null; divYears: number | null; divFrom: number | null };
+// divCapped: 받은 기간(31년)의 첫해까지 끊김 없이 이어져 실제로는 더 길 수 있다 — 화면은 'N년 이상'
+export type LongHistory = { earnings: any; years: { fy: string; end: string; eps: number }[] | null; divYears: number | null; divFrom: number | null; divCapped?: boolean };
 
 // 재무(FMP) 위에 SEC 10년 EPS·Yahoo 배당 연속 연수를 얹는다. FMP 가 실패했으면 그대로(가격·대차대조표가 없어 판정할 수 없다).
 // 해는 기간 끝 날짜로 맞추고, 겹치는 해의 EPS 는 SEC(분할 맞춤) 하나로 쓴다 — 한 줄에 두 출처의 EPS 를 섞지 않는다.
 export function withLongHistory(fund: any, hist: LongHistory | null) {
   if (!fund || !fund.success || !hist) return fund;
   const out: any = { ...fund };
-  if (Number.isFinite(hist.divYears)) { out.divYears = hist.divYears; out.divFrom = hist.divFrom; }
+  if (Number.isFinite(hist.divYears)) { out.divYears = hist.divYears; out.divFrom = hist.divFrom; out.divCapped = !!hist.divCapped; }
   const sy = Array.isArray(hist.years) ? hist.years : [];
   if (sy.length >= 3) {
     const fy: any[] = Array.isArray(fund.years) ? fund.years : [];
@@ -260,20 +275,24 @@ export async function secFetchFacts(tkr: string, ua: string, fetchImpl: typeof f
   return getJson(secFactsUrl(cik), { 'User-Agent': ua, Accept: 'application/json' }, 15000, 'sec', fetchImpl);
 }
 
-export async function yahooFetchLong(tkr: string, fetchImpl: typeof fetch = fetch) {
-  const d = await getJson(yahooLongUrl(tkr), { 'User-Agent': 'Mozilla/5.0' }, 10000, 'yahoo', fetchImpl);
+export async function yahooFetchLong(tkr: string, fetchImpl: typeof fetch = fetch): Promise<YahooLong> {
+  const now = Date.now();
+  const d = await getJson(yahooLongUrl(tkr, now), { 'User-Agent': 'Mozilla/5.0' }, 10000, 'yahoo', fetchImpl);
   const p = yahooLongParse(d);
   if (!p) throw new Error('yahoo_no_history');
-  return p;
+  return { ...p, windowFrom: new Date(now - YAHOO_DIV_WINDOW_YEARS * 365.25 * DAY).getUTCFullYear() };
 }
 
 // 서울 날짜가 아니라 뉴욕 날짜(미국 종목의 '올해')
 const nyToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 // 순수 조립 — 두 출처의 결과로 한 벌을 만든다(테스트가 직접 부른다)
-export function buildLongHistory(facts: any, factsErr: string | null, yahoo: { divDates: string[]; splits: Split[]; firstYear: number | null } | null, today: string): LongHistory & { ok: boolean } {
+export function buildLongHistory(facts: any, factsErr: string | null, yahoo: YahooLong | null, today: string): LongHistory & { ok: boolean } {
   const st = yahoo ? divStreak(yahoo.divDates, today) : null;
   const divYears = st ? st.years : null, divFrom = st ? st.from : null;
+  // 받은 기간의 첫해(또는 그 이듬해 — 첫해는 몇 달만 들어온다)까지 이어지고 그 전에도 상장돼 있었으면 '그 이상'
+  const wf = yahoo && Number.isFinite(yahoo.windowFrom) ? Number(yahoo.windowFrom) : null;
+  const divCapped = !!(divFrom != null && wf != null && divFrom <= wf + 1 && yahoo && yahoo.firstYear != null && yahoo.firstYear <= wf + 1);
   let earnings: any, years: LongHistory['years'] = null;
   if (!facts) earnings = { success: false, error: factsErr || 'sec_fetch_failed' };
   else if (!yahoo) earnings = { success: false, error: 'yahoo_splits_unavailable' };   // 분할을 못 맞추면 EPS 를 쓰지 않는다
@@ -283,7 +302,7 @@ export function buildLongHistory(facts: any, factsErr: string | null, yahoo: { d
     const y = secYears(s, today);
     years = y.length ? y : null;
   }
-  return { earnings, years, divYears, divFrom, ok: !!(earnings.success && divYears != null) };
+  return { earnings, years, divYears, divFrom, divCapped, ok: !!(earnings.success && divYears != null) };
 }
 
 // ── KV(Upstash) — api/_fmp.ts·api/macro.ts 와 같은 방식, 서버만 쓰는 키 ──

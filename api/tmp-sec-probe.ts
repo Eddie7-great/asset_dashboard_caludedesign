@@ -19,7 +19,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     out.results[tkr] = {
       ms: Date.now() - t0, secMs: tf, yahooMs: ty, factsErr: fe, yahooErr: ye, entity: facts && facts.entityName, tags,
       divByYear: y && Object.entries(y.divDates.reduce((m: any, d: string) => { const k = d.slice(0, 4); m[k] = (m[k] || 0) + 1; return m; }, {})).filter(([k]) => k >= '2015').map(([k, v]) => k + ':' + v).join(' '), divLast: y && y.divDates.slice(-6),
-      splits: y && y.splits, divYears: h.divYears, divFrom: h.divFrom, firstYear: y && y.firstYear, divCount: y && y.divDates.length,
+      splits: y && y.splits, divYears: h.divYears, divFrom: h.divFrom, divCapped: h.divCapped, firstYear: y && y.firstYear, divCount: y && y.divDates.length,
       earnErr: E.success ? null : E.error, annual: E.annual,
       quarters: E.success ? E.quarters.slice(0, 9).map((q: any) => [q.date, q.period, q.eps, q.epsGrowth == null ? null : +q.epsGrowth.toFixed(1), q.revGrowth == null ? null : +q.revGrowth.toFixed(1), q.margin == null ? null : +q.margin.toFixed(1), q.derived ? 'D' : '']) : null,
       years: h.years && h.years.map(v => [v.fy, v.end, v.eps]),

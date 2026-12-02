@@ -57,7 +57,6 @@
       "maxDuration": 15
     },
     "api/tmp-sec-probe.ts": { "maxDuration": 30 },
-    "api/tmp-sec-probe2.ts": { "maxDuration": 30 },
     "api/macro.ts": {
       "maxDuration": 60
     }
