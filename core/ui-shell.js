@@ -252,6 +252,7 @@ function switchView(viewId, btn) {
   if (viewId==='cashflow') {
     if(!keepOwner) _cfOwner='전체';
     _cfSection='monthly';
+    if(typeof cfOpenMonthReset==='function') cfOpenMonthReset();   // 들어올 때마다 급여가 있는 달로 연다(달 초 착시 막기)
     document.querySelectorAll('#cf-owner-bar .owner-btn').forEach(b=>b.classList.remove('active'));
     const allCfBtn=document.getElementById('cf-owner-'+_cfOwner)||document.getElementById('cf-owner-전체');
     if(allCfBtn)allCfBtn.classList.add('active');
