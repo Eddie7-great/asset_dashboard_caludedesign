@@ -55,7 +55,7 @@ export function fmpFundamentals(raw: FmpRaw) {
   // 해마다 — 손익(EPS)·비율(ROE·영업이익률·PER)·현금흐름(FCF)을 회계연도로 맞춘다
   const byYear = new Map<string, any>();
   const slot = (y: string) => { if (!byYear.has(y)) byYear.set(y, { fy: y }); return byYear.get(y); };
-  for (const r of incA) { const s = slot(yearOf(r)); s.eps = epsOf(r); s.opMarginI = num(r.operatingIncome) != null && num(r.revenue) ? (r.operatingIncome / r.revenue) * 100 : null; }
+  for (const r of incA) { const s = slot(yearOf(r)); s.end = String(r.date || '') || null; s.eps = epsOf(r); s.opMarginI = num(r.operatingIncome) != null && num(r.revenue) ? (r.operatingIncome / r.revenue) * 100 : null; }
   for (const r of ratA) {
     const s = slot(yearOf(r)), ni = num(r.netIncomePerShare), bv = num(r.bookValuePerShare);
     s.roe = ni != null && bv != null && bv > 0 ? (ni / bv) * 100 : null;
@@ -64,7 +64,7 @@ export function fmpFundamentals(raw: FmpRaw) {
   }
   for (const r of cfA) slot(yearOf(r)).fcf = eok(r.freeCashFlow);
   const years = [...byYear.values()].filter(s => s.eps !== undefined).sort((a, b) => (a.fy < b.fy ? -1 : 1))
-    .map(s => ({ fy: s.fy, eps: s.eps ?? null, roe: s.roe ?? null, opMargin: s.opMargin ?? s.opMarginI ?? null, fcf: s.fcf ?? null }));
+    .map(s => ({ fy: s.fy, end: s.end ?? null, eps: s.eps ?? null, roe: s.roe ?? null, opMargin: s.opMargin ?? s.opMarginI ?? null, fcf: s.fcf ?? null }));
   const pes = [...byYear.values()].map(s => s.pe).filter((v): v is number => v != null && v > 0);
   return {
     success: true, source: 'FMP',
@@ -79,7 +79,7 @@ export function fmpFundamentals(raw: FmpRaw) {
     currentRatio: tca != null && tcl ? tca / tcl : null,
     ltDebt: eok(bal.longTermDebt),
     workingCapital: tca != null && tcl != null ? (tca - tcl) / EOK : null,
-    divYears: null,   // 무료 요금제로는 20년 배당 이력을 받을 수 없다 — 지어내지 않는다
+    divYears: null,   // 무료 요금제로는 20년 배당 이력을 받을 수 없다 — 지어내지 않는다(Yahoo 배당 이력으로 채운다 — api/_sec.ts withLongHistory)
     years,
   };
 }

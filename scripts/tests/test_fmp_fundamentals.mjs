@@ -120,6 +120,7 @@ const makeEnv = () => {
       if (cmd[0] === 'GET') return { ok: true, json: async () => ({ result: kv.get(cmd[1]) ?? null }) }
       if (cmd[0] === 'SET') { kv.set(cmd[1], cmd[2]); kv.set('ttl:' + cmd[1], cmd[4]); return { ok: true, json: async () => ({ result: 'OK' }) } }
     }
+    if (u.startsWith('https://query1.finance.yahoo.com/')) return { ok: false, status: 404, json: async () => ({}) }   // 긴 이력(api/_sec.ts)은 test_sec_history.mjs 가 본다
     const x = new URL(u)
     assert.equal(x.origin + x.pathname.replace(/\/[^/]+$/, ''), F.FMP_BASE)
     assert.ok(Number(x.searchParams.get('limit') || 1) <= 5, '무료 요금제: limit 5 이하')
@@ -135,7 +136,7 @@ const loadPrice = fetchImpl => {
   const out = ts.transpileModule(priceSrc, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const mod = { exports: {} }
   vm.runInContext(out, vm.createContext({ module: mod, exports: mod.exports, process, console: { log() {}, warn() {}, error() {} }, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: fetchImpl,
-    require(id) { if (id === './_auth.js') return authHelper; if (id === './_fmp') return loadApiTs('_fmp', { fetch: fetchImpl }); return require(id) } }))
+    require(id) { if (id === './_auth.js') return authHelper; if (id === './_fmp' || id === './_sec') return loadApiTs(id.slice(2), { fetch: fetchImpl }); return require(id) } }))
   return mod.exports.default
 }
 const recorder = () => ({ statusCode: 200, headers: {}, body: undefined, setHeader(k, v) { this.headers[k.toLowerCase()] = v }, status(c) { this.statusCode = c; return this }, json(b) { this.body = b; return this } })
@@ -145,6 +146,7 @@ process.env.DASHBOARD_PASSWORD = 'pw'
 process.env.INTERNAL_API_TOKEN = 'internal-test-token-0123456789'
 process.env.KV_REST_API_URL = 'https://kv.test'
 process.env.KV_REST_API_TOKEN = 'kv-token'
+delete process.env.SEC_USER_AGENT
 const authHeaders = { authorization: 'Bearer ' + process.env.INTERNAL_API_TOKEN }
 const call = async (handler, query) => { const res = recorder(); await handler({ method: 'GET', query, headers: authHeaders, cookies: {} }, res); return res }
 
@@ -183,6 +185,6 @@ process.env.FMP_API_KEY = KEY
 }
 // 네트워크 오류 문구에 주소(키)가 섞이지 않는다
 await assert.rejects(F.fmpGet('ratios', { symbol: 'X' }, async u => { throw new Error('connect failed ' + u) }), e => e.message === 'fmp_fetch_failed')
-for (const k of ['FMP_API_KEY', 'SESSION_SECRET', 'DASHBOARD_PASSWORD', 'INTERNAL_API_TOKEN', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) { if (k in saved) process.env[k] = saved[k]; else delete process.env[k] }
+for (const k of ['FMP_API_KEY', 'SEC_USER_AGENT', 'SESSION_SECRET', 'DASHBOARD_PASSWORD', 'INTERNAL_API_TOKEN', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) { if (k in saved) process.env[k] = saved[k]; else delete process.env[k] }
 
 console.log('test_fmp_fundamentals: ok')

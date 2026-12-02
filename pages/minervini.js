@@ -323,27 +323,36 @@ const TRD_VERDICTS = {
   hold:{word:'관망', tone:'mid'},
   sell:{word:'매도 · 피하기', tone:'dn'},
 };
-// 실적 — FMP 분기 손익(전년 같은 분기 대비 EPS·매출 증가율, 무료 요금제는 분기 5개라 증가율이 최근 하나만 나와 가속·Code 33 은 판정하지 않는다). 미너비니는 추세가 좋은 종목 중 실적이 강한 것만 산다.
+// 실적 — SEC 공시 분기 손익(전년 같은 분기 대비 EPS·매출 증가율, 4분기는 연간 − 9개월 누계, 2026-12-02 사용자 결정 '무료: SEC 공시')이 먼저,
+// 안 되면 FMP 분기 5개(증가율이 최근 하나뿐이라 가속·Code 33 은 판정하지 않는다). 미너비니는 추세가 좋은 종목 중 실적이 강한 것만 산다.
 // 기준(2026-11-26 원문 대조): 분기 EPS·매출 전년 대비 +25% 이상, 3년 연평균 EPS·매출 +15% 이상,
 // 3분기 연속 EPS·매출(·이익률) 증가율이 빨라지면 'Code 33' — 미너비니가 가장 반기는 실적.
 const TRD_EPS_MIN = 25, TRD_REV_MIN = 25, TRD_ANNUAL_MIN = 15;
 // 증가율이 3분기 연속 빨라졌나 — 최근이 앞에 오는 배열(g0 > g1 > g2 > g3)
 function trdAccel3(vals){ return vals.length>=4 && vals.slice(0,4).every(Number.isFinite) && vals[0]>vals[1] && vals[1]>vals[2] && vals[2]>vals[3]; }
 function trdEarnings(E){
-  const q = E && Array.isArray(E.quarters) ? E.quarters.filter(x=>x && Number.isFinite(x.epsGrowth)) : [];
+  const all = E && Array.isArray(E.quarters) ? E.quarters.filter(x=>x) : [];
+  const q = all.filter(x=>Number.isFinite(x.epsGrowth));
   if (q.length < 1) return {light:'n', text:'실적 자료를 받지 못함', ok:null};
-  const [a, b] = q, accel = b && Number.isFinite(b.epsGrowth) ? a.epsGrowth > b.epsGrowth : null;
+  // 가속은 바로 붙은 분기끼리만 — 증가율이 빈 분기를 건너뛰어 맞대지 않는다
+  const a = q[0], ia = all.indexOf(a), b = all[ia+1], seq = all.slice(ia, ia+4), accel = b && Number.isFinite(b.epsGrowth) ? a.epsGrowth > b.epsGrowth : null;
   const revOk = Number.isFinite(a.revGrowth) ? a.revGrowth >= TRD_REV_MIN : null;
   const an = E.annual || {}, annOk = [an.eps3y, an.rev3y].filter(Number.isFinite);
   const annualOk = annOk.length ? annOk.every(v=>v>=TRD_ANNUAL_MIN) : null;
-  const margins = q.map(x=>x.margin);
-  const code33 = trdAccel3(q.map(x=>x.epsGrowth)) && trdAccel3(q.map(x=>x.revGrowth)) && (margins.filter(Number.isFinite).length<4 || trdAccel3(margins));
+  const margins = seq.map(x=>x.margin);
+  const code33 = trdAccel3(seq.map(x=>x.epsGrowth)) && trdAccel3(seq.map(x=>x.revGrowth)) && (margins.filter(Number.isFinite).length<4 || trdAccel3(margins));
   const pct = v => (v>=0?'+':'')+v.toFixed(0)+'%';
   const light = a.eps<=0 || a.epsGrowth<=0 ? 'r' : a.epsGrowth>=TRD_EPS_MIN && revOk!==false && annualOk!==false ? 'g' : 'y';
   const text = `분기 EPS ${pct(a.epsGrowth)}${Number.isFinite(a.revGrowth)?` · 매출 ${pct(a.revGrowth)}`:''}`
     + (Number.isFinite(an.eps3y) ? ` · 3년 연 ${pct(an.eps3y)}` : '')
     + (code33 ? ' · 3분기 연속 가속(Code 33)' : accel==null ? '' : accel ? ' · 빨라지는 중' : ' · 느려지는 중');
-  return {light, text, ok: light==='g', bad: light==='r', q:a, accel, code33, annualOk};
+  return {light, text, ok: light==='g', bad: light==='r', q:a, accel, code33, annualOk, src: E.source==='SEC' ? 'SEC' : 'FMP'};
+}
+// 실적 말풍선의 출처 — SEC 는 분기가 길어 가속을 재고, FMP 는 분기 5개라 가속을 재지 않는다
+function trdEarnSrcTip(ern){
+  return ern && ern.src==='SEC'
+    ? '출처 SEC 공시(EDGAR 10-Q·10-K) — 4분기는 따로 공시하지 않아 연간 − 1~3분기 누계로 계산(EPS 는 분기마다 주식 수가 달라 조금 어긋날 수 있다), 액면분할은 지금 주식 수로 맞춤'
+    : '출처 FMP — 분기 자료가 5개뿐이라 가속 여부는 판정하지 않는다';
 }
 function trdLights(A, close, E){
   const t = A.tpl, st = A.stage, v = A.vcp, ern = trdEarnings(E);
@@ -353,7 +362,7 @@ function trdLights(A, close, E){
     L('mkt','시장 흐름', !A.mkt ? 'n' : A.mkt.stage===2 ? 'g' : A.mkt.stage===4 ? 'r' : 'y', A.mkt ? `S&P 500 ${cbEsc(A.mkt.name)}` : '지수 자료 없음', '미너비니: 시장이 하락 단계면 좋은 종목도 실패하기 쉬워 새로 사지 않는다. 금리·달러(매크로)가 아니라 지수의 가격 흐름을 종목과 같은 4단계로 본다'),
     L('trend','추세', t.score===8 ? 'g' : t.score>=6 ? 'y' : 'r', `조건 8개 중 ${t.score}개 통과`, '트렌드 템플릿 — 이동평균 순서·52주 고저·지수 대비 강도. 8개 모두여야 통과'),
     L('stage','큰 흐름', !st ? 'n' : st.stage===2 ? 'g' : st.stage===4 ? 'r' : 'y', st ? st.name : '판정 보류', '1 바닥 · 2 상승 · 3 천장 · 4 하락. 2단계에서만 산다'),
-    L('earn','실적', ern.light, ern.text, `초록 = 전년 같은 분기보다 EPS·매출 ${TRD_EPS_MIN}% 이상 + 3년 연평균 ${TRD_ANNUAL_MIN}% 이상. 3분기 연속 증가율이 빨라지면(Code 33) 미너비니가 가장 반기는 실적 — 지금은 분기 자료가 5개뿐이라 가속 여부는 판정하지 않는다. 출처 FMP`),
+    L('earn','실적', ern.light, ern.text, `초록 = 전년 같은 분기보다 EPS·매출 ${TRD_EPS_MIN}% 이상 + 3년 연평균 ${TRD_ANNUAL_MIN}% 이상. 3분기 연속 증가율이 빨라지면(Code 33) 미너비니가 가장 반기는 실적. ${trdEarnSrcTip(ern)}`),
     t.rsRank!=null
       ? L('rs','시장보다 강한가', t.rsRank>=MNV_RS_MIN ? 'g' : t.rsRank>=50 ? 'y' : 'r', `상대강도 ${Math.round(t.rsRank)}점 · 상위 ${Math.max(1,100-Math.round(t.rsRank))}%`, `S&P 500 + 나스닥 100 약 520종목 안의 순위(최근 석 달에 무게). 책: ${MNV_RS_MIN}점 이상, 되도록 80~90점대`)
       : L('rs','시장보다 강한가', t.rsGap==null ? 'n' : t.rsGap>0 ? 'g' : t.rsGap>-5 ? 'y' : 'r', t.rsGap==null ? '지수 자료 없음' : `S&P 500보다 ${t.rsGap>=0?'+':''}${t.rsGap.toFixed(1)}%p`, '종목 찾기 목록 밖이라 순위가 없어 S&P 500 과 비교 — 책의 순위 기준보다 쉬움'),
@@ -504,7 +513,7 @@ function trdGraham(F, close){
     C('유동비율 2 이상', Number.isFinite(F.currentRatio) ? F.currentRatio>=GRH.curRatio : null, Number.isFinite(F.currentRatio) ? `${F.currentRatio.toFixed(1)}` : '—', '유동자산 ÷ 유동부채. 1년 안에 갚을 빚의 두 배 넘게 현금화할 자산이 있나'),
     C('장기부채 < 운전자본', Number.isFinite(F.ltDebt) && Number.isFinite(F.workingCapital) ? F.ltDebt < F.workingCapital : null, Number.isFinite(F.ltDebt) && Number.isFinite(F.workingCapital) ? `부채 $${F.ltDebt.toFixed(0)}억 · 운전자본 $${F.workingCapital.toFixed(0)}억` : '—', '장기부채가 운전자본(유동자산 − 유동부채)보다 작아야 한다'),
     C('적자가 없었나', n ? eps.every(v=>v>0) : null, `${eps.filter(v=>v>0).length}년 흑자${short}`, `원문: ${GRH.years}년 모두 흑자. 자료가 ${GRH.years}년보다 짧으면 있는 만큼만 본다`),
-    C('배당을 꾸준히 줬나', Number.isFinite(F.divYears) ? F.divYears>=GRH.divYears : null, Number.isFinite(F.divYears) ? `${F.divYears}년 연속` : '—', `원문: ${GRH.divYears}년 끊기지 않은 배당`),
+    C('배당을 꾸준히 줬나', Number.isFinite(F.divYears) ? F.divYears>=GRH.divYears : null, Number.isFinite(F.divYears) ? (F.divYears ? (F.divCapped ? `${F.divYears}년 이상 연속` : `${F.divYears}년 연속${Number.isFinite(F.divFrom)?` (${F.divFrom}년부터)`:''}`) : '배당 없음') : '—', `원문: ${GRH.divYears}년 끊기지 않은 배당. 해마다 한 번 이상 배당했나 — Yahoo 배당 이력 최근 31년으로 센다(올해 아직 안 줬으면 작년까지, 그 기간 내내 이어졌으면 'N년 이상')`),
     C('이익이 자랐나', growth==null ? null : growth>=GRH.growth, growth==null ? '—' : `처음 ${k}년 → 최근 ${k}년 평균 ${growth>=0?'+':''}${growth.toFixed(0)}%${short}`, `원문: ${GRH.years}년 동안 3년 평균 이익이 3분의 1 이상 늘었나`),
     C(`PER ${GRH.pe}배 이하 (3년 평균 이익)`, pe3==null ? null : pe3<=GRH.pe, pe3==null ? '—' : `${pe3.toFixed(1)}배`, '한 해 이익이 아니라 최근 3년 평균 이익으로 잰 PER'),
     C(`PER × PBR ${GRH.pepb} 이하`, pe3==null || pb==null ? null : pe3*pb<=GRH.pepb, pe3==null || pb==null ? '—' : `${pe3.toFixed(1)} × ${pb.toFixed(1)} = ${(pe3*pb).toFixed(0)}`, `원문: PBR 1.5배 이하, 또는 PER × PBR 이 ${GRH.pepb} 이하`),
@@ -698,7 +707,7 @@ function valNoteHtml(){
       <li>차트·타이밍은 보지 않습니다 — 가치투자자는 언제 오를지보다 무엇을 얼마에 사는지를 봅니다. 사고 나서 더 떨어질 수 있습니다.</li>
       <li>자사주를 많이 사는 회사(애플 등)는 자본이 작아져 ROE 가 크게 나옵니다.</li>
     </ul>
-    <small class="fin-callout">출처: Benjamin Graham, 《The Intelligent Investor》 14장 · 버크셔 해서웨이 인수 기준(2001)·주주서한(1986 주주 이익, 1989) · 재무 FMP(최근 5년 — 그레이엄의 10년·20년 배당 조건은 있는 만큼만 보거나 판정 보류). 지난 재무로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
+    <small class="fin-callout">출처: Benjamin Graham, 《The Intelligent Investor》 14장 · 버크셔 해서웨이 인수 기준(2001)·주주서한(1986 주주 이익, 1989) · 재무 FMP(최근 5년) · 해마다 EPS SEC 공시(최대 10년, 액면분할은 지금 주식 수로 맞춤) · 배당 연속 연수 Yahoo 배당 이력. 못 받은 칸은 있는 만큼만 보거나 판정 보류. 지난 재무로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
   </div>`;
 }
 
