@@ -112,6 +112,22 @@ near(ea.annual.rev3y, (Math.pow(442 / 240, 1 / 3) - 1) * 100, '3년 연평균 �
   assert.equal(S.secQuarterRow(loss, '2025-03-31').epsGrowth, null, '작년 같은 분기가 적자면 증가율 없음')
 }
 
+// 매출 이름을 바꾼 회사 — 겹치는 기간 값이 같으면 이어 붙여 3년 전과 맞댄다(알파벳), 다르면 잇지 않는다
+{
+  const A = (end, val) => ({ start: '', end, val, filed: '2026-02-01', fy: null, fp: 'FY', form: '10-K' })
+  const oldTag = [A('2023-12-31', 300), A('2022-12-31', 280), A('2021-12-31', 250)]
+  const newTag = [A('2025-12-31', 400), A('2024-12-31', 350), A('2023-12-31', 300)]
+  const ch = S.chainAgreeing([newTag, oldTag])
+  assert.deepEqual(J(ch[0].map(p => p.end)), ['2025-12-31', '2024-12-31', '2023-12-31', '2022-12-31', '2021-12-31'], '겹치는 해(2023) 값이 같으면 한 줄로 잇는다')
+  const s = { epsQ: [[A('2025-12-31', 1)]], epsA: [[A('2025-12-31', 4)]], revQ: [[]], revA: ch, niQ: [[]] }
+  near(S.secEarnings(s, '2026-03-01').annual.rev3y, (Math.pow(400 / 280, 1 / 3) - 1) * 100, '이어 붙인 매출로 3년 연평균(2025 ↔ 2022 — 새 이름만으로는 2022 가 없다)')
+  const other = [A('2023-12-31', 320), A('2022-12-31', 280), A('2021-12-31', 250)]
+  const no = S.chainAgreeing([newTag, other])
+  assert.equal(no[0].length, 3, '겹치는 해 값이 다르면(정의가 다름) 잇지 않는다')
+  assert.equal(S.secEarnings({ ...s, revA: no }, '2026-03-01').annual.rev3y, null, '그래서 3년 연평균은 비운다(회색)')
+  assert.ok(S.REV_TAGS.includes('RevenuesNetOfInterestExpense'), '은행 매출(이자비용 뺀 순영업수익)도 읽는다')
+}
+
 // 회계연도 이름 — 1월 첫 주에 끝나면 전년(52·53주 회계연도), 1월 말은 그대로
 assert.deepEqual([S.fyLabel('2023-01-01'), S.fyLabel('2021-01-03'), S.fyLabel('2023-12-31'), S.fyLabel('2025-01-26'), S.fyLabel('2026-01-31'), S.fyLabel('2025-09-27')], ['2022', '2020', '2023', '2025', '2026', '2025'])
 

@@ -31,7 +31,8 @@ export const SEC_STALE_Y_DAYS = 460;
 // 주당순이익은 희석 → 기본·희석 같음 → 기본 순. 매출은 회사·연도마다 쓰는 이름이 달라 여러 개를 본다.
 // 증가율은 '같은 이름'끼리만 잰다(이름이 바뀐 해를 맞대면 정의가 달라 가짜 성장이 된다).
 export const EPS_TAGS = ['EarningsPerShareDiluted', 'EarningsPerShareBasicAndDiluted', 'EarningsPerShareBasic'];
-export const REV_TAGS = ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'];
+// 은행(JPM 등)은 이자비용을 뺀 순영업수익(RevenuesNetOfInterestExpense)이 매출이다.
+export const REV_TAGS = ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet', 'RevenuesNetOfInterestExpense'];
 export const NI_TAGS = ['NetIncomeLoss', 'ProfitLoss'];
 
 // 기간 길이(일) — 분기 13~14주, 9개월 누계, 1년(52·53주)
@@ -117,6 +118,23 @@ const endsOf = (lists: Period[][]) => dedupeByEnd(lists.flat()).map(p => p.end);
 
 export type SecSeries = { epsQ: Period[][]; epsA: Period[][]; revQ: Period[][]; revA: Period[][]; niQ: Period[][] };
 
+// 매출 이름을 바꾼 회사(알파벳 — 2023년 무렵 RevenueFromContract… → Revenues)는 한 이름만으로는 3년 전과 맞댈 수 없다.
+// 두 이름이 겹치는 기간에 같은 값(0.5% 안)을 적었고 다른 값이 하나도 없으면 같은 매출로 보고 이어 붙인다 — 값이 다르면(정의가 다르면) 잇지 않는다.
+export function chainAgreeing(lists: Period[][]): Period[][] {
+  const live = lists.filter(l => l.length);
+  if (live.length < 2) return lists;
+  const base = live.slice().sort((a, b) => (a[0].end < b[0].end ? 1 : a[0].end > b[0].end ? -1 : 0))[0];
+  const merged = base.slice();
+  for (const l of lists) {
+    if (l === base || !l.length) continue;
+    let same = 0, diff = 0;
+    for (const p of l) { const q = nearEnd(merged, p.end); if (!q) continue; if (Math.abs(q.val - p.val) <= Math.abs(q.val) * 0.005) same += 1; else diff += 1; }
+    if (same && !diff) for (const p of l) if (!nearEnd(merged, p.end)) merged.push(p);
+  }
+  merged.sort((x, y) => (x.end < y.end ? 1 : x.end > y.end ? -1 : 0));
+  return [merged, ...lists];
+}
+
 // companyfacts JSON → 이름별 분기·연간 목록(EPS 는 분할을 맞춘 값)
 export function secSeries(facts: any, splits: Split[]): SecSeries {
   const g = (facts && facts.facts && facts.facts['us-gaap']) || {};
@@ -125,7 +143,7 @@ export function secSeries(facts: any, splits: Split[]): SecSeries {
   const eps = EPS_TAGS.map(t => secPeriods(units(t, 'USD/shares'), adj));
   const rev = REV_TAGS.map(t => secPeriods(units(t, 'USD')));
   const ni = NI_TAGS.map(t => secPeriods(units(t, 'USD')));
-  return { epsQ: eps.map(secQuarters), epsA: eps.map(secAnnual), revQ: rev.map(secQuarters), revA: rev.map(secAnnual), niQ: ni.map(secQuarters) };
+  return { epsQ: eps.map(secQuarters), epsA: eps.map(secAnnual), revQ: chainAgreeing(rev.map(secQuarters)), revA: chainAgreeing(rev.map(secAnnual)), niQ: ni.map(secQuarters) };
 }
 
 // 한 분기 — 전년 같은 분기 대비 EPS·매출 증가율, 순이익률
