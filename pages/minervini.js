@@ -323,7 +323,7 @@ const TRD_VERDICTS = {
   hold:{word:'관망', tone:'mid'},
   sell:{word:'매도 · 피하기', tone:'dn'},
 };
-// 실적 — stockanalysis.com 분기 표(전년 같은 분기 대비 EPS·매출 증가율). 미너비니는 추세가 좋은 종목 중 실적이 강한 것만 산다.
+// 실적 — FMP 분기 손익(전년 같은 분기 대비 EPS·매출 증가율, 무료 요금제는 분기 5개라 증가율이 최근 하나만 나와 가속·Code 33 은 판정하지 않는다). 미너비니는 추세가 좋은 종목 중 실적이 강한 것만 산다.
 // 기준(2026-11-26 원문 대조): 분기 EPS·매출 전년 대비 +25% 이상, 3년 연평균 EPS·매출 +15% 이상,
 // 3분기 연속 EPS·매출(·이익률) 증가율이 빨라지면 'Code 33' — 미너비니가 가장 반기는 실적.
 const TRD_EPS_MIN = 25, TRD_REV_MIN = 25, TRD_ANNUAL_MIN = 15;
@@ -353,7 +353,7 @@ function trdLights(A, close, E){
     L('mkt','시장 흐름', !A.mkt ? 'n' : A.mkt.stage===2 ? 'g' : A.mkt.stage===4 ? 'r' : 'y', A.mkt ? `S&P 500 ${cbEsc(A.mkt.name)}` : '지수 자료 없음', '미너비니: 시장이 하락 단계면 좋은 종목도 실패하기 쉬워 새로 사지 않는다. 금리·달러(매크로)가 아니라 지수의 가격 흐름을 종목과 같은 4단계로 본다'),
     L('trend','추세', t.score===8 ? 'g' : t.score>=6 ? 'y' : 'r', `조건 8개 중 ${t.score}개 통과`, '트렌드 템플릿 — 이동평균 순서·52주 고저·지수 대비 강도. 8개 모두여야 통과'),
     L('stage','큰 흐름', !st ? 'n' : st.stage===2 ? 'g' : st.stage===4 ? 'r' : 'y', st ? st.name : '판정 보류', '1 바닥 · 2 상승 · 3 천장 · 4 하락. 2단계에서만 산다'),
-    L('earn','실적', ern.light, ern.text, `초록 = 전년 같은 분기보다 EPS·매출 ${TRD_EPS_MIN}% 이상 + 3년 연평균 ${TRD_ANNUAL_MIN}% 이상. 3분기 연속 증가율이 빨라지면(Code 33) 미너비니가 가장 반기는 실적. 출처 stockanalysis.com`),
+    L('earn','실적', ern.light, ern.text, `초록 = 전년 같은 분기보다 EPS·매출 ${TRD_EPS_MIN}% 이상 + 3년 연평균 ${TRD_ANNUAL_MIN}% 이상. 3분기 연속 증가율이 빨라지면(Code 33) 미너비니가 가장 반기는 실적 — 지금은 분기 자료가 5개뿐이라 가속 여부는 판정하지 않는다. 출처 FMP`),
     t.rsRank!=null
       ? L('rs','시장보다 강한가', t.rsRank>=MNV_RS_MIN ? 'g' : t.rsRank>=50 ? 'y' : 'r', `상대강도 ${Math.round(t.rsRank)}점 · 상위 ${Math.max(1,100-Math.round(t.rsRank))}%`, `S&P 500 + 나스닥 100 약 520종목 안의 순위(최근 석 달에 무게). 책: ${MNV_RS_MIN}점 이상, 되도록 80~90점대`)
       : L('rs','시장보다 강한가', t.rsGap==null ? 'n' : t.rsGap>0 ? 'g' : t.rsGap>-5 ? 'y' : 'r', t.rsGap==null ? '지수 자료 없음' : `S&P 500보다 ${t.rsGap>=0?'+':''}${t.rsGap.toFixed(1)}%p`, '종목 찾기 목록 밖이라 순위가 없어 S&P 500 과 비교 — 책의 순위 기준보다 쉬움'),
@@ -528,7 +528,7 @@ async function trdLoadMacro(){
   finally { _trdMacroBusy = false; }
   trdRerender();
 }
-// 분기 실적 — /api/price?type=earnings(stockanalysis 공개 표). 실패하면 null — 실적 불만 회색이 되고 다른 판단은 그대로다.
+// 분기 실적 — /api/price?type=earnings(FMP, api/_fmp.ts). 실패하면 null — 실적 불만 회색이 되고 다른 판단은 그대로다.
 async function trdFetchEarnings(tkr){
   const r = await authFetch('/api/price?type=earnings&tkr=' + encodeURIComponent(tkr));
   const d = await r.json().catch(()=>null);
@@ -698,7 +698,7 @@ function valNoteHtml(){
       <li>차트·타이밍은 보지 않습니다 — 가치투자자는 언제 오를지보다 무엇을 얼마에 사는지를 봅니다. 사고 나서 더 떨어질 수 있습니다.</li>
       <li>자사주를 많이 사는 회사(애플 등)는 자본이 작아져 ROE 가 크게 나옵니다.</li>
     </ul>
-    <small class="fin-callout">출처: Benjamin Graham, 《The Intelligent Investor》 14장 · 버크셔 해서웨이 인수 기준(2001)·주주서한(1986 주주 이익, 1989) · 재무 SEC·stockanalysis.com. 지난 재무로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
+    <small class="fin-callout">출처: Benjamin Graham, 《The Intelligent Investor》 14장 · 버크셔 해서웨이 인수 기준(2001)·주주서한(1986 주주 이익, 1989) · 재무 FMP(최근 5년 — 그레이엄의 10년·20년 배당 조건은 있는 만큼만 보거나 판정 보류). 지난 재무로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
   </div>`;
 }
 
