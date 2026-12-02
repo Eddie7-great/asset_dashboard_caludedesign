@@ -1,4 +1,5 @@
 import type { ApiRequest, ApiResponse } from './_types';
+import { fmpBundle, US_TICKER_RE } from './_fmp';
 
 const { authenticateRequest, sendAuthFailure } = require('./_auth.js');
 
@@ -6,7 +7,7 @@ const MAX_TICKERS = 25;
 const MAX_TICKER_LENGTH = 24;
 const MAX_CONCURRENCY = 5;
 const ALLOWED_TYPES = new Set([
-  'price', 'dividend', 'dividend_history', 'splits', 'ohlcv',
+  'price', 'dividend', 'dividend_history', 'splits', 'ohlcv', 'fundamentals', 'earnings',
 ]);
 
 function singleQuery(value: string | string[] | undefined): string {
@@ -687,6 +688,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     //   - Yahoo Finance v8/chart 에서 OHLCV 전체 + ^GSPC / ^KS11 종가 동봉
     //   - KR 6자 코드는 .KS → .KQ 폴백, JP 4자.T 는 그대로
     //   - 섹터 ETF 심볼도 함께 반환 (클라이언트가 추가 호출하여 상대강도 계산)
+    // ── 재무·실적 (FMP, 종목 찾기 상세 전용 — api/_fmp.ts) ──
+    //   미국 개별주만. 그 밖(한국 코드·요금제 밖 종목)은 success:false — 화면은 회색(판정 보류)으로 둔다.
+    if (type === 'fundamentals' || type === 'earnings') {
+      const tkr = singleQuery(req.query.tkr).trim().toUpperCase();
+      if (!US_TICKER_RE.test(tkr)) return res.status(200).json({ success: false, error: 'us_stock_only' });
+      const bundle = await fmpBundle(tkr);
+      return res.status(200).json(type === 'fundamentals' ? bundle.fundamentals : bundle.earnings);
+    }
+
     if (type === 'ohlcv') {
       const rawTkr = singleQuery(req.query.tkr).trim().toUpperCase();
       const range = singleQuery(req.query.range) || '1y';
