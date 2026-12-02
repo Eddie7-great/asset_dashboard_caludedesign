@@ -7,6 +7,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { readSource } from './_source.mjs'
+import { loadApiTs } from './_api_ts.mjs'
 
 const require = createRequire(import.meta.url)
 const rootUrl = new URL('../../', import.meta.url)
@@ -43,6 +44,7 @@ function compileTs(relativePath, overrides = {}) {
     fetch: overrides.fetch || globalThis.fetch,
     require(id) {
       if (id === './_auth.js') return authHelper
+      if (id === './_fmp') return loadApiTs('_fmp', { fetch: overrides.fetch })
       return require(id)
     },
   }

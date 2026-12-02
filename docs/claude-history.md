@@ -15,6 +15,13 @@
 러너에서는 받아졌으므로(11-26 첫 수집) `macro-fred.yml` + `scripts/macro_fred_refresh.mjs` 로 같은 `refreshFredCache` 를 러너에서도
 돌린다. 받는 주소·규칙은 api/macro.ts 한 곳에만 있다. Vercel 예약 실행은 그대로 두었다(먼저 받은 쪽이 확인 표시를 남긴다).
 
+## 2026-12-02 종목 찾기의 재무·실적을 FMP 로
+
+- **문제:** 종목 찾기 상세(`pages/minervini.js`)는 2026-11-26 부터 `/api/price?type=fundamentals`·`type=earnings` 를 불렀지만 `api/price.ts` 에 그 처리 코드가 한 번도 없었다(git 기록에도 없음). 그래서 실적·버핏·그레이엄 신호등이 언제나 회색이었다. 원래 계획은 SEC 공시·stockanalysis 공개 표였다.
+- **결정(사용자):** FMP 를 연결했고, '재무·실적만 FMP'. FMP 로 모든 출처를 바꾸는 안은 실측으로 기각 — 무료 요금제는 005930.KS·USDKRW·SCHD(ETF)를 거부했고, 하나은행 고시 환율·KRX 금 원/g·업비트 원화가·국내 ETF 구성종목·한글 종목 검색은 요금제와 무관하게 FMP 에 없다. 출처를 섞으면 '시세 단일 기준'이 깨진다.
+- **무료 요금제 실측(2026-12-02):** `limit` 은 5까지(10 은 거부) → 연간 5년·분기 5개. 그래서 '같은 분기 전년' 증가율은 최근 1개만 나오고(가속·Code 33 판정 불가), 그레이엄 10년 조건은 5년치로, 20년 배당은 `divYears:null`(판정 보류).
+- **구현:** `api/_fmp.ts`(순수 파서 `fmpFundamentals`·`fmpEarnings` + `fmpGet` + KV 캐시 `fmp:v1:<TKR>` 하루/실패 1시간 + 같은 인스턴스 안 동시 요청 합치기). 한 종목에 FMP 7번(손익 연·분기, 대차 1, 현금흐름 연·분기, 비율, 시세). 순부채는 FMP 의 `netDebt`(총부채 − 현금성자산만)가 아니라 총부채 − 현금·단기투자로 잰다(NVDA 는 620억 달러 현금·단기투자가 있는데 FMP netDebt 는 +8억이었다). 테스트 도우미 `scripts/tests/_api_ts.mjs` 가 price.ts 를 vm 으로 돌리는 테스트에 `./_fmp` 를 넘긴다.
+
 ## 2026-12-01 아내 탭에서 적은 수입이 본인 수입이 되던 문제
 
 Eddie 지적: 현금 흐름 아내 탭에서 '＋ 수입'으로 아내 월급을 적으면 본인 수입으로 잡혔다. 원인은 기록 창(`cfEntryOpen`)이
