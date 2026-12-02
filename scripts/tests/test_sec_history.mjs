@@ -118,6 +118,16 @@ near(lh.years[3].eps, 2.0, '2021년 EPS(분할 맞춤)')
 assert.equal(lh.divYears, 0, '배당 기록이 없으면 확인된 0')
 assert.equal(lh.divFrom, null)
 
+// 그 이름으로 더는 공시하지 않는 회사(버크셔 — us-gaap EPS 가 2013년에 멈춤)는 쓰지 않는다
+{
+  const old = S.buildLongHistory(companyFacts, null, { divDates: [], splits, firstYear: 1990 }, '2027-06-01')
+  assert.equal(old.earnings.success, false)
+  assert.equal(old.earnings.error, 'sec_stale', '최근 분기(2026-09-30)가 200일 넘게 지났다')
+  assert.equal(S.buildLongHistory(companyFacts, null, { divDates: [], splits, firstYear: 1990 }, '2027-03-01').earnings.success, true, '150일은 아직 다음 공시 전')
+  assert.equal(S.buildLongHistory(companyFacts, null, { divDates: [], splits, firstYear: 1990 }, '2027-03-20').years.length, 8, '연간은 460일까지')
+  assert.equal(S.buildLongHistory(companyFacts, null, { divDates: [], splits, firstYear: 1990 }, '2027-05-01').years, null, '연간도 460일이 넘으면 쓰지 않는다')
+}
+
 // 분할 이력(Yahoo)을 못 받으면 EPS 를 쓰지 않는다
 {
   const x = S.buildLongHistory(companyFacts, null, null, '2026-12-02')

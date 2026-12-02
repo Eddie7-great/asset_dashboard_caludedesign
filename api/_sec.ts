@@ -17,6 +17,10 @@ export const SEC_TTL_OK = 86400;    // 성공 — 하루
 export const SEC_TTL_FAIL = 3600;   // 일부 실패 — 한 시간 뒤 다시
 export const SEC_MAX_QUARTERS = 12; // 화면은 최근 8개(증가율 4개)면 충분 — 넉넉히
 export const SEC_MAX_YEARS = 10;    // 그레이엄 '10년 흑자'
+// 최근 분기가 이보다 오래면 쓰지 않는다 — 회사가 그 이름(태그)으로 더는 공시하지 않는다는 뜻(예: 버크셔는 2013년 뒤 EPS 를 자기 이름으로 적어
+// us-gaap EPS 가 2013년에 멈춰 있다). 분기 공시는 끝난 뒤 40~90일 안에 나오므로 분기 끝 + 200일, 연간은 끝 + 460일.
+export const SEC_STALE_Q_DAYS = 200;
+export const SEC_STALE_Y_DAYS = 460;
 
 // 주당순이익은 희석 → 기본·희석 같음 → 기본 순. 매출은 회사·연도마다 쓰는 이름이 달라 여러 개를 본다.
 // 증가율은 '같은 이름'끼리만 잰다(이름이 바뀐 해를 맞대면 정의가 달라 가짜 성장이 된다).
@@ -132,9 +136,10 @@ export function secQuarterRow(s: SecSeries, end: string) {
 }
 
 // 실적 — pages/minervini.js 의 trdEarnings 가 읽는 모양(api/_fmp.ts 의 fmpEarnings 와 같다). 최근 분기가 앞.
-export function secEarnings(s: SecSeries) {
+export function secEarnings(s: SecSeries, today?: string) {
   const ends = endsOf(s.epsQ).slice(0, SEC_MAX_QUARTERS);
   if (!ends.length) return { success: false, error: 'sec_no_quarters' };
+  if (today && spanDays(ends[0], today) > SEC_STALE_Q_DAYS) return { success: false, error: 'sec_stale' };
   const quarters = ends.map(end => secQuarterRow(s, end));
   const a0 = endsOf(s.epsA)[0], r0 = endsOf(s.revA)[0];
   return {
@@ -147,8 +152,10 @@ export function secEarnings(s: SecSeries) {
 }
 
 // 해마다 EPS(그레이엄 10년 흑자·이익 성장) — 오래된 해가 먼저
-export function secYears(s: SecSeries) {
-  return endsOf(s.epsA).slice(0, SEC_MAX_YEARS).reverse().map(end => {
+export function secYears(s: SecSeries, today?: string) {
+  const ends = endsOf(s.epsA);
+  if (!ends.length || (today && spanDays(ends[0], today) > SEC_STALE_Y_DAYS)) return [];
+  return ends.slice(0, SEC_MAX_YEARS).reverse().map(end => {
     const e = firstAt(s.epsA, end)!;
     return { fy: end.slice(0, 4), end, eps: r4(e.val) };
   });
@@ -272,8 +279,8 @@ export function buildLongHistory(facts: any, factsErr: string | null, yahoo: { d
   else if (!yahoo) earnings = { success: false, error: 'yahoo_splits_unavailable' };   // 분할을 못 맞추면 EPS 를 쓰지 않는다
   else {
     const s = secSeries(facts, yahoo.splits);
-    earnings = secEarnings(s);
-    const y = secYears(s);
+    earnings = secEarnings(s, today);
+    const y = secYears(s, today);
     years = y.length ? y : null;
   }
   return { earnings, years, divYears, divFrom, ok: !!(earnings.success && divYears != null) };
