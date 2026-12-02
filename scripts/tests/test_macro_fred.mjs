@@ -222,4 +222,19 @@ const html = ctx.macSrcHtml(P.series.DTWEXBGS)
 assert.match(html, /FRED · DTWEXBGS/); assert.match(html, /\d{4}\.\d{2}\.\d{2} 자료/); assert.match(html, /직전 대비/)
 assert.match(ctx.macSrcHtml({ ...P.series.DGS10, date: '2020-01-02' }), /오래됨/)
 
+// ── GitHub Actions 배치(2026-12-02 — Vercel 에서는 FRED 가 응답하지 않았다) ──
+{
+  const { loadMacro } = await import('../macro_fred_refresh.mjs')
+  const B = loadMacro()
+  assert.equal(typeof B.refreshFredCache, 'function', '배치는 api/macro.ts 의 refreshFredCache 를 그대로 쓴다')
+  const batchSrc = fs.readFileSync(new URL('../macro_fred_refresh.mjs', import.meta.url), 'utf8')
+  assert.doesNotMatch(batchSrc, /fredgraph|stlouisfed/, '배치는 받는 주소를 따로 적지 않는다(중복 구현 금지)')
+  assert.match(batchSrc, /refreshFredCache\(\{\}\)/, '배치는 force 없이 — 건너뛰기 규칙을 그대로 따른다')
+  const wf = fs.readFileSync(new URL('../../.github/workflows/macro-fred.yml', import.meta.url), 'utf8')
+  assert.match(wf, /cron: '0 23 \* \* 1-5'/); assert.match(wf, /cron: '0 2 \* \* 2-6'/)
+  assert.match(wf, /secrets\.KV_REST_API_URL/); assert.match(wf, /secrets\.KV_REST_API_TOKEN/)
+  assert.match(wf, /contents: read/, '리포에 쓰지 않는다')
+  assert.match(wf, /node scripts\/tests\/test_macro_fred\.mjs[\s\S]*node scripts\/macro_fred_refresh\.mjs/, '테스트를 먼저 통과시킨다')
+}
+
 console.log('test_macro_fred: ok')
