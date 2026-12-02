@@ -30,7 +30,6 @@ document.addEventListener('keydown', function(e) {
     closeTradeModal();
     if (typeof cbDcaEditClose === 'function') cbDcaEditClose();
     if (typeof cbTaxHoldClose === 'function') cbTaxHoldClose();
-    if (typeof cbDashPopClose === 'function') cbDashPopClose();
     if (typeof etfExpClose === 'function') etfExpClose();
     if (typeof cfEntryClose === 'function') cfEntryClose();
     if (typeof cfImportClose === 'function') cfImportClose();

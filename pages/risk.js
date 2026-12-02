@@ -144,7 +144,7 @@ function cbRiskRowHtml(entry){
   const subs=(entry.subs||[]).map(cbRiskSubHtml).join('');
   return `<div class="cb-risk-row is-${v.key}" role="listitem">
       <i class="cb-risk-dot" aria-hidden="true"></i>
-      <span class="cb-risk-row-name"${c.tip?` data-tip="${cbEsc(c.tip)}"`:''}>${cbEsc(title)}</span>
+      <span class="cb-risk-row-name"${c.tip?` data-tip="${cbEsc(c.tip)}"`:''}>${cbEsc(title)}${cbRiskPtHtml(entry)}</span>
       <span class="cb-risk-verdict is-${v.key}">${v.label}</span>
       <b class="cb-risk-row-val cb-num" style="color:${tone}">${cbEsc(value)}</b>
       <div class="cb-risk-row-meter">${meter}</div>
@@ -161,6 +161,46 @@ function cbRiskOkChipHtml(entry){
   return `<li class="cb-risk-ok-chip"${tip?` data-tip="${cbEsc(tip)}"`:''}>${cbEsc(title)} <b class="cb-num">${cbEsc(value)}</b></li>`;
 }
 
+// ── 리스크 '점수 계산서 + 먼저 손볼 곳'(2026-12-02 재설계, 사용자 결정) ──
+// 점수는 규칙 카드만 감점한다(cbRisk: 100 − Σ lvl×10, 경고 −20·주의 −10). 계산서는 그 감점 줄을 그대로 적고,
+// 목록의 경고·주의 중 앞의 셋을 '먼저 손볼 곳'으로 올린다. 나머지는 '그 밖의 점검 항목'. 판정·기준·값은 바꾸지 않는다.
+const CB_RISK_FOCUS_MAX=3;
+function cbRiskPtHtml(entry){
+  const c=entry&&entry.card;
+  return entry&&entry.kind==='primary'&&c&&c.lvl>0?`<em class="cb-risk-pt" data-tip="리스크 점수에서 ${c.lvl*10}점을 깎은 항목입니다.">점수 −${c.lvl*10}</em>`:'';
+}
+function cbRiskReceiptHtml(r){
+  const ded=r.cards.filter(c=>c.lvl>0).slice().sort((a,b)=>b.lvl-a.lvl);
+  const sum=ded.reduce((s,c)=>s+c.lvl*10,0), col=r.provisional?'var(--lab)':r.color;
+  return `<section class="cb-panel cb-risk-receipt" aria-label="리스크 점수 계산">
+    <p class="cb-risk-lead">리스크 점수 계산</p>
+    <div class="cb-risk-lines">
+      <div class="cb-risk-ln"><span>기본 점수</span><b class="cb-num">100</b></div>
+      ${ded.map(c=>`<div class="cb-risk-ln is-minus"><span${c.msg?` data-tip="${cbEsc(String(c.msg).replace(/<[^>]*>/g,''))}"`:''}>${cbEsc(c.title)} <small>${c.lvl===2?'경고':'주의'}</small></span><b class="cb-num">−${c.lvl*10}</b></div>`).join('')}
+    </div>
+    <div class="cb-risk-total"><span>지금 점수<small style="color:${col}">${cbEsc(r.grade)}</small></span><b class="cb-num" style="color:${col}" data-count-up data-count-from="100">${r.score}</b></div>
+    <p class="cb-risk-note">${r.provisional?'ETF 구성 자료를 다 받기 전이라 잠정 점수입니다. ':''}${sum>100?'감점 합계가 100점을 넘어 0점에서 멈췄습니다. ':''}규칙 ${r.cards.length}개만 점수에 들어갑니다(경고 −20 · 주의 −10). 아래 참고 진단은 점수에 넣지 않습니다. <span data-tip="0~100점 척도이며 점수가 높을수록 안정적입니다. 손실 확률 예측이 아니라 규칙 기반 자동 점검입니다.">점수 읽는 법</span></p>
+  </section>`;
+}
+function cbRiskFocusHtml(top){
+  const item=entry=>{
+    const c=entry.card, insight=entry.kind==='insight', v=entry.verdict;
+    const title=entry.title||c.title, value=insight?c.value:c.valFmt, tone=insight?c.tone:c.color;
+    const msg=String((insight?c.detail:c.msg)||'').replace(/<[^>]*>/g,'');
+    const meter=insight?cbRiskMeterHtml(c.meter, c.id==='effective-holdings'?'개':'%', tone)
+      :(c.fxMix?cbFxMixHtml(c.fxMix,c.meter):cbRiskMeterHtml(c.meter, c.title==='자산군 분산'?'개':'%', tone));
+    const subs=(entry.subs||[]).map(x=>`${cbEsc(x.label)} ${cbEsc(x.card.value)}`).join(' · ');
+    return `<div class="cb-risk-focus-item is-${v.key}"><b class="cb-risk-focus-val cb-num" style="color:${tone}">${cbEsc(value)}</b>
+      <span class="cb-risk-focus-title"><span${c.tip?` data-tip="${cbEsc(c.tip)}"`:''}>${cbEsc(title)}</span>${cbRiskPtHtml(entry)}<span class="cb-risk-verdict is-${v.key}">${v.label}</span></span>
+      <span class="cb-risk-focus-desc">${cbEsc([entry.hostLabel,msg].filter(Boolean).join(' · '))}${subs?`<small>${subs}</small>`:''}</span>
+      <div class="cb-risk-focus-meter">${meter}</div></div>`;
+  };
+  return `<section class="cb-panel cb-risk-focus" aria-label="먼저 손볼 곳">
+    <p class="cb-risk-lead">먼저 손볼 곳</p>
+    <p class="cb-risk-say">${top.length?`${top.length}가지를 먼저 보세요`:'먼저 손볼 곳이 없어요'}</p>
+    ${top.length?top.map(item).join(''):'<p class="cb-risk-note">경고·주의로 나온 항목이 없습니다. 아래 점검 항목과 참고 진단만 가끔 살펴보세요.</p>'}
+  </section>`;
+}
 function cbRenderRisk(){
   const el = document.getElementById('cb-risk2'); if(!el) return;
   cbEnsureEtfHoldings();
@@ -180,37 +220,22 @@ function cbRenderRisk(){
   const mergedCards=cbRiskMergeEntries(riskGridCards)
     .sort((a,b)=>a.verdict.rank-b.verdict.rank||a.idx-b.idx);
   const okCards=mergedCards.filter(e=>e.verdict.key==='ok'), mainCards=mergedCards.filter(e=>e.verdict.key!=='ok');
+  // 경고·주의 중 앞의 셋(이미 경고 → 주의 순)을 '먼저 손볼 곳'으로, 나머지(경고·주의·보류)는 목록에
+  const topCards=mainCards.filter(e=>e.verdict.key==='bad'||e.verdict.key==='warn').slice(0,CB_RISK_FOCUS_MAX);
+  const restCards=mainCards.filter(e=>!topCards.includes(e));
   cbSetHead('규칙 기반 자동 점검', cbOwnerBtns(_cbRiskOwner,'cbRiskOwner'));
   const counts=['bad','warn','hold','ok'].map(k=>{
-    const n=mergedCards.filter(e=>e.verdict.key===k).length, lab={bad:'경고',warn:'주의',hold:'보류',ok:'양호'}[k];
+    const n=[...restCards,...okCards].filter(e=>e.verdict.key===k).length, lab={bad:'경고',warn:'주의',hold:'보류',ok:'양호'}[k];
     return n?`<span class="is-${k}">${lab} ${n}</span>`:'';
   }).filter(Boolean).join('');
   el.innerHTML = `
-    <div class="cb-risk-overview">
-      <div class="cb-panel cb-risk-score-card">
-        <div style="position:relative;width:136px;height:136px;display:flex;align-items:center;justify-content:center">
-          ${cbRingSvg(r.score,136,r.color,r.provisional)}
-          <div style="position:absolute;text-align:center">
-            <div style="font-family:var(--font-ui);font-size:34px;font-weight:800;color:${r.provisional?'var(--lab)':r.color}">${r.score}</div>
-            <div data-tip="0~100점 척도이며 점수가 높을수록 안정적입니다. 위험 신호마다 감점되어 0점까지 내려갈 수 있습니다." style="font-size:var(--fs-cap);color:var(--lab)">/ 100</div>
-          </div>
-        </div>
-        <div style="font-size:var(--fs-card);font-weight:800;margin-top:10px;color:${r.provisional?'var(--lab)':r.color}">${r.grade}</div>
-        <div style="font-size:var(--fs-cap);color:var(--mut);text-align:center;line-height:1.6;margin-top:6px">${r.provisional?'ETF 구성 자료 확인 전 잠정 점수입니다.':r.warns===0?'모든 점검 항목이 양호합니다.':r.warns+'개 항목에서 주의·경고가 발견되었습니다.'}</div>
-        <div class="cb-risk-priorities"><b data-tip="선택 소유주 기준 규칙 점검입니다. 손실 확률 예측이 아닙니다.">먼저 확인할 항목</b>${r.cards.filter(c=>c.lvl>0).slice().sort((a,b)=>b.lvl-a.lvl).slice(0,3).map(c=>`<p><strong>${cbEsc(c.title)}</strong><span>${cbSentenceHtml(c.msg)}</span></p>`).join('')||'<p>현재 규칙에서 감지된 주의 항목이 없습니다.</p>'}</div>
-        <div style="width:100%;margin-top:auto;padding-top:12px;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:6px;align-self:stretch">
-          <div style="display:flex;justify-content:space-between;font-size:var(--fs-cap)"><span style="color:var(--mut)"><span data-tip="자산군별 역사적 변동성의 보유비중 가중평균이며, 레버리지·인버스 상품은 노출 배수만큼 키워 반영합니다. 1년간 수익률이 오르내리는 폭의 추정치입니다. 종목별 실제 변동성이나 종목 간 상관관계는 반영하지 않습니다.">추정 연 변동성</span></span><span style="font-weight:700">${r.vol.toFixed(1)}%</span></div>
-          <div style="display:flex;justify-content:space-between;font-size:var(--fs-cap)"><span style="color:var(--mut)"><span data-tip="원화가 아닌 통화(USD·JPY)로 표시된 자산의 비중. 환율 변동에 노출됩니다.">환노출</span></span><span style="font-weight:700">${r.fxPct.toFixed(1)}%</span></div>
-          <div style="display:flex;justify-content:space-between;font-size:var(--fs-cap)"><span style="color:var(--mut)">현금 비중</span><span style="font-weight:700">${r.cashPct.toFixed(1)}%</span></div>
-        </div>
-      </div>
-      <section class="cb-panel cb-risk-list-panel" aria-label="리스크 점검 항목">
-        <div class="cb-risk-list-title"><b>점검 항목</b><span class="cb-risk-counts">${counts}</span></div>
-        ${mainCards.length?`<div class="cb-risk-list-head" aria-hidden="true"><span></span><span>항목</span><span class="c">판정</span><span class="r">값</span><span>위치 <small>(눈금 = 주의·위험)</small></span><span>설명</span></div>
-        <div class="cb-risk-list" role="list">${mainCards.map(cbRiskRowHtml).join('')}</div>`:'<p class="cb-risk-all-ok">확인할 항목이 없습니다. 모든 점검 항목이 양호합니다.</p>'}
-        ${okCards.length?`<div class="cb-risk-ok-line"><b>양호 ${okCards.length}</b><ul>${okCards.map(cbRiskOkChipHtml).join('')}</ul></div>`:''}
-      </section>
-    </div>
+    <div class="cb-risk-top">${cbRiskReceiptHtml(r)}${cbRiskFocusHtml(topCards)}</div>
+    <section class="cb-panel cb-risk-list-panel" aria-label="그 밖의 점검 항목">
+      <div class="cb-risk-list-title"><b>그 밖의 점검 항목</b><span class="cb-risk-counts">${counts}</span></div>
+      ${restCards.length?`<div class="cb-risk-list-head" aria-hidden="true"><span></span><span>항목</span><span class="c">판정</span><span class="r">값</span><span>위치 <small>(눈금 = 주의·위험)</small></span><span>설명</span></div>
+      <div class="cb-risk-list" role="list">${restCards.map(cbRiskRowHtml).join('')}</div>`:`<p class="cb-risk-all-ok">${topCards.length?'위 항목 말고 더 확인할 것은 없습니다.':'확인할 항목이 없습니다. 모든 점검 항목이 양호합니다.'}</p>`}
+      ${okCards.length?`<div class="cb-risk-ok-line"><b>양호 ${okCards.length}</b><ul>${okCards.map(cbRiskOkChipHtml).join('')}</ul></div>`:''}
+    </section>
     <div class="cb-risk-extra">${cbDrawdownCardHtml(ownerF)}${cbStressCardHtml()}</div>
     ${cbVolCorrCardHtml(ownerF)}
     ${cbLookThroughPanel(ownerF)}`;

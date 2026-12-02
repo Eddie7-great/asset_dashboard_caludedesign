@@ -45,10 +45,12 @@ assert.deepEqual(r.visits, ['holdings', 'rebal2', 'cashflow', 'cf:fixed', 'data2
 // 투자자산이 0 이면 리밸런싱 편차를 경고로 세지 않는다
 assert.equal(run({ ta: { total: 0, threshold: 3, result: [{ drift: -10 }] } }).list.length, 0);
 
-// 렌더: 경고가 있을 때만 줄을 그리고, 라벨은 이스케이프한다
-assert.match(cobalt, /\$\{checks\.length\?`<div class="cb-dash-checks" role="status">[\s\S]*cbEsc\(c\.label\)[\s\S]*`:''\}/);
-// 숫자 카드는 예전 배지와 같은 값 — 총액 1개 + 이동 버튼 4개
-assert.match(cobalt, /class="cb-dash-kpi is-total"[\s\S]*kpi\([^;]*오늘 손익[\s\S]*'perf2'\)[\s\S]*평가손익[\s\S]*'holdings'\)[\s\S]*'연 배당'[\s\S]*'divm'\)[\s\S]*'리스크'[\s\S]*'risk2'\)/);
-assert.match(cobalt, /const kpi=\(label,value,valStyle,sub,view\)=>`<button type="button" class="cb-dash-kpi kpi-\$\{view\}"/, '이동 카드는 진짜 button');
+// 렌더(2026-12-02 재설계): 경고가 있을 때만 오른쪽 '확인할 것 N' 카드를 그리고, 라벨은 이스케이프한다
+assert.match(cobalt, /\$\{checks\.length\?`<section class="cb-panel cb-home-card cb-home-checks" data-k="checks" role="status">[\s\S]*cbEsc\(c\.label\)[\s\S]*onclick="cbDashCheckGo\(\$\{n\}\)"[\s\S]*`:''\}/);
+// 맨 위 사실 두 칸(1년 배당·리스크 점수)은 해당 화면으로 가는 진짜 button — 예전 숫자 카드와 같은 값
+assert.match(cobalt, /const fact=\(label,value,view\)=>`<button type="button" class="cb-home-fact" onclick="switchView\('\$\{view\}'\)"/, '이동 칸은 진짜 button');
+assert.match(cobalt, /fact\('1년 배당 예상',divPending\?'확인 중 …':cbDisp\(divAnnual\),'divm'\)[\s\S]*fact\('리스크 점수',risk\.score\+'점','risk2'\)/, '배당·리스크 칸은 해당 화면으로');
+// 평가손익 % 분모는 보유 목록과 같다 — 현금·취득가 미상을 뺀 매입금액
+assert.match(cobalt, /const costTot = rows\.reduce\(\(s,r\)=>s\+\(r\.i\.grp==='현금'\|\|r\.i\.costUnknown\?0:r\.cost\),0\) \|\| 1;[\s\S]*cbPct\(gainAbs\/costTot\)/);
 
 console.log('ok - home checks');

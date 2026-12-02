@@ -18,7 +18,9 @@ assert.match(script, /function cfEntryClose\(\)\{[\s\S]*_cfEntry=null;/, '닫기
 
 // 목표 — 수정 중이거나, 추가를 눌렀거나, 목표가 하나도 없을 때만 폼을 그린다
 assert.match(finance, /const showGoalForm=!!ge\|\|_finGoalFormOpen\|\|!\(goalData\|\|\[\]\)\.length;/);
-assert.match(finance, /\$\{showGoalForm\?'':'<button type="button" class="fin-goal-add-btn" onclick="finGoalOpenForm\(\)">＋ 새 목표 추가<\/button>'\}/);
+// 2026-12-02 재설계: '＋ 새 목표 추가'는 목표 '시간 길' 카드 머리줄(finGoalHeroHtml)에 있고, 폼이 열려 있으면 숨는다.
+assert.match(finance, /function finGoalHeroHtml\(rows, showForm[\s\S]*?\$\{showForm\?'':'<button type="button" class="fin-goal-add-btn" onclick="finGoalOpenForm\(\)">＋ 새 목표 추가<\/button>'\}/);
+assert.match(finance, /finGoalHeroHtml\(goalRows,showGoalForm\)/);
 assert.match(finance, /\$\{showGoalForm\?`<div class="cb-panel fin-section" id="fin-goal-form">[\s\S]*<\/button><\/div><\/div><\/div>`:''\}/, '폼 패널은 열고 닫는 div 수가 맞아야 한다');
 assert.match(finance, /function finGoalCancel\(\)\{_finGoalEdit=null;_finGoalFormOpen=false;/);
 assert.match(finance, /goalData\.push\(g\);_finGoalEdit=null;_finGoalFormOpen=false;finSaveAndRender/, '저장하면 폼을 접는다');
