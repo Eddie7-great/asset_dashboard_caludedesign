@@ -69,14 +69,14 @@ const dividendContext = {
   cbRate: () => 1,
   cbNiceStep: () => 100,
   cbTaxAxisLab: value => String(value),
-  cbDivAxisLab: value => String(value),
   cbKrw: value => `₩${Math.round(value).toLocaleString('ko-KR')}`,
   cbEsc: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   cssVar: (_name, fallback) => fallback,
   _cbDivMonthFilter: null,
+  cbOwnerColor: () => '#999',
 }
 vm.createContext(dividendContext)
-for (const name of ['cbAmtGridSvg', 'cbAxisTicks', 'cbDefaultDivMonths', 'cbAddDivMonthDetail', 'cbDivMonthlyForYear', 'cbDivShortWon', 'cbDivCalendarSvg']) {
+for (const name of ['cbAmtGridSvg', 'cbAxisTicks', 'cbDefaultDivMonths', 'cbAddDivMonthDetail', 'cbDivMonthlyForYear', 'cbDivShortWon', 'cbDivMonthName', 'cbDivMonthsHtml']) {
   vm.runInContext(extractFunction(cobaltSource, name), dividendContext)
 }
 vm.runInContext(extractFunction(scriptSource, 'shortWon'), dividendContext)
@@ -95,30 +95,32 @@ const divCal = dividendContext.cbDivMonthlyForYear(dividendList, String(new Date
 assert.equal(divCal.monthAmt[0], 300, '월별 배당 합계 계산')
 assert.equal(divCal.monthDetails[0].length, 2, '전체 모드 월별 배당 상세는 같은 종목도 소유주별로 분리')
 assert.deepEqual(Array.from(divCal.monthDetails[0], row => [row.owner, row.amount]), [['아내', 200], ['본인', 100]], '월별 종목 배당에 소유주와 금액 보존')
-const divSvg = dividendContext.cbDivCalendarSvg(divCal.monthAmt, divCal.monthDetails, 1100, 300)
+// 12달 달력(2026-12-02 재설계 — 예전 SVG 막대 cbDivCalendarSvg 를 대신한다): 달마다 진짜 버튼(막대 + 금액 + 받는 종목)
+const divMonths = dividendContext.cbDivMonthsHtml(divCal, -1)
 {
-  // 올해 예상 그래프: 이번 달부터 남은 달은 빗금, 이번 달 이름표 강조. 지난 연도(-1)는 구분하지 않는다.
+  // 올해 예상: 이번 달부터 남은 달은 빗금(is-future), 이번 달 강조(is-now). 지난 연도(-1)는 구분하지 않는다.
   const amt = Array(12).fill(100)
   const det = Array.from({ length: 12 }, () => [])
-  const hatched = dividendContext.cbDivCalendarSvg(amt, det, 1100, 300, 10)
-  assert.equal((hatched.match(/fill="url\(#cb-div-hatch\)"/g) || []).length, 2, '11·12월(이번 달부터)만 빗금')
-  assert.match(hatched, />11월 · 이번 달</, '이번 달 이름표 표시')
-  const plain = dividendContext.cbDivCalendarSvg(amt, det, 1100, 300)
-  assert.doesNotMatch(plain, /cb-div-hatch|이번 달/, '지난 연도·내년 그래프는 구분하지 않음')
+  const hatched = dividendContext.cbDivMonthsHtml({ monthAmt: amt, monthDetails: det }, 10)
+  const desk = hatched.slice(0, hatched.indexOf('class="cb-divm-list"'))
+  assert.equal((desk.match(/class="cb-divm-m[^"]*is-future/g) || []).length, 2, '11·12월(이번 달부터)만 빗금')
+  assert.equal((desk.match(/class="cb-divm-m[^"]*is-now/g) || []).length, 1, '이번 달 강조')
+  const plain = dividendContext.cbDivMonthsHtml({ monthAmt: amt, monthDetails: det }, -1)
+  assert.doesNotMatch(plain, /is-future|is-now/, '지난 연도·내년 그래프는 구분하지 않음')
   assert.match(cobaltSource, /const divNowMonth = \(!cal\.actual && year===nowY\) \? new Date\(\)\.getMonth\(\) : -1;/, '올해 예상 그래프에서만 이번 달을 표시')
-  assert.match(cobaltSource, /이번 달부터 남은 달 · 12달 모두 추정/, '지난 달을 받은 금액으로 오해하지 않게 모두 추정이라고 적음')
+  assert.match(cobaltSource, /빗금은 이번 달부터 앞으로 받을 추정\(12달 모두 추정\)/, '지난 달을 받은 금액으로 오해하지 않게 모두 추정이라고 적음')
 }
-assert.match(divSvg, /onmousemove="cbDivBarHover\(event,0\)"/, '배당 막대에 종목별 상세 호버 연결')
-assert.match(divSvg, /onclick="cbDivMonthPick\(0\)"/, '배당 막대 클릭을 월별 종목 필터에 연결')
-// 2026-11-23: 막대 위 금액은 가장 큰 달 하나만 짧게(정확한 금액은 말풍선), 색은 배당 전용 토큰.
-assert.match(divSvg, />최대 300원<\/text>/, '가장 큰 달 막대 위에만 짧은 금액')
+assert.match(divMonths, /onmousemove="cbDivBarHover\(event,0\)"/, '배당 달에 종목별 상세 호버 연결')
+assert.match(divMonths, /onclick="cbDivMonthPick\(0\)"/, '배당 달 클릭을 월별 종목 필터에 연결')
+assert.match(divMonths, /data-div-month="1" aria-pressed="false"[^>]*disabled>/, '배당 없는 달은 누를 수 없다')
+assert.match(divMonths, /<span class="cb-divm-who"><i style="background:#999"><\/i>VOO<\/span>/, '받는 종목 이름표는 소유주 색 점 + 이름(미국은 티커, 한국·일본은 이름)')
 {
   const amt = [0, 120000, 0, 265000, 0, 80000, 0, 0, 0, 0, 0, 0]
-  const svg = dividendContext.cbDivCalendarSvg(amt, Array.from({ length: 12 }, () => []), 1100, 300)
-  assert.equal((svg.match(/font-weight="700" text-anchor="middle">/g) || []).length, 1, '금액 글자는 한 개뿐')
-  assert.match(svg, />최대 26\.5만<\/text>/, '만 단위 짧은 금액')
+  const html = dividendContext.cbDivMonthsHtml({ monthAmt: amt, monthDetails: Array.from({ length: 12 }, () => []) }, -1)
+  assert.match(html, /<em class="cb-num">26\.5만<\/em><i style="height:96px"><\/i>/, '가장 큰 달이 막대 높이 기준')
+  assert.match(html, /<em class="cb-num">12만<\/em><i style="height:43px"><\/i>/, '막대 높이는 최대 달 대비')
 }
-assert.match(cobaltSource, /cssVar\('--div-bar'/, '배당 막대는 손익색(--up)이 아닌 배당 전용 색')
+assert.match(workspaceSource, /\.cb-divm-bar>i\{[^}]*background:var\(--div-bar\)\}/, '배당 막대는 손익색(--up)이 아닌 배당 전용 색')
 assert.match(fs.readFileSync(new URL('../../style.css', import.meta.url), 'utf8'), /--div-bar:#3f63c9[\s\S]*--div-bar:#7d9bf0/, '라이트·다크 배당 막대 색 토큰')
 
 const cashContext = {
@@ -152,8 +154,21 @@ assert.match(scriptSource, /closest\?\.\('\[data-tip\]'\)/, '모든 페이지 da
 assert.doesNotMatch(styleSource, /\[data-tip\]\{[^}]*border-bottom:1px dashed/, "용어 툴팁은 점선 밑줄 대신 ⓘ 표식");
 assert.match(styleSource, /:is\(span,small,em\)\[data-tip\][^{]*::after\{content:"ⓘ"/, "글자형 툴팁에 ⓘ 표식");
 assert.match(styleSource, /\.cb-thead,\s*\.pt-table th\{[\s\S]*font-family:var\(--font-ui\)/, '페이지별 칼럼명 폰트를 자산 내역과 통일')
-assert.match(styleSource, /\.cb-perf-card-grid\{display:grid;grid-template-columns:repeat\(6,minmax\(124px,1fr\)\)/, '성과 비교 상단 소유주·지수 카드를 한 줄로 유지')
-assert.match(styleSource, /\.cb-perf-card-grid\{[^}]*overflow:visible/, '성과 비교 상단 카드의 외곽선 때문에 세로 스크롤바가 생기지 않게 함')
+// 성과 맨 위 '한 줄 결승선'(2026-12-02 사용자 결정) — 숫자 카드 6장 대신 고른 기간 수익률을 한 줄 위 점 + 문장 한 줄
+assert.doesNotMatch(cobaltSource + styleSource, /cb-perf-card-grid|cb-perf-card\b/, '예전 숫자 카드 6장은 없앴다(그래프 끝 이름표·표와 같은 숫자)')
+{
+  const hCtx = { cbEsc: v => String(v) }
+  vm.createContext(hCtx)
+  vm.runInContext(extractFunction(cobaltSource, 'cbPerfHeroSay'), hCtx)
+  const c = (key, ret, isBench = false) => ({ key, label: key, ret, isBench })
+  assert.equal(hCtx.cbPerfHeroSay([c('S&P 500', 10, true), c('KOSPI', 5, true), c('본인', 12), c('아내', 8)]).say, '가족 2명 중 1명이 S&amp;P&nbsp;500보다 앞섰어요')
+  assert.equal(hCtx.cbPerfHeroSay([c('S&P 500', 10, true), c('본인', 12), c('아내', 11)]).say, '가족 2명 모두 S&amp;P&nbsp;500보다 앞섰어요')
+  assert.match(hCtx.cbPerfHeroSay([c('S&P 500', 10, true), c('본인', -3)]).note, /가장 앞선 사람은 본인 −3\.0% · S&amp;P 500은 \+10\.0%/)
+  assert.equal(hCtx.cbPerfHeroSay([c('S&P 500', 10, true), c('본인', null)]).say, '아직 비교할 기록이 없어요', '값 없는 소유주는 세지 않는다')
+  assert.match(hCtx.cbPerfHeroSay([c('본인', 4)]).note, /S&amp;P 500 자료를 아직 못 받아/, '지수 자료가 없으면 비교를 지어내지 않는다')
+}
+assert.match(cobaltSource, /data-perf-key="\$\{cbEsc\(c\.key\)\}" aria-pressed="\$\{selKey===c\.key\}" onclick="cbPerfSelToggle\(this\.dataset\.perfKey\)"/, '결승선 점은 진짜 버튼 — 누르면 아래 그래프에서 그 선만 진하게')
+assert.match(cobaltSource, /지금 보유 종목을 \$\{CB_PERF_TF_LABEL\[tf\]\} 동안 들고 있었다면/, '백캐스트(지금 보유를 그 기간 내내 들고 있었다고 가정)임을 맨 위 문장에서 밝힌다')
 assert.match(cobaltSource, /const entities = \[\s*\{key:'S&P 500'[^\n]*\n\s*\{key:'KOSPI'[^\n]*\n\s*\.\.\.OWNERS\.map/, '비교 지수(S&P 500 → KOSPI)를 소유주보다 앞에 두고, 성과 데이터 유무와 무관하게 모든 소유주 카드·범례 유지(2026-11-25 사용자 결정)')
 assert.match(cobaltSource, /if \(id==='perf2'\) cbVerifyPerfOwnersOnOpen\(\)/, '성과 비교 진입 때 누락 소유주 데이터 재검증')
 assert.match(styleSource, /\.cb-perf-detail-grid\{display:grid;grid-template-columns:minmax\(0,1fr\)/, '성과 비교 하단은 한 표(2026-11-17 3차 — 좌우 두 표는 순위를 눈으로 맞춰야 했다)')
@@ -180,34 +195,19 @@ assert.match(dashboardPySource, /\n\s*indices = list\(range\(n\)\)\n/, '서버 �
 assert.doesNotMatch(dashboardPySource, /n \/\/ 6/, '서버에 6등분 샘플링이 남지 않음')
 assert.match(cobaltSource, /cbPerfTickIdx\(N\)\.map/, '날짜 눈금은 고른 간격 몇 개만')
 assert.match(cobaltSource, /<div class="cb-chart-scroll"><div class="cb-perf-plot">[\s\S]*?cbMultiLineSvg\(seriesArr, 1100, 220\)[\s\S]*?class="cb-perf-xaxis"[\s\S]*?<\/div><\/div>/, '성과 그래프·날짜 눈금은 휴대폰 가로 스크롤 틀 안에 함께 있다')
-assert.match(workspaceSource, /@media\(max-width:768px\)\{\s*\.cb-perf-plot\{min-width:1040px\}\s*\.cb-div-summary-grid>\.cb-div-top3-card\{grid-column:1\/-1\}/, '휴대폰: 성과 그래프는 줄이지 않고 옆으로 밀어 보며, 배당 TOP 3 는 한 줄 전체')
+assert.match(workspaceSource, /@media\(max-width:768px\)\{\s*\.cb-perf-plot\{min-width:1040px\}\s*\}/, '휴대폰: 성과 그래프는 줄이지 않고 옆으로 밀어 본다')
 assert.doesNotMatch(cobaltSource, /rows\.find\(r=>r\.e\.key==='KOSPI'\), rows\.find\(r=>r\.e\.key==='아내'\)/, '좌우 두 표로 나누던 고정 배치를 남기지 않음(선택 기간 수익률 순 한 표)')
 assert.match(cobaltSource, /<div class="cb-perf-detail-table">[\s\S]*<div class="cb-perf-detail-row\$\{r\.e\.isBench\?' is-bench':''\}"/, '성과 비교 하단 기존 표 행 구조 유지(벤치마크 줄은 is-bench 표시)')
 assert.match(cobaltSource, /<span><span data-tip="같은 기간 S&P 500 수익률과의 차이[\s\S]*>S&amp;P 500 대비<\/span><\/span>/, "성과 비교 초과수익 칼럼은 'S&P 500 대비'(2026-11-25)")
 assert.match(cobaltSource, /const isBase = e\.key==='S&P 500';\s*const alpha = \(!isBase && rv!=null && spSel!=null\) \? rv-spSel : null;/, 'KOSPI 줄도 S&P 500 대비 차이를 적는다 — 지수 줄이라고 비우지 않는다')
 assert.match(cobaltSource, /r\.isBase\?'기준'/, "S&P 500 자기 줄은 '기준'")
-// 2026-11-23(사용자 결정): 홈 오른쪽 두 칸 = 평가손익 기여 TOP 막대 + 투자자산 최근 30일 추이(타일 지도·점 그림은 없앴다)
-assert.doesNotMatch(cobaltSource, /수익률 TOP 5|손실률 TOP 5|cbContribSteps|cb-wf-|cbContribTiles|cbMoverScatterSvg|cbFillScatter|cb-scatter-host/, '예전 TOP5 두 카드·폭포형·타일 지도·점 그림은 없앴다')
-assert.match(cobaltSource, /const cr=cbContribRank\(contributionEligible\);[\s\S]*평가손익 기여 TOP/, '기여 순위는 현금·시세 미조회를 뺀 같은 대상(contributionEligible)')
+// 홈 오른쪽(2026-12-02 재설계): 확인할 것 · 최근 30일 · 앞으로 2주. 기여 TOP·섹터 타일 지도·도넛은 없앴다(사용자 결정).
+assert.doesNotMatch(cobaltSource, /cbContribRank|cbTreemapLayout|cbDonutSvg|평가손익 기여 TOP|cbDashSecToggle|cbDashAllocToggle/, '기여 TOP·섹터 지도·도넛은 다시 넣지 않는다')
 assert.match(cobaltSource, /const trend=cbInvestTrend\(window\._netWorthHistory, ownerF\);/, '30일 추이는 이미 쌓이는 일별 기록을 소유주 필터대로')
 {
   const tCtx = { Math, Number, Array, Date, finLocalDateKey: d => d.toISOString().slice(0, 10), finSnapshotInvestment: e => e.portfolio ?? null, finSnapshotOwnerInvestment: (e, o) => e.portfolioByOwner?.[o] ?? null }
   vm.createContext(tCtx)
-  vm.runInContext(['cbTreemapLayout', 'cbContribRank', 'cbInvestTrend'].map(n => extractFunction(cobaltSource, n)).join('\n'), tCtx)
-  const items = [50, 30, 20, 10, 5, 3, 1].map((a, k) => ({ k, a }))
-  const tiles = Array.from(tCtx.cbTreemapLayout(items, 0, 0, 300, 200))
-  assert.equal(tiles.length, 7, '값마다 칸 하나(섹터 타일 지도)')
-  const area = tiles.reduce((t, x) => t + x.w * x.h, 0)
-  assert.ok(Math.abs(area - 60000) < 1e-6, '칸 넓이 합 = 영역 넓이(빈틈 없음)')
-  assert.equal(tCtx.cbTreemapLayout([{ a: 0 }, { a: -3 }], 0, 0, 10, 10).length, 0, '0·음수 값은 칸을 만들지 않는다')
-  const r = (title, gain) => ({ title, gain })
-  const cr = tCtx.cbContribRank([r('A', 60), r('B', 20), r('C', 9), r('D', 8), r('E', 7), r('F', 6), r('L1', -15), r('L2', -5), r('L3', -4), r('L4', -1), r('Z', 0)])
-  assert.deepEqual(Array.from(cr.gains, x => x.title), ['A', 'B', 'C', 'D', 'E', 'F'], '이익 상위 6')
-  assert.deepEqual(Array.from(cr.losses, x => x.title), ['L1', 'L2', 'L3', 'L4'], '손실도 같은 수(최대 6, 큰 손실부터)')
-  assert.equal(cr.more, 0, '나머지 개수(0 은 세지 않는다)')
-  const cr3 = tCtx.cbContribRank([r('A', 60), r('B', 20), r('C', 9), r('L1', -15), r('L2', -5), r('L3', -4), r('L4', -1)], 2)
-  assert.deepEqual([cr3.gains.length, cr3.losses.length, cr3.more], [2, 2, 3], '이익·손실 같은 수(사용자 결정)')
-  assert.equal(cr.max, 60, '막대 기준 = 보이는 것 중 최대 |손익|')
+  vm.runInContext(extractFunction(cobaltSource, 'cbInvestTrend'), tCtx)
   const today = new Date('2026-11-23T03:00:00Z')
   const hist = [{ date: '2026-10-01', portfolio: 1 }, { date: '2026-10-25', portfolio: 100, portfolioByOwner: { 본인: 60 } }, { date: '2026-11-22', portfolio: 103.6, portfolioByOwner: { 본인: 50 } }, { date: '2026-11-10', portfolio: 101 }]
   const t = tCtx.cbInvestTrend(hist, null, today)
@@ -222,7 +222,6 @@ assert.match(cobaltSource, /const trend=cbInvestTrend\(window\._netWorthHistory,
 }
 assert.match(cobaltSource, /class="cb-trend-plot" onmousemove="cbTrendHover\(event\)" onmouseleave="cbTrendHover\(null\)"/, '홈 30일 그래프에 마우스를 올리면 날짜·금액 설명')
 assert.match(cobaltSource, /function cbTrendHover[\s\S]*전날보다[\s\S]*cbDisp\(p\.v\)|function cbTrendHover[\s\S]*cbDisp\(p\.v\)[\s\S]*전날보다/, 'hover 상자: 날짜·금액·전날 대비·첫날 대비(금액 가리기 따르는 cbDisp)')
-assert.match(styleSource, /\.cb-dash-insight-grid\{display:grid;grid-template-columns:minmax\(240px,1\.12fr\)[\s\S]*minmax\(205px,.74fr\)[\s\S]*minmax\(235px,.88fr\)/, '대시보드 자산 배분·섹터 위젯은 넓히고 TOP5 폭은 축소')
 assert.match(cobaltSource, /if \(id==='divm'\) cbVerifyDividendDataOnOpen\(\)/, '배당 관리 페이지 진입 때마다 데이터 캐시 검증')
 assert.match(scriptSource, /divCacheTickers_[\s\S]*tickers\.every\(t=>verified\.includes\(t\)\)/, '현재 보유 티커가 일일 배당 캐시에 모두 검증됐는지 확인')
 assert.match(scriptSource, /const normDivTkr = t =>[\s\S]*\(KS\|KQ\|T\)/, '일본 상장 .T 배당 캐시 키도 화면 조회 규칙과 통일')
@@ -255,7 +254,7 @@ assert.equal(taxAxisContext.cbAmtAxisLab(110_000_000, 5_000_000), '1억 1,000만
 assert.equal(taxAxisContext.cbAmtAxisLab(115_000_000, 5_000_000), '1억 1,500만', '1.15억이 1.1억으로 반올림되지 않음')
 assert.equal(taxAxisContext.cbAmtAxisLab(110_000_000, 10_000_000), '1.1억', '1,000만 간격이면 소수 한 자리 억')
 assert.equal(taxAxisContext.cbAmtAxisLab(200_000_000, 5_000_000), '2억', '딱 떨어지는 억은 그대로')
-assert.doesNotMatch(financeSource + extractFunction(cobaltSource, 'cbGiftChildChartSvg') + extractFunction(cobaltSource, 'cbGiftSpouseChartSvg') + extractFunction(cobaltSource, 'cbDivAxisLab') + simulatorSource, /cbTaxAxisLab/, '금액 그래프는 손익용 눈금 함수(cbTaxAxisLab)를 빌려 쓰지 않음')
+assert.doesNotMatch(financeSource + extractFunction(cobaltSource, 'cbGiftChildChartSvg') + extractFunction(cobaltSource, 'cbGiftSpouseChartSvg') + simulatorSource, /cbTaxAxisLab/, '금액 그래프는 손익용 눈금 함수(cbTaxAxisLab)를 빌려 쓰지 않음')
 assert.match(cobaltSource, /const lastV=cum\[maxM\]\.fgnProfit, lx=xR\(maxM\)[\s\S]*class="cb-tax-end-label"/, '마지막 등록 월 끝점에 누적 금액 표시')
 assert.match(cobaltSource, /title:'해외 기본공제', sub:'사용률 · 손실 상계 여력'[\s\S]*heroLab:'공제 사용률'[\s\S]*bar:deductionUsePct[\s\S]*\['남은 공제'/, '양도소득세 상단: 기본공제 사용률과 손실 상계 여력을 한 카드로(2026-11-25)')
 assert.match(cobaltSource, /class="cb-tax-hv-row">[\s\S]*?style="color:var\(--dn\)">−\$\{cbKrw\(x\.lossAbs\)\}/, '손실 상계 후보의 평가손실은 하락 색상')
@@ -296,10 +295,12 @@ assert.match(scriptSource, /const trace = \{\n\s*type: 'treemap',[\s\S]*tiling: 
 assert.match(scriptSource, /labels\.push\(displayName\);/, '종목 칸에 이름을 직접 쓴다(바깥 리더라인 라벨 없음)')
 assert.match(scriptSource, /uniformtext: \{ minsize: 13, mode: 'hide' \}/, '13px 로도 안 들어가는 칸은 글자를 숨기고 호버로 확인(minsize 가 전체 글자 크기의 바닥)')
 assert.doesNotMatch(scriptSource, /_drawBubbleExternalLabels|_repositionBubbleCenter|bubble-center-summary|type: 'sunburst'/, '선버스트 전용 라벨·가운데 라벨 코드는 없앴다')
-assert.match(cobaltSource, /배당 집중도[\s\S]*상위 3종목/, '배당 관리 상단에 배당원 집중도 위젯 추가')
-assert.match(cobaltSource, /const top3Div = [\s\S]*상위 배당원 TOP 3[\s\S]*cb-div-top3-name[\s\S]*share\.toFixed\(1\)/, '배당 집중도 상위 3개 종목명과 각 배당 기여 비중을 별도 위젯에 표시')
-assert.match(cobaltSource, /const label=\[ownerF\?'':x\.i\.owner, x\.title\|\|'종목명 미확인'\][\s\S]*cb-div-top3-metrics[\s\S]*cbDisp\(x\.incomeKRW\)[\s\S]*share\.toFixed\(1\)/, '전체 배당원 TOP3에는 소유주·종목명·금액·비중을 표시하고 티커는 제외')
-assert.match(cobaltSource, /cb-div-summary-title[\s\S]*배당성장률[\s\S]*cb-div-history-status[\s\S]*산출 \$\{gList\.length\}\/\$\{list\.length\} · 원본 \$\{rawHistoryList\.length\}\/\$\{list\.length\}/, '배당성장률 산출 수와 원본 이력 확보 수를 분리해 표시')
+// 배당 맨 위 한 카드(2026-12-02 재설계): 상위 3종목 몫은 사실 한 줄 + 말풍선(종목명·금액), 성장률은 산출 수·원본 수를 따로
+assert.match(cobaltSource, /const top3Div = \[\.\.\.list\]\.sort\(\(a,b\)=>b\.incomeKRW-a\.incomeKRW\)\.slice\(0,3\);/, '상위 3종목 = 배당 수입 큰 순')
+assert.match(cobaltSource, /fact\('상위 3종목 몫',top3DivShare\.toFixed\(0\)\+'%','',topTip\)/, '상위 3종목 몫은 사실 한 줄')
+assert.match(cobaltSource, /const topTip=[^;]*top3Div\.map\(\(x,k\)=>`\$\{k\+1\}\. \$\{\[ownerF\?'':x\.i\.owner,x\.title\|\|'종목명 미확인'\]\.filter\(Boolean\)\.join\(' · '\)\} \$\{cbDisp\(x\.incomeKRW\)\}`\)/, '말풍선에 소유주·종목명·금액(티커 없이)')
+assert.match(cobaltSource, /growthLine:avgG==null&&rawHistoryList\.length===0\?'이력 조회 중':`산출 \$\{gList\.length\}\/\$\{list\.length\} · 원본 \$\{rawHistoryList\.length\}\/\$\{list\.length\}`/, '배당성장률 산출 수와 원본 이력 확보 수를 분리해 표시')
+assert.match(cobaltSource, /<span class="cb-div-history-status">\$\{o\.growthLine\}<\/span>/)
 assert.match(scriptSource, /const DIV_HIST_CACHE_VERSION = 3[\s\S]*const missingExpected = expectedDividendKeys\.filter[\s\S]*const missingRetryDue = missingExpected\.length>0 && age>=86400000[\s\S]*obj\.version===DIV_HIST_CACHE_VERSION[\s\S]*version:DIV_HIST_CACHE_VERSION/, '누락 이력은 하루 뒤 재검증하고 정상 이력 캐시는 버전·7일 기준으로 재사용')
 assert.match(priceApiSource, /const symbols = krMatch[\s\S]*`\$\{krMatch\[1\]\}\.KS`,`\$\{krMatch\[1\]\}\.KQ`[\s\S]*for \(const sym of symbols\)/, '국내 배당 이력은 코스피 조회 실패 시 코스닥 심볼로 재조회')
 assert.match(cobaltSource, /cbTaxChartSvg\(1120,420,list,year\)/, '양도소득세 차트는 화면 폭에 가까운 좌표계로 그려 글자가 12px 아래로 줄지 않는다')
@@ -359,15 +360,8 @@ assert.doesNotMatch(cobaltSource, /style="display:grid;grid-template-columns:rep
 assert.match(styleSource, /\.cb-fam-card-grid\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, '넓은 화면은 구성원 5장 한 줄')
 assert.match(styleSource, /@media \(max-width: 1080px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/, '중간 폭에서는 3열')
 assert.match(styleSource, /@media \(max-width: 720px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/, '좁은 화면에서는 2열로 내려 금액 잘림 방지')
-// 대시보드 아코디언은 아래 표와 같은 병합 목록을 써야 종목 수가 어긋나지 않는다.
-assert.match(cobaltSource, /items:mergedByVal\.filter\(r=>r\.cls===allocSel\.key\)/, '자산 배분 종목 창도 다계좌 병합 후 목록 사용')
-assert.match(cobaltSource, /: sec \? \{[^\n]*items:mergedByVal\.filter/, '섹터 종목 창도 다계좌 병합 후 목록 사용')
-// 홈 자산군·섹터 종목은 카드 안에서 펼치지 않고 창으로 띄운다 — 바깥 클릭(누른 채 끌고 나온 경우 제외)·Esc·닫기로 닫고, 화면을 옮기면 닫힌다.
-assert.match(cobaltSource, /e\.target\.id==='cb-dash-pop';\},true\);\n\s*document\.addEventListener\('click',e=>\{if\(e\.target&&e\.target\.id==='cb-dash-pop'&&_cdashPopDown\)cbDashPopClose\(\)/, '바깥 클릭으로 닫기(끌고 나온 경우 제외)')
-assert.match(cobaltSource, /role="dialog" aria-modal="true" aria-labelledby="cb-dash-pop-title"/)
-assert.match(scriptSource, /if \(typeof cbDashPopClose === 'function'\) cbDashPopClose\(\);/, 'Esc 로 닫는다')
-assert.match(extractFunction(cobaltSource, 'cbResetViewState'), /_cdashAllocOpen=null; _cdashSecOpen=null;/, '다른 화면으로 가면 창을 닫는다')
-assert.doesNotMatch(cobaltSource, /cb-sector-open/, '카드 안 펼침 목록은 없앴다')
+// 홈 자산 배분·섹터 종목 창(2026-11-23)은 2026-12-02 재설계에서 자산군별 장부가 대신한다 — 창·상태·Esc 처리를 남기지 않는다.
+assert.doesNotMatch(cobaltSource + scriptSource, /cb-dash-pop|_cdashAllocOpen|_cdashSecOpen|cbDashPopClose/, '홈 종목 창은 없앴다')
 // 모바일에서 화면 밖으로 밀려 잘리던 레이아웃 — 인라인 폭 제약을 클래스로 빼 미디어쿼리가 닿게 한다.
 assert.match(cobaltSource, /<div class="cb-panel cb-gift-panel[ "]/, '증여 패널의 min-width 를 CSS 로 이관')
 assert.match(styleSource, /@media \(max-width:768px\)[\s\S]*\.cb-gift-panel\{min-width:0;flex-basis:100%\}/, '모바일에서 증여 패널을 한 줄에 하나씩 (금액 잘림 방지)')
@@ -384,17 +378,13 @@ assert.doesNotMatch(cobaltSource, /월 환산 매수 배분 TOP 5|dcaTopAlloc/, 
   assert.equal(ctx.cbDcaAllocLabel({ cls: 'crypto', ticker: 'BTC', title: 'BTC' }), 'BTC', '같으면 한 번만')
 }
 assert.match(cobaltSource, /배당 비중[\s\S]*x\.incomeKRW\/divAnnual\*100/, '배당 종목 내역에 종목별 배당 수입 비중 칼럼 추가')
-assert.match(cobaltSource, /향후 90일 배당 일정[\s\S]*과거 지급 패턴/, '배당 내역 옆에 향후 90일 배당 일정 위젯 추가')
+assert.match(cobaltSource, /const nextTip='과거 지급 패턴 × 현재 보유량 기준 세전 추정입니다\.[\s\S]*<span>다음 입금<\/span>/, '배당 맨 위 카드에 다음 입금(과거 지급 패턴 기준 추정임을 밝힌다) — 예전 90일 카드 대신(2026-12-02)')
 assert.match(styleSource, /@media \(min-width:1420px\)\{\s*\.cb-dca-detail-grid\{grid-template-columns:minmax\(0,1fr\) 280px\}[\s\S]*@media \(min-width:1600px\)\{\s*\.cb-family-detail-grid\{grid-template-columns:minmax\(0,1fr\) 280px\}/, '넓은 화면에서 가족 자산·DCA 표와 보조 위젯을 좌우 배치')
-assert.match(styleSource, /@media \(min-width:1440px\)\{[^@]*\.cb-div-detail-grid\{grid-template-columns:minmax\(0,1fr\) 320px\}/, '배당 표(9칸)가 한 줄에 다 들어갈 때만 일정 위젯을 우측 배치')
-assert.doesNotMatch(workspaceSource, /\.cb-div-detail-grid\{grid-template-columns:minmax\(0,1fr\) 270px\}/, '1180px 부터 일정 위젯을 오른쪽에 붙이던 규칙(표를 화면 밖으로 밀던 원인)을 두지 않음')
-assert.match(workspaceSource, /@media\(max-width:1439px\)\{\s*\.cb-div-detail-grid>\.cb-div-upcoming-card\{order:-1\}/, '좁은 화면에서는 일정 카드를 표 위로')
-// 좁은 폭(1280~1599px)에서 이름이 잘리던 세 곳: 홈 자산 배분 목록(금액을 이름 아래로), 배당 표·홈 보유 표(티커를 이름 아래로)
-assert.match(workspaceSource, /@media\(min-width:769px\) and \(max-width:1439px\)\{\s*#cb-cdash \.cb-home-allocation-row\{grid-template-columns:9px minmax\(0,1fr\) 50px 11px;[\s\S]*?#cb-cdash \.cb-home-allocation-row>span:nth-child\(3\)\{grid-column:2;grid-row:2\}/, '홈 자산 배분: 1440px 미만에서는 금액을 이름 아래 줄로')
+assert.doesNotMatch(workspaceSource + styleSource, /cb-div-detail-grid|cb-div-upcoming-card|cb-home-allocation-row|\.home-asset\b/, '배당 90일 카드 옆 배치·홈 자산 배분 목록·홈 보유 표 규칙은 화면과 함께 없앴다')
+// 좁은 폭(1280~1599px)에서 이름이 잘리던 곳: 배당 표(티커를 이름 아래로)
 assert.match(workspaceSource, /@media\(max-width:1599px\)\{\s*\.cb-div-row \.cb-asset-inline\{flex-direction:column;/, '배당 표: 1600px 미만에서는 티커를 이름 아래로')
-assert.match(workspaceSource, /@media\(max-width:1599px\)\{\s*\.home-asset\{display:inline-grid;[\s\S]*?\.home-asset>b,\.home-asset>small\{grid-column:2;/, '홈 보유 표: 1600px 미만에서는 티커를 이름 아래로')
 {
-  const divTable = cobaltSource.slice(cobaltSource.indexOf('<div class="cb-thead cb-div-head"'), cobaltSource.indexOf('<div class="cb-panel cb-div-upcoming-card">'))
+  const divTable = cobaltSource.slice(cobaltSource.indexOf('<div class="cb-thead cb-div-head"'), cobaltSource.indexOf('${cbDivFoldBtn(visibleList.length'))
   assert.doesNotMatch(divTable, /width:\d+px|flex:1|min-width:1110px/, '배당 표 칸 폭은 인라인 고정 폭이 아니라 격자 규칙이 정함')
   const template = workspaceSource.match(/\.cb-div-head,\.cb-div-row\{display:grid;grid-template-columns:([^;]+);/)
   assert.ok(template, '배당 표 격자 틀')
@@ -406,8 +396,8 @@ assert.match(workspaceSource, /@media\(max-width:1599px\)\{\s*\.home-asset\{disp
 assert.match(cobaltSource, /cb-family-table-toolbar[\s\S]*전체 투자자산[\s\S]*cb-family-head/, '가족 투자자산 표 제목·검색줄과 칼럼 헤더에 연속 고정 클래스 적용')
 assert.match(cobaltSource, /cb-div-table-toolbar[\s\S]*배당 종목 내역[\s\S]*cb-div-head/, '배당 내역 제목과 칼럼 헤더에 연속 고정 클래스 적용')
 assert.match(styleSource, /\.cb-family-table-toolbar,\.cb-div-table-toolbar\{position:sticky;top:0[\s\S]*\.cb-family-table-panel \.cb-family-head,[\s\S]*top:43px/, '표 제목줄 아래 칼럼 헤더가 겹치지 않게 고정')
-assert.match(styleSource, /\.cb-family-mix-card\{position:sticky;top:0;align-self:start\}[\s\S]*\.cb-div-upcoming-card\{position:sticky;top:0;align-self:start\}/, '가족 자산·배당 우측 보조 위젯을 스크롤 중 고정(sticky 는 늘어나면 동작하지 않으므로 위쪽 정렬)')
-assert.match(styleSource, /\.cb-family-detail-grid,\.cb-dca-detail-grid,\.cb-div-detail-grid\{[^}]*align-items:stretch\}/, '표와 보조 위젯 2열은 바닥선을 맞춘다')
+assert.match(styleSource, /\.cb-family-mix-card\{position:sticky;top:0;align-self:start\}/, '가족 자산 우측 보조 위젯을 스크롤 중 고정(sticky 는 늘어나면 동작하지 않으므로 위쪽 정렬)')
+assert.match(styleSource, /\.cb-family-detail-grid,\.cb-dca-detail-grid\{[^}]*align-items:stretch\}/, '표와 보조 위젯 2열은 바닥선을 맞춘다')
 const upcomingContext = { cbStrip: ticker => String(ticker || '').toUpperCase() }
 vm.createContext(upcomingContext)
 vm.runInContext(extractFunction(scriptSource, '_defaultMonthsForCycle'), upcomingContext)
@@ -443,9 +433,6 @@ assert.match(styleSource, /\.cb-tax-deduction-track\{[^}]*margin-top:6px\}/, '�
 assert.match(cobaltSource, /cb-tax-hist-head">\s*<span>월<\/span><span>소유주<\/span><span>시장<\/span><span>계좌<\/span><span><span[^>]*>세제 구분<\/span><\/span><span class="cb-tax-memo-head">메모<\/span>/, '양도소득세 세제 구분을 계좌와 메모 사이에 배치')
 assert.match(workspaceSource, /\.cb-tax-hist-head,\.cb-tax-hist-row,\.cb-tax-month-sum\{display:grid;grid-template-columns:[^;]*minmax\(160px,2\.6fr\)[^;]*;column-gap:12px/, '실현손익 기록 표는 격자 — 메모 칸만 남는 폭을 독차지하지 않는다')
 assert.doesNotMatch(cobaltSource, /cb-tax-memo-(head|cell)" style="flex:1/, '메모 칸에 flex:1 을 다시 쓰지 않는다')
-assert.match(cobaltSource, /cbHomeSummary\(sel,nw\)/, '홈 보유 목록 옆 선택 종목 요약 유지')
-assert.match(styleSource, /\.cb-dash-table-toolbar\{position:sticky;top:0/, '대시보드 제목·검색줄을 스크롤 중 고정')
-assert.match(workspaceSource, /\.home-stock-summary\{position:sticky;top:12px/, '홈 우측 선택 종목 요약을 스크롤 중 고정')
 assert.match(styleSource, /#cb-perf2\{display:flex;flex-direction:column;padding-bottom:12px\}[\s\S]*\.cb-perf-detail-panel\{display:flex;flex:1 0 270px/, '성과 비교 하단 위젯이 남은 세로 공간을 채움')
 assert.match(cobaltSource, /class="cb-perf-value\$\{CB_PERF_TFS\[k\]===tf\?' is-active':''\}"/, '성과 표 선택 음영을 셀 전체가 아닌 텍스트 크기에 맞춤')
 assert.doesNotMatch(cobaltSource, /cb-dash-sector-note|섹터 분산이 양호합니다'/, '홈 섹터 타일 아래 진단 문구는 없앴다(2026-11-18 3차, 사용자 결정)')
@@ -454,7 +441,7 @@ assert.match(scriptSource, /costUnknown[\s\S]*initialCurP/, '취득가 미상 �
 assert.match(styleSource, /touch-action:pan-x pan-y/, '모바일 표 내부의 좌우 터치 스크롤 허용')
 // 점은 비중과 무관하게 모든 소유주 라벨에 붙는다 — 10% 미만(자녀1·아버지)만 점이 빠져 범례가 어긋났다.
 assert.doesNotMatch(scriptSource, /showOwnerDot/, '소유주 점을 비중으로 숨기는 조건을 두지 않는다')
-assert.match(styleSource, /\.cb-risk-overview\{[^}]*grid-template-columns:minmax\(300px,320px\) minmax\(0,1fr\)/, '리스크 점수 카드를 넓히고 우측 진단 카드에 남은 폭 배분')
+assert.match(workspaceSource, /\.cb-risk-top\{display:grid;grid-template-columns:320px minmax\(0,1fr\)/, '리스크 맨 위: 점수 계산서 320px | 먼저 손볼 곳 남은 폭(2026-12-02)')
 // 현금 흐름 월별 화면(2026-11-26 사용자 결정): 1행 = 생키(가로 전체), 2행 = 상세 내역(왼쪽, 예전 폭) | 월 요약 + 6개월 누적 막대(오른쪽).
 // 입력 칸·수입/지출 구성·순현금흐름 추이·저축률 추이 카드는 없앴다 — 총수입·총지출·순현금흐름은 월 요약(cfMonthSummaryHtml)이 유일한 출처.
 assert.match(indexSource, /id="cf-couple-flow" class="glass-panel cf-flow-panel"[\s\S]*class="glass-panel cf-detail-panel"[\s\S]*class="cf-detail-scroll"[\s\S]*class="f-col cf-chart-column"[\s\S]*class="glass-panel f-col cf-sum-panel"[\s\S]*id="cf-month-summary" class="cf-chart-summary"[\s\S]*id="cf-stack"/, '생키 → 상세 내역 | 월 요약 + 누적 막대')
@@ -670,8 +657,6 @@ for (const key of ['Technology','Financial Services','Health Care','Consumer Dis
 }
 assert.match(scriptSource, /labels\.push\(sectorKo\(sector\)\)/, '트리맵 섹터 칸 이름은 한글')
 assert.match(scriptSource, /data-bubble-sector="\$\{safeSec\}"[\s\S]{0,3000}\$\{_cfEsc\(sectorKo\(sec\)\)\}/, '섹터 목록은 글자만 한글이고 클릭 키(data-bubble-sector)는 영어 키 그대로')
-assert.match(cobaltSource, /name=cbSectorName\(t\.x0\.label\)/, '홈 섹터 집중도 칸 이름은 한글')
-assert.match(cobaltSource, /_cdashSecOpen===t\.x0\.label/, '홈 섹터 펼침 비교는 영어 키 그대로')
 assert.equal(riskInsightById['dividend-dependency'].value, '100.0%', '배당원 TOP3 의존도 계산')
 assert.ok(!('liquidity-coverage' in riskInsightById), '현금 유동성 커버리지 카드는 리스크 진단에 없다')
 assert.equal(riskInsightById['recovery-return'].value, '14.3%', '평가손실 원금 회복 필요 수익률 계산')
@@ -748,11 +733,9 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
 // 2026-11-11 배당 상단 카드 — 보조 문구는 제목 줄 오른쪽, 연간 카드에는 세전/세후·소유주 표시가 없다
 // 2026-11-25 숫자 카드 한 벌 — 보조 문구는 값 아래 줄(다른 화면 숫자 카드와 같은 순서)로 옮겼다
 {
-  const grid = cobaltSource.slice(cobaltSource.indexOf('<div class="cb-div-summary-grid">'), cobaltSource.indexOf('cb-div-top3-card'))
-  assert.match(grid, /<div class="cb-div-summary-head"><div class="cb-div-summary-title">평균 [\s\S]*?배당성장률<\/span><\/div><\/div>\s*<div class="cb-div-summary-value"[\s\S]*?<\/div>\s*<div class="cb-div-summary-sub cb-div-history-status"/, '숫자 카드 한 벌(2026-11-25): 제목 → 값 → 보조 문구 순, 보조 문구는 값 아래')
-  const annual = grid.slice(0, grid.indexOf('월평균'))
-  assert.doesNotMatch(annual, /basisLabel|ownerF|세전|세금|cb-div-history-status/, '연간 배당 수입 카드에 세전/세후·소유주 표시를 두지 않는다')
-  assert.match(workspaceSource, /@media\(min-width:769px\)\{\s*\.cb-div-summary-grid\{display:flex;flex-wrap:wrap;[^}]*\}\s*\.cb-div-summary-grid>\.cb-div-summary-card\{flex:1 1 auto;[^}]*\}\s*\.cb-div-summary-grid>\.cb-div-top3-card\{flex:4 1 300px;max-width:400px\}/, '넓은 화면에서 TOP 3 카드는 폭 상한이 있어 종목명과 금액이 멀어지지 않는다')
+  // 2026-12-02 재설계: 배당 숫자 카드 6장 → 맨 위 한 카드(큰 합계 + 사실 네 줄). 큰 합계 머리에 기준(세전/세후)·'지금 보유 기준'을 밝힌다.
+  assert.match(cobaltSource, /<div class="cb-divh-total"><span>1년 배당 예상 · \$\{basisLabel\} · 지금 보유 기준<\/span><b class="cb-num" data-count-up>\$\{cbDisp\(divAnnual\)\}<\/b><\/div>/, '큰 합계 한 번')
+  assert.doesNotMatch(cobaltSource + workspaceSource, /cb-div-summary-|cb-div-top3-/, '예전 숫자 카드·TOP 3 카드는 없앴다')
   assert.match(workspaceSource, /\.cb-dca-head,\.cb-dca-row\{display:grid;grid-template-columns:62px minmax\(170px,2\.4fr\) minmax\(84px,\.8fr\) minmax\(84px,\.8fr\) minmax\(84px,\.8fr\) minmax\(124px,\.9fr\) minmax\(76px,\.7fr\) minmax\(88px,\.8fr\);column-gap:8px;align-items:center;min-width:840px;/, '적립식 규칙 표는 격자 — 종목 칸이 남는 폭을 독차지하지 않는다(월 환산 칸 없음, 2026-11-25)')
   assert.doesNotMatch(cobaltSource, /cbSortBtn\('dca','monthly'/, "적립식 표에 '월 환산' 칸을 다시 넣지 않는다 — 오른쪽 매수 배분 카드와 같은 값")
   assert.match(cobaltSource, /<div class="cb-thead cb-dca-head">\s*<span>\$\{cbSortBtn\('dca','owner','소유주','text'\)\}<\/span><span>\$\{cbSortBtn\('dca','name','종목','text'\)\}<\/span>/, "머리줄 '종목'은 들여쓰지 않아 국기와 같은 선에서 시작한다")
@@ -760,13 +743,9 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
   assert.doesNotMatch(workspaceSource, /\.acct-row|\.acct-holding\{/, '예전 계좌별 표 규칙은 지웠다')
 }
 
-// 2026-11-16 2차 — 홈 평면 도넛, 가족 증여 결과 우선, 버튼·글꼴 한 벌
+// 2026-11-16 2차 — 가족 증여 결과 우선, 버튼·글꼴 한 벌(홈 평면 도넛·섹터 타일은 2026-12-02 재설계에서 장부가 대신)
 {
-  assert.match(cobaltSource, /cbDonutSvg\(allocBySize,190,'cbDashAllocToggle',0\.15\)[\s\S]*cb-alloc-center/, '홈 자산 배분은 평면 도넛 + 가운데 총액')
-  assert.match(cobaltSource, /const allocBySize = alloc\.slice\(\)\.sort\(\(a,b\)=>b\.v-a\.v\)/, '도넛 조각과 목록은 같은 큰 순서')
   assert.doesNotMatch(cobaltSource + fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), /AssetAllocation3D|allocation-3d|cb-allocation-visual/, '입체 도넛(비중 왜곡)은 없앴다')
-  assert.match(cobaltSource, /cbTreemapLayout\(secs\.map[\s\S]*?color:'var\(--acc\)',mix:12\+40\*Math\.sqrt\(t\.x0\.v\/maxV\)/, '섹터 타일은 한 색이고 비중이 클수록 진하다(2026-11-18 2차)')
-  assert.match(cobaltSource, /role="button" tabindex="0" aria-haspopup="dialog" data-sec-n="\$\{t\.n\}" onclick="cbDashSecToggle\(\$\{t\.n\}\)"/, '섹터 칸을 누르면 그 섹터 종목 창(키보드도)')
   assert.match(cobaltSource, /\$\{childPvT>0\?`<div class="cb-gift-detail">\$\{childBody\}<\/div>`:giftEmptyNote\}[\s\S]*?\$\{giftEditBox\('child',childSettings,!\(childPvT>0\)\)\}/, '가족 증여: 결과 → 계획 수정(접힘) 순서, 금액 0 이면 안내')
   assert.match(cobaltSource, /\$\{spouseT>0\?`<div class="cb-gift-detail">\$\{spouseBody\}<\/div>`:giftEmptyNote\}/, '금액이 0 인 부부 계획은 빈 그래프 대신 안내')
   assert.match(cobaltSource, /ontoggle="_cbGiftEditOpen\.\$\{kind\}=this\.open"/, "'계획 수정' 펼침 상태는 재렌더에도 유지")
@@ -778,8 +757,7 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
   const tables = cobaltSource + pagesSource
   assert.match(cobaltSource, /function cbOwnerTag\(owner, fallback\)\{[\s\S]*class="cb-owner-tag/, '소유주 점 + 이름은 한 함수가 그린다')
   assert.doesNotMatch(tables, /width:7px;height:7px;border-radius:50%;background:\$\{(cbOwnerColor|ownerOf)/, '소유주 점을 표마다 인라인으로 복사하지 않는다')
-  assert.ok((tables.match(/cbOwnerTag\(/g) || []).length >= 6, '홈·가족·배당·적립식·세금 표가 같은 소유주 표시를 쓴다(계좌별 보기는 2026-11-18 부터 트리의 소유주 줄)')
-  assert.match(cobaltSource, /\+`<td>\$\{cbOwnerTag\(r\.i\.owner\)\}<\/td>`\s*\+`<td title=[^`]*<span class="home-asset">\$\{cbFlagCell\(r, 24, 14\)\}/, '홈 보유 표에도 소유주 점과 국기·자산 아이콘')
+  assert.ok((tables.match(/cbOwnerTag\(/g) || []).length >= 6, '가족·배당·적립식·세금 표가 같은 소유주 표시를 쓴다(계좌별 보기는 트리의 소유주 줄, 홈은 2026-12-02 부터 자산군 장부의 색 점)')
   assert.match(pagesSource, /holdingName:h=>`<span class="acct-asset" title="[^"]*">\$\{cbFlagCell\(h,24,14\)\}/, '계좌별 보기의 종목 줄에도 국기·자산 아이콘')
   // 손익 색: 이익·손실만 색, 0·취득가 미상·현금은 회색
   const gainFn = new Function(cobaltSource.match(/function cbGainStyle\(v, unknown\)\{[\s\S]*?\n\}/)[0] + '; return cbGainStyle;')()
@@ -832,8 +810,9 @@ assert.doesNotMatch(workspaceSource, /\.cb-tax-hist-row>:nth-child\(5\)\{text-al
   assert.match(ctx.cbSortBtn('home', 'name', '종목', 'text'), /class="cb-sort-btn" data-sort-btn="home:name"[^>]*>종목<i class="cb-sort-ind" aria-hidden="true">↕<\/i><\/button>/)
   vm.runInContext('var _calDay=null,_acctOpen=new Set();cbResetViewState();', ctx)
   assert.deepEqual(order(), ['a', 'b', 'c', 'd'], '다른 화면으로 옮기면(cbResetViewState) 기본 순서')
-  // 대상 표: 홈 보유·구성원 비교·배당·적립식·계좌별 보기·ETF 구성종목·보유 목록
-  for (const t of ['home', 'fam', 'div', 'dca']) assert.match(cobaltSource, new RegExp(`cbSortRows\\('${t}',`), `${t} 표는 렌더 때 정렬한다`)
+  // 대상 표: 구성원 비교·배당·적립식·계좌별 보기·ETF 구성종목·보유 목록. 홈은 2026-12-02 부터 정렬 표 대신 자산군 장부(평가액 큰 순 고정).
+  for (const t of ['fam', 'div', 'dca']) assert.match(cobaltSource, new RegExp(`cbSortRows\\('${t}',`), `${t} 표는 렌더 때 정렬한다`)
+  assert.doesNotMatch(cobaltSource, /cbSortRows\('home',/, '홈 장부는 머리글 정렬이 없다(자산군·종목 모두 평가액 큰 순)')
   const pages = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
   const etf = fs.readFileSync(new URL('../../etf-explorer.js', import.meta.url), 'utf8')
   assert.match(pages, /cbSortRows\('acct',finAccountTree\(treeRows\),sortGet\)/, '계좌별 보기는 각 단계 안에서 정렬')
@@ -865,13 +844,15 @@ assert.doesNotMatch(workspaceSource, /\.cb-tax-hist-row>:nth-child\(5\)\{text-al
 // ── 2026-11-23 작은 것들 ──
 {
   const ctx = vm.createContext({})
-  vm.runInContext(['cbRingSvg', 'cbUpDn'].map(n => extractFunction(cobaltSource, n)).join('\n'), ctx)
-  const firm = ctx.cbRingSvg(70, 100, 'var(--up)', false)
-  const prov = ctx.cbRingSvg(70, 100, 'var(--up)', true)
-  assert.doesNotMatch(firm, /is-provisional|stroke-dasharray="3 5"/, '확정 점수는 실선')
-  assert.match(prov, /is-provisional/, '잠정 점수 표식')
-  assert.match(prov, /stroke-dasharray="3 5"/, '잠정 점수는 점선 바탕')
-  assert.match(prov, /stroke="var\(--lab\)"/, '잠정 점수는 회색 호')
+  // 점수 고리(cbRingSvg)는 2026-12-02 재설계에서 점수 계산서(cbRiskReceiptHtml)로 바뀌었다 — 잠정 점수는 회색 글자 + 한 줄 안내.
+  vm.runInContext(extractFunction(cobaltSource, 'cbUpDn'), ctx)
+  vm.runInContext('var cbEsc=v=>String(v);' + extractFunction(cobaltSource, 'cbRiskReceiptHtml'), ctx)
+  const firm = ctx.cbRiskReceiptHtml({ score: 80, grade: '양호', color: 'var(--up)', provisional: false, cards: [{ title: 'a', lvl: 1 }] })
+  const prov = ctx.cbRiskReceiptHtml({ score: 80, grade: '양호', color: 'var(--up)', provisional: true, cards: [{ title: 'a', lvl: 1 }] })
+  assert.match(firm, /style="color:var\(--up\)" data-count-up/, '확정 점수는 판정 색')
+  assert.doesNotMatch(firm, /잠정 점수/)
+  assert.match(prov, /style="color:var\(--lab\)" data-count-up/, '잠정 점수는 회색')
+  assert.match(prov, /잠정 점수입니다/, '잠정 점수라고 밝힌다')
   assert.equal(ctx.cbUpDn(0), 'color:var(--lab)', '0 은 회색')
   assert.equal(ctx.cbUpDn(1), 'color:var(--up)')
   assert.equal(ctx.cbUpDn(-1), 'color:var(--dn)')
@@ -887,7 +868,7 @@ assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0
 }
 {
   const ws = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
-  assert.match(ws, /\$\{reportCoverStats\(cur,prev,adjacent,ownerF,todayKey,live\)\}/, '결산 표지에 핵심 숫자')
+  assert.match(ws, /\$\{reportCoverStats\(cur,prev,adjacent,ownerF,todayKey,live,!!split,/, '결산 표지에 핵심 숫자(넣은 돈 막대가 있으면 전월 대비 칸은 그 막대가 대신한다)')
   const fn = extractFunction(ws, 'reportCoverStats')
   const ctx = vm.createContext({
     cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'),
@@ -906,7 +887,7 @@ assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0
 {
   // 연간 표지에도 숫자 4칸(2026-11-23) — 뒤 장의 값을 꺼낼 뿐
   const ws = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
-  assert.match(ws, /\$\{reportYearCoverStats\(year,start,last,base,ongoing,ownerF,todayKey\)\}/, '연간 표지에 핵심 숫자')
+  assert.match(ws, /\$\{reportYearCoverStats\(year,start,last,base,ongoing,ownerF,todayKey,!!ySplit,/, '연간 표지에 핵심 숫자')
   const ctx = vm.createContext({
     cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'),
     cbSignDisp: v => (v > 0 ? '+' : '') + Math.round(v),
@@ -924,6 +905,28 @@ assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0
   assert.match(html, /실현손익[\s\S]*\+300000[\s\S]*2건/)
   const one = ctx.reportYearCoverStats('2026', last, last, null, false, null, '2026-11-23')
   assert.doesNotMatch(one, /대비/, '비교할 점이 없으면 대비 칸을 그리지 않는다')
+}
+{
+  // 2026-12-02 결산 표지 — 큰 문장 한 줄 + '넣은 돈 vs 값이 오른 몫' 막대. 두 조각의 합 = 문장의 금액(시장 몫 = 변화 − 넣은 돈).
+  const ws = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
+  const ctx = vm.createContext({
+    cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'),
+    cbSignDisp: v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)),
+    cbGainStyle: v => v > 0 ? 'color:var(--up)' : v < 0 ? 'color:var(--dn)' : 'color:var(--lab)',
+  })
+  vm.runInContext(extractFunction(ws, 'reportCoverSplitHtml'), ctx)
+  const up = ctx.reportCoverSplitHtml('지난달보다', 1000000, 600000, '')
+  assert.match(up, /지난달보다 ₩1,000,000 늘었습니다/)
+  assert.match(up, /새로 넣은 돈<b class="cb-num">\+600000/)
+  assert.match(up, /값이 오른 몫<b class="cb-num" style="color:var\(--up\)">\+400000/, '시장 몫 = 변화 − 넣은 돈')
+  assert.match(up, /flex:0\.6000[\s\S]*flex:0\.4000/, '막대 조각은 두 몫의 비율')
+  const dn = ctx.reportCoverSplitHtml('지난달보다', -200000, 300000, '')
+  assert.match(dn, /₩200,000 줄었습니다/)
+  assert.match(dn, /값이 내린 몫<b class="cb-num" style="color:var\(--dn\)">−500000/, '넣었는데 줄었으면 내린 몫이 더 크다')
+  assert.match(dn, /class="is-dn"/)
+  const only = ctx.reportCoverSplitHtml('지난달보다', 500000, null, '기록이 없는 달이 있어 나누지 않았습니다.')
+  assert.doesNotMatch(only, /rep-cover-split|rep-cover-legend/, '넣은 돈을 모르면 문장만')
+  assert.match(only, /rep-cover-note/)
 }
 console.log('PASS: 2026-11-23 작은 것들·표지·리밸런싱 표')
 for (const v of ['totalDue', 'genDue', 'isaDue']) assert.match(cobaltSource, new RegExp(`heroTone:${v}>0\\?'var\\(--dn\\)':'var\\(--lab\\)'`), `${v} 0원은 회색`)

@@ -140,7 +140,7 @@ const RENDER_FILES = ['cobalt.js', 'finance.js', 'script.js']
 // 크롬이 안쪽 머리줄의 뒤 흐림을 그리지 않아 스크롤할 때 아래 줄 글자가 머리줄 뒤로 그대로 비친다.
 {
   const css = read('workspace-ui.css')
-  const panels = ['.home-table-column', '.holdings-card', '.cb-table-panel', '.cf-detail-panel', '.cf-fixed-table-panel', '.cb-tax-history-panel', '.cb-div-history-panel']
+  const panels = ['.holdings-card', '.cb-table-panel', '.cf-detail-panel', '.cf-fixed-table-panel', '.cb-tax-history-panel', '.cb-div-history-panel']
   const i = css.indexOf('위에 붙는 표 머리줄이 있는 유리판')
   assert.ok(i > 0, '머리줄 유리판 블록이 없다')
   const block = css.slice(i, css.indexOf('테마 맞춤 다듬기', i))

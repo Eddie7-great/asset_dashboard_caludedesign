@@ -16,11 +16,8 @@
 // 매수 단가·현재가 등 종목 단위 가격은 cbFmtNative로 해당 종목 통화(USD/JPY/KRW) 그대로 노출한다.
 const _dispCur = 'KRW';
 let _cobaltActive = null;
-let _cdashQ = '', _cdashSel = null;
-let _cdashOwner = '전체';      // 대시보드 소유주 필터 ('전체' 또는 소유주명)
-let _cdashAllocOpen = null;   // 자산 배분 펼침 자산군 키 (재클릭 시 닫힘)
-let _cdashSecOpen = null;     // 섹터 집중도 펼침 섹터 라벨 (재클릭 시 닫힘)
-let _cdashSecList = [];       // 렌더 시점 섹터 라벨 목록 (onclick 인덱스 → 라벨 해석용)
+let _cdashOwner = '전체';      // 홈 소유주 필터 ('전체' 또는 소유주명) — 가족 띠가 바꾼다
+let _cdashOpenCls = new Set();  // 홈 장부에서 '그 밖 N종목'을 펼친 자산군 — 다른 화면으로 가면 접힌다(cbResetViewState)
 let _famKey = 'all', _famQ = '';
 let _cbDivHistRequested = false;
 let _cbDivVerifyPromise = null;
@@ -114,14 +111,6 @@ function cbDivOf(i){
   if (!c || !(Number(c.annualDps) > 0)) return null;
   return c; // {eps, annualDps, yldNum, yld, cycle, months(0-index), cur, exDiv}
 }
-function cbDividendStatus(i){
-  if(i.grp!=='주식') return {state:'none',text:'배당 대상이 아닌 자산입니다.'};
-  const cov=cbSnapDivCoverage([{i}]);
-  const known=cov.covered===cov.total && cov.total>0;
-  if(known) return cbDivOf(i)?{state:'ready',text:''}:{state:'none',text:'조회된 최근 지급 이력에 배당이 없습니다.'};
-  if(cov.status==='pending') return {state:'pending',text:'배당 데이터 확인 중'};
-  return {state:'error',text:'배당 조회 실패 · 다시 확인해 주세요.'};
-}
 function cbDivIncomeKRW(i){
   const d = cbDivOf(i); if (!d) return 0;
   return d.annualDps * (i.qty||0) * cbRate(d.cur || i.cur);
@@ -202,9 +191,6 @@ function cbDivGrowthTip(g){
   if(g.status==='none') return '배당 지급 기록이 없습니다(분배금을 재투자하는 상품이거나 아직 지급 전).';
   if(g.status==='insufficient') return `지급 기록 ${g.events}건(${g.first}부터) — 1년 전과 비교할 자료가 아직 없습니다(상장 2년 미만).`;
   return '배당 원본 이력을 아직 받지 못했습니다.';
-}
-function cbDivGrowth(i){
-  return cbDivGrowthInfo(i).value;
 }
 // 배당 raw 이력(_divHistoryRawCache) 확보 — 배당성장률(CAGR) 계산의 유일한 소스.
 // 첫 렌더 시점에는 pfolioData 가 아직 KV 에서 로드되기 전일 수 있고, 그때 요청하면
@@ -811,6 +797,10 @@ function cbRisk(ownerFilter){
             '레버리지·인버스 상품 비중 축소를 검토하세요.',
           ]),
   ];
+  // 항목 이름 말풍선 — 예전 점수 카드 아래 세 줄(변동성·환노출·현금)이 하던 설명을 그 항목 이름에 붙인다(2026-12-02 재설계에서 세 줄은 목록과 같은 숫자라 없앴다).
+  const tipOf={'추정 연 변동성':'자산군별 역사적 변동성의 보유비중 가중평균이며, 레버리지·인버스 상품은 노출 배수만큼 키워 반영합니다. 1년간 수익률이 오르내리는 폭의 추정치입니다. 종목별 실제 변동성이나 종목 간 상관관계는 반영하지 않습니다.',
+    '환노출 (원화 기준)':'원화가 아닌 통화(USD·JPY·AUD)로 표시된 자산의 비중. 환율 변동에 노출됩니다.'};
+  cards.forEach(c=>{ if(tipOf[c.title]) c.tip=tipOf[c.title]; });
   const fxCard=cards.find(c=>c.title.startsWith('환노출'));
   if(fxCard) fxCard.fxMix=fxMix;
   cards[cards.length-1].tip = '레버리지·인버스 ETF의 현재 평가액 합계를 선택한 소유주의 투자자산으로 나눈 비중입니다. 5% 초과는 주의, 10% 초과는 경고로 표시합니다.';
@@ -1037,27 +1027,6 @@ function cbFxMixHtml(mix, meter){
 }
 
 // ───────────────────────── SVG 빌더 ─────────────────────────
-function cbDonutSvg(segs, size, clickFn, ratio){
-  // 자산 배분은 항목 간 비율 비교에 도넛이 적합하다. 중앙 공백만 줄여 실제 데이터 면적을 넓힌다.
-  const stroke=size*(ratio||0.24), r=size/2-stroke/2, c=2*Math.PI*r; let off=0;
-  let arcs='';
-  (segs||[]).forEach(s=>{
-    const len=c*s.pct/100;
-    const click = (clickFn && s.key!=null) ? ` onclick="${clickFn}('${s.key}')" style="cursor:pointer"` : '';
-    arcs+=`<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${s.color}" stroke-width="${stroke}" stroke-dasharray="${len} ${c-len}" stroke-dashoffset="${-off}"${click}></circle>`;
-    off+=len;
-  });
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg)">
-    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" style="stroke:var(--grid)" stroke-width="${stroke}"></circle>${arcs}</svg>`;
-}
-// provisional(자료 확인 전 잠정 점수)이면 바탕 고리를 점선으로, 점수 호를 회색 반투명으로 그린다 —
-// 초록 90점 옆에 '자료 확인 필요'가 붙어 신호가 엇갈리던 것을 한눈에 '잠정'으로 보이게 한다(2026-11-23).
-function cbRingSvg(score, size, color, provisional){
-  const stroke=10, r=size/2-stroke/2, c=2*Math.PI*r, len=c*score/100;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg)"${provisional?' class="is-provisional"':''}>
-    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" style="stroke:var(--grid)" stroke-width="${stroke}"${provisional?' stroke-dasharray="3 5"':''}></circle>
-    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${provisional?'var(--lab)':color}"${provisional?' stroke-opacity=".55"':''} stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${len} ${c-len}"></circle></svg>`;
-}
 // 라인 차트 플롯 영역 좌우 패딩 (Y축 라벨 공간) — hover 히트영역 계산에도 사용
 const CB_LINE_PAD = { l: 48, r: 12 };
 // 성과 비교 선 그래프는 오른쪽 끝에 선 이름표를 달므로 오른쪽 여백을 따로 둔다(투자자산 추이는 CB_LINE_PAD 그대로).
@@ -1131,46 +1100,6 @@ function cbMultiLineSvg(seriesArr, w, h){
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto">${out}</svg>`;
 }
 
-// ── 홈 타일 지도·점 그림(2026-11-18 2차, 사용자 결정 — 폭포형 막대를 바꿨다) ──
-// squarified 배치: 값(a>0)에 비례하는 넓이로 (x,y,w,h) 영역을 빈틈없이 나눈다. 큰 값부터 넣고, 한 줄에 칸을
-// 더할 때 가장 길쭉한 칸의 가로세로비가 나빠지면 줄을 끊는다. 새 금액 계산은 없다 — 넓이만 정한다.
-function cbTreemapLayout(items, x, y, w, h){
-  const out=[]; let rest=(items||[]).filter(it=>it&&it.a>0).sort((p,q)=>q.a-p.a), X=x, Y=y, Wd=w, Hd=h;
-  while(rest.length && Wd>0 && Hd>0){
-    const tot=rest.reduce((t,it)=>t+it.a,0), horiz=Wd>=Hd, side=horiz?Hd:Wd;
-    let row=[], best=Infinity;
-    for(let k=1;k<=rest.length;k++){
-      const r=rest.slice(0,k), rs=r.reduce((t,it)=>t+it.a,0), len=rs/tot*(horiz?Wd:Hd);
-      const worst=Math.max(...r.map(it=>{ const o=it.a/rs*side; return Math.max(len/o,o/len); }));
-      if(worst<=best){ best=worst; row=r; } else break;
-    }
-    const rs=row.reduce((t,it)=>t+it.a,0), len=rs/tot*(horiz?Wd:Hd); let off=0;
-    row.forEach(it=>{ const o=it.a/rs*side; out.push(horiz?{...it,x:X,y:Y+off,w:len,h:o}:{...it,x:X+off,y:Y,w:o,h:len}); off+=o; });
-    if(horiz){ X+=len; Wd-=len; } else { Y+=len; Hd-=len; }
-    rest=rest.slice(row.length);
-  }
-  return out;
-}
-// 타일 → HTML 칸(% 좌표, 카드 크기에 따라 늘어난다). W·H 는 배치에 쓴 기준 크기이고, 글자는 기준 크기에서
-// 이름·금액이 들어갈 만한 칸에만 쓴다(작은 칸은 말풍선으로 본다). 색은 토큰을 패널색과 섞어 진하기만 바꾼다
-// — 글자는 늘 본문색이라 기본·라이트·다크 모두 읽힌다.
-function cbTileHtml(t, W, H, o){
-  const pct=v=>(v*100).toFixed(3)+'%';
-  const big=t.w>=62&&t.h>=36, mid=!big&&t.w>=44&&t.h>=22;
-  return `<div class="cb-tile${o.cls?' '+o.cls:''}"${o.attrs||''} style="left:${pct(t.x/W)};top:${pct(t.y/H)};width:${pct(t.w/W)};height:${pct(t.h/H)};background:color-mix(in srgb,${o.color} ${Math.round(o.mix)}%,var(--panelSolid))" data-tip="${cbEsc(o.tip)}">`
-    +(big?`<b>${cbEsc(o.name)}</b><span class="cb-num">${o.value}</span>`:mid?`<b>${cbEsc(o.name)}</b>`:'')+`</div>`;
-}
-// 평가손익 기여 순위(2026-11-23, 사용자 결정 — 타일 지도·점 그림을 대신한다): 이익·손실 같은 수(기본 6개씩, 사용자 결정).
-// 막대 길이 = |평가손익| ÷ 목록 안 최대 |평가손익|. rows 는 contributionEligible(현금·시세 미조회 제외) 그대로다.
-function cbContribRank(rows, nGain=6, nLoss=nGain){
-  const list=(rows||[]).filter(r=>r&&Number.isFinite(r.gain)&&r.gain!==0);
-  const gains=list.filter(r=>r.gain>0).sort((a,b)=>b.gain-a.gain);
-  const losses=list.filter(r=>r.gain<0).sort((a,b)=>a.gain-b.gain);
-  const shown=[...gains.slice(0,nGain),...losses.slice(0,nLoss)];
-  return {gains:gains.slice(0,nGain),losses:losses.slice(0,nLoss),
-    more:Math.max(0,gains.length-nGain)+Math.max(0,losses.length-nLoss),
-    max:Math.max(1,...shown.map(r=>Math.abs(r.gain)))};
-}
 // 홈 '투자자산 · 최근 30일' — 매일 쌓이는 투자자산 일별 기록(finSnapshotInvestment / 소유주별)을 그대로 쓴다. 새 계산 없음.
 // 기록이 둘 미만이면 null(카드가 안내 문구를 그린다).
 function cbInvestTrend(history, ownerF, today=new Date(), days=30){
@@ -1240,6 +1169,94 @@ function cbTrendHover(ev){
   let left=px+12; if(left+tw>W) left=px-12-tw;
   tip.style.left=Math.max(0, Math.min(W-tw, left))+'px';
 }
+// ───────── 홈 '가족 장부 한 장'(2026-12-02 사용자 결정 — 숫자 카드 5장·도넛·섹터 지도·기여 TOP·보유 표·종목 창을 대신한다) ─────────
+// 위: 큰 총액 + 오늘·산 값보다 + 1년 배당·리스크 점수 + 가족 띠(누르면 그 사람만 — 머리줄 소유주 버튼 대신).
+// 가운데: 자산군별 장부(자산군마다 큰 5종목, 나머지는 '그 밖 N종목 펼치기'). 옆: 확인할 것·최근 30일·앞으로 2주.
+// 숫자는 모두 예전 카드와 같은 계산이다(새 계산 없음) — 오늘 = 시세 연동 주식·코인의 dayP, 산 값보다 = 평가손익 ÷ 매입금액(현금·취득가 미상 제외).
+const HOME_LEDGER_FOLD=5;
+// 자산군별 장부 묶음. rows 는 병합된 행(cbMergeRows) — 같은 소유주·같은 종목은 계좌를 합쳐 한 줄이다.
+// 손익·수익률은 현금·취득가 미상을 뺀다(보유 목록·숫자 카드와 같은 기준). 자산군·종목 모두 평가액 큰 순.
+function cbHomeLedgerGroups(rows){
+  const by=new Map();
+  (rows||[]).forEach(r=>{
+    const g=by.get(r.cls)||{key:r.cls,rows:[],val:0,gain:0,cost:0};
+    g.rows.push(r); g.val+=r.val||0;
+    if(r.i.grp!=='현금'&&!r.i.costUnknown){ g.gain+=r.gain||0; g.cost+=r.cost||0; }
+    by.set(r.cls,g);
+  });
+  return [...by.values()].map(g=>({...g,cash:g.key==='cash',rows:g.rows.slice().sort((a,b)=>b.val-a.val),pct:g.key!=='cash'&&g.cost>0?g.gain/g.cost:null}))
+    .sort((a,b)=>b.val-a.val);
+}
+// 홈 '앞으로 2주' — 일정 화면과 같은 판정만 쓴다(적립 cbDcaUpcoming·cbDcaPerOrderKRW, 배당 cbUpcomingDividendSchedule). 새 규칙 없음.
+// 매일 적립은 날마다 늘어놓지 않고 규칙마다 한 줄로 접는다(일정 화면 calDailyRules 와 같은 방식, 2026-11-23 사용자 결정).
+// 같은 날·같은 사람·같은 종목의 배당(계좌만 다른 줄)은 한 줄로 더한다. rows 는 병합 전 행이다(배당 금액이 계좌 수량 기준이라서).
+function cbHomeSoon(rows, asOf, days=14){
+  const list=rows||[], daily=new Map(), evs=new Map();
+  const dcaRows=list.filter(r=>typeof dcaState==='function'&&dcaState(r.i)==='on').map(r=>({i:r.i,title:r.title}));
+  (typeof cbDcaUpcoming==='function'?cbDcaUpcoming(dcaRows,asOf,days):[]).forEach(d=>d.items.forEach(x=>{
+    const amount=cbDcaPerOrderKRW(x.i), owner=x.i.owner||'—';
+    if((x.i.dcaCycle||'매월')==='매일'){
+      const k=owner+'\u001f'+x.title, g=daily.get(k)||{kind:'daily',title:x.title,owner,count:0,amount:0,per:amount};
+      g.count++; g.amount+=amount; daily.set(k,g); return;
+    }
+    const k=d.key+'\u001fdca\u001f'+owner+'\u001f'+x.title, e=evs.get(k)||{kind:'dca',date:d.date,title:x.title,owner,amount:0,est:false};
+    e.amount+=amount; evs.set(k,e);
+  }));
+  const divList=list.filter(r=>r.i.grp==='주식').map(r=>({i:r.i,d:cbDivOf(r.i),incomeKRW:cbDivIncomeKRW(r.i),tkr:r.i.tkr,cls:r.cls,title:r.title})).filter(x=>x.d&&x.incomeKRW>0);
+  (typeof cbUpcomingDividendSchedule==='function'?cbUpcomingDividendSchedule(divList,days,asOf):[]).filter(e=>!e.boundary).forEach(e=>{
+    const title=e.us?e.ticker:e.title, k=cbDcaDateKey(e.date)+'\u001fdiv\u001f'+e.owner+'\u001f'+title;
+    const g=evs.get(k)||{kind:'div',date:e.date,title,owner:e.owner,amount:0,est:!e.exact};
+    g.amount+=e.amount; evs.set(k,g);
+  });
+  return {daily:[...daily.values()],events:[...evs.values()].sort((a,b)=>a.date-b.date||b.amount-a.amount)};
+}
+const HOME_SOON_MAX=6;
+function cbHomeSoonHtml(soon, ownerF){
+  const WD='일월화수목금토';
+  const row=(when,sub,e)=>`<li class="cb-home-soon-row"><span class="cb-home-soon-when">${when}</span><span class="cb-home-soon-what"><b>${cbEsc(e.title)}</b><small>${sub}</small></span><em class="cb-num${e.kind==='div'?' is-in':''}">${e.kind==='div'?'+':''}${shortWon(e.amount)}</em></li>`;
+  const daily=soon.daily.map(g=>row('매일',`${cbEsc(g.owner)} 적립 · 2주 ${g.count}회 · 회당 ${shortWon(g.per)}`,g));
+  const evs=soon.events.slice(0,HOME_SOON_MAX).map(e=>row(`${e.date.getMonth()+1}/${e.date.getDate()}<small>${WD[e.date.getDay()]}</small>`,
+    `${cbEsc(e.owner)} ${e.kind==='div'?'배당 받음'+(e.est?' (추정)':''):'적립 매수'}`,e));
+  const more=soon.events.length-HOME_SOON_MAX;
+  return `<section class="cb-panel cb-home-card cb-home-soon" data-k="soon"><div class="cb-home-card-head"><b>앞으로 2주</b>
+      <button type="button" class="cb-home-link" onclick="cbGoCalendar(_cdashOwner)">일정 보기 ›</button></div>
+    ${daily.length||evs.length?`<ul class="cb-home-soon-list">${daily.join('')}${evs.join('')}</ul>`:'<p class="cb-home-empty">2주 안에 예정된 적립·배당이 없습니다.</p>'}
+    <p class="cb-home-note">${more>0?`그 밖 ${more}건은 일정에서 · `:''}배당은 세전 추정, 적립은 규칙상 예정일입니다.</p></section>`;
+}
+// 가족 띠 — 늘 가족 전체 기준(필터와 상관없이 네 사람의 몫)이고, 고른 사람만 진하게 남는다.
+// 띠 조각은 마우스·손가락용(키보드는 아래 이름 버튼이 같은 일을 한다). 다시 누르면 가족 전체로 돌아간다.
+function cbHomeBandHtml(ownerF){
+  const by={}; cbAllRows().forEach(r=>{ by[r.i.owner]=(by[r.i.owner]||0)+r.val; });
+  const tot=Object.values(by).reduce((s,v)=>s+v,0), owners=OWNERS.filter(o=>by[o]>0);
+  if(!tot||!owners.length) return '';
+  const st=o=>`${ownerF===o?' is-on':ownerF?' is-dim':''}`;
+  return `<div class="cb-home-band" aria-hidden="true">${owners.map(o=>`<button type="button" tabindex="-1" class="cb-home-seg${st(o)}" style="flex:${(by[o]/tot*100).toFixed(3)} 1 0;--oc:${cbOwnerColor(o)}" data-seg="${o}" onclick="cbDashOwner(this.dataset.seg)"></button>`).join('')}</div>
+    <div class="cb-home-band-labs" role="group" aria-label="가족별 몫 — 누르면 그 사람만 봅니다">${owners.map(o=>`<button type="button" class="cb-home-band-lab${st(o)}" data-owner="${o}" aria-pressed="${ownerF===o}" onclick="cbDashOwner(this.dataset.owner)"><b><i style="background:${cbOwnerColor(o)}"></i>${o}</b><span class="cb-num">${shortWon(by[o])}</span><em>${(by[o]/tot*100).toFixed(0)}%</em></button>`).join('')}
+      ${ownerF?`<button type="button" class="cb-home-band-all" data-owner="전체" onclick="cbDashOwner('전체')">가족 전체 보기</button>`:''}</div>
+    <p class="cb-home-hint">${ownerF?`${cbEsc(ownerF)} 것만 보고 있습니다 · 같은 이름을 다시 누르면 가족 전체`:'띠나 이름을 누르면 그 사람 것만 봅니다'}</p>`;
+}
+function cbHomeLedgerHtml(groups, nw){
+  const maxV=Math.max(1,...groups.map(g=>g.val));
+  const gainCell=(v,off)=>`<span class="cb-home-g cb-num" style="${cbGainStyle(v,off)}">${off?'—':cbSignDisp(v)}</span>`;
+  const pctCell=(v,off)=>`<span class="cb-home-g cb-num" style="${cbGainStyle(v,off||v==null)}">${off||v==null?'—':cbPct(v)}</span>`;
+  const row=r=>{
+    const off=r.i.grp==='현금'||r.i.costUnknown, stale=r.i.grp!=='현금'&&cbRowPriceStale(r);
+    return `<div class="cb-home-row"><span class="cb-home-name" title="${cbEsc([r.title,cbStrip(r.i.tkr),r.i.owner].filter(Boolean).join(' · '))}"><i class="cb-owner-dot" style="background:${cbOwnerColor(r.i.owner)}"></i><b>${cbEsc(r.title)}</b><small>${cbEsc(r.i.owner)}</small>${stale?'<span class="cb-home-stale" title="시세 미조회 · 직전 값으로 계산"></span><span class="sr-only">시세 미조회</span>':''}</span>`
+      +`<span class="cb-home-v cb-num" data-live-key="${liveKeyOf(r.i,true)}">${cbDisp(r.val)}</span>${gainCell(r.gain,off)}${pctCell(r.gainPct,off)}</div>`;
+  };
+  return groups.map(g=>{
+    const cl=CB_CLS[g.key]||{label:g.key,color:'var(--acc)'}, open=_cdashOpenCls.has(g.key), rest=g.rows.slice(HOME_LEDGER_FOLD);
+    const shown=open?g.rows:g.rows.slice(0,HOME_LEDGER_FOLD);
+    return `<section class="cb-home-grp" style="--cc:${cl.color}"><div class="cb-home-grp-head">`
+      +`<span class="cb-home-grp-name">${cbEsc(cl.label)}<small>${g.rows.length}종목</small></span>`
+      +`<span class="cb-home-grp-bar" aria-hidden="true"><i style="width:${(g.val/maxV*100).toFixed(1)}%"></i></span>`
+      +`<span class="cb-home-grp-pct cb-num">${nw>0?(g.val/nw*100).toFixed(1):'0.0'}%</span>`
+      +`<span class="cb-home-v cb-num">${cbDisp(g.val)}</span>${gainCell(g.gain,g.cash)}${pctCell(g.pct,g.cash)}</div>`
+      +shown.map(row).join('')
+      +(rest.length?`<button type="button" class="cb-home-more" data-cls="${g.key}" aria-expanded="${open}" onclick="cbDashLedgerMore(this.dataset.cls)">${open?'접기 ▴':`그 밖 ${rest.length}종목 <b class="cb-num">${cbDisp(rest.reduce((s,r)=>s+r.val,0))}</b> 펼치기 ▾`}</button>`:'')
+      +`</section>`;
+  }).join('');
+}
 function cbRenderDash(){
   cbEnsureDivHist();
   const el = document.getElementById('cb-cdash'); if(!el) return;
@@ -1248,241 +1265,81 @@ function cbRenderDash(){
   const nw = rows.reduce((s,r)=>s+r.val,0);
   const gainAbs = rows.reduce((s,r)=>s+r.gain,0);
   // 평가손익 % 의 분모는 보유 목록 숫자 카드와 같은 '매입금액(현금·취득가 미상 제외)'이다.
-  // 예전에는 현금 예수금까지 더해 같은 손익이 홈 28.8% · 보유 목록 35.4% 로 갈렸다.
   const costTot = rows.reduce((s,r)=>s+(r.i.grp==='현금'||r.i.costUnknown?0:r.cost),0) || 1;
   const divAnnual = rows.reduce((s,r)=>s+cbDivIncomeKRW(r.i),0);
-  // 로딩 화면이 시세까지만 기다리므로(2026-11-20 8차) 배당 조회가 끝나기 전에 홈이 보일 수 있다 — 그동안은 '확인 중'이라고 밝힌다.
+  // 로딩 화면이 시세까지만 기다리므로 배당 조회가 끝나기 전에 홈이 보일 수 있다 — 그동안은 '확인 중'이라고 밝힌다.
   const divPending = cbSnapDivCoverage(rows).status==='pending';
   const risk = cbRisk(ownerF);
-
-  // 자산 배분 (도넛/범례 클릭 → 해당 자산군 종목 펼침)
-  const byCls={}; rows.forEach(r=>{ byCls[r.cls]=(byCls[r.cls]||0)+r.val; });
-  const alloc = Object.keys(CB_CLS).filter(k=>byCls[k]).map(k=>({
-    key:k, label:CB_CLS[k].label, color:CB_CLS[k].color, v:byCls[k],
-    pct: nw? byCls[k]/nw*100 : 0 }));
-  // 평면 도넛과 목록은 큰 순서로 그린다 — 조각 순서와 목록 순서가 같아야 눈으로 짝을 찾는다.
-  const allocBySize = alloc.slice().sort((a,b)=>b.v-a.v);
-  const allocTotal = alloc.reduce((sum,c)=>sum+c.v,0);
-  const allocSel = alloc.find(c=>c.key===_cdashAllocOpen) || null;
-
-  // 섹터 (가상화폐는 'Crypto'로 별도 분류해 비중 표기)
-  const secs = cbSectors(true, ownerF).list.slice(0,8);
-  _cdashSecList = secs.map(s=>s.label);
-
-  // 팝업 목록 공통 행 (자산군/섹터 클릭 시 노출되는 종목)
-  const miniRow = (r, baseV) => `
-    <div style="display:flex;align-items:center;gap:8px;padding:4px 10px 4px 24px;font-size:var(--fs-cap)">
-      <i class="cb-owner-dot" style="background:${cbOwnerColor(r.i.owner)}"></i>
-      <span class="cb-tip-block" data-overflow-tip="${cbEsc(r.title)}" style="flex:1;min-width:0">
-        <span data-overflow-watch style="display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cbEsc(r.cls==='us'?cbStrip(r.i.tkr):r.title)} <span style="color:var(--dim)">· ${cbEsc(r.i.owner)}</span></span>
-      </span>
-      <span style="font-weight:600;flex-shrink:0">${cbDisp(r.val)}</span>
-      <span class="cb-num" style="width:46px;text-align:right;font-weight:700;color:var(--lab);flex-shrink:0">${baseV>0?(r.val/baseV*100).toFixed(1):'0.0'}%</span>
-    </div>`;
-
-  // 동일 소유주+종목(다계좌) 합산 → 검색 필터 → 정렬 (소유주 → 종목명 → 평가금액 오름차순)
   const mergedRows = cbMergeRows(rows);
-  // 자산 배분·섹터 아코디언도 아래 표와 같은 '병합된' 목록을 써야 한다. 병합 전 rows 로
-  // 그리면 같은 종목을 ISA·일반 두 계좌에 나눠 가진 경우 펼침 목록에만 두 줄이 떠서
-  // 표 머리의 'N종목'과 개수가 어긋난다.
-  const mergedByVal = mergedRows.slice().sort((a,b)=>b.val-a.val);
-  const q=(_cdashQ||'').trim().toLowerCase();
-  const filtered = q ? mergedRows.filter(r=>((r.i.tkr||'')+' '+(r.i.name||'')+' '+r.cl.label+' '+(r.i.owner||'')).toLowerCase().includes(q)) : mergedRows;
-  const held = cbSortOwnerNameVal(filtered);
-  // 시세 미조회 종목은 기여 순위에서 빼되 그 개수를 카드 아래에 적는다(예전엔 아무 설명 없이 사라졌다 — 액면병합된 BMNU).
-  // 수익률 순위가 작은 보유액을 과대평가하지 않도록 실제 원화 평가손익의 절대 기여도를 별도로 비교한다.
-  // 평가손익 타일 지도의 대상: 현금·시세 미조회는 뺀다(아래 요약과 같은 기준).
-  const contribStale = mergedRows.filter(r=>r.i.grp!=='현금' && cbRowPriceStale(r)).length;
-  // 합계도 목록과 같은 stale 제외를 적용한다 — 안 그러면 목록엔 없는 시세 미조회
-  // 종목의 손익이 상단 '이익/손실 기여' 배지에는 섞여 두 숫자가 서로 다른 기준이 된다.
-  const contributionEligible = mergedRows.filter(r=>r.i.grp!=='현금' && !cbRowPriceStale(r));
-  const contributionGain = contributionEligible.reduce((s,r)=>s+Math.max(0,r.gain||0),0);
-  const contributionLoss = contributionEligible.reduce((s,r)=>s+Math.min(0,r.gain||0),0);
-  // 평가손익 기여 순위(2026-11-23): 이익·손실 같은 수(6개씩) 막대. 한쪽 종목이 모자라면 그 사실을 한 줄로 적는다.
-  const cr=cbContribRank(contributionEligible);
-  const crShort=(list,label)=>list.length&&list.length<Math.max(cr.gains.length,cr.losses.length)?`<li class="cb-contrib-short">${label} 종목은 이 ${list.length}개뿐입니다</li>`:'';
-  const contribNet=contributionGain+contributionLoss;
-  const crRow=r=>{
-    const up=r.gain>0, dup=contributionEligible.filter(x=>x.title===r.title).length>1;
-    const name=(r.cls==='us'?(cbStrip(r.i.tkr)||r.title):r.title)+(dup&&r.i.owner?` · ${r.i.owner}`:'');
-    return `<li class="cb-contrib-row ${up?'is-up':'is-dn'}" data-tip="${cbEsc(r.title)} · ${cbEsc(r.i.owner||'')} · ${cbEsc(cbSignDisp(r.gain))}">`
-      +`<span class="cb-contrib-name">${cbEsc(name)}</span>`
-      +`<span class="cb-contrib-track"><i style="width:${(Math.abs(r.gain)/cr.max*100).toFixed(1)}%"></i></span>`
-      +`<b class="cb-num">${cbTaxAxisLab(Math.round(r.gain))}</b></li>`;
-  };
-  const contributionCard = `
-    <div class="cb-panel cb-dash-contrib-card">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:7px">
-        <span data-tip="평가손익(원화)이 큰 종목 순서입니다. 이익과 손실을 같은 수(최대 6개씩) 보여 주고, 막대 길이는 목록 안에서 가장 큰 금액 대비입니다. 현금과 시세 미조회 종목은 뺍니다." class="cb-panel-title">평가손익 기여 TOP</span>
-        <span style="font-size:var(--fs-cap);color:var(--dim);white-space:nowrap">${ownerF?cbEsc(ownerF):'전체 소유주'}</span>
-      </div>
-      <div class="cb-contrib-summary is-inline">
-        <span title="${cbEsc(cbSignDisp(contributionGain))}">이익 기여 <b class="cb-num" style="${cbUpDn(contributionGain)}">${cbTaxAxisLab(contributionGain)}</b></span>
-        <span title="${cbEsc(contributionLoss<0?cbDisp(contributionLoss):cbDisp(0))}">손실 기여 <b class="cb-num" style="${cbUpDn(contributionLoss)}">${cbTaxAxisLab(contributionLoss)}</b></span>
-      </div>
-      ${cr.gains.length||cr.losses.length?`<ol class="cb-contrib-list" aria-label="종목별 평가손익 순위">${cr.gains.map(crRow).join('')}${crShort(cr.gains,'이익')}${cr.losses.length?`<li class="cb-contrib-sep" aria-hidden="true"></li>${cr.losses.map(crRow).join('')}${crShort(cr.losses,'손실')}`:''}</ol>
-      <div class="cb-contrib-foot">순손익 <b class="cb-num" style="${cbGainStyle(contribNet,false)}">${cbSignDisp(contribNet)}</b>${cr.more?` · 그 밖 ${cr.more}종목`:''}${contribStale?` · 시세 미조회 ${contribStale}종목 제외`:''}</div>`
-      :'<div style="margin:auto;text-align:center;color:var(--dim);font-size:var(--fs-cap)">평가손익 데이터가 없습니다</div>'}
-    </div>`;
-  // 투자자산 · 최근 30일 — 예전 '수익률 × 평가손익' 점 그림 자리. 이미 매일 기록되는 투자자산 일별 기록을 그대로 그린다.
-  const trend=cbInvestTrend(window._netWorthHistory, ownerF);
-  const trendCard = `
-    <button type="button" class="cb-panel cb-dash-trend-card" onclick="switchView('perf2')" aria-label="투자자산 최근 30일 추이 — 누르면 성과 화면">
-      <span style="display:flex;align-items:baseline;justify-content:space-between;gap:7px">
-        <span class="cb-panel-title">투자자산 · 최근 30일</span>
-        <span style="font-size:var(--fs-cap);color:var(--dim);white-space:nowrap">${ownerF?cbEsc(ownerF):'전체 소유주'} ›</span>
-      </span>
-      ${trend?`<b class="cb-dash-trend-value cb-num">${cbDisp(trend.last.v)}</b>
-      <span class="cb-dash-trend-sub">${cbEsc(trend.first.date.slice(5).replace('-','/'))}보다 <b class="cb-num" style="${cbGainStyle(trend.change,false)}">${cbSignDisp(trend.change)}${trend.pct!=null?` (${cbPct(trend.pct)})`:''}</b></span>
-      ${cbTrendChartHtml(trend.pts)}
-      <span class="cb-dash-trend-note">입금·출금도 함께 섞인 금액 변화라 수익률이 아닙니다 · ${trend.pts.length}일 기록</span>`
-      :'<span style="margin:auto;text-align:center;color:var(--dim);font-size:var(--fs-cap)">기록이 이틀 이상 쌓이면 추이를 보여 드립니다</span>'}
-    </button>`;
   let dayAbs=0, dayBase=0;
   rows.forEach(r=>{ const i=r.i;
     if((i.grp==='주식'||i.grp==='가상화폐') && i.dayP!=null && i.prevP>0 && !i._priceStale){
       const rt=cbRate(i.cur); dayAbs+=(i.qty||0)*i.dayP*rt; dayBase+=(i.qty||0)*i.prevP*rt;
     }
   });
-
-  // 홈 합계는 투자자산이며 부동산과 부채를 포함한 순자산과 구분한다.
-  cbSetHead(`${ownerF?cbEsc(ownerF)+' 투자자산':'가족 투자자산'} · <span data-tip="주식·가상화폐·금·현금 평가액 합계입니다. 부동산·기타 자산과 부채는 포함하지 않습니다.">전일 종가 기준</span>`,cbOwnerBtns(_cdashOwner,'cbDashOwner'));
-
-  // 요약 배지 — 라벨(작은 글씨)이 옆 원화 금액의 세로 중앙에 오도록 inline-flex 정렬
-  // 숫자 카드 — 예전 작은 배지 4개와 같은 값이다(새 계산 없음). 총액만 강조 카드이고
-  // 나머지는 눌러서 해당 화면으로 가는 진짜 button 이다(소유주 범위는 navPrepare 가 이어 준다).
-  const kpi=(label,value,valStyle,sub,view)=>`<button type="button" class="cb-dash-kpi kpi-${view}" onclick="switchView('${view}')">
-      <span class="cb-dash-kpi-label">${label}<span class="cb-dash-kpi-go" aria-hidden="true">›</span></span>
-      <b class="cb-dash-kpi-value" style="${valStyle||''}">${value}</b>
-      <span class="cb-dash-kpi-sub">${sub}</span></button>`;
+  const who=ownerF?cbEsc(ownerF):'우리 가족';
+  const totalTip='주식·가상화폐·금·현금 평가액 합계입니다. 부동산·기타 자산과 부채는 포함하지 않습니다.';
+  // 소유주 고르기는 가족 띠가 맡는다(2026-12-02) — 머리줄에는 설명만 둔다.
+  cbSetHead(`${ownerF?cbEsc(ownerF)+' 투자자산':'가족 투자자산'} · <span data-tip="${totalTip}">전일 종가 기준</span>`,'');
+  const delta=(label,v,sub,ok)=>{ const st=ok?cbUpDn(v):'color:var(--lab)'; return `<div class="cb-home-delta"><span>${label}</span><b class="cb-num" style="${st}">${ok?cbSignDisp(v):'—'}</b><em style="${st}">${sub}</em></div>`; };
+  const fact=(label,value,view)=>`<button type="button" class="cb-home-fact" onclick="switchView('${view}')"><span>${label}</span><b class="cb-num">${value}</b><i aria-hidden="true">›</i></button>`;
   const checks=cbDashChecks(ownerF, mergedRows);
-
+  // 투자자산 · 최근 30일 — 매일 기록되는 투자자산 일별 기록을 그대로 그린다(누르면 성과 화면).
+  const trend=cbInvestTrend(window._netWorthHistory, ownerF);
+  const groups=cbHomeLedgerGroups(mergedRows);
+  el.classList.add('cb-home');
   el.innerHTML = `
-    ${checks.length?`<div class="cb-dash-checks" role="status"><b>확인 필요 ${checks.length}</b>${checks.map((c,n)=>`<button type="button" onclick="cbDashCheckGo(${n})">${cbEsc(c.label)} ›</button>`).join('')}</div>`:''}
-    <div class="cb-dash-kpis">
-      <div class="cb-dash-kpi is-total">
-        <span class="cb-dash-kpi-label"><span data-tip="주식·가상화폐·금·현금 평가액 합계입니다. 부동산·기타 자산과 부채는 포함하지 않습니다.">투자자산 총액</span></span>
-        <b class="cb-dash-kpi-value">${cbDisp(nw)}</b>
-        <span class="cb-dash-kpi-sub">${mergedRows.length}종목 · 전일 종가 기준</span>
+    <section class="cb-panel cb-home-hero">
+      <div class="cb-home-top">
+        <div class="cb-home-total-box"><span class="cb-home-total-lab" data-tip="${totalTip}">${who} 투자자산</span><b class="cb-home-total cb-num" data-count-up>${cbDisp(nw)}</b></div>
+        <div class="cb-home-deltas">
+          ${delta('<span data-tip="전일 종가 대비 오늘 하루 평가액 변동 (시세 연동된 주식·가상화폐 기준)">오늘</span>',dayAbs,dayBase>0?cbPct(dayAbs/dayBase):'시세 연동 종목 없음',dayBase>0)}
+          ${delta('<span data-tip="현재 평가액 − 매입금액. 현금과 취득가 미상 자산은 빼고 계산합니다(보유 목록과 같은 기준).">산 값보다</span>',gainAbs,cbPct(gainAbs/costTot),true)}
+        </div>
+        <div class="cb-home-facts">
+          ${fact('1년 배당 예상',divPending?'확인 중 …':cbDisp(divAnnual),'divm')}
+          ${fact('리스크 점수',risk.score+'점','risk2')}
+        </div>
       </div>
-      ${kpi('<span data-tip="전일 종가 대비 오늘 하루 평가액 변동 (시세 연동된 주식·가상화폐 기준)">오늘 손익</span>',
-        dayBase>0 ? cbSignDisp(dayAbs) : '—', dayBase>0 ? cbUpDn(dayAbs) : 'color:var(--lab)',
-        dayBase>0 ? cbPct(dayAbs/dayBase)+' · 전일 대비' : '시세 연동 종목 없음', 'perf2')}
-      ${kpi('<span data-tip="현재 평가액 − 매입금액. 현금과 취득가 미상 자산은 빼고 계산합니다(보유 목록과 같은 기준).">평가손익</span>', cbSignDisp(gainAbs), cbUpDn(gainAbs), cbPct(gainAbs/costTot)+' · 매입금액 대비', 'holdings')}
-      ${kpi('연 배당', cbDisp(divAnnual), '', divPending?'배당 정보 확인 중 …':'월평균 '+cbDisp(divAnnual/12), 'divm')}
-      ${kpi('리스크', risk.score+'점', '', cbEsc(risk.grade)+(risk.warns?` · 주의·경고 ${risk.warns}개`:''), 'risk2')}
-    </div>
-
-    <div class="cb-dash-insight-grid">
-      <div class="cb-panel" style="min-width:0;padding:16px 18px">
-        <div class="cb-panel-title" style="margin-bottom:10px">자산 배분 <span style="color:var(--dim)">· 누르면 종목 창</span></div>
-        <div class="cb-alloc-donut">${cbDonutSvg(allocBySize,190,'cbDashAllocToggle',0.15)}<div class="cb-alloc-center">${allocSel
-          ? `<small>${cbEsc(allocSel.label)}</small><b>${allocSel.pct.toFixed(1)}%</b><small class="cb-num">${cbDisp(allocSel.v)}</small>`
-          : `<small>투자자산</small><b class="cb-num">${cbDisp(allocTotal)}</b><small>${alloc.length}개 자산군</small>`}</div></div>
-        <div class="cb-alloc-bar" aria-hidden="true">${allocBySize.map(c=>`<i style="flex:${c.pct.toFixed(2)};background:${c.color}"></i>`).join('')}</div>
-        ${allocBySize.map(c=>{
-          const open = _cdashAllocOpen===c.key;
-          return `
-          <div class="cb-hrow cb-home-allocation-row" role="button" tabindex="0" aria-haspopup="dialog" data-alloc-key="${c.key}" onclick="cbDashAllocToggle('${c.key}')"${open?' data-open="1"':''}>
-            <i style="background:${c.color}"></i>
-            <span>${c.label}</span>
-            <span class="cb-num">${cbDisp(c.v)}</span>
-            <b class="cb-num">${c.pct.toFixed(1)}%</b>
-            <em>›</em>
-          </div>`;
-        }).join('')}
-      </div>
-
-      <div class="cb-panel cb-dash-sector-card" style="min-width:0;padding:16px 18px">
-        <div class="cb-panel-title" style="margin-bottom:11px"><span data-tip="보유 주식을 섹터로 분류해 편중도를 점검합니다. 가상화폐는 Crypto로 별도 분류하며, 비중은 비중 차트와 동일하게 현금·금까지 포함한 전체 포트폴리오를 기준으로 계산합니다. 칸 넓이가 섹터 평가액이고 진할수록 비중이 큽니다.">섹터 집중도</span> <span style="color:var(--dim)">· 칸을 누르면 종목 창</span></div>
-        ${(()=>{
-          // 섹터 타일 지도(2026-11-18 2차): 칸 넓이 = 섹터 평가액(비중 분모는 기존대로 전체 포트폴리오),
-          // 색은 한 색이고 비중이 클수록 진하다(예전 '한 색 막대, 1위만 진하게'의 연장). 칸을 누르면 아래에 종목 목록.
-          if(!secs.length) return '<div style="font-size:var(--fs-cap);color:var(--dim)">주식·가상화폐 자산이 없습니다</div>';
-          const SW=300, SH=280, maxV=Math.max(...secs.map(x=>x.v),1);
-          const tiles=cbTreemapLayout(secs.map((x,n)=>({x0:x,n,a:x.v})),0,0,SW,SH);
-          return `<div class="cb-tilemap is-sector">${tiles.map(t=>{
-              const on=_cdashSecOpen===t.x0.label, name=cbSectorName(t.x0.label);
-              return cbTileHtml(t,SW,SH,{cls:'is-sec'+(on?' is-open':''),attrs:` role="button" tabindex="0" aria-haspopup="dialog" data-sec-n="${t.n}" onclick="cbDashSecToggle(${t.n})"`,
-                color:'var(--acc)',mix:12+40*Math.sqrt(t.x0.v/maxV),name,value:t.x0.pct.toFixed(1)+'%',
-                tip:`${name} · ${t.x0.pct.toFixed(1)}% · ${cbDisp(t.x0.v)} · 누르면 종목 보기`});
-            }).join('')}</div>`;
-        })()}
-      </div>
-
-      ${contributionCard}
-      ${trendCard}
-    </div>
-    ${cbHomeHoldings(held)}
-    ${(()=>{
-      // 자산군·섹터 종목 창(2026-11-23, 사용자 결정 — 카드 안에서 아래로 펼치던 목록을 대신한다).
-      // 바깥을 누르거나 Esc·닫기 버튼으로 닫는다. 안에서 누른 채 끌고 나온 경우는 닫지 않는다(_cdashPopDown).
-      const sec=secs.find(x=>x.label===_cdashSecOpen);
-      const pop=allocSel ? {title:allocSel.label,color:allocSel.color,pct:allocSel.pct,v:allocSel.v,items:mergedByVal.filter(r=>r.cls===allocSel.key)}
-        : sec ? {title:cbSectorName(sec.label),color:'var(--acc)',pct:sec.pct,v:sec.v,items:mergedByVal.filter(r=> sec.label==='Crypto' ? r.cls==='crypto'
-            : (r.i.grp==='주식' && ((typeof _gicsSector==='function' ? _gicsSector(r.i) : '기타') || '기타')===sec.label))} : null;
-      if(!pop) return '';
-      return `<div class="modal-overlay active cb-dash-pop-overlay" id="cb-dash-pop">
-        <div class="modal-content cb-dash-pop" role="dialog" aria-modal="true" aria-labelledby="cb-dash-pop-title">
-          <div class="cb-dash-pop-head"><i style="background:${pop.color}"></i><b id="cb-dash-pop-title">${cbEsc(pop.title)}</b><span>${pop.pct.toFixed(1)}% · ${cbDisp(pop.v)} · ${pop.items.length}종목</span>
-            <button type="button" class="modal-close cb-dash-pop-close" onclick="cbDashPopClose()" aria-label="닫기">×</button></div>
-          <div class="cb-dash-pop-list">${pop.items.length?pop.items.map(r=>miniRow(r,pop.v)).join(''):'<div class="cb-dash-pop-empty">종목이 없습니다</div>'}</div>
-          <div class="cb-dash-pop-foot">비중은 ${cbEsc(pop.title)} 평가액 대비 · 바깥을 누르거나 Esc 로 닫기</div>
-        </div></div>`;
-    })()}`;
+      ${cbHomeBandHtml(ownerF)}
+    </section>
+    <section class="cb-panel cb-home-ledger" aria-label="자산군별 보유">
+      <div class="cb-home-card-head"><b>무엇을 들고 있나</b><span class="cb-home-ledger-sub">자산군마다 큰 ${HOME_LEDGER_FOLD}종목 · 모두 ${mergedRows.length}종목 · 같은 사람의 같은 종목은 계좌를 합쳐 한 줄</span><span class="cb-m-only">종목은 보유 탭에서</span></div>
+      <div class="cb-home-colh" aria-hidden="true"><span>종목</span><span>비중</span><span></span><span>평가액</span><span>평가손익</span><span>수익률</span></div>
+      ${groups.length?cbHomeLedgerHtml(groups,nw):cbEmptyHtml('보유 자산이 없습니다','종목을 등록하면 자산군별로 모아 보여 드립니다.',[CB_EMPTY_ADD],{compact:true})}
+    </section>
+    <div class="cb-home-side">
+      ${checks.length?`<section class="cb-panel cb-home-card cb-home-checks" data-k="checks" role="status"><div class="cb-home-card-head"><b>확인할 것 ${checks.length}</b></div>
+        <ul>${checks.map((c,n)=>`<li><span>${cbEsc(c.label)}</span><button type="button" class="cb-home-link" onclick="cbDashCheckGo(${n})">보기 ›</button></li>`).join('')}</ul></section>`:''}
+      <button type="button" class="cb-panel cb-home-card cb-dash-trend-card" data-k="trend" onclick="switchView('perf2')" aria-label="투자자산 최근 30일 추이 — 누르면 성과 화면">
+        <span class="cb-home-card-head"><b>최근 30일</b><span>입금 포함 금액 ›</span></span>
+        ${trend?`<span class="cb-dash-trend-sub">${cbEsc(trend.first.date.slice(5).replace('-','/'))}보다 <b class="cb-num" style="${cbGainStyle(trend.change,false)}">${cbSignDisp(trend.change)}${trend.pct!=null?` (${cbPct(trend.pct)})`:''}</b></span>
+        ${cbTrendChartHtml(trend.pts)}
+        <span class="cb-dash-trend-note">입금·출금이 함께 섞인 금액 변화라 수익률이 아닙니다 · ${trend.pts.length}일 기록</span>`
+        :'<span class="cb-home-empty">기록이 이틀 이상 쌓이면 추이를 보여 드립니다</span>'}
+      </button>
+      ${cbHomeSoonHtml(cbHomeSoon(rows,new Date(),14),ownerF)}
+    </div>`;
+}
+// 자산군 장부의 '그 밖 N종목' 펼치기/접기 — 다시 그린 뒤 같은 버튼으로 포커스를 돌려준다.
+function cbDashLedgerMore(key){
+  if(_cdashOpenCls.has(key)) _cdashOpenCls.delete(key); else _cdashOpenCls.add(key);
+  cbRenderDash(); cbRestoreFilterFocus('cb-cdash','data-cls',key);
+}
+// 가족 띠·이름 → 그 사람만(같은 사람을 다시 누르면 가족 전체). 머리줄 소유주 버튼을 대신한다.
+function cbDashOwner(o){
+  const prev=_cdashOwner;
+  _cdashOwner=(o&&o!=='전체'&&_cdashOwner!==o)?o:'전체';
+  cbRenderDash();
+  const back=_cdashOwner!=='전체'?_cdashOwner:prev;
+  if(back&&back!=='전체') cbRestoreFilterFocus('cb-cdash','data-owner',back);
 }
 // Mobile summaries keep the important values visible; details expand in place.
-function cbMobileHoldings(rows,query=_cdashQ,onSearch='cbDashSearch'){
+function cbMobileHoldings(rows,query='',onSearch='cbAssetSearch'){
   return '<section class="cb-mobile-holdings cb-panel"><h3>보유 자산 내역 <small>'+rows.length+'종목</small></h3><label class="sr-only" for="cb-mobile-search">보유 종목 검색</label><input id="cb-mobile-search" type="search" placeholder="티커·종목명 검색…" value="'+cbEsc(query)+'" oninput="'+onSearch+'(this.value)"><div class="cb-mobile-holdings-labels"><span>종목</span><span>평가금액 · 수익률</span></div>'+rows.map(r=>{
     const qty=r.i.grp==='현금'?'예수금':Number(r.qty||0).toLocaleString('ko-KR',{maximumFractionDigits:6})+(r.i.grp==='가상화폐'?'개':r.i.unit||'주');
     return `<details class="cb-mobile-holding"><summary><span class="cb-mobile-asset"><b>${cbEsc(r.title)}</b><small>${cbEsc(r.i.owner)} · ${cbEsc(r.subTitle||r.cl.label)}</small></span><span class="cb-mobile-value"><b>${cbDisp(r.val)}</b><small style="${cbGainStyle(r.gainPct,r.gainPct==null)}">${r.gainPct==null?'—':cbPct(r.gainPct)} <span aria-hidden="true">⌄</span></small></span></summary><dl><div><dt>보유수량</dt><dd>${cbEsc(qty)}</dd></div><div><dt>평균단가</dt><dd>${r.i.grp==='현금'?'—':r.i.costUnknown?'취득가 미상':cbFmtNative(r.avgNative,r.i.cur)}</dd></div><div><dt>현재가</dt><dd>${r.i.grp==='현금'?'—':cbFmtNative(r.i.curP,r.i.cur)}</dd></div><div><dt>평가손익</dt><dd style="${cbGainStyle(r.gain,r.i.costUnknown||r.i.grp==='현금')}">${r.i.grp==='현금'?'—':r.i.costUnknown?'산정 제외':cbSignDisp(r.gain)}</dd></div></dl></details>`;
   }).join('')+(rows.length?'':'<p class="fin-empty">검색 결과가 없습니다.</p>')+'</section>';
-}
-function cbHomeSummary(sel,nw){
-  let selPanel = '<div style="font-size:var(--fs-cap);color:var(--dim);text-align:center;padding:28px 8px">좌측 목록에서 종목을 클릭하면<br>상세 정보가 여기 표시됩니다.</div>';
-  if (sel){
-    const d = cbDivOf(sel.i);
-    const divState = cbDividendStatus(sel.i);
-    const g = cbDivGrowth(sel.i);
-    const sector = sel.i.grp==='주식' ? (typeof _gicsSector==='function'? _gicsSector(sel.i):'—') : sel.cl.label;
-    const yoc = (d && !sel.i.costUnknown && sel.avgNative>0 && sel.i.grp!=='가상화폐') ? ((d.annualDps/sel.avgNative)*100).toFixed(2) : null;
-    const selDivKRW = d ? d.annualDps * sel.qty * cbRate(d.cur || sel.i.cur) : 0;
-    const acctTxt = sel.acctList.length ? sel.acctList.join('+') : (sel.i.acc||'');
-    const qtyTxt = sel.i.grp==='현금' ? '예수금'
-      : Number(sel.qty||0).toLocaleString(undefined,{maximumFractionDigits:4}) + (sel.i.grp==='가상화폐'?'개':sel.i.unit||'주');
-    const divBox = d ? `
-      <div style="display:flex;flex-direction:column;gap:5px;font-size:var(--fs-cap)">
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">연간 배당수입</span><span style="font-weight:700;color:var(--up)">${cbDisp(selDivKRW)}</span></div>
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)"><span data-tip="현재 주가 대비 연간 배당금 비율">시가 수익률</span> / <span data-tip="Yield on Cost — 내 평단가 대비 연간 배당금 비율. 오래 보유할수록 높아집니다.">YoC</span></span><span style="font-weight:700">${(d.yldNum||0).toFixed(2)}% / ${yoc!=null?yoc+'%':'—'}</span></div>
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)"><span data-tip="최근 배당 이력 기준 주당 배당금의 연평균 성장률(CAGR)">배당성장률</span></span><span style="font-weight:700;${g!=null?cbUpDn(g):''}">${g!=null?(g>=0?'+':'')+g.toFixed(1)+'%':'—'}</span></div>
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--mut)">주당 배당 · 주기</span><span class="cb-num" style="font-weight:700">${cbFmtNative(d.annualDps,d.cur||sel.i.cur)} · ${cbEsc(d.cycle||'—')}</span></div>
-      </div>`
-      : `<div class="cb-div-status ${divState.state}" role="status">${cbEsc(divState.text)}</div>`;
-    const cell = (lab,val,style='',cls='',outerStyle='') => `<div style="${outerStyle}"><div style="font-size:var(--fs-cap);color:var(--lab)">${lab}</div><div class="${cls}" style="font-size:var(--fs-card);font-weight:700;margin-top:1px;${style}">${val}</div></div>`;
-    selPanel = `
-      <div style="display:flex;align-items:flex-start;gap:8px">
-        <span style="flex-shrink:0;margin-top:1px">${cbFlagSvg(sel, 18)}</span>
-        <div style="min-width:0;flex:1">
-          <div class="cb-tip-block" data-overflow-tip="${cbEsc(sel.i.name||sel.i.tkr)}"><span data-overflow-watch style="display:block;font-size:var(--fs-card);font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cbEsc(sel.i.name||sel.i.tkr)}</span></div>
-          <div class="cb-tip-block" data-overflow-tip="${cbEsc([sel.tkr,sel.cl.label,sel.i.owner,acctTxt].filter(Boolean).join(' · '))}"><span data-overflow-watch style="display:block;font-size:var(--fs-cap);color:var(--lab);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cbEsc(sel.tkr)} · ${sel.cl.label} · ${cbEsc(sel.i.owner)}${acctTxt?' · '+cbEsc(acctTxt):''}</span></div>
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:12px">
-        ${cell('평가액', cbDisp(sel.val))}
-        ${cell('평가손익', sel.i.grp==='현금'?'—':(sel.i.costUnknown?'산정 제외':cbSignDisp(sel.gain)), sel.i.costUnknown?'color:var(--lab)':cbUpDn(sel.gain))}
-        ${cell('보유수량', qtyTxt, 'font-size:var(--fs-body)', 'cb-num')}
-        ${cell('<span data-tip="보유 수량 전체의 평균 매수 단가(가중평균)">평단가</span>', sel.i.grp==='현금'?'—':(sel.i.costUnknown?'취득가 미상':cbFmtNative(sel.avgNative,sel.i.cur)), '', 'cb-num')}
-        ${cell('현재가', sel.i.grp==='현금'?'—':cbFmtNative(sel.i.curP,sel.i.cur), '', 'cb-num')}
-        ${cell('수익률', sel.gainPct==null?'—':cbPct(sel.gainPct), sel.gainPct==null?'color:var(--lab)':cbUpDn(sel.gainPct))}
-        ${cell('<span data-tip="현재 선택한 소유주 포트폴리오에서 이 종목의 평가액이 차지하는 비중">포트폴리오 비중</span>', (nw>0?sel.val/nw*100:0).toFixed(1)+'%')}
-        ${cell('섹터', cbEsc(cbSectorName(sector)), 'font-size:var(--fs-cap);font-weight:600;white-space:nowrap', '', 'grid-column:1/-1')}
-      </div>
-      <div style="margin-top:13px;padding-top:11px;border-top:1px solid var(--bd)">
-        <div class="cb-panel-title" style="margin-bottom:7px">배당 정보</div>${divBox}${d&&divState.state!=='ready'?`<p class="cb-div-status ${divState.state}">${cbEsc(divState.text)} · 이전 조회값 표시</p>`:''}
-      </div>`;
-  }
-
-  return selPanel;
 }
 // 홈·구성원 비교 표가 함께 쓰는 정렬 값. 단가는 통화가 섞이므로 원화 환산(평가액·매입금액 ÷ 수량)으로 비교한다.
 function cbOwnerRank(o){ const k=OWNERS.indexOf(o); return k<0?OWNERS.length:k; }
@@ -1499,86 +1356,6 @@ function cbHoldingSortGetters(){
     gain:r=>unknown(r)?null:r.gain, pct:r=>r.gainPct==null?null:r.gainPct,
   };
 }
-// 홈 보유 표는 검색어가 없으면 지금 정렬의 처음 10줄만 보이고, '전체 N종목 보기'를 누르면 그 자리에서 아래로 펼친다
-// (2026-11-20 사용자 결정 — 화면을 옮기지 않는다. 펼친 상태 _cdashShowAll 은 다른 화면으로 가면 cbResetViewState 가 접는다).
-// 검색하면 맞는 것 전부. 선택은 보이는 줄 안에서만 하고, 비중 분모(nw)·막대 기준(maxVal)·숫자 카드는 그대로다.
-const HOME_HOLDINGS_LIMIT=10;
-let _cdashShowAll=false;
-function cbHomeHoldings(rows){
-  rows=cbSortRows('home',rows,cbHoldingSortGetters());
-  const total=rows.length, searching=!!(_cdashQ||'').trim();
-  const shown=searching||_cdashShowAll?rows:rows.slice(0,HOME_HOLDINGS_LIMIT);
-  const canToggle=!searching&&total>HOME_HOLDINGS_LIMIT;
-  const sel=shown.find(r=>r.key===_cdashSel)||shown[0]||null;
-  _cdashSel=sel?.key||null;
-  const nw=cbAllRows().filter(r=>_cdashOwner==='전체'||r.i.owner===_cdashOwner).reduce((sum,r)=>sum+r.val,0);
-  const maxVal=Math.max(0,...rows.map(r=>r.val||0));
-  // 선택은 행 전체가 받는다 — 예전에는 종목명을 감싼 button 만 눌렸고 티커·수량·금액 칸은 죽어 있었다.
-  // 키는 data-key 로만 넘긴다(인라인 JS 문자열에 넣지 않는다). Enter·Space 는 script.js 의 문서 위임이
-  // 처리하므로 인라인 onkeydown 을 붙이지 않는다 — 붙이면 이중 실행된다.
-  const row=r=>`<tr class="${r.key===_cdashSel?'is-selected':''}" role="button" tabindex="0" aria-pressed="${r.key===_cdashSel}" data-key="${cbEsc(r.key)}" onclick="cbDashPick(this.dataset.key)">`
-    +`<td>${cbOwnerTag(r.i.owner)}</td>`
-    +`<td title="${cbEsc([r.title,cbStrip(r.i.tkr)].filter(Boolean).join(' · '))}"><span class="home-asset">${cbFlagCell(r, 24, 14)}<b>${cbEsc(r.title)}</b> <small>${cbEsc(cbStrip(r.i.tkr))}</small></span></td>`
-    +`<td>${Number(r.qty||0).toLocaleString('ko-KR',{maximumFractionDigits:4})}</td>`
-    // 취득가 미상은 cbCostKRW 가 0 을 돌려주므로 그대로 그리면 ₩0 이 찍힌다 — 평가손익 칸과 같은 가드를 쓴다.
-    +`<td>${r.i.costUnknown?'—':cbDisp(r.cost)}</td>`
-    +`<td data-live-key="${liveKeyOf(r.i,true)}">${cbDisp(r.val)}</td>`
-    // 비중은 검색하지 않은 소유주 범위(nw) 기준, 막대 길이는 가장 큰 종목 대비
-    +`<td class="home-weight"><span class="home-weight-bar" aria-hidden="true"><i style="width:${maxVal>0?Math.max(2,r.val/maxVal*100).toFixed(1):0}%;background:${CB_CLS[r.cls]?.color||'var(--acc)'}"></i></span>${nw>0?(r.val/nw*100).toFixed(1):'0.0'}%</td>`
-    +`<td style="${cbGainStyle(r.gain,r.i.costUnknown||r.i.grp==='현금')}">${r.i.costUnknown||r.i.grp==='현금'?'—':cbSignDisp(r.gain)}</td>`
-    +`<td style="${cbGainStyle(r.gainPct,r.gainPct==null)}">${r.gainPct==null?'—':cbPct(r.gainPct)}</td>`
-    +`<td class="home-price-state">${r.i.grp==='현금'?'':cbRowPriceStale(r)?'<span class="home-price-dot is-stale" title="시세 미조회 · 직전 값으로 계산"></span><span class="sr-only">시세 미조회</span>':'<span class="home-price-dot" title="시세 정상"></span><span class="sr-only">시세 정상</span>'}</td></tr>`;
-  return `<div class="home-holdings-layout">`
-    +`<section class="cb-panel home-table-column"><div class="cb-dash-table-toolbar"><h3>보유 종목 <small data-tip="같은 소유주의 같은 종목은 계좌를 합쳐 한 줄로 보입니다.">${rows.length}개</small></h3>`
-    +`<input type="search" aria-label="홈 보유 종목 검색" placeholder="종목명·티커·소유주 검색" value="${cbEsc(_cdashQ||'')}" oninput="cbDashSearch(this.value)"></div>`
-    +`<div class="home-table-wrap${_cdashShowAll&&canToggle?' is-expanded':''}" id="home-holdings-wrap"><table><thead><tr>${[['owner','소유주','text'],['name','종목','text'],['qty','수량'],['cost','매입금액'],['val','평가액'],['share','비중'],['gain','평가손익'],['pct','수익률']].map(([k,l,t])=>`<th aria-sort="${cbAriaSort('home',k)}">${cbSortBtn('home',k,l,t)}</th>`).join('')}<th><span class="sr-only">시세 상태</span><span aria-hidden="true">시세</span></th></tr></thead>`
-    +`<tbody>${shown.map(row).join('')||'<tr><td colspan="9">검색 결과가 없습니다.</td></tr>'}</tbody></table></div>`
-    +(canToggle?`<button type="button" class="home-holdings-more" aria-expanded="${_cdashShowAll}" aria-controls="home-holdings-wrap" onclick="cbDashToggleAll()">${_cdashShowAll?`처음 ${HOME_HOLDINGS_LIMIT}종목만 보기 ▴`:`전체 ${total}종목 보기 ▾`}</button>`:'')
-    +`</section>`
-    +`<aside class="cb-panel home-stock-summary" aria-label="선택 종목 요약">${cbHomeSummary(sel,nw)}</aside></div>`;
-}
-function cbDashSearch(v){ _cdashQ=v; cbRenderDash();
-  // 검색 입력 포커스 유지
-  const inp=document.querySelector('#cb-cdash .cb-dash-table-toolbar input'); if(inp){ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
-function cbDashPick(key){ _cdashSel=key; cbRenderDash(); }
-// 홈 보유 표 펼치기/접기 — 다시 그린 뒤 같은 버튼으로 포커스를 돌려준다.
-function cbDashToggleAll(){
-  _cdashShowAll=!_cdashShowAll; cbRenderDash();
-  const run=()=>document.querySelector('#cb-cdash .home-holdings-more')?.focus();
-  if(typeof requestAnimationFrame==='function') requestAnimationFrame(run); else run();
-}
-// 대시보드 소유주 필터 (전체/소유주) — 선택 종목은 초기화해 필터 결과 첫 종목으로 재선택
-function cbDashOwner(o){ _cdashOwner=o; _cdashSel=null; _cdashAllocOpen=null; _cdashSecOpen=null; cbRenderDash(); cbRestoreFilterFocus('cb-head-widgets','data-owner',o); }
-// 자산 배분 도넛/범례 클릭 → 해당 자산군 종목 창. 섹터 창과 동시에 열지 않는다.
-let _cdashPopDown=false, _cdashPopReturn=null;
-function cbDashPopFocus(){ const b=document.querySelector('#cb-dash-pop .cb-dash-pop-close'); if(b) b.focus(); }
-function cbDashAllocToggle(key){
-  _cdashPopReturn={attr:'data-alloc-key',value:key};
-  _cdashAllocOpen = (_cdashAllocOpen===key ? null : key); _cdashSecOpen=null; cbRenderDash();
-  if(_cdashAllocOpen) cbDashPopFocus();
-}
-// 섹터 집중도 타일 클릭 → 해당 섹터 종목 창 (인덱스 → 렌더 시점 라벨)
-function cbDashSecToggle(n){
-  const label = _cdashSecList[n]; if (label==null) return;
-  _cdashPopReturn={attr:'data-sec-n',value:String(n)};
-  _cdashSecOpen = (_cdashSecOpen===label ? null : label); _cdashAllocOpen=null;
-  cbRenderDash();
-  if(_cdashSecOpen) cbDashPopFocus();
-}
-// 바깥(어두운 바탕)을 누르면 닫는다 — 안에서 누른 채 끌고 나와 바깥에서 뗀 경우는 닫지 않는다(매수·매도 창과 같은 방식).
-if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
-  document.addEventListener('pointerdown',e=>{_cdashPopDown=!!e.target&&e.target.id==='cb-dash-pop';},true);
-  document.addEventListener('click',e=>{if(e.target&&e.target.id==='cb-dash-pop'&&_cdashPopDown)cbDashPopClose();_cdashPopDown=false;});
-}
-// 창 닫기 — 바깥 클릭·Esc·닫기 버튼. 연 칸으로 키보드 포커스를 돌려준다.
-function cbDashPopClose(){
-  if(_cdashAllocOpen==null && _cdashSecOpen==null) return;
-  _cdashAllocOpen=null; _cdashSecOpen=null; _cdashPopDown=false;
-  cbRenderDash();
-  const ret=_cdashPopReturn; _cdashPopReturn=null;
-  if(ret) cbRestoreFilterFocus('cb-cdash',ret.attr,ret.value);
-}
-
 // 홈 '확인 필요' 줄 — 이미 다른 화면이 계산하는 경고를 개수로만 모은다(새 판정을 만들지 않는다).
 // 할 일 목록이 아니다: 해당 경고가 하나도 없으면 줄 자체를 그리지 않는다.
 // 소유주로 나눌 수 있는 항목(시세·리밸런싱·고정비)은 선택한 소유주 기준이고, 데이터 상태는 가구 공통이다.
@@ -1636,7 +1413,6 @@ function cbSnapDivCoverage(rows){
   };
 }
 // 월별 배당 막대 — 요약 화면이라 읽기 전용이다.
-// (배당 관리의 cbDivCalendarSvg 는 월 선택 상태·hover 전역과 얽혀 있어 여기서 재사용하지 않는다)
 
 // ───────────────────────── 화면 렌더러는 pages/*.js ─────────────────────────
 // 성과·구성원별·리스크·배당·증여·세금·적립식 화면은 pages/ 폴더로 옮겼다(2026-11-23, 동작 변경 없음).
@@ -1711,8 +1487,8 @@ function cbCountUpParts(text){
   return {pre:m[1], num, dec, post:m[4]};
 }
 function cbCountUpText(parts,p){
-  const eased=1-Math.pow(1-Math.min(1,Math.max(0,p)),4);
-  return parts.pre+(parts.num*eased).toLocaleString('en-US',{minimumFractionDigits:parts.dec,maximumFractionDigits:parts.dec})+parts.post;
+  const eased=1-Math.pow(1-Math.min(1,Math.max(0,p)),4), from=Number(parts.from)||0;
+  return parts.pre+(from+(parts.num-from)*eased).toLocaleString('en-US',{minimumFractionDigits:parts.dec,maximumFractionDigits:parts.dec})+parts.post;
 }
 const CB_COUNT_UP_MS=600;   // is-entering(700ms) 안에 끝난다
 function cbCountUp(id){
@@ -1721,9 +1497,12 @@ function cbCountUp(id){
   if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const v=document.getElementById('view-'+id); if(!v) return;
   const items=[];
-  v.querySelectorAll('.cb-dash-kpi-value,.holdings-kpi>b').forEach(el=>{
+  // [data-count-up] 은 홈 총액·배당 합계 같은 큰 숫자, data-count-from 이 있으면 그 값에서 시작한다(리스크 점수 100 → 지금 점수).
+  v.querySelectorAll('.holdings-kpi>b,[data-count-up]').forEach(el=>{
     if(el.childNodes.length!==1||el.firstChild.nodeType!==3) return;
-    const parts=cbCountUpParts(el.textContent); if(parts) items.push({el,parts,final:el.textContent});
+    const parts=cbCountUpParts(el.textContent); if(!parts) return;
+    const from=Number(el.dataset&&el.dataset.countFrom); if(Number.isFinite(from)&&from>0) parts.from=from;
+    items.push({el,parts,final:el.textContent});
   });
   if(!items.length) return;
   const t0=performance.now();
@@ -1747,8 +1526,9 @@ function cbResetViewState(){
   if (typeof _finMcSel!=='undefined') _finMcSel=null;   // 목표 달성 확률 — 고른 목표(가정 수익률은 설정이라 둔다)
   if (typeof _finTsellOpen!=='undefined') _finTsellOpen.clear();   // 리밸런싱 '세금이 적은 순서' 펼친 자산군
   if (typeof _etfExpOwner!=='undefined') _etfExpOwner=null;   // ETF 속 종목 — 소유주 비중 창
-  _cdashShowAll=false;   // 홈 보유 표 펼침
-  _cdashAllocOpen=null; _cdashSecOpen=null;   // 홈 자산군·섹터 종목 창
+  _cdashOpenCls=new Set();   // 홈 장부 '그 밖 N종목' 펼침
+  if (typeof _cbPerfMoreOpen!=='undefined') _cbPerfMoreOpen=false;   // 성과 기간별 표 펼침
+  if (typeof _cbDivShowAll!=='undefined') _cbDivShowAll=false;   // 배당 표 '전체 N종목 보기'
   _cbTableSort={};
   if (typeof _sortState!=='undefined') _sortState={};   // 보유 목록 표 정렬(script.js)
 }

@@ -29,6 +29,51 @@ function cbPerfSwatch(e, w){
     ? `<span style="width:${w}px;height:0;border-top:2px dashed ${e.color};flex-shrink:0"></span>`
     : `<span style="width:${w}px;height:${e.isBench?2:3}px;border-radius:2px;background:${e.color};flex-shrink:0"></span>`;
 }
+// ── 성과 맨 위 '한 줄 결승선'(2026-12-02 재설계, 사용자 결정) ──
+// 숫자 카드 6장(그래프 끝 이름표·표 칸과 같은 숫자)을 대신해, 고른 기간 수익률을 한 줄 위 점으로 놓고 문장 한 줄로 읽어 준다.
+// 값은 cards(벤치마크 시리즈 끝 값) 그대로 — 새 계산 없음. 기간 버튼도 이 카드 안에 둔다(예전엔 머리줄).
+let _cbPerfMoreOpen=false;   // 기간별 표 펼침 — 다른 화면에 갔다 오면 접힌다(cbResetViewState)
+function cbPerfMoreToggle(d){ _cbPerfMoreOpen=!!d.open; const s=d.querySelector('summary'); if(s) s.textContent=`기간별 수익률·최대 낙폭 표 ${d.open?'접기':'펼치기'}`; }
+// 눈금 간격 — 범위에 맞춰 1·2·5 단위로 6~8칸 안팎
+function cbPerfDotStep(span){ const raw=Math.max(span,1)/6, mag=Math.pow(10,Math.floor(Math.log10(raw))); const n=raw/mag; return (n<=1?1:n<=2?2:n<=5?5:10)*mag; }
+function cbPerfHeroSay(cards){
+  const pts=cards.filter(c=>c.ret!=null), sp=pts.find(c=>c.key==='S&P 500'), fam=pts.filter(c=>!c.isBench).sort((a,b)=>b.ret-a.ret);
+  const fmt=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1)+'%';
+  if(!fam.length) return {say:'아직 비교할 기록이 없어요', note:'사이드바의 새로고침을 누르면 다시 받아 옵니다.'};
+  const top=fam[0];
+  if(!sp) return {say:`가장 앞선 사람은 ${cbEsc(top.label)} ${fmt(top.ret)}`, note:'S&amp;P 500 자료를 아직 못 받아 비교는 빠졌습니다.'};
+  const beat=fam.filter(c=>c.ret>sp.ret).length, n=fam.length;
+  const say=beat===n?`가족 ${n}명 모두 S&amp;P&nbsp;500보다 앞섰어요`:beat===0?`가족 ${n}명 모두 S&amp;P&nbsp;500보다 뒤졌어요`:`가족 ${n}명 중 ${beat}명이 S&amp;P&nbsp;500보다 앞섰어요`;
+  return {say, note:`가장 앞선 사람은 ${cbEsc(top.label)} ${fmt(top.ret)} · S&amp;P 500은 ${fmt(sp.ret)}`};
+}
+function cbPerfHeroHtml(cards, tf, selKey){
+  const pts=cards.filter(c=>c.ret!=null), fmt=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(1)+'%';
+  const {say,note}=cbPerfHeroSay(cards);
+  const tfBtns=`<div class="cb-perf-tf" role="group" aria-label="기간">${CB_PERF_TFS.map(t=>`<button type="button" class="${t===tf?'is-on':''}" data-perf-tf="${t}" onclick="cbPerfTf('${t}')" aria-pressed="${t===tf}">${t}</button>`).join('')}</div>`;
+  let plot='', rank='';
+  if(pts.length){
+    const lo=Math.min(0,...pts.map(c=>c.ret)), hi=Math.max(0,...pts.map(c=>c.ret)), step=cbPerfDotStep(hi-lo);
+    const a=Math.floor((lo-step*.3)/step)*step, b=Math.ceil((hi+step*.3)/step)*step, X=v=>(v-a)/(b-a)*100;
+    const ticks=[]; for(let t=a;t<=b+1e-9;t+=step) ticks.push(Math.round(t*100)/100);
+    // 가까운 점은 이름표를 위·아래로 번갈아 단다(9% 안이면 겹친다)
+    let lastX=-99, lane=0; pts.slice().sort((p,q)=>p.ret-q.ret).forEach(c=>{ const x=X(c.ret); lane=(x-lastX<9)?1-lane:0; c._lane=lane; lastX=x; });
+    const bench=pts.filter(c=>c.isBench);
+    const band=bench.length===2?`<span class="cb-perf-dots-band" style="left:${X(Math.min(...bench.map(c=>c.ret))).toFixed(2)}%;width:${Math.abs(X(bench[0].ret)-X(bench[1].ret)).toFixed(2)}%"></span>`:'';
+    let k=3;
+    plot=`<div class="cb-perf-dots" style="--x0:${X(0).toFixed(2)}%"><span class="cb-perf-dots-axis"></span>${band}
+      ${ticks.map(t=>`<span class="cb-perf-dots-tick${t===0?' is-zero':''}" style="left:${X(t).toFixed(2)}%">${t>0?'+':''}${t}%</span>`).join('')}
+      ${pts.map(c=>`<button type="button" class="cb-perf-pt${c.isBench?' is-bench':''}${c._lane?' is-low':''}${selKey===c.key?' is-on':selKey?' is-dim':''}" style="left:${X(c.ret).toFixed(2)}%;--x1:${X(c.ret).toFixed(2)}%;--c:${c.isBench?'var(--lab)':c.color};--k:${c.isBench?0:k++*2}" data-perf-key="${cbEsc(c.key)}" aria-pressed="${selKey===c.key}" onclick="cbPerfSelToggle(this.dataset.perfKey)"><i aria-hidden="true"></i><span><b class="cb-num">${fmt(c.ret)}</b>${cbEsc(c.label)}</span></button>`).join('')}
+    </div>
+    <p class="cb-perf-hero-note cb-perf-dots-note">속이 빈 점은 비교 지수, 옅은 띠는 두 지수 사이입니다 · 점을 누르면 아래 그래프에서 그 선만 진하게 · 날마다의 움직임은 아래 그래프에서</p>`;
+    const mx=Math.max(1e-9,...pts.map(c=>Math.abs(c.ret)));
+    rank=`<div class="cb-perf-rank">${pts.slice().sort((p,q)=>q.ret-p.ret).map(c=>`<div class="cb-perf-rk${c.isBench?' is-bench':''}" style="--c:${c.isBench?'var(--lab)':c.color}"><span><i aria-hidden="true"></i>${cbEsc(c.label)}</span><span class="cb-perf-rk-tr" aria-hidden="true"><i class="${c.ret<0?'is-neg':''}" style="width:${(Math.abs(c.ret)/mx*100).toFixed(1)}%"></i></span><b class="cb-num" style="${cbUpDn(c.ret)}">${fmt(c.ret)}</b></div>`).join('')}
+      <p class="cb-perf-hero-note">회색은 비교 지수 · 높은 순서</p></div>`;
+  }
+  return `<section class="cb-panel cb-perf-hero">
+    <div class="cb-perf-hero-head"><div><p class="cb-perf-hero-lead">지금 보유 종목을 ${CB_PERF_TF_LABEL[tf]} 동안 들고 있었다면</p>
+      <p class="cb-perf-hero-say">${say}</p><p class="cb-perf-hero-sub">${note}</p></div>${tfBtns}</div>
+    ${plot}${rank}</section>`;
+}
 function cbRenderPerf(){
   const el = document.getElementById('cb-perf2'); if(!el) return;
   const fmtR = v => v==null ? '—' : (v>=0?'+':'')+Number(v).toFixed(1)+'%';
@@ -85,27 +130,18 @@ function cbRenderPerf(){
   const N = labels.length;
   const padLpct = (CB_PERF_PAD.l/1100*100).toFixed(2), padRpct = (CB_PERF_PAD.r/1100*100).toFixed(2);
 
-  // 소제목·기간 버튼은 메인 제목 라인(글로벌 헤더)으로
+  // 기간 버튼은 맨 위 문장 카드 안으로(2026-12-02 재설계) — 머리줄에는 기준만 둔다.
   cbSetHead(
-    `${CB_PERF_TF_LABEL[tf]} · 기간 첫날을 0%로 맞춤 · <span data-tip="S&P 500(^GSPC)·KOSPI(^KS11) 실지수 대비 소유주별 포트폴리오 수익률. 전일 확정 종가 기준입니다.">전일 종가 기준</span> · <span data-tip="지금 보유한 종목과 비중을 기간 시작일부터 그대로 들고 있었다고 가정해 되짚은 값입니다. 기간 중 매수·매도 시점은 반영되지 않으므로 실제 실현 수익률과 다릅니다. 실제로 기록된 금액 추이는 아래 &lsquo;투자자산 추이&rsquo; 카드에서 확인하세요."><b>지금 보유 종목을 그 기간 내내 들고 있었다고 가정</b></span>`,
-    `<div class="owner-tabs" style="display:inline-flex;gap:3px;flex-wrap:wrap">
-      ${CB_PERF_TFS.map(t=>`<button class="owner-btn${t===tf?' active':''}" data-perf-tf="${t}" onclick="cbPerfTf('${t}')" aria-pressed="${t===tf}">${t}</button>`).join('')}
-    </div>`
+    `기간 첫날을 0%로 맞춤 · <span data-tip="S&P 500(^GSPC)·KOSPI(^KS11) 실지수 대비 소유주별 포트폴리오 수익률. 전일 확정 종가 기준입니다.">전일 종가 기준</span> · <span data-tip="지금 보유한 종목과 비중을 기간 시작일부터 그대로 들고 있었다고 가정해 되짚은 값입니다. 기간 중 매수·매도 시점은 반영되지 않으므로 실제 실현 수익률과 다릅니다. 실제로 기록된 금액 추이는 아래 &lsquo;실제 기록&rsquo;에서 확인하세요."><b>지금 보유 종목을 그 기간 내내 들고 있었다고 가정</b></span>`,
+    ''
   );
 
   el.innerHTML = `
-    ${cbTwrCardHtml()}
-    <div class="cb-perf-card-grid">
-      ${cards.map(p=>`
-        <div class="cb-panel cb-perf-card" role="button" tabindex="0" onclick="cbPerfSelToggle('${cbEsc(p.key)}')" style="border-top-color:${p.color};${selKey===p.key?`box-shadow:0 0 0 1.5px ${p.color}`:(selKey?'opacity:.5':'')}">
-          <div class="cb-perf-card-name">${swatch(p,13)}${cbEsc(p.label)}</div>
-          <div class="cb-perf-card-value" style="${csR(p.ret)}">${fmtR(p.ret)}</div>
-        </div>`).join('')}
-    </div>
+    ${cbPerfHeroHtml(cards, tf, selKey)}
     <div class="cb-panel cb-perf-chart-panel">
       <div class="cb-perf-legend">
         ${entities.map(p=>`<span class="cb-perf-legend-item" role="button" tabindex="0" onclick="cbPerfSelToggle('${cbEsc(p.key)}')"${selKey&&selKey!==p.key?' style="opacity:.4"':''}>${swatch(p,13)}${cbEsc(p.label)}</span>`).join('')}
-        <span class="cb-perf-legend-hint">카드/범례 클릭 시 해당 라인 강조 · 그래프를 <span class="cb-hint-mouse">가리키면</span><span class="cb-hint-touch">누르면</span> 그날 수익률</span>
+        <span class="cb-perf-legend-hint">이름을 누르면 그 선만 진하게 · 그래프를 <span class="cb-hint-mouse">가리키면</span><span class="cb-hint-touch">누르면</span> 그날 수익률</span>
       </div>
       <!-- 휴대폰은 줄이는 대신 옆으로 밀어 본다(.cb-chart-scroll + .cb-perf-plot 최소 폭) — 1100 좌표계를 390px 에 줄이면 눈금·이름표가 4px 가 된다 -->
       <div class="cb-chart-scroll"><div class="cb-perf-plot">
@@ -123,7 +159,8 @@ function cbRenderPerf(){
       <div class="cb-perf-xaxis" style="margin-left:${padLpct}%;margin-right:${padRpct}%">${cbPerfTickIdx(N).map(i=>`<span style="left:${(N>1?i/(N-1)*100:50).toFixed(2)}%">${cbEsc(labels[i])}</span>`).join('')}</div>
       </div></div>
     </div>
-    ${typeof finInvestTrendCard==='function'?finInvestTrendCard():''}
+    <details class="cb-perf-more"${_cbPerfMoreOpen?' open':''} ontoggle="cbPerfMoreToggle(this)">
+      <summary>기간별 수익률·최대 낙폭 표 ${_cbPerfMoreOpen?'접기':'펼치기'}</summary>
     <div class="cb-panel cb-perf-detail-panel" style="margin-top:12px;padding:16px 18px">
       <div class="cb-perf-detail-grid">
         <!-- 한 표(6줄): 비교 지수 두 줄이 위, 소유주는 선택 기간 수익률 순 — 예전에는 좌우 두 표(S&P·본인·자녀1 | KOSPI·아내·아버지)라 순위를 눈으로 맞춰야 했다 -->
@@ -147,6 +184,10 @@ function cbRenderPerf(){
       </div>
       <div class="cb-perf-detail-note">※ 소유주별 라인은 <b>현재 보유 종목·비중을 기간 시작일부터 그대로 들고 있었다고 가정</b>한 가중 수익률(백캐스트)입니다. 기간 중 매수·매도 시점이 반영되지 않으므로 실제 실현 수익률과 다르며, S&amp;P 500 대비·MDD도 같은 가정 위에 있습니다. 데이터가 비어 있으면 사이드바의 "새로고침"을 눌러주세요.</div>
     </div>
+    </details>
+    <div class="cb-perf-sec"><b>실제 기록</b><span>넣은 돈·뺀 돈이 그대로 담긴 진짜 금액</span></div>
+    ${cbTwrCardHtml()}
+    ${typeof finInvestTrendCard==='function'?finInvestTrendCard():''}
     ${cbFxEffectCardHtml()}`;
   cbScrollChartsToLatest(el);
 }
@@ -204,7 +245,7 @@ function cbScrollChartsToLatest(root){
     if (box.scrollWidth > box.clientWidth + 1) box.scrollLeft = box.scrollWidth;
   });
 }
-function cbPerfTf(t){ _cbPerfTf = t; cbRenderPerf(); cbRestoreFilterFocus('cb-head-widgets','data-perf-tf',t); }
+function cbPerfTf(t){ _cbPerfTf = t; cbRenderPerf(); cbRestoreFilterFocus('cb-perf2','data-perf-tf',t); }
 // 소유주/벤치마크 카드·범례·표 행 클릭 → 해당 라인 강조 (재클릭 시 해제)
 function cbPerfSelToggle(k){ _cbPerfSel = (_cbPerfSel===k ? null : k); cbRenderPerf(); }
 function _cbPerfTipEl(){

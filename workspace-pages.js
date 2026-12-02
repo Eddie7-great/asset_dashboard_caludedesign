@@ -531,10 +531,18 @@ function reportDiffHtml(diff, limit){
     return `<li class="is-${r.kind}"><span class="rep-diff-tag">${REPORT_DIFF_LABEL[r.kind]}</span><b>${cbEsc(r.n)}</b><small>${cbEsc(r.o)}</small><span class="rep-diff-qty">${qty}</span>${money}</li>`;
   }).join('')}</ul>${diff.rows.length>rows.length?`<p class="rep-note">그 밖에 ${diff.rows.length-rows.length}건이 더 있습니다.</p>`:''}`;
 }
-function reportSplitBars(diff){
-  const mx=Math.max(1,Math.abs(diff.flow),Math.abs(diff.market));
-  const row=(label,v)=>`<div class="rep-split-row"><span>${label}</span><i class="${v<0?'is-neg':''}" style="--p:${(Math.abs(v)/mx*100).toFixed(1)}%"></i>${reportDiffAmt(v)}</div>`;
-  return `<div class="rep-split">${row('새로 넣거나 뺀 돈',diff.flow)}${row('값이 오르내린 몫',diff.market)}</div>`;
+// 표지 한 줄(2026-12-02 재설계, 사용자 결정) — '무엇이 달라졌나'의 나눗셈(reportHoldingDiff)을 표지 맨 위로 올린다:
+// 한 줄 문장 + 두 조각 막대(새로 넣은 돈 | 값이 오르내린 몫) + 두 금액. 새 계산은 없다. 예전 3장의 나눗셈 막대(reportSplitBars)는
+// 표지와 같은 숫자라 없앴다. change 는 1장 '지난달 말보다'와 같은 총액 차이이고, market = change − flow 라 두 조각의 합이 문장 금액과 같다.
+// flow 가 null 이면(넣은 돈을 나눌 수 없는 기간) 문장만 그린다 — 나눌 수 없는 금액을 지어내지 않는다.
+function reportCoverSplitHtml(lead, change, flow, note){
+  if(flow==null) return `<p class="rep-cover-say">${lead} ${cbDisp(Math.abs(change))} ${change<0?'줄었습니다':'늘었습니다'}</p>${note?`<p class="rep-cover-note">${note}</p>`:''}`;
+  const market=change-flow, tot=Math.abs(flow)+Math.abs(market), dn=market<0;
+  const seg=(cls,v)=>Math.abs(v)>0?`<i class="${cls}" style="flex:${(Math.abs(v)/tot).toFixed(4)}"></i>`:'';
+  return `<p class="rep-cover-say">${lead} ${cbDisp(Math.abs(change))} ${change<0?'줄었습니다':'늘었습니다'}</p>
+    ${tot>0?`<div class="rep-cover-split" role="img" aria-label="새로 넣은 돈 ${cbSignDisp(flow)}, 값이 ${dn?'내린':'오른'} 몫 ${cbSignDisp(market)}">${seg('is-in',flow)}${seg(dn?'is-dn':'is-up',market)}</div>`:''}
+    <div class="rep-cover-legend"><div><i class="is-in"></i>${flow<0?'뺀 돈':'새로 넣은 돈'}<b class="cb-num">${cbSignDisp(flow)}</b></div><div><i class="${dn?'is-dn':'is-up'}"></i>값이 ${dn?'내린':'오른'} 몫<b class="cb-num" style="${cbGainStyle(market,false)}">${cbSignDisp(market)}</b></div></div>
+    ${note?`<p class="rep-cover-note">${note}</p>`:''}`;
 }
 function reportChapter(id,no,title,badge,tone,prose,figure,flip){
   return `<section class="rep-page rep-chapter ${tone||''}${flip?' is-flip':''}" data-rep-page="${cbEsc(title)}" aria-labelledby="${id}-h${no}"><div class="rep-inner">
@@ -631,28 +639,31 @@ function reportGoalChapter(id,no,entry,basisBadge){
 // 표지 핵심 숫자 4개(2026-11-23) — 뒤 장들이 이미 보여 주는 값을 미리 꺼낼 뿐 새 계산은 없다:
 // 월말(오늘) 투자자산 = cur.v, 앞 달 대비 = cur.v - prev.v, 이 달 배당 = reportDividendYear 의 그 달 값(끝난 달은 기록, 이번 달은 추정),
 // 목표 = entry.goals 의 달성 개수(reportGoalChapter 와 같은 판정).
-function reportCoverStats(cur,prev,adjacent,ownerF,todayKey,live){
+// split = 표지 한 줄(reportCoverSplitHtml)을 그렸는지 — 그렸으면 같은 숫자인 '전월 대비' 칸을 빼고, 기준일 글자를 끝에 붙인다.
+function reportCoverStats(cur,prev,adjacent,ownerF,todayKey,live,split,basisText){
   const cell=(k,v,sub,style)=>`<div><small>${k}</small><b class="cb-num"${style?` style="${style}"`:''}>${v}</b>${sub?`<em>${sub}</em>`:''}</div>`;
   const out=[cell(live?'오늘 투자자산':'월말 투자자산',cbDisp(cur.v))];
-  if(prev){ const d=cur.v-prev.v; out.push(cell(adjacent?'전월 대비':reportYmLabel(prev.ym)+' 대비',cbSignDisp(d),'입금 포함 · 수익률 아님',cbGainStyle(d,false))); }
+  if(prev&&!split){ const d=cur.v-prev.v; out.push(cell(adjacent?'전월 대비':reportYmLabel(prev.ym)+' 대비',cbSignDisp(d),'입금 포함 · 수익률 아님',cbGainStyle(d,false))); }
   const m=reportDividendYear(cur.ym.slice(0,4),ownerF,todayKey).months[Number(cur.ym.slice(5))-1];
   if(m&&m.v!=null) out.push(cell(m.kind==='est'?'이 달 배당(예상)':'이 달 배당(기록)',cbDisp(m.v)));
   const goals=(cur.entry&&cur.entry.goals)||[];
   if(goals.length) out.push(cell('목표 진행',`${goals.length}개 중 ${goals.filter(g=>g.target>0&&g.now>=g.target).length}개 달성`,'가구 전체'));
+  if(basisText) out.push(`<div class="rep-cover-basis">${basisText}</div>`);
   return `<div class="rep-cover-stats">${out.join('')}</div>`;
 }
 // 연간 표지 핵심 숫자(2026-11-23) — 월간 표지(reportCoverStats)와 같은 방식으로 뒤 장의 값만 꺼낸다:
 // 연말(오늘) 투자자산 = last.v, 연초 대비 = last.v - start.v('한 해 동안 얼마나 늘었나' 장과 같은 두 점),
 // 올해 배당 = reportDividendYear 의 12달 합(끝난 달 기록 + 남은 달 예상, 배당 장과 같은 값), 실현손익 = reportRealizedYear.
-function reportYearCoverStats(year,start,last,base,ongoing,ownerF,todayKey){
+function reportYearCoverStats(year,start,last,base,ongoing,ownerF,todayKey,split,basisText){
   const cell=(k,v,sub,style)=>`<div><small>${k}</small><b class="cb-num"${style?` style="${style}"`:''}>${v}</b>${sub?`<em>${sub}</em>`:''}</div>`;
   const out=[cell(ongoing?'오늘 투자자산':'연말 투자자산',cbDisp(last.v))];
-  if(start&&start!==last){ const d=last.v-start.v; out.push(cell(base?'연초 대비':reportYmLabel(start.ym)+' 대비',cbSignDisp(d),'입금 포함 · 수익률 아님',cbGainStyle(d,false))); }
+  if(start&&start!==last&&!split){ const d=last.v-start.v; out.push(cell(base?'연초 대비':reportYmLabel(start.ym)+' 대비',cbSignDisp(d),'입금 포함 · 수익률 아님',cbGainStyle(d,false))); }
   const dv=reportDividendYear(year,ownerF,todayKey), vals=dv.months.filter(m=>m.v!=null);
   if(vals.length){ const est=vals.some(m=>m.kind==='est'), rec=vals.some(m=>m.kind==='rec');
     out.push(cell(est&&!rec?'올해 배당(예상)':'올해 배당',cbDisp(vals.reduce((t,m)=>t+(Number(m.v)||0),0)),est&&rec?'기록 + 남은 달 예상':(est?'세후 추정':'현금 흐름 기록'))); }
   const rz=reportRealizedYear(year,ownerF);
   if(rz.count) out.push(cell('실현손익',cbSignDisp(rz.sum),`매도 확정 ${rz.count}건`,cbGainStyle(rz.sum,false)));
+  if(basisText) out.push(`<div class="rep-cover-basis">${basisText}</div>`);
   return `<div class="rep-cover-stats">${out.join('')}</div>`;
 }
 // ── 월간 ──
@@ -689,22 +700,24 @@ function cbRenderReport(){
   const prevLine=prev?`${adjacent?(live?'지난달 말':'한 달 전')+'보다':reportYmLabel(prev.ym)+' 말보다'} ${reportDiffAmt(cur.v-prev.v)} ${cur.v-prev.v<0?'줄었습니다':'늘었습니다'}.`:'비교할 앞 달 기록이 없습니다.';
   const yearFirst=tl.find(m=>m.ym.slice(0,4)===cur.ym.slice(0,4));
   const yLine=(yearFirst&&yearFirst.ym!==cur.ym)?` ${cur.ym.slice(0,4)}년 첫 기록(${Number(yearFirst.ym.slice(5))}월)보다는 ${reportDiffAmt(cur.v-yearFirst.v)}입니다.`:'';
+  // 무엇이 달라졌나(표지 한 줄과 3장이 함께 쓴다) — 앞 달·이 달 모두 종목 기록이 있을 때만 나눈다.
+  const prevEntry=prev&&prev.entry, diff=prevEntry&&cur.entry?reportHoldingDiff(prevEntry.holdings,cur.entry.holdings,ownerF):null;
+  const split=diff?reportCoverSplitHtml(`${adjacent?`${mShort} 한 달 동안`:`${reportYmLabel(prev.ym)} 말보다`}`,cur.v-prev.v,diff.flow,'넣은 돈 = 매입금액 변화(현금 포함) · 나머지가 값 변동 · 수익률이 아닙니다'):'';
   const pages=[];
   pages.push(`<section class="rep-page rep-cover" data-rep-page="표지"><div class="rep-inner"><p class="rep-kicker">${who} · 월간 결산</p><h1>${mLabel}</h1>
-    <p>${live?'아직 끝나지 않은 달이라 오늘 기준으로 보여 줍니다. 보유 종목을 고치면 바로 반영됩니다.':`${mShort} ${day}일 종가 기준 기록입니다.`}</p>${reportCoverStats(cur,prev,adjacent,ownerF,todayKey,live)}<p class="rep-scroll-hint" aria-hidden="true">아래로 스크롤하면 다음 장으로 넘어갑니다</p></div></section>`);
+    ${split}${reportCoverStats(cur,prev,adjacent,ownerF,todayKey,live,!!split,live?'진행 중 · 오늘 기준':`${mShort} ${day}일 종가 기준`)}<p class="rep-scroll-hint" aria-hidden="true">아래로 스크롤하면 다음 장으로 넘어갑니다</p></div></section>`);
   let no=1, flip=false;
   pages.push(reportChapter('rep',no++,'얼마인가',basis,'is-ink',
     `<p>${live?'오늘':mLabel+' 말'} ${who}의 투자자산은 <b>${cbDisp(cur.v)}</b>입니다. ${prevLine}${yLine}</p><p class="rep-note">새로 넣은 돈과 값이 오른 몫이 함께 들어 있어 수익률이 아닙니다.</p>`,
-    `<p class="rep-fig">${cbDisp(cur.v)}</p>${reportTrendSvg(tl.slice(0,idx+1).slice(-12))||'<p class="rep-note">두 달 이상 쌓이면 추이 선을 그립니다.</p>'}<p class="rep-cap">월말 투자자산 · 기록이 있는 달만</p>`));
+    `${reportTrendSvg(tl.slice(0,idx+1).slice(-12))||'<p class="rep-note">두 달 이상 쌓이면 추이 선을 그립니다.</p>'}<p class="rep-cap">월말 투자자산 · 기록이 있는 달만</p>`));
   if(!cur.entry){
     pages.push(`<section class="rep-page rep-chapter" data-rep-page="기록 없음"><div class="rep-inner is-single"><div class="rep-prose"><h2>이 달은 총액만 남아 있습니다</h2><p>구성·보유 변화·손익·목표는 월말 기록을 남기기 시작한 뒤의 달부터 볼 수 있습니다. 지난 달의 구성을 오늘 보유로 대신 보여 주지 않습니다.</p></div></div></section>`);
   } else {
     flip=true;
     const comp=reportEntryChapters('rep',no,cur.entry,ownerF,basis,flip); pages.push(comp.html); no+=comp.count; if(comp.count) flip=!flip;
     // 무엇이 달라졌나
-    const prevEntry=prev&&prev.entry, diff=prevEntry?reportHoldingDiff(prevEntry.holdings,cur.entry.holdings,ownerF):null;
     pages.push(reportChapter('rep',no++,'무엇이 달라졌나',diff?`<span class="rep-badge">${reportYmLabel(prev.ym)} 말과 비교</span>`:'','is-soft',
-      diff?`<p>${diff.trades?`보유 종목 <b>${diff.trades}건</b>이 바뀌었습니다.`:'사고판 종목은 없었습니다.'} 평가액 변화 ${reportDiffAmt(diff.change)}를 둘로 나누면 아래와 같습니다.</p>${reportSplitBars(diff)}<p class="rep-note">거래 기록이 아니라 두 시점의 보유를 견준 추정입니다. 종목 수정은 입력한 달에 잡힙니다. 취득가를 모르는 자산을 더하면 값이 오른 몫으로 잡힙니다.</p>`
+      diff?`<p>${diff.trades?`보유 종목 <b>${diff.trades}건</b>이 바뀌었습니다.`:'사고판 종목은 없었습니다.'} 넣은 돈과 값이 오른 몫은 표지에 있습니다.</p><p class="rep-note">거래 기록이 아니라 두 시점의 보유를 견준 추정입니다. 종목 수정은 입력한 달에 잡힙니다. 취득가를 모르는 자산을 더하면 값이 오른 몫으로 잡힙니다.</p>`
           :`<p>비교할 앞 달의 종목 기록이 없어 변화를 계산하지 않았습니다.</p><p class="rep-note">다음 달부터는 이 달과 견주어 새로 담은 종목, 더 사거나 줄인 종목, 모두 판 종목을 보여 줍니다.</p>`,
       diff?reportDiffHtml(diff,10):`<p class="rep-cap">현재 ${(cur.entry.holdings||[]).filter(h=>!ownerF||h.o===ownerF).length}종목 보유</p>`,flip)); flip=!flip;
     const plc=reportPlChapter('rep',no,cur.entry,ownerF,basis,flip,'<p class="rep-note">팔아서 확정한 손익은 세금·증여 화면에 따로 있습니다.</p>'); if(plc){ pages.push(plc); no++; flip=!flip; }
@@ -735,16 +748,19 @@ function cbRenderReportYear(){
   const start=base||first, ongoing=year===curY, lastM=Number(last.ym.slice(5));
   const basis=ongoing?`<span class="rep-badge is-now">${lastM}월까지 · 진행 중</span>`:`<span class="rep-badge">${lastM}월 ${Number(last.date.slice(8))}일 종가 기준</span>`;
   const pages=[];
-  pages.push(`<section class="rep-page rep-cover" data-rep-page="표지"><div class="rep-inner"><p class="rep-kicker">${who} · 연간 결산</p><h1>${year}년</h1>
-    <p>${ongoing?`아직 끝나지 않은 해라 ${lastM}월까지의 기록으로 보여 줍니다.`:`${year}년 ${lastM}월 말 기록까지의 한 해입니다.`} 기록이 있는 달은 ${inYear.length}개입니다.</p>${reportYearCoverStats(year,start,last,base,ongoing,ownerF,todayKey)}<p class="rep-scroll-hint" aria-hidden="true">아래로 스크롤하면 다음 장으로 넘어갑니다</p></div></section>`);
-  let no=1, flip=false;
   const byM=new Map(inYear.map(m=>[Number(m.ym.slice(5)),m])), mx=Math.max(1,...inYear.map(m=>m.v));
   const grew=last.v-start.v;
+  // 넣은 돈과 값이 오른 몫 — 그해 1월부터 마지막 기록 달까지 달마다 나눈다(reportFlowSeries). 표지 한 줄도 이 합계를 쓰되,
+  // 전년 말부터 모든 달이 이어질 때만 막대로 나눈다(빠진 달이 있으면 합계가 '연초 대비'와 달라진다 → 문장만).
+  const flowYms=Array.from({length:lastM},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`), flowSeries=reportFlowSeries(tl,ownerF,flowYms), flowTot=reportFlowTotals(flowSeries);
+  const flowFull=!!base&&flowTot.months>0&&flowSeries.every(m=>!m.none);
+  const ySplit=start!==last?reportCoverSplitHtml(`${base?(ongoing?'올해 들어':'한 해 동안'):`${reportYmLabel(first.ym)}(그해 첫 기록)보다`}`,grew,flowFull?flowTot.flow:null,flowFull?'넣은 돈 = 매입금액 변화(현금 포함) · 나머지가 값 변동 · 수익률이 아닙니다':'달마다 나눈 넣은 돈과 값 변동은 2장에 있습니다(종목 기록이 있는 달만)'):'';
+  pages.push(`<section class="rep-page rep-cover" data-rep-page="표지"><div class="rep-inner"><p class="rep-kicker">${who} · 연간 결산</p><h1>${year}년</h1>
+    ${ySplit}${reportYearCoverStats(year,start,last,base,ongoing,ownerF,todayKey,!!ySplit,`${ongoing?`${lastM}월까지 · 진행 중`:`${lastM}월 말 기록까지`} · 기록이 있는 달 ${inYear.length}개`)}<p class="rep-scroll-hint" aria-hidden="true">아래로 스크롤하면 다음 장으로 넘어갑니다</p></div></section>`);
+  let no=1, flip=false;
   pages.push(reportChapter('repy',no++,'한 해 동안 얼마나 늘었나',basis,'is-ink',
     `<p>${start===last?`기록이 한 달뿐이라 비교할 수 없습니다. ${reportYmLabel(last.ym)} 말 투자자산은 <b>${cbDisp(last.v)}</b>입니다.`:`${base?reportYmLabel(base.ym)+' 말':reportYmLabel(first.ym)+' 말(그해 첫 기록)'} <b>${cbDisp(start.v)}</b>에서 ${reportYmLabel(last.ym)} 말 <b>${cbDisp(last.v)}</b>로, ${reportDiffAmt(grew)} ${grew<0?'줄었습니다':'늘었습니다'}.`}</p><p class="rep-note">새로 넣은 돈과 값이 오른 몫이 함께 들어 있어 수익률이 아닙니다.</p>`,
-    `<p class="rep-fig">${cbDisp(last.v)}</p><div class="rep-months is-total" role="img" aria-label="${year}년 월말 투자자산">${Array.from({length:12},(_,i)=>{const m=byM.get(i+1);return `<i class="${m?(m.src==='live'?'is-est':''):'is-none'}" style="--h:${m?(m.v/mx*100).toFixed(1):0}%" title="${i+1}월"></i>`;}).join('')}</div><div class="rep-months-l" aria-hidden="true">${Array.from({length:12},(_,i)=>`<span>${i+1}</span>`).join('')}</div><p class="rep-cap">월말 투자자산 · 빈칸은 기록이 없는 달</p>`));
-  // 넣은 돈과 값이 오른 몫 — 그해 1월부터 마지막 기록 달까지 달마다 나눈다(reportFlowSeries).
-  const flowYms=Array.from({length:lastM},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`), flowSeries=reportFlowSeries(tl,ownerF,flowYms), flowTot=reportFlowTotals(flowSeries);
+    `<div class="rep-months is-total" role="img" aria-label="${year}년 월말 투자자산">${Array.from({length:12},(_,i)=>{const m=byM.get(i+1);return `<i class="${m?(m.src==='live'?'is-est':''):'is-none'}" style="--h:${m?(m.v/mx*100).toFixed(1):0}%" title="${i+1}월"></i>`;}).join('')}</div><div class="rep-months-l" aria-hidden="true">${Array.from({length:12},(_,i)=>`<span>${i+1}</span>`).join('')}</div><p class="rep-cap">월말 투자자산 · 빈칸은 기록이 없는 달</p>`));
   pages.push(reportChapter('repy',no++,'넣은 돈과 값이 오른 몫',basis,'is-soft',
     flowTot.months?`<p>나눌 수 있는 <b>${flowTot.months}개월</b> 동안 투자자산은 ${reportDiffAmt(flowTot.change)} 달라졌습니다. 그중 새로 넣은 돈이 ${reportDiffAmt(flowTot.flow)}, 값이 오르내린 몫이 ${reportDiffAmt(flowTot.market)}입니다.</p><p class="rep-note">월말 보유의 매입금액 변화(현금 포함)를 '넣은 돈'으로 본 추정입니다. 취득가를 모르는 자산을 더하면 값이 오른 몫으로 잡힙니다. 종목 기록이 없는 달은 빗금입니다.</p>`
       :`<p>앞 달과 이 달의 종목 기록이 함께 있는 달이 아직 없어 나누지 못했습니다.</p><p class="rep-note">종목 기록은 매일 자동 기록이 월말마다 남깁니다. 다음 달부터 막대가 채워집니다.</p>`,
@@ -762,7 +778,7 @@ function cbRenderReportYear(){
     const perMonth=Array(12).fill(null); withEntry.forEach((m,i)=>{ if(m.ym.slice(0,4)!==year) return; const p=withEntry[i-1]; if(!p) return; const d=reportHoldingDiff(p.entry.holdings,m.entry.holdings,ownerF); perMonth[Number(m.ym.slice(5))-1]=d?d.trades:null; });
     const strip=`<div class="rep-strip" role="img" aria-label="달별 보유 변화 건수">${perMonth.map((n,i)=>`<span class="${n==null?'is-none':n?'is-on':''}"><b>${n==null?'·':n}</b><small>${i+1}월</small></span>`).join('')}</div>`;
     pages.push(reportChapter('repy',no++,'무엇이 달라졌나',diff?`<span class="rep-badge">${reportYmLabel(baseEntry.ym)} 말과 비교</span>`:'','is-soft',
-      diff?`<p>${reportYmLabel(baseEntry.ym)} 말과 견주면 보유 종목 <b>${diff.trades}건</b>이 달라졌습니다.</p>${reportSplitBars(diff)}${strip}<p class="rep-note">숫자는 그 달에 바뀐 종목 수이고 점은 비교할 기록이 없는 달입니다. 거래 기록이 아니라 월말 보유를 견준 추정입니다.</p>`
+      diff?`<p>${reportYmLabel(baseEntry.ym)} 말과 견주면 보유 종목 <b>${diff.trades}건</b>이 달라졌습니다. 넣은 돈과 값이 오른 몫은 2장에 있습니다.</p>${strip}<p class="rep-note">숫자는 그 달에 바뀐 종목 수이고 점은 비교할 기록이 없는 달입니다. 거래 기록이 아니라 월말 보유를 견준 추정입니다.</p>`
           :`<p>비교할 앞선 종목 기록이 없어 변화를 계산하지 않았습니다.</p>${strip}`,
       diff?reportDiffHtml(diff,10):'<p class="rep-cap">다음 달 기록부터 변화가 쌓입니다.</p>',flip)); flip=!flip;
     const rz=reportRealizedYear(year,ownerF);

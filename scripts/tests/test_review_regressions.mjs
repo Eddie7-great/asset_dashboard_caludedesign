@@ -73,20 +73,18 @@ for(const scenario of ['top','unrelated-frame','cross-origin','valid','expired',
   assert.equal(starts,scenario==='valid'?1:0,scenario+' starts only after server authentication')
 }
 
-// A failed/missing dividend lookup is distinct from a verified empty history.
+// A failed/missing dividend lookup is distinct from a verified empty history(판정은 cbSnapDivCoverage 하나).
 {
-  const item={grp:'주식',qty:2,tkr:'MSFT'}
+  const rows=[{i:{grp:'주식',qty:2,tkr:'MSFT'}}]
   const ctx=vm.createContext({window:{_divDataCache:{}},cbStrip:t=>t.replace(/\.(KS|KQ|T)$/,'')})
-  for(const name of ['cbDivOf','cbSnapDivCoverage','cbDividendStatus'])vm.runInContext(fn(cobalt,name),ctx)
-  assert.equal(ctx.cbDividendStatus(item).state,'pending')
+  vm.runInContext(fn(cobalt,'cbSnapDivCoverage'),ctx)
+  assert.equal(ctx.cbSnapDivCoverage(rows).status,'pending')
   ctx.window._divFetchCoverage={status:'partial',verified:['AAPL'],missing:['MSFT']}
-  assert.equal(ctx.cbDividendStatus(item).state,'error')
+  assert.deepEqual([...ctx.cbSnapDivCoverage(rows).missing],['MSFT'],'새 조회 실패는 미확인')
   ctx.window._divDataCache.MSFT={annualDps:3}
-  assert.equal(ctx.cbDividendStatus(item).state,'error','과거 데이터가 있어도 새 조회 실패 표시')
+  assert.equal(ctx.cbSnapDivCoverage(rows).covered,0,'과거 데이터가 있어도 새 조회 실패는 확인 아님')
   ctx.window._divFetchCoverage.verified.push('MSFT')
-  assert.equal(ctx.cbDividendStatus(item).state,'ready','다른 종목 실패가 확인된 종목까지 차단하지 않음')
-  delete ctx.window._divDataCache.MSFT
-  assert.equal(ctx.cbDividendStatus(item).state,'none','확인된 무배당만 무배당 상태')
+  assert.equal(ctx.cbSnapDivCoverage(rows).covered,1,'다른 종목 실패가 확인된 종목까지 막지 않음')
 }
 
 // Compact mobile rows retain full names and null acquisition costs without inventing a return.

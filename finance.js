@@ -635,7 +635,7 @@ function finGoalStatus(goal,current,now=new Date()){
   out.label=dca>=out.need?'여유':'부족';
   return out;
 }
-// 목표 화면의 세 위젯(진행 비교·일정·카드)이 함께 쓰는 행. 금액은 finGoalCurrent 를 finGoalAllocate 로 나눈 몫이다.
+// 목표 화면(시간 길·카드·달성 확률)과 결산이 함께 쓰는 행. 금액은 finGoalCurrent 를 finGoalAllocate 로 나눈 몫이다.
 function finGoalRows(now=new Date()){
   const goals=goalData||[];
   const alloc=finGoalAllocate(goals,g=>({key:(g.linkClass||'investment')==='manual'?null:(g.linkClass||'investment'),value:Number(finGoalCurrent(g))||0}));
@@ -660,56 +660,73 @@ function finGoalDday(row, now=new Date()){
   const y=Math.floor(months/12), m=months%12;
   return `${y}년${m?` ${m}개월`:''} 남음`;
 }
-// 목표별 진행 비교 — 목표마다 한 줄, 달성률 낮은 순. 막대 끝이 그 목표의 목표 금액이다.
-// (예전 '목표 연결 자산군' 도넛은 여러 목표가 같은 자산에 연결되면 금액을 겹쳐 더해 합계가 실제 자산보다 컸다.)
-function finGoalProgressCard(rows){
-  if(!rows.length)return '';
-  const list=rows.slice().sort((a,b)=>a.pct-b.pct);
-  return `<div class="cb-panel fin-goal-compare"><div class="fin-section-head"><span>목표별 진행 비교</span><small>달성률 낮은 순 · 막대 끝이 목표 금액 · <span data-tip="같은 자산에 연결된 목표는 기한이 가까운 목표부터 목표 금액만큼 채우고 남은 돈을 다음 목표에 넘깁니다. 그래서 목표별 금액의 합이 실제 자산을 넘지 않습니다.">같은 자산은 기한 순서로 나눔</span></small></div>
-    <div class="fin-goal-compare-list">${list.map(r=>`<div class="fin-goal-compare-row">
-      <span class="fin-goal-compare-name">${cbEsc(r.g.name)}</span>
-      <span class="fin-goal-compare-track"><i class="is-${r.st.key}" style="width:${r.pct.toFixed(2)}%"></i></span>
-      <b>${r.pct.toFixed(1)}%</b>
-      <small>${cbDisp(r.cur)} / ${cbDisp(r.target)}</small>
-    </div>`).join('')}</div></div>`;
-}
-// 목표 일정 — 오늘부터 가장 먼 목표일까지의 축에 번호 점을 찍고, 아래 목록이 번호·이름·연월·D-day 를 적는다.
-// 점이 가까이 몰려도 번호와 목록으로 구분된다. 지난 목표·기한 없는 목표는 축에 올리지 않고 목록에만 둔다.
-function finGoalTimelineCard(rows,now=new Date()){
-  if(!rows.length)return '';
-  const future=rows.filter(r=>r.days!=null&&r.days>=0).sort((a,b)=>a.due-b.due);
-  const past=rows.filter(r=>r.days!=null&&r.days<0).sort((a,b)=>a.due-b.due);
-  const open=rows.filter(r=>r.days==null);
-  const ym=d=>`${d.getFullYear()}년 ${d.getMonth()+1}월`;
-  let axis='';
-  if(future.length){
-    const start=now.getTime(), end=Math.max(future[future.length-1].due.getTime(),start+86400000*30);
-    const at=t=>Math.max(0,Math.min(100,(t-start)/(end-start)*100)).toFixed(2);
-    const y0=now.getFullYear()+1, y1=new Date(end).getFullYear();
-    const step=Math.max(1,Math.ceil((y1-y0+1)/6));
-    let ticks='';
-    for(let y=y0;y<=y1;y+=step){
-      const p=at(new Date(y,0,1).getTime());
-      if(p>6&&p<84)ticks+=`<span class="fin-goal-axis-tick" style="left:${p}%">${y}</span>`;
-    }
-    axis=`<div class="fin-goal-axis" aria-hidden="true"><span class="fin-goal-axis-end is-start">오늘</span><span class="fin-goal-axis-end is-end">${ym(new Date(end))}</span>${ticks}${future.map((r,i)=>`<i class="fin-goal-axis-dot is-${r.st.key}" style="left:${at(r.due.getTime())}%">${i+1}</i>`).join('')}</div>`;
+// ── 목표 '시간 길'(2026-12-02 재설계, 사용자 결정) ──
+// 예전 '목표별 진행 비교'·'목표 일정'·목표 카드 세 곳에 같은 달성률이 세 번 나왔다 → 오늘부터 가장 먼 목표일까지의 길 하나에 목표를 올리고
+// 카드는 그 아래 한 번만 둔다. 목표가 넷 이하면 카드가 자기 핀 아래에 서고, 다섯 이상이면 길에는 번호만 찍고 카드는 4칸 격자(번호 같음).
+// 기한이 지났거나 정하지 않은 목표는 길에 올리지 않고 '길 밖의 목표'로 따로 둔다. 금액·판정은 finGoalRows 그대로(새 계산 없음).
+const FIN_GOAL_ROAD_FEW=4;
+// 카드·핀 색 = 판정 배지와 같은 뜻(달성·여유 초록, 부족·기한 경과 주황, 판정 보류 회색)
+function finGoalTone(st){ return st.key==='done'||st.key==='ok'?'var(--up)':st.key==='short'||st.key==='over'?'var(--warn)':'var(--lab)'; }
+// 목표가 넷 이하일 때 카드 왼쪽 위치(%). 폭 w% 카드를 자기 핀 아래 가운데에 두고, 겹치면 오른쪽으로 밀고,
+// 오른쪽 끝을 넘으면 뒤에서부터 당긴다. 넷이면 한 줄에 꼭 차므로 늘 들어간다. 화면 폭을 재지 않는 순수 계산이다.
+function finGoalCardPlace(xs, w=24, gap=1.2){
+  const out=xs.map(x=>Math.max(0,Math.min(100-w,x-w/2)));
+  for(let i=1;i<out.length;i++) out[i]=Math.max(out[i],out[i-1]+w+gap);
+  if(out.length&&out[out.length-1]>100-w){
+    out[out.length-1]=100-w;
+    for(let i=out.length-2;i>=0;i--) out[i]=Math.min(out[i],out[i+1]-w-gap);
   }
-  const item=(r,mark,when,cls)=>`<li><span class="fin-goal-tl-mark is-${cls||r.st.key}">${mark}</span><span class="fin-goal-tl-name">${cbEsc(r.g.name)}</span><span class="fin-goal-tl-when">${when}</span><b>${r.pct.toFixed(0)}%</b></li>`;
-  return `<div class="cb-panel fin-goal-timeline"><div class="fin-section-head"><span>목표 일정</span><small>${future.length?`가장 가까운 목표 ${finGoalDday(future[0],now)}`:'앞으로의 목표일이 없습니다'}</small></div>
-    ${axis}<ol class="fin-goal-tl-list">${future.map((r,i)=>item(r,i+1,`${ym(r.due)} · ${finGoalDday(r,now)}`)).join('')}${past.map(r=>item(r,'!',`${ym(r.due)} · 기한 경과`,'past')).join('')}${open.map(r=>item(r,'–','기한 미정','open')).join('')}</ol></div>`;
+  return out.map(v=>Math.max(0,Math.round(v*100)/100));
 }
-function finGoalCardHtml(r){
+function finGoalHeroHtml(rows, showForm, now=new Date()){
+  const dated=rows.filter(r=>r.days!=null&&r.days>=0).sort((a,b)=>a.due-b.due);
+  const rest=rows.filter(r=>r.days==null||r.days<0).sort((a,b)=>(a.days==null)-(b.days==null)||(a.due||0)-(b.due||0));
+  const many=dated.length>FIN_GOAL_ROAD_FEW, done=rows.filter(r=>r.st.key==='done').length;
+  const ym=d=>`${d.getFullYear()}년 ${d.getMonth()+1}월`;
+  let road='', track='';
+  if(dated.length){
+    const t0=now.getTime(), last=dated[dated.length-1].due.getTime(), t1=Math.max(last+(last-t0)*0.06, t0+86400000*60);
+    const at=t=>Math.max(0,Math.min(100,(t-t0)/(t1-t0)*100));
+    const span=new Date(t1).getFullYear()-now.getFullYear(), step=span<=7?1:span<=14?2:5;
+    const xs=dated.map(r=>at(r.due.getTime()));
+    // 연도 눈금은 핀·줄기와 겹치는 자리(3% 안)는 건너뛴다
+    let ticks=''; for(let y=Math.ceil((now.getFullYear()+1)/step)*step;y<=new Date(t1).getFullYear();y+=step){ const p=at(new Date(y,0,1).getTime()); if(p>5&&p<96&&!xs.some(x=>Math.abs(x-p)<3)) ticks+=`<span class="fin-road-yr" style="left:${p.toFixed(2)}%">${y}</span>`; }
+    let lastX=-99, stack=0;
+    const pins=dated.map((r,k)=>{ const x=xs[k]; stack=(x-lastX<2.6)?stack+1:0; lastX=x;
+      return many
+        ? `<span class="fin-road-num" style="left:${x.toFixed(2)}%;--c:${finGoalTone(r.st)};--s:${stack};--k:${k}">${k+1}</span>`
+        : `<span class="fin-road-pin" style="left:${x.toFixed(2)}%;--c:${finGoalTone(r.st)};--k:${k}"></span><span class="fin-road-stem" style="left:${x.toFixed(2)}%;--c:${finGoalTone(r.st)};--k:${k}"></span>`; }).join('');
+    road=`<div class="fin-road ${many?'is-many':'is-few'}" aria-hidden="true"><span class="fin-road-line"></span><span class="fin-road-today">오늘</span>${ticks}${pins}</div>`;
+    const lefts=many?[]:finGoalCardPlace(xs);
+    let end=0;
+    track=`<div class="fin-goal-track ${many?'is-many':'is-few'}">${dated.map((r,k)=>{
+      const ml=many?'':`margin-left:${Math.max(0,lefts[k]-end).toFixed(2)}%;`; end=lefts[k]+24;
+      return `<div class="fin-goal-ti" style="${ml}--c:${finGoalTone(r.st)};--k:${k}"><time>${r.due.getFullYear()}<small>${r.due.getMonth()+1}월</small></time>${finGoalCardHtml(r, many?k+1:0, now)}</div>`;
+    }).join('')}</div>`;
+  }
+  const soon=dated[0];
+  return `<section class="cb-panel fin-goal-hero">
+    <div class="fin-goal-hero-head"><div><p class="fin-goal-hero-lead">가족 목표 ${rows.length}개${done?` · 달성 ${done}개`:''}</p>
+      <p class="fin-goal-hero-say">${soon?`가까운 목표는 ${cbEsc(soon.g.name)}, ${finGoalDday(soon,now)}`:'날짜를 정한 앞으로의 목표가 없어요'}</p></div>
+      ${showForm?'':'<button type="button" class="fin-goal-add-btn" onclick="finGoalOpenForm()">＋ 새 목표 추가</button>'}</div>
+    ${road}${track}
+    ${rest.length?`<div class="fin-goal-sub"><b>길 밖의 목표 ${rest.length}</b><span>기한이 지났거나 정하지 않은 목표 · 날짜를 정하면 위 길에 올라갑니다</span></div>
+      <div class="fin-goal-track is-rest">${rest.map(r=>`<div class="fin-goal-ti" style="--c:${finGoalTone(r.st)}"><time>${r.due?`${r.due.getFullYear()}<small>${r.due.getMonth()+1}월</small>`:'—'}</time>${finGoalCardHtml(r,0,now)}</div>`).join('')}</div>`:''}
+    <p class="fin-goal-hero-note">${many?'번호는 길 위 순서와 같습니다 · ':''}색은 지금 속도로 닿는지입니다(초록 닿음 · 주황 모자람·기한 경과 · 회색 판정 보류) · 속도 판정은 연결 자산의 월 적립식 매수액과 견준 목표별 참고값(수익률 0% 가정) · <span data-tip="같은 자산에 연결된 목표는 기한이 가까운 목표부터 목표 금액만큼 채우고 남은 돈을 다음 목표에 넘깁니다. 그래서 목표별 금액의 합이 실제 자산을 넘지 않습니다.">같은 자산은 기한 순서로 나눔</span> · 가구 공통</p>
+  </section>`;
+}
+function finGoalCardHtml(r, n=0, now=new Date()){
   const g=r.g, st=r.st, safeId=cbEsc(String(g.id||''));
   const linkLabel=g.linkClass==='manual'?'직접 입력':(g.linkClass==='net'?'전체 순자산':((typeof CB_CLS!=='undefined'&&CB_CLS[g.linkClass]&&CB_CLS[g.linkClass].label)||'가족 투자자산'));
   const fact=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const facts=st.key==='done'
     ? fact('남은 금액','목표 달성')
-    : fact('남은 금액',cbDisp(st.gap))
-      +fact('필요 월 적립',st.need==null?'—':`${cbDisp(st.need)} · ${st.months}개월`)
+    : fact('필요 월 적립',st.need==null?'—':`${cbDisp(st.need)} · ${st.months}개월`)
       +fact('연결 자산 월 적립',st.dca==null?'해당 없음':cbDisp(st.dca))
       +fact('이 속도면 도달',st.arrive||'—');
-  return `<div class="cb-panel fin-goal-card"><div class="fin-goal-card-head"><strong>${cbEsc(g.name)}</strong>${finGoalChip(st)}</div>
-    <small>${cbEsc(g.targetDate||'목표일 미정')} · ${finGoalDday(r)} · 연결 ${cbEsc(linkLabel)}</small>
+  const when=r.due&&typeof r.due.getFullYear==='function'?`${r.due.getFullYear()}년 ${r.due.getMonth()+1}월`:'기한 미정';
+  return `<div class="fin-goal-card" style="--c:${finGoalTone(st)}"><div class="fin-goal-card-head"><strong>${n?`<i class="fin-goal-n">${n}</i>`:''}${cbEsc(g.name)}</strong>${finGoalChip(st)}</div>
+    <small>${when}${r.due?` · ${finGoalDday(r,now)}`:''} · 연결 ${cbEsc(linkLabel)}</small>
     <div class="fin-goal-card-pct"><b>${r.pct.toFixed(1)}%</b><span>${cbDisp(r.cur)} / ${cbDisp(r.target)}</span></div>
     <div class="fin-meter"><i class="is-${st.key}" style="width:${r.pct}%"></i></div>
     <dl class="fin-goal-facts">${facts}</dl>
@@ -946,12 +963,13 @@ function cbRenderPlan(){
   // 목표 비중 입력은 모바일에서 저장 버튼이 숨겨지므로 readonly 로 내려 오해를 줄인다.
   const ro=(typeof isMobileLayout==='function'&&isMobileLayout())?' readonly':'';
   const goalRows=rebalance?[]:finGoalRows();
-  const goalCards=goalRows.map(finGoalCardHtml).join('')||('<div class="cb-panel">'+cbEmptyHtml('아직 목표가 없습니다','목표를 추가하면 지금 자산과 자동으로 연결해 진행률과 달성 속도를 보여 드립니다.',showGoalForm?[]:[{label:'＋ 첫 목표 추가하기',onclick:'finGoalOpenForm()'}])+'</div>');
+  // 목표가 없으면 시간 길 대신 빈 화면 한 벌(목표가 없을 때는 입력 폼이 처음부터 펴져 있다)
+  const goalEmpty='<div class="cb-panel">'+cbEmptyHtml('아직 목표가 없습니다','목표를 추가하면 지금 자산과 자동으로 연결해 진행률과 달성 속도를 보여 드립니다.',showGoalForm?[]:[{label:'＋ 첫 목표 추가하기',onclick:'finGoalOpenForm()'}])+'</div>';
   const acctTree=finAccountTree(accounts);
   el.innerHTML=rebalance?`${finMobileNote('목표 비중')}    <div class="cb-panel fin-section"><div class="fin-section-head"><span>목표 비중과 리밸런싱 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>투자자산 ${cbDisp(ta.total)} · 월 DCA ${cbDisp(ta.monthlyDca)}${ownerF?' · 목표 비중값은 가구 공통':''}</small></div><div class="fin-target-inputs">${ta.result.map(x=>`<label><span><i style="background:${x.color}"></i>${cbEsc(x.label)}</span><input id="fin-target-${x.key}" type="number" min="0" max="100" step="1" value="${x.targetPct}"${ro}><em>%</em></label>`).join('')}<label class="threshold"><span>허용 편차</span><input id="fin-target-threshold" type="number" min="1" max="20" value="${ta.threshold}"${ro}><em>%p</em></label><button onclick="finSaveTarget()">목표 저장</button></div><div class="fin-rebal-comparison"><div class="fin-rebal-main">${finRebalBulletHtml(ta)}<div class="fin-rebal-table"><div class="head"><span>자산군</span><span>현재</span><span>목표</span><span>편차</span><span>필요 조정액</span><span>월 DCA 보정안</span></div>${ta.result.map(x=>{const out=Math.abs(x.drift)>ta.threshold;return `<div class="${out?'warn':''}"><span><i style="background:${x.color}"></i>${cbEsc(x.label)}${out?'<em class="fin-rebal-out">범위 밖</em>':''}</span><span>${x.currentPct.toFixed(1)}%</span><span>${x.targetPct.toFixed(1)}%</span><span>${x.drift>=0?'+':'−'}${Math.abs(x.drift).toFixed(1)}%p</span><span>${Math.abs(x.diff)<1?'—':cbDisp(Math.abs(x.diff))+(x.diff>0?' 늘리기':' 줄이기')}</span><span>${x.dcaSuggestion>0?cbDisp(x.dcaSuggestion):'—'}</span></div>`;}).join('')}</div><small class="fin-disclaimer">조정액은 현재 평가액 기준의 단순 계산이며 매도·세금·거래비용을 반영하지 않습니다. DCA 보정안은 부족 자산군에 월 적립액을 비례 배분한 참고값입니다.</small></div>${finPortfolioReferences()}</div></div>
     ${finTaxAwareSellHtml(ta,ownerF)}
     <div class="cb-panel fin-section"><div class="fin-section-head"><span>계좌 배치 진단 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>현재 규칙 버전 기준 · ISA 표시는 연간 현금흐름 참고 · 실행 전 증권사·세무 확인 필요</small></div>${finAccountTreeHtml(acctTree,accounts.reduce((sum,x)=>sum+x.value,0))}</div>`:`
-    ${finGoalContext(ownerF)}${goalRows.length?`<div class="fin-goal-overview">${finGoalProgressCard(goalRows)}${finGoalTimelineCard(goalRows)}</div>${finGoalMcHtml(goalRows)}`:''}<div class="fin-section-head standalone"><span>재무 목표</span><small>${goalData.length}개 목표 · 가구 공통 · 속도 판정은 연결 자산의 월 적립식 매수액과 견준 목표별 참고값(수익률 0% 가정)</small>${showGoalForm?'':'<button type="button" class="fin-goal-add-btn" onclick="finGoalOpenForm()">＋ 새 목표 추가</button>'}</div><div class="fin-goal-grid">${goalCards}</div>
+    ${goalRows.length?finGoalHeroHtml(goalRows,showGoalForm):goalEmpty}${finGoalContext(ownerF)}${goalRows.length?finGoalMcHtml(goalRows):''}
     ${finMobileNote('목표·목표 비중')}
     ${showGoalForm?`<div class="cb-panel fin-section" id="fin-goal-form"><div class="fin-section-head"><span>${ge?'목표 수정':'새 목표 추가'}</span><small>전체 순자산·투자자산·자산군과 연결 가능</small></div><div class="fin-form-grid">
       <label>목표명<input id="fin-goal-name" value="${cbEsc(ge?.name||'')}" placeholder="예: 자녀 교육자금"></label><label>목표 금액(원)<input id="fin-goal-target" type="text" inputmode="numeric" placeholder="0" value="${Number(ge?.targetAmount)>0?Math.round(Number(ge.targetAmount)).toLocaleString():''}"></label><label class="fin-goal-date-field">목표일<span class="fin-goal-date-row"><input id="fin-goal-date" type="date" value="${cbEsc(ge?.targetDate||'')}"${ge&&!ge.targetDate?' disabled':''}><span class="fin-goal-nodate"><input id="fin-goal-nodate" type="checkbox" onchange="finGoalNoDateToggle()"${ge&&!ge.targetDate?' checked':''}>기한 미정</span></span></label>

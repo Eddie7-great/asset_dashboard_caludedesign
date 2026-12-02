@@ -87,7 +87,7 @@ assert.doesNotMatch(riskSource, /cbRiskFillSpans|cbRiskFillGrid|cb-risk-card-gri
     cbRiskMeterHtml: (m, u, c) => m ? `<meter u="${u}" c="${c}">` : '',
     cbFxMixHtml: () => '<fx>',
   })
-  for (const n of ['cbRiskSubHtml', 'cbRiskRowHtml', 'cbRiskOkChipHtml']) vm.runInContext(extractFunction(riskSource, n), ctx)
+  for (const n of ['cbRiskPtHtml', 'cbRiskSubHtml', 'cbRiskRowHtml', 'cbRiskOkChipHtml', 'cbRiskReceiptHtml']) vm.runInContext(extractFunction(riskSource, n), ctx)
   const warn = { key: 'warn', label: '주의' }, hold = { key: 'hold', label: '보류' }
   const ins = { kind: 'insight', verdict: warn, card: { id: 'effective-holdings', title: '실효 종목 수', value: '5.2개', tone: 'var(--warn)', detail: '실제 10종목', meter: { value: 5 } },
     subs: [{ label: '상위 2개 합계', verdict: hold, card: { value: '55%', tone: 'var(--lab)', detail: '참고' } }] }
@@ -101,15 +101,27 @@ assert.doesNotMatch(riskSource, /cbRiskFillSpans|cbRiskFillGrid|cb-risk-card-gri
   const prow = ctx.cbRiskRowHtml(prim)
   assert.match(prow, /<fx>/, '환노출은 통화 구성 막대')
   assert.match(prow, /외화 60% 이상/, '설명의 태그는 벗긴다')
+  // 점수에 들어가는 규칙 카드(lvl>0)만 '점수 −N' 표식 — 참고 진단(insight)은 점수에 넣지 않으므로 표식이 없다(2026-12-02)
+  assert.doesNotMatch(prow, /점수 −/, 'lvl 이 없으면 감점 표식 없음')
+  assert.match(ctx.cbRiskRowHtml({ ...prim, card: { ...prim.card, lvl: 2 } }), /<em class="cb-risk-pt"[^>]*>점수 −20<\/em>/, '경고 규칙은 −20')
+  assert.doesNotMatch(row, /cb-risk-pt/, '참고 진단에는 감점 표식이 없다')
+  // 점수 계산서: 100 − Σ(lvl×10) 이 그대로 보이고, 감점이 큰 것부터
+  const receipt = ctx.cbRiskReceiptHtml({ score: 70, grade: '보통', color: 'var(--warn)', provisional: false,
+    cards: [{ title: '환노출', lvl: 1, msg: '외화 <b>60%</b>' }, { title: '단일 종목', lvl: 2 }, { title: '자산군 분산', lvl: 0 }] })
+  assert.match(receipt, /기본 점수<\/span><b class="cb-num">100<\/b>[\s\S]*단일 종목 <small>경고<\/small><\/span><b class="cb-num">−20<\/b>[\s\S]*환노출 <small>주의<\/small><\/span><b class="cb-num">−10<\/b>/, '감점 큰 순서')
+  assert.doesNotMatch(receipt, /자산군 분산/, '감점 없는 규칙은 계산서에 없다')
+  assert.match(receipt, /data-count-from="100">70<\/b>/, '지금 점수 = 100 − 30, 100에서 세어 내려간다')
+  assert.match(ctx.cbRiskReceiptHtml({ score: 0, grade: '위험', color: 'red', provisional: true, cards: Array.from({ length: 6 }, (_, k) => ({ title: 'r' + k, lvl: 2 })) }), /잠정 점수[\s\S]*0점에서 멈췄습니다/, '잠정·0점 바닥을 밝힌다')
   const chip = ctx.cbRiskOkChipHtml({ kind: 'primary', verdict: { key: 'ok' }, card: { title: '자산군 분산', valFmt: '5개', msg: '분산 양호' } })
   assert.equal(chip, '<li class="cb-risk-ok-chip" data-tip="분산 양호">자산군 분산 <b class="cb-num">5개</b></li>', '양호는 이름·값 칩, 설명은 말풍선')
 }
-// 점수 카드와 목록 패널은 같은 고정 높이 — 소유주 탭마다 높이가 바뀌지 않는다
+// 맨 위는 점수 계산서 | 먼저 손볼 곳(최대 3개) 두 칸, 그 아래 나머지 점검 항목(2026-12-02 재설계 — 예전 고정 높이 --risk-h 는 없앴다)
 {
   const ws = readSource('workspace-ui.css')
-  assert.match(ws, /\.cb-risk-overview\{--risk-h:560px;align-items:stretch!important\}/)
-  assert.match(ws, /\.cb-risk-score-card,\.cb-risk-list-panel\{height:var\(--risk-h\)/)
-  assert.match(ws, /\.cb-risk-list\{[^}]*grid-auto-rows:minmax\(min-content,1fr\);overflow-y:auto\}/, '줄은 높이를 나눠 갖고, 넘치면 목록만 스크롤')
+  assert.match(ws, /\.cb-risk-top\{display:grid;grid-template-columns:320px minmax\(0,1fr\);gap:16px;align-items:stretch\}/)
+  assert.doesNotMatch(ws, /--risk-h/, '목록 패널은 내용 높이')
+  assert.match(riskSource, /const CB_RISK_FOCUS_MAX=3;/)
+  assert.match(riskSource, /cbRiskReceiptHtml\(r\)\}\$\{cbRiskFocusHtml\(topCards\)\}/, '계산서 → 먼저 손볼 곳')
 }
 
 // ───────── ⑤ 연말 절세(연금계좌 세액공제) ─────────

@@ -111,18 +111,13 @@ assert.ok(early > 0 && early < rp.indexOf('cbAssetMobile(kpis)') && early < rp.i
 const pages = read('workspace-pages.js');
 assert.match(pages, /const holdingsKpis=typeof renderPortfolio==='function'\?\(renderPortfolio\(_acctOwner,\{kpisOnly:true\}\)\|\|''\):'';\n\s*el\.innerHTML=`\$\{holdingsKpis\}<div class="acct-kind-grid">/, '숫자 카드 줄 → 계좌 종류 카드 줄(두 줄)');
 
-// ── 홈 보유 표: 검색어가 없으면 처음 10줄 + 전체 보기(보유 목록으로, 소유주는 navPrepare 가 잇는다) ──
+// ── 홈 자산군 장부(2026-12-02 재설계 — 예전 '처음 10줄 + 전체 보기' 표를 대신한다): 자산군마다 큰 5종목, 나머지는 그 자리에서 펼친다 ──
 const cobalt = read('cobalt.js');
-const hh = cobalt.match(/const HOME_HOLDINGS_LIMIT=10;\nlet _cdashShowAll=false;\nfunction cbHomeHoldings\(rows\)\{[\s\S]*?\n\}\n/)[0];
-assert.match(hh, /const shown=searching\|\|_cdashShowAll\?rows:rows\.slice\(0,HOME_HOLDINGS_LIMIT\);/, '검색하거나 펼치면 전부, 아니면 처음 10줄');
-assert.match(hh, /const sel=shown\.find\(r=>r\.key===_cdashSel\)\|\|shown\[0\]\|\|null;/, '선택은 보이는 줄 안에서만');
-assert.match(hh, /const maxVal=Math\.max\(0,\.\.\.rows\.map/, '막대 기준은 숨긴 줄까지 포함한 전체');
-assert.match(hh, /<tbody>\$\{shown\.map\(row\)/);
-assert.match(hh, /aria-expanded="\$\{_cdashShowAll\}" aria-controls="home-holdings-wrap" onclick="cbDashToggleAll\(\)">\$\{_cdashShowAll\?`처음 \$\{HOME_HOLDINGS_LIMIT\}종목만 보기 ▴`:`전체 \$\{total\}종목 보기 ▾`\}/, '제자리에서 펼치기/접기(2026-11-20, 화면 이동 없음)');
-assert.doesNotMatch(cobalt, /function cbDashAllHoldings|switchView\('holdings'\); \}/, '보유 목록으로 옮기던 버튼은 없앴다');
-assert.match(cobalt, /function cbResetViewState\(\)\{[\s\S]*?_cdashShowAll=false;/, '다른 화면으로 가면 접는다');
-assert.match(ws, /\.home-table-wrap\.is-expanded\{max-height:none\}/, '펼치면 안쪽 스크롤 없이 아래로');
-assert.match(ws, /\.home-holdings-more\{[^}]*color:var\(--acc\)/, '새 버튼에는 글자색을 준다');
+assert.match(cobalt, /const shown=open\?g\.rows:g\.rows\.slice\(0,HOME_LEDGER_FOLD\);/, '펼치지 않으면 자산군마다 큰 5종목');
+assert.match(cobalt, /rest\.length\?`<button type="button" class="cb-home-more"[^`]*\$\{open\?'접기 ▴':`그 밖 \$\{rest\.length\}종목 <b class="cb-num">\$\{cbDisp\(rest\.reduce\(\(s,r\)=>s\+r\.val,0\)\)\}<\/b> 펼치기 ▾`\}/, '숨긴 종목 수와 합계를 밝히고 제자리에서 펼친다');
+assert.match(cobalt, /function cbResetViewState\(\)\{[\s\S]*?_cdashOpenCls=new Set\(\);/, '다른 화면으로 가면 접는다');
+assert.doesNotMatch(cobalt, /HOME_HOLDINGS_LIMIT|_cdashShowAll|cbDashToggleAll/, '예전 보유 표 펼치기는 없앴다');
+assert.match(ws, /\.cb-home-more\{[^}]*color:var\(--acc\)/, '새 버튼에는 글자색을 준다');
 
 assert.doesNotMatch(script, /mt\.textContent = '자산 관리';/, '구성(비중 지도)에서 소유주를 골라도 제목은 투자 분석');
 assert.match(script, /mt\.textContent = \(typeof navGroup==='function'&&navGroup\('bubble'\)\?\.title\)\|\|'투자 분석';/);

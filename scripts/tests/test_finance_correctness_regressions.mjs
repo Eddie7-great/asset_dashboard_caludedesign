@@ -175,7 +175,7 @@ assert.doesNotMatch(extractFunction(financeSource, 'finMarkFresh'), /saveExtData
 // 키보드 활성화는 요소마다 인라인 onkeydown 을 붙이던 것에서 script.js 의 문서 위임으로
 // 옮겼다(같은 스니펫이 네 벌까지 늘었고, 위임과 함께 두면 이중 실행된다).
 // 마크업 쪽 계약은 role="button" + tabindex="0" 이고, 활성화 자체는 아래 위임이 보장한다.
-assert.match(cobaltSource, /월별 배당 캘린더[\s\S]*tabindex="0"[\s\S]*role="button"/, '배당 월 막대를 키보드로 선택 가능')
+assert.match(cobaltSource, /월별 배당 달력[\s\S]*<button type="button" class="cb-divm-m/, '배당 월 막대를 키보드로 선택 가능')
 assert.match(cobaltSource, /cb-tax-month-hit[^`]*tabindex="0"[^`]*role="button"[^`]*aria-label=/, '양도세 월 영역을 키보드로 선택 가능')
 assert.match(scriptSource, /addEventListener\('keydown'[\s\S]{0,400}\[role="button"\]\[tabindex="0"\][\s\S]{0,300}\.click\(\)/, 'Enter·Space 활성화를 문서 위임 한 곳에서 처리')
 assert.match(financeSource, /순자산 추이[\s\S]*role="img"[\s\S]*<title>/, '순자산 SVG에 텍스트 대체 설명 제공')
