@@ -136,7 +136,7 @@ const loadPrice = fetchImpl => {
   const out = ts.transpileModule(priceSrc, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const mod = { exports: {} }
   vm.runInContext(out, vm.createContext({ module: mod, exports: mod.exports, process, console: { log() {}, warn() {}, error() {} }, Buffer, AbortController, URL, setTimeout, clearTimeout, fetch: fetchImpl,
-    require(id) { if (id === './_auth.js') return authHelper; if (id === './_fmp' || id === './_sec') return loadApiTs(id.slice(2), { fetch: fetchImpl }); return require(id) } }))
+    require(id) { if (id === './_auth.js') return authHelper; if (id === './_fmp' || id === './_sec' || id === './_nasdaq') return loadApiTs(id.slice(2), { fetch: fetchImpl }); return require(id) } }))
   return mod.exports.default
 }
 const recorder = () => ({ statusCode: 200, headers: {}, body: undefined, setHeader(k, v) { this.headers[k.toLowerCase()] = v }, status(c) { this.statusCode = c; return this }, json(b) { this.body = b; return this } })

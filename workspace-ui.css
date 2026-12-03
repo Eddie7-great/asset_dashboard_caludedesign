@@ -1870,7 +1870,7 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .chs-price em{font-style:normal;font-weight:700;margin-left:4px}
 .chs-price small{display:block;color:var(--lab);font-size:var(--fs-cap);margin-top:2px}
 .chs-price .is-up,.chs-tip .is-up{color:var(--up)}.chs-price .is-dn,.chs-tip .is-dn{color:var(--dn)}
-.chs-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:var(--fs-cap);color:var(--mut)}
+.chs-legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:var(--fs-cap);color:var(--mut)}
 .chs-legend span{display:inline-flex;align-items:center;gap:6px}
 .chs-legend small{color:var(--lab)}
 .chs-sw{display:inline-block;width:16px;height:3px;border-radius:var(--r-sm)}
@@ -1881,6 +1881,9 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .chs-svg{display:block;width:100%;height:auto}
 .chs-svg .chs-grid{stroke:var(--grid);stroke-width:1}
 .chs-svg .chs-vgrid{stroke:var(--grid);stroke-width:1;stroke-dasharray:2 4}
+/* 축 선 — 가격 칸 아래 x축·가격 눈금을 가르는 y축(2026-12-03) */
+.chs-svg .chs-axis{stroke:var(--bd2);stroke-width:1}
+.chs-svg .chs-ax.is-major{fill:var(--tx);font-weight:600}
 .chs-svg .chs-ax{fill:var(--lab);font-size:var(--fs-cap)}
 .chs-svg .chs-plab{fill:var(--mut);font-size:var(--fs-cap);font-weight:700}
 .chs-svg .chs-zone{fill:var(--lab);font-size:var(--fs-cap)}
@@ -2502,3 +2505,29 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   #view-cal2 .cal-net-card{grid-column:1/-1}
   #view-cal2 .cal-list-panel,#view-cal2 .cal-list{contain:none!important;max-height:none!important;overflow:visible!important}
 }
+
+/* 차트 공부 — 지지·저항 상자·신호 화살표·실적 E·옵션 가격대(2026-12-03 시안) */
+.chs-svg .chs-zone-box{stroke:none;opacity:.10}
+.chs-svg .chs-zone-box.is-live{opacity:.16}
+.chs-svg .chs-zone-box.is-res{fill:var(--warn)}.chs-svg .chs-zone-box.is-sup{fill:var(--up)}
+.chs-svg .chs-zone-edge{stroke-width:1.4;opacity:.8}
+.chs-svg .chs-zone-edge.is-res{stroke:var(--warn)}.chs-svg .chs-zone-edge.is-sup{stroke:var(--up)}
+.chs-svg .chs-sig{stroke:var(--modal-bg);stroke-width:1}
+.chs-svg .chs-sig.is-buy{fill:var(--up)}.chs-svg .chs-sig.is-sell{fill:var(--dn)}
+.chs-svg .chs-sig-lab{fill:var(--up);font-size:var(--fs-cap);font-weight:800;paint-order:stroke;stroke:var(--modal-bg);stroke-width:3px;stroke-linejoin:round}
+.chs-svg .chs-earn{fill:var(--lab)}.chs-svg .chs-earn.is-up{fill:var(--up)}.chs-svg .chs-earn.is-dn{fill:var(--dn)}
+.chs-svg .chs-earn-lab{fill:var(--on-acc);font-size:var(--fs-cap);font-weight:800}
+.chs-svg .chs-opt{stroke-width:1.6;stroke-dasharray:6 3}
+.chs-svg .chs-opt.is-call{stroke:var(--up)}.chs-svg .chs-opt.is-put{stroke:var(--dn)}.chs-svg .chs-opt.is-pain{stroke:var(--purple)}
+/* 옵션 이름표는 가격 눈금 칸의 색 상자(2026-12-03) */
+.chs-svg .chs-opt-tag.is-call{fill:var(--up)}.chs-svg .chs-opt-tag.is-put{fill:var(--dn)}.chs-svg .chs-opt-tag.is-pain{fill:var(--purple)}
+.chs-svg .chs-opt-lab{font-size:var(--fs-cap);font-weight:700;fill:var(--on-acc)}
+.chs-svg .chs-rsi-ma{fill:none;stroke:var(--ma-20);stroke-width:1.3}
+.chs-sw.is-sr{height:8px;background:linear-gradient(90deg,var(--up) 50%,var(--warn) 50%);opacity:.6}
+.chs-sw.is-sig{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:9px solid var(--up);border-radius:0;background:none}
+.chs-sw.is-earn{width:14px;height:14px;font-style:normal;font-size:var(--fs-cap);font-weight:800;line-height:14px;text-align:center;color:var(--on-acc);background:var(--lab)}
+.chs-sw.is-opt{height:0;border-top:2px dashed var(--purple);background:none}
+.chs-show-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin-top:10px;flex-wrap:wrap}
+.chs-show-btns{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.chs-legend .chs-legend-br{flex-basis:100%;height:0}
+.chs-show-btns>span{font-size:var(--fs-cap);color:var(--lab)}

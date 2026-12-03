@@ -1,6 +1,7 @@
 import type { ApiRequest, ApiResponse } from './_types';
 import { fmpBundle, US_TICKER_RE } from './_fmp';
 import { longHistory, withLongHistory, pickEarnings } from './_sec';
+import { chartEvents } from './_nasdaq';
 
 const { authenticateRequest, sendAuthFailure } = require('./_auth.js');
 
@@ -8,7 +9,7 @@ const MAX_TICKERS = 25;
 const MAX_TICKER_LENGTH = 24;
 const MAX_CONCURRENCY = 5;
 const ALLOWED_TYPES = new Set([
-  'price', 'dividend', 'dividend_history', 'splits', 'ohlcv', 'fundamentals', 'earnings',
+  'price', 'dividend', 'dividend_history', 'splits', 'ohlcv', 'fundamentals', 'earnings', 'chart_events',
 ]);
 
 function singleQuery(value: string | string[] | undefined): string {
@@ -698,6 +699,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       if (!US_TICKER_RE.test(tkr)) return res.status(200).json({ success: false, error: 'us_stock_only' });
       const [bundle, hist] = await Promise.all([fmpBundle(tkr), longHistory(tkr)]);
       return res.status(200).json(type === 'fundamentals' ? withLongHistory(bundle.fundamentals, hist) : pickEarnings(hist.earnings, bundle.earnings));
+    }
+
+    // ── 실적 발표일 + 옵션 가격대 (차트 공부 '실적·옵션' 표시 전용) ──
+    //   ?type=chart_events&tkr=TSLA — Nasdaq.com 공개 JSON(api/_nasdaq.ts). 미국 종목만.
+    if (type === 'chart_events') {
+      const tkr = singleQuery(req.query.tkr).trim().toUpperCase();
+      if (!US_TICKER_RE.test(tkr)) return res.status(200).json({ success: false, error: 'us_stock_only' });
+      return res.status(200).json(await chartEvents(tkr));
     }
 
     if (type === 'ohlcv') {
