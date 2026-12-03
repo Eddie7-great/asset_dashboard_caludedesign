@@ -266,7 +266,7 @@ try {
   assert.match(securityHeaders['Content-Security-Policy'], /connect-src[^;]*https:\/\/raw\.githubusercontent\.com/)
   assert.equal(
     vercel.ignoreCommand,
-    "git diff --quiet HEAD^ HEAD -- . ':(exclude)data/etf_holdings.json'",
+    "git diff --quiet HEAD^ HEAD -- . ':(exclude)data/etf_holdings.json' ':(exclude)data/screener.json'",
     'ETF snapshot-only commits must not create another serverless deployment',
   )
   const cobaltSource = readSource('cobalt.js')

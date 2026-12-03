@@ -77,6 +77,18 @@
 - `data/etf_holdings.json` — 워크플로가 커밋하는 유일한 소스. `{asOf, etfs:{code:{name,asOf,source,equityWeight,holdings:[{t,n,w}]}}, failures:[ETF명]}`. 실패해도 직전 스냅샷 유지(그 `asOf` 가 stale 표시), 없으면 `failures` 에 이름만.
 - 프런트(`cbEnsureEtfHoldings` → `cbLookThrough` → `cbLookThroughPanel`)는 이 파일만 읽고 `cache:'no-cache'` 로 재검증한다. 룩스루는 소유주별 `직접 보유 ∩ 그 소유주의 ETF 구성종목` 만(소유주끼리 교차 합산 금지). 각주는 못 받은 ETF 이름만, 전부 성공이면 각주 없음(사유 비노출).
 
+### 종목 찾기 목록 — GitHub Actions 배치
+
+- `.github/workflows/screener.yml` — 평일 UTC 22:45(KST 07:45, ETF 수집 15분 뒤) + 수동 + 스크립트·워크플로를 바꾼 main 푸시. 계산 규칙 테스트(`test_screener.mjs`) → 계산 → `data/screener.json` 이 바뀌었을 때만 커밋(푸시가 밀리면 rebase 후 최대 3회). 시크릿 KV 두 개·`FMP_API_KEY`·`SEC_USER_AGENT` — 없으면 그 부분만 건너뛴다(추세추종은 일봉만으로 열린다). 이 파일만 바뀐 커밋은 배포하지 않는다(`vercel.json` ignoreCommand).
+- `scripts/screener_build.mjs` — **판정은 화면 함수 그대로**: `pages/minervini.js` 를 통째로 vm 에 싣고(그 파일은 선언뿐이어야 한다) `mnvAnalyze`·`mnvRisk`·`trdVerdict`·`trdQuality`·`trdPrice`·`trdGraham`·`valVerdict` 를 부른다. 재무·실적은 `api/_fmp.ts`·`api/_sec.ts`, 10년 국채는 `api/macro.ts` `macroPayload(readCache())`. 규칙을 배치에 따로 적지 않는다.
+  - 목록: 위키백과 `List_of_S&P_500_companies`(GICS)·`List_of_NASDAQ-100_companies`(ICB, 겹치면 S&P 쪽) → 앱 섹터 키(`SECTOR_MAP` ⊂ `SECTOR_KO`). 티커는 `-` 모양(BRK-B). 못 받으면 직전 파일의 목록, 400개 미만이면 실패.
+  - 일봉: Yahoo 2년(화면 일봉과 같은 범위), 장중 봉 제외, 260봉 미만·달러 아님은 `failures`. 80% 미만이면 쓰지 않는다. 지수 ^GSPC.
+  - 상대강도 순위 = `mnvWeightedPerf` 를 목록 안에서 1~99점(`rsRanks`) — 상세 화면이 `scrRsRank` 로 읽는다.
+  - 실적은 '8개 통과 + 2단계' 후보만(`needsEarnings` — 실적은 판정을 관망으로 낮출 뿐) SEC `longHistory` 로.
+  - **재무는 FMP 무료 한도(하루 250번, 종목당 7번) 때문에 하루 `SCREENER_FMP_PER_RUN`(20)종목씩 돌아가며**(`fundQueue`: 처음 보는 종목 → 오래된 순, `SCREENER_FUND_REFRESH_DAYS` 45일) 서버 전용 KV `scrfund:v1:<TKR>`(`{at,F,E,err}`, 120일)에 둔다. 429·402·키 없음이면 그날은 멈춘다. 가격 관련 값(PER·현금 수익률·시가총액)은 매일 종가로 다시 잰다(`trdLive`).
+  - 시가총액: 재무가 있으면 `trdLive`, 없으면 SEC frames `dei/EntityCommonStockSharesOutstanding` 최근 4분기 × 종가(종류주가 여럿이면 빈칸), 억 달러.
+  - 파일: `{asOf(지수 마지막 봉 날짜), builtAt, universe, fundCount, failures, rows:[{t,name,sector,price,chg,mcap,trend:{v,rsRank,toPivot,eps,from52},value?:{v,pe,peMed,fcfY,roeMin}}]}`, 빈칸 없이. `trend.v` 는 hold·sell 도 남긴다(상대강도 순위 때문에 모든 종목이 줄을 가진다). 매수 대기인데 `toPivot` 이 없으면 '돌파 · 거래량 약함'(VCP weak).
+
 ### 순자산 스냅샷 기록 — GitHub Actions 배치
 
 - `.github/workflows/net-worth-snapshot.yml` — 매일 KST 16:40(`40 7 * * *` UTC) + 수동(dry-run). **이 시각을 늦추지 않는다**(예약 실행 지연이 KST 자정을 넘으면 하루가 빈다). 기록 전에 계산 대조 테스트를 먼저 통과시킨다. 시크릿 KV 두 개. 리포에 커밋하지 않고 운영 KV `ext_data` 를 직접 쓴다(`contents: read`).
@@ -180,7 +192,7 @@
 ### 메뉴·보기 전환·사이드바·로그인·로딩
 
 - **상위 메뉴 8개, 세부 메뉴는 줄였다(사용자 결정).** `APP_NAV`(navigation.js): 자산 관리 = 보유 목록, 투자 분석 = 성과·리스크·구성(`bubble`)·차트 공부(`chart2`)·종목 찾기(`screen2`), 투자 계획 = 목표·리밸런싱·시뮬레이터, 현금 흐름 = 하나, 결산 리포트 = 결산(`report2`). 세부 메뉴 없는 화면은 `NAV_HOST = {acct2:'holdings', fam2:'holdings', dca2:'holdings', etf2:'bubble', reporty:'report2', cal2:'cashflow'}`(`navGroup` 이 거친다). **화면 id·`#view=` 주소·렌더 함수는 바꾸지 않는다.** `snap`/`dashboard`/`balance2` 는 `navResolve` 가 `cdash` 로.
-- **종목 찾기(`screen2`, pages/minervini.js)** — 표의 티커 → 추세추종 `trend2`·가치투자 `value2`, 매크로 `macro2`. 화면만 먼저 배포(사용자 결정): 목록 자료(`data/screener.json` 배치)는 아직 없어 빈 화면. 상세 재무·실적은 `/api/price` `fundamentals`·`earnings`, 못 받으면 회색(판정 보류). 가짜 숫자를 지어내지 않는다. 매크로만 `/api/macro`.
+- **종목 찾기(`screen2`, pages/minervini.js)** — 표의 티커 → 추세추종 `trend2`·가치투자 `value2`, 매크로 `macro2`. 목록은 아래 '종목 찾기 목록 — GitHub Actions 배치'의 `data/screener.json`(화면은 raw 주소 → 배포 사본 `SCR_URLS`). 가치투자·둘 다 탭 머리에 '재무 받은 종목 N개'(전부 받기 전까지). 상세 재무·실적은 `/api/price` `fundamentals`·`earnings`, 못 받으면 회색(판정 보류). 가짜 숫자를 지어내지 않는다. 매크로만 `/api/macro`.
 - **보기 전환 줄(`#view-mode-bar`, `#page-head` 바로 뒤) — `NAV_MODES`·`navModeBar`·`navMode`.** 보유 목록 = 종목별(`holdings`)·계좌별(`acct2`)·구성원별(`fam2`)·적립식(`dca2`, 사용자 결정), 구성 = 비중 지도(`bubble`)·ETF 속 종목(`etf2`), 결산 = 월간·연간. 모양은 `.sim-view-tabs` 와 같은 선택자 한 벌(밑줄형, `aria-pressed`). 세부 메뉴는 마지막 본 보기로(`navModeTarget`, `_navModeLast`).
 - **스크립트 순서:** `tax-rules.js` → `core/data.js` → `core/dividend.js` → `core/stored-data.js` → `core/transfers.js` → `core/ui-shell.js` → `core/stock-search.js` → `core/holdings.js` → `core/cashflow.js` → `core/live-prices.js` → `core/ext-data.js` → `core/auth-boot.js` → `core/startup.js` → `core/bubble.js` → `script.js` → `finance.js` → `navigation.js` → `simulator.js` → `etf-explorer.js` → `workspace-pages.js` → `pages/performance.js` → `pages/family.js` → `pages/risk.js` → `pages/dividend.js` → `pages/gift.js` → `pages/tax.js` → `pages/dca.js` → `pages/chart-study.js` → `pages/minervini.js` → `pages/bank-import.js` → `cobalt.js`. 새 모듈은 코발트가 렌더할 때까지 함수만 정의한다.
 - **`core/*.js` + `script.js` 는 예전 한 파일을 순서대로 자른 조각이다** — 이으면 예전 파일과 같다. 나눈 뒤에는 함수가 파일 전체로 끌어올려지지 않으므로 **조각의 함수 밖 코드는 앞 조각이나 자기 조각의 이름만** 쓴다(함수 안은 괜찮다). 조각끼리 같은 이름(function 포함)을 두 번 선언하지 않는다. 테스트는 `readSource('script.js')`(Python 은 `read_js_source`)로 이어 읽는다. 새 조각은 index.html 과 `SOURCE_PARTS['script.js']` 에 같은 순서로. `test_source_split.mjs`.
