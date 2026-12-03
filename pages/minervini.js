@@ -783,11 +783,20 @@ let _scr, _scrBusy = false, _scrTab = 'trend', _scrSector = '전체', _scrCap = 
 // 시가총액 범위(2026-11-26 사용자 요청) — 단위는 screener.json 의 mcap 과 같은 '억 달러'. 경계는 흔히 쓰는 초대형 2,000억·대형 100억·중형 20억 달러.
 const SCR_CAPS = [['all','전체',0,Infinity],['mega','초대형 · $2,000억 이상',2000,Infinity],['large','대형 · $100억~2,000억',100,2000],['mid','중형 · $20억~100억',20,100],['small','소형 · $20억 미만',0,20]];
 const SCR_TABS = [['trend','추세추종 신호'],['value','가치투자 후보'],['both','둘 다 해당'],['macro','매크로 · 시장']];
+// 매일 배치가 커밋하는 파일은 배포를 거치지 않으므로(vercel.json ignoreCommand) GitHub raw 주소를 먼저, 배포 사본을 다음으로 읽는다(ETF 구성종목과 같은 방식).
+const SCR_URLS = [
+  'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_caludedesign/main/data/screener.json',
+  'data/screener.json',
+];
 async function scrLoad(){
   if (_scr!==undefined || _scrBusy) return;
   _scrBusy = true;
-  try { const r = await fetch('data/screener.json', {cache:'no-cache'}); _scr = r.ok ? await r.json() : null; } catch(e){ _scr = null; }
-  finally { _scrBusy = false; }
+  let doc = null;
+  try {
+    for (const url of SCR_URLS){
+      try { const r = await fetch(url, {cache:'no-cache'}); const d = r.ok ? await r.json() : null; if (d && Array.isArray(d.rows)){ doc = d; break; } } catch(e){ /* 다음 주소 */ }
+    }
+  } finally { _scr = doc; _scrBusy = false; }
   trdRerender();
 }
 function scrPick(kind, v){ if (kind==='tab'){ _scrTab = v; _scrSig = 'all'; } else if (kind==='sector') _scrSector = v; else if (kind==='cap') _scrCap = SCR_CAPS.some(c=>c[0]===v) ? v : 'all'; else _scrSig = v; cbRenderScreen(); cbRestoreFilterFocus('cb-screen2', 'data-scr', kind+':'+v); }
@@ -815,10 +824,11 @@ function cbRenderScreen(){
     const MCe = trdMacro(_trdMacro); trdLoadMacro();
     const tabsE = `<div class="sim-view-tabs scr-tabs" role="group" aria-label="투자 스타일">${SCR_TABS.map(([k,lab])=>`<button type="button" data-scr="tab:${k}" aria-pressed="${_scrTab===k}" class="cb-btn" onclick="scrPick('tab','${k}')">${lab}${k==='macro' && MCe.light!=='n' ? ` <em><i class="trd-mini is-${MCe.light}"></i></em>` : ''}</button>`).join('')}</div>`;
     el.innerHTML = `<div class="cb-panel scr-panel scr-panel-tabs"><div class="scr-top">${tabsE}</div></div>` + (_scrTab==='macro' ? macBodyHtml()
-      : `<div class="cb-panel">${cbEmptyHtml(_scr===undefined?'종목 목록을 불러오는 중…':'종목 목록이 아직 없습니다','매일 아침 7:30(한국 시간) 미국 장 마감 자료로 다시 계산합니다.',[])}</div>`);
+      : `<div class="cb-panel">${cbEmptyHtml(_scr===undefined?'종목 목록을 불러오는 중…':'종목 목록이 아직 없습니다','평일 아침 8시 무렵(한국 시간) 미국 장 마감 자료로 다시 계산합니다.',[])}</div>`);
     return;
   }
   const {all, rows, tOk, vOk} = scrRows();
+  const fundN = all.filter(r=>r.value).length;
   const MC0 = trdMacro(_trdMacro);
   const cnt = {trend: all.filter(tOk).length, value: all.filter(vOk).length, both: all.filter(r=>tOk(r)&&vOk(r)).length, macro: MC0.light==='n' ? '' : `<i class="trd-mini is-${MC0.light}"></i>`};
   const sectors = ['전체', ...[...new Set(all.map(r=>r.sector).filter(Boolean))].sort((a,b)=>cbSectorName(a).localeCompare(cbSectorName(b),'ko'))];
@@ -854,7 +864,8 @@ function cbRenderScreen(){
       case 'chg': return `<span style="${cbGainStyle(r.chg)}">${pct(r.chg,2)}</span>`;
       case 'v': return T==='value' ? chip(SCR_VALUE_WORD[vv.v]) : chip(SCR_TREND_WORD[tv.v]);
       case 'v2': return chip(SCR_VALUE_WORD[vv.v]);
-      case 'toPivot': return tv.v==='wait' ? pct(tv.toPivot) : '<span class="scr-mut">돌파</span>';
+      // 매수 대기인데 피벗까지 값이 없으면 '피벗은 넘었지만 거래량이 평소 수준'(VCP weak) — 화면 상세와 같은 뜻
+      case 'toPivot': return tv.v==='wait' && Number.isFinite(tv.toPivot) ? pct(tv.toPivot) : tv.v==='wait' ? '<span class="scr-mut" data-tip="피벗은 넘었지만 거래량이 평소 수준입니다 — 거래량이 붙는지 확인한 뒤가 규칙에 맞습니다">돌파 · 거래량 약함</span>' : '<span class="scr-mut">돌파</span>';
       case 'rs': return Number.isFinite(tv.rsRank) ? `${Math.round(tv.rsRank)}점` : '—';
       case 'eps': return `<span style="${cbGainStyle(tv.eps)}">${pct(tv.eps,0)}</span>`;
       case 'from52': return pct(tv.from52);
@@ -871,7 +882,7 @@ function cbRenderScreen(){
     <div class="cb-panel scr-panel">
       <div class="scr-top">
         ${tabs}
-        <div class="scr-meta">${asOf?`${asOf.m}월 ${asOf.d}일 장 마감 기준 · `:''}${cbEsc(_scr.universe||'')} ${all.length}종목 중 <b>${rows.length}</b>개</div>
+        <div class="scr-meta">${asOf?`${asOf.m}월 ${asOf.d}일 장 마감 기준 · `:''}${cbEsc(_scr.universe||'')} ${all.length}종목 중 <b>${rows.length}</b>개${T!=='trend' && fundN < all.length ? ` <span class="scr-mut" data-tip="재무 자료(FMP 무료 요금제)는 하루에 받을 수 있는 양이 정해져 있어 매일 20종목씩 차례로 받습니다. 아직 받지 못한 종목은 가치투자 판정에서 빠집니다.">· 재무 받은 종목 ${fundN}개</span>` : ''}</div>
       </div>
       <div class="scr-filters">${sig}${sec}${capSel}
         ${MC.light!=='n' ? `<button class="scr-mac is-${MC.light}" data-scr="tab:macro" onclick="scrPick('tab','macro')" title="매크로 탭에서 자세히"><i class="trd-mini is-${MC.light}"></i>시장(매크로): ${MC.word} ›</button>` : ''}
@@ -886,7 +897,7 @@ function cbRenderScreen(){
     <div class="cb-panel trd-note">
       <div class="cb-panel-title">이 목록은 어떻게 만드나</div>
       <ul>
-        <li>대상: ${cbEsc(_scr.universe||'S&P 500 + 나스닥 100')}. 매일 아침 7:30(한국 시간) 미국 장 마감 일봉·최근 재무로 다시 계산합니다.</li>
+        <li>대상: ${cbEsc(_scr.universe||'S&P 500 + 나스닥 100')}. 평일 아침 8시 무렵(한국 시간) 미국 장 마감 일봉으로 다시 계산합니다. 재무는 하루에 받을 수 있는 양이 정해져 있어 매일 20종목씩 돌아가며 새로 받습니다.</li>
         <li><b>추세추종 신호</b> = 추세추종 화면의 '매수'·'매수 대기'. <b>가치투자 후보</b> = 가치투자 화면의 '버핏 기준'(훌륭한 회사를 적당한 값에)·'그레이엄 기준'(방어적 투자자 7가지)·'둘 다'. 관망·피하기 종목은 목록에 넣지 않습니다.</li>
         <li>전 종목을 매일 볼 수 있는 대신, 장중 움직임과 당일 거래량은 반영하지 않습니다. 목록은 출발점일 뿐 — 종목 화면에서 근거를 확인하세요.</li>
       </ul>
