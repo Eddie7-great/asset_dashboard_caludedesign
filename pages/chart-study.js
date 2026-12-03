@@ -38,6 +38,7 @@ const CHS_SR = {lb:10, rb:10, h:0.5, keep:3, minLen:15};
 // 오른쪽 rb 봉이 지나야 확정되므로 화살표는 늘 rb 봉 늦게 생긴다(지나간 자리에만 찍힌다).
 const CHS_SIG = {lb:5, rb:5, rsiLo:40, rsiHi:60, rsiBottom:30};
 // 옵션 가격대는 지금 가격 ±range% 안의 것만 그린다(트레이딩뷰 스크립트의 opRng 와 같은 뜻)
+const CHS_OPT_PADR = 124; // 옵션 이름표가 들어가는 가격 눈금 칸 폭
 const CHS_OPT_RANGE = 30;
 // 가우시안 채널 기본 설정 — 트레이딩뷰에서 널리 쓰는 DonovanWall 판(Ehlers 가우시안 필터): 4겹 · 144봉 · 띠 배수 1.414
 const CHS_GC = {poles:4, per:144, mult:1.414};
@@ -503,7 +504,7 @@ function chsTickLabel(d, frame){ return frame==='D'||frame==='W' ? `${d.m===1||f
 //  5 해 · 4 분기 첫 달 · 3 달 · 2 보름(15일 넘김) · 1 주(월요일 시작) · 0 없음.
 // 보이는 폭에 들어가는 가장 낮은 등급까지 쓰고, 이름표가 minPx 안으로 붙으면 낮은 등급 쪽을 뺀다.
 // 이름표: 해 = '2026년', 달 = '12월', 그 아래 = 날짜 숫자('15').
-function chsXTicks(bars, frame, plotW, minPx = 40){
+function chsXTicks(bars, frame, plotW, minPx = 36){
   const n = bars.length; if (n < 2) return [];
   const step = plotW/n, wk = t => Math.floor((t/86400 + 3)/7); // 1970-01-01 은 목요일 → 월요일 시작 주 번호
   const ds = bars.map(b=>chsDate(b.t));
@@ -536,7 +537,11 @@ function chsXTicks(bars, frame, plotW, minPx = 40){
 }
 function chsChartSvg(view){
   const {bars, ind, off, cur, avg} = view, frame = view.frame || 'D', F = CHS_FRAMES[frame] || CHS_FRAMES.D, CHS_MA = chsMaList(frame);
-  const n = bars.length, W = 1100, padL = 10, padR = 66;
+  // 옵션 가격대가 있으면 가격 눈금 칸을 넓혀 이름표('맥스페인 360.0')를 축 옆에 붙인다(차트 위에 겹치지 않게)
+  const show0 = view.show || _chsShow, opt0 = show0.ev && view.ev && view.ev.options, last0 = bars[bars.length-1].c;
+  const optAny = !!opt0 && ['callWall','putWall','maxPain'].some(k=>opt0[k]>0 && Math.abs(opt0[k]/last0-1)*100 <= CHS_OPT_RANGE);
+  const n = bars.length, W = 1100, padL = 10, padR = optAny ? CHS_OPT_PADR : 66;
+  view.padR = padR;
   // 비율 차트는 거래량이 없어 그 자리를 가격 칸이 쓴다
   // 날짜 눈금은 가격(+거래량) 칸 바로 아래 축(axY) — 보조지표(RSI·MACD)는 그 아래
   const P = view.ratio ? {price:{y:14,h:350}, vol:{y:364,h:0}, rsi:{y:424,h:86}, macd:{y:542,h:64}} : {price:{y:14,h:290}, vol:{y:312,h:52}, rsi:{y:424,h:86}, macd:{y:542,h:64}};
@@ -632,13 +637,15 @@ function chsChartSvg(view){
     const y = Math.max(yTop+2, Yp(bars[k].h)-5);
     return `<path d="M${x.toFixed(1)},${y.toFixed(1)} l${s2},${(-s2*1.6).toFixed(1)} l${-2*s2},0 Z" class="chs-sig is-sell"/>`;
   }).join('') : '';
-  // 옵션 가격대 — 오른쪽 끝 22% 구간에 점선 + 이름표(가격 눈금 칸에는 값)
+  // 옵션 가격대 — 오른쪽 끝 22% 구간에 점선, 이름표는 가격 눈금 칸(y축 오른쪽)에 색 상자로.
+  // 상자끼리 17px 안으로 붙으면 아래 것을 밀어 내린다.
   const optX1 = padL + plotW*0.78;
-  // 이름표가 14px 안으로 겹치면 아래 것은 선 밑에 단다
-  const optSvg = optLv.slice().sort((a,b)=>b.v-a.v).map((o,k,arr)=>{
-    const y = Yp(o.v), below = k>0 && Math.abs(Yp(arr[k-1].v)-y) < 14;
+  let prevY = -Infinity;
+  const optSvg = optLv.slice().sort((a,b)=>b.v-a.v).map(o=>{
+    const y = Yp(o.v), ty = Math.max(y, prevY+17); prevY = ty;
     return `<line x1="${optX1.toFixed(1)}" x2="${W-padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="chs-opt ${o.cls}"/>`
-      + `<text x="${(optX1+4).toFixed(1)}" y="${(below ? y+14 : y-5).toFixed(1)}" class="chs-opt-lab ${o.cls}">${o.l} ${chsNum(o.v,cur)}</text>`;
+      + `<rect x="${W-padR+2}" y="${(ty-8).toFixed(1)}" width="${padR-4}" height="16" rx="3" class="chs-opt-tag ${o.cls}"/>`
+      + `<text x="${W-padR+6}" y="${(ty+4).toFixed(1)}" class="chs-opt-lab">${o.l} ${chsNum(o.v,cur)}</text>`;
   }).join('');
   // 실적 발표일 E — 가격 칸 바닥. EPS 가 예상 이상이면 초록, 못 미치면 빨강
   const evSvg = show.ev && view.ev ? (view.ev.earnings||[]).map(e=>{
@@ -686,8 +693,8 @@ function chsChartSvg(view){
   const panelLab = (y, t) => `<text x="${padL+4}" y="${y-8}" class="chs-plab">${t}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" class="chs-svg" role="img" aria-label="${F.label} 차트(${log?'로그':'선형'} 눈금) — 가격·이동평균·가우시안 채널·볼린저·거래량·RSI·MACD">
     ${prog}${xTicks}
-    ${grid(pTicks, Yp, pFmt)}${axes}
-    ${srSvg}${gcSvg}${bbSvg}${avgLine}${candles}${maLines}${optSvg}${sigSvg}${evSvg}
+    ${grid(pTicks, Yp, pFmt)}${axes}${optSvg}
+    ${srSvg}${gcSvg}${bbSvg}${avgLine}${candles}${maLines}${sigSvg}${evSvg}
     ${view.ratio?'':panelLab(P.vol.y+2,'')+vol}
     ${panelLab(P.rsi.y,'RSI(14) · 노란 선 = 14봉 평균 · 과열·침체')}${rsiBand}${rsiLines}<path d="${chsPath(rsi,X,Yr)}" class="chs-rsi"/>${ind.rsiMa?`<path d="${chsPath(sl(ind.rsiMa),X,Yr)}" class="chs-rsi-ma"/>`:''}${divSvg}
     ${panelLab(P.macd.y,'MACD(12,26,9) · 힘')}<line x1="${padL}" x2="${W-padR}" y1="${Ym(0)}" y2="${Ym(0)}" class="chs-ref"/><text x="${W-padR+8}" y="${Ym(0)+4}" class="chs-ax">0</text>${hist}<path d="${chsPath(mc,X,Ym)}" class="chs-macd"/><path d="${chsPath(sg,X,Ym)}" class="chs-signal"/>
@@ -702,7 +709,7 @@ function chsHover(evt, pre='chs'){
   if (!evt){ tip.hidden = true; line.style.display = 'none'; return; }
   const svg = evt.currentTarget.ownerSVGElement || evt.currentTarget.closest('svg');
   const rect = svg.getBoundingClientRect(), scale = 1100/rect.width;
-  const x = (evt.clientX-rect.left)*scale, n = v.bars.length, step = (1100-10-66)/n;
+  const x = (evt.clientX-rect.left)*scale, n = v.bars.length, step = (1100-10-(v.padR||66))/n;
   const i = Math.max(0, Math.min(n-1, Math.floor((x-10)/step)));
   const cx = 10+(i+0.5)*step; line.setAttribute('x1',cx); line.setAttribute('x2',cx); line.style.display='';
   const b = v.bars[i], g = i+v.off, prev = v.allBars[g-1], d = chsDate(b.t), cur = v.cur, frame = v.frame || 'D';
@@ -875,7 +882,7 @@ function cbRenderChart(){
   const rangeKeys = Object.keys(F.ranges);
   // 년봉은 '전체' 하나뿐이지만 그대로 그린다. 봉 단위 버튼은 맨 오른쪽에 둔다 — 기간 버튼 수가 바뀌어도 누른 자리에서 움직이지 않게
   const ranges = `<div class="owner-tabs" role="group" aria-label="보이는 기간">${rangeKeys.map(k=>`<button class="owner-btn${k===_chsRange?' active':''}" data-chs-range="${k}" aria-pressed="${k===_chsRange}" onclick="chsRangePick('${k}')">${F.ranges[k][0]}</button>`).join('')}</div>`;
-  let body;
+  let body, priceHead = '';
   if (!data){
     body = _chsErr[key]
       ? `<div class="chs-msg">${F.label}을 받지 못했습니다(${cbEsc(_chsErr[key])}). <button class="cb-btn" onclick="delete _chsErr['${cbEsc(key)}'];cbRenderChart()">다시 시도</button></div>`
@@ -901,9 +908,9 @@ function cbRenderChart(){
     const MA = chsMaList(frame);
     const when = frame==='D' ? `${d.m}월 ${d.d}일 종가` : inProgress ? `이번 ${frame==='W'?'주':frame==='M'?'달':'해'} 진행 중 · 전 봉 대비` : '마지막 봉 종가 · 전 봉 대비';
     const fewBars = [...MA.filter(m=>all.length<m.n).map(m=>m.label), ...(all.length<=14?['RSI(14)']:[]), ...(all.length<34?['MACD']:[])];
+    priceHead = `<div class="chs-price"><b class="cb-num">${chsNum(last.c,cur)}</b> <span class="chs-cur">${ratio?'비율':cbEsc(cur)}</span> <em class="cb-num ${chg>=0?'is-up':'is-dn'}">${chg>=0?'+':''}${chg.toFixed(2)}%</em><small>${when} · Yahoo ${F.label}</small></div>`;
     body = `<div class="chs-top">
-        <div class="chs-price"><b class="cb-num">${chsNum(last.c,cur)}</b> <span class="chs-cur">${ratio?'비율':cbEsc(cur)}</span> <em class="cb-num ${chg>=0?'is-up':'is-dn'}">${chg>=0?'+':''}${chg.toFixed(2)}%</em><small>${when} · Yahoo ${F.label}</small></div>
-        <div class="chs-legend" aria-label="범례">${_chsShow.ma?MA.map(m=>`<span><i class="chs-sw ${m.cls}"></i>${m.label}${m.sub?` <small>${m.sub}</small>`:''}</span>`).join(''):''}${_chsShow.gc?'<span><i class="chs-sw is-gc"></i>가우시안 채널 <small>오름 초록 · 내림 빨강</small></span>':''}${_chsShow.bb?'<span><i class="chs-sw is-bb"></i>볼린저 ±2σ</span>':''}${_chsShow.sr?'<span><i class="chs-sw is-sr"></i>지지·저항 <small>초록 지지 · 주황 저항</small></span>':''}${_chsShow.sig?'<span><i class="chs-sw is-sig"></i>신호 <small>▲ 매수 후보 · ▼ 매도 후보</small></span>':''}${ev?'<span><i class="chs-sw is-earn">E</i>실적 발표</span>':''}${_chsView.optShown&&_chsView.optShown.length?'<span><i class="chs-sw is-opt"></i>옵션 가격대</span>':''}${_chsView.avgShown?'<span><i class="chs-sw is-avg"></i>내 평균 매입가</span>':avg?`<span class="chs-avg-off">내 평균 매입가 ${chsNum(avg.price,cur)} — 이 기간 가격 범위 밖</span>`:''}</div>
+        <div class="chs-legend" aria-label="범례">${_chsShow.ma?MA.map(m=>`<span><i class="chs-sw ${m.cls}"></i>${m.label}${m.sub?` <small>${m.sub}</small>`:''}</span>`).join(''):''}${_chsShow.ma?'<i class="chs-legend-br" aria-hidden="true"></i>':''}${_chsShow.gc?'<span><i class="chs-sw is-gc"></i>가우시안 채널 <small>오름 초록 · 내림 빨강</small></span>':''}${_chsShow.bb?'<span><i class="chs-sw is-bb"></i>볼린저 ±2σ</span>':''}${_chsShow.sr?'<span><i class="chs-sw is-sr"></i>지지·저항 <small>초록 지지 · 주황 저항</small></span>':''}${_chsShow.sig?'<span><i class="chs-sw is-sig"></i>신호 <small>▲ 매수 후보 · ▼ 매도 후보</small></span>':''}${ev?'<span><i class="chs-sw is-earn">E</i>실적 발표</span>':''}${_chsView.optShown&&_chsView.optShown.length?'<span><i class="chs-sw is-opt"></i>옵션 가격대</span>':''}${_chsView.avgShown?'<span><i class="chs-sw is-avg"></i>내 평균 매입가</span>':avg?`<span class="chs-avg-off">내 평균 매입가 ${chsNum(avg.price,cur)} — 이 기간 가격 범위 밖</span>`:''}</div>
       </div>
       ${ratio?`<p class="chs-note">${ratioNote}</p>`:''}
       ${fewBars.length||inProgress?`<p class="chs-note">${inProgress?`마지막 봉(옅은 바탕)은 아직 끝나지 않은 이번 ${frame==='W'?'주':frame==='M'?'달':'해'}입니다 — 끝날 때까지 모양이 바뀝니다. `:''}${fewBars.length?`${F.label}이 ${all.length}개뿐이라 ${fewBars.join('·')}은 그릴 수 없습니다.`:''}</p>`:''}
@@ -913,7 +920,7 @@ function cbRenderChart(){
   el.innerHTML = `<div class="cb-panel chs-panel">
       ${search}
       <div class="chs-head"><div class="cb-panel-title">${chsFlag(info, data)}<span class="chs-name" title="${cbEsc(info.name)}">${cbEsc(info.name)}</span>${info.name!==info.tkr&&!info.ratio?` <span class="chs-tkr">${cbEsc(info.tkr)}</span>`:''}${row?'<span class="chs-mine">보유</span>':''}${info.ratio?'<span class="chs-mine">비율</span>':''}</div><div class="chs-tools">${ranges}${logBtn}${frames}</div></div>
-      <div class="chs-show-row"><span>겹쳐 그리기</span>${sel}</div>
+      <div class="chs-show-row">${priceHead}<div class="chs-show-btns"><span>겹쳐 그리기</span>${sel}</div></div>
       ${body}
     </div>
     <div class="cb-panel chs-guide">
