@@ -10,7 +10,7 @@ const fnSrc = name => { const s = src.indexOf(`function ${name}(`); assert.ok(s 
 const constSrc = name => { const m = src.match(new RegExp(`const ${name} = [^\\n]*;`)); assert.ok(m, name); return m[0] }
 const ctx = vm.createContext({})
 for (const c of ['CHS_SR', 'CHS_SIG']) vm.runInContext(constSrc(c), ctx)
-for (const f of ['chsPivots', 'chsAtr', 'chsSmaNull', 'chsZones', 'chsSignals', 'chsBarAt', 'chsPeriodKey']) vm.runInContext(fnSrc(f), ctx)
+for (const f of ['chsPivots', 'chsAtr', 'chsSmaNull', 'chsZones', 'chsSignals', 'chsBarAt', 'chsPeriodKey', 'chsDate', 'chsXTicks']) vm.runInContext(fnSrc(f), ctx)
 const plain = x => JSON.parse(JSON.stringify(x))
 
 // ATR·빈칸 평균
@@ -58,4 +58,11 @@ assert.equal(N.optionLevels([], 100), null)
 assert.equal(N.parseLastTrade({ data: { lastTrade: 'LAST TRADE: $1,423.33 (AS OF DEC 2)' } }), 1423.33)
 assert.deepEqual(plain(N.parseEarningsDates({ data: { earningsSurpriseTable: { rows: [{ dateReported: '10/21/2026', eps: 0.2, consensusForecast: '0.22' }, { dateReported: '7/2/2026', eps: 1 }] } } })),
   [{ date: '2026-07-02', eps: 1, est: null }, { date: '2026-10-21', eps: 0.2, est: 0.22 }])
+// 날짜 눈금 — 일봉 3개월(약 63봉, 폭 1024)은 주 시작일 숫자까지, 1년(약 250봉)은 달 + 15일, 해가 바뀌면 '2026년'
+const daily = (from, cnt) => { const out = []; for (let t = Date.UTC(...from) / 1000; out.length < cnt; t += 86400) { const w = new Date(t * 1000).getUTCDay(); if (w && w < 6) out.push({ t }) } return out }
+const t3 = plain(ctx.chsXTicks(daily([2026, 8, 1], 63), 'D', 1024))
+assert.ok(t3.some(t => t.lv === 1) && t3.some(t => t.lab === '10월'), '3개월은 주 + 달')
+const t1 = plain(ctx.chsXTicks(daily([2025, 11, 1], 250), 'D', 1024))
+assert.ok(t1.some(t => t.lab === '2026년') && t1.some(t => t.lv === 2) && !t1.some(t => t.lv === 1), '1년은 해·달·15일')
+for (const ts of [t3, t1]) ts.slice(1).forEach((t, k) => assert.ok((t.i - ts[k].i) * 1024 / (ts === t3 ? 63 : 250) >= 40, '이름표 40px 간격'))
 console.log('test_chart_signals: ok')

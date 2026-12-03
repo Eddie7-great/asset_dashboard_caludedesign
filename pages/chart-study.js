@@ -499,12 +499,49 @@ function chsPath(vals, X, Y){
 // 날짜 눈금 — 봉 단위마다 다른 간격: 일봉 = 달이 바뀌는 첫 봉(1년이면 두 달마다), 주봉 = 분기, 월봉·년봉 = 해.
 function chsTickKey(d, frame){ return frame==='D' ? d.y*12+d.m : frame==='W' ? d.y*4+Math.floor((d.m-1)/3) : d.y; }
 function chsTickLabel(d, frame){ return frame==='D'||frame==='W' ? `${d.m===1||frame==='W'&&d.m<=3?d.y+'년 ':''}${d.m}월` : `${d.y}년`; }
+// 날짜 눈금(TradingView 식) — 봉마다 '앞 봉과 무엇이 바뀌었나'로 등급을 매긴다:
+//  5 해 · 4 분기 첫 달 · 3 달 · 2 보름(15일 넘김) · 1 주(월요일 시작) · 0 없음.
+// 보이는 폭에 들어가는 가장 낮은 등급까지 쓰고, 이름표가 minPx 안으로 붙으면 낮은 등급 쪽을 뺀다.
+// 이름표: 해 = '2026년', 달 = '12월', 그 아래 = 날짜 숫자('15').
+function chsXTicks(bars, frame, plotW, minPx = 40){
+  const n = bars.length; if (n < 2) return [];
+  const step = plotW/n, wk = t => Math.floor((t/86400 + 3)/7); // 1970-01-01 은 목요일 → 월요일 시작 주 번호
+  const ds = bars.map(b=>chsDate(b.t));
+  const lv = ds.map((d,i)=>{
+    if (i===0) return 0;
+    const p = ds[i-1];
+    if (d.y!==p.y) return 5;
+    if (d.m!==p.m) return (d.m-1)%3===0 ? 4 : 3;
+    if (frame==='D' || frame==='W'){
+      if (p.d<15 && d.d>=15) return 2;
+      if (frame==='D' && wk(bars[i].t)!==wk(bars[i-1].t)) return 1;
+    }
+    return 0;
+  });
+  // 년봉은 해마다 5 — 몇 해 간격으로 찍을지 고른다
+  if (frame==='Y'){
+    const every = [1,2,5,10,20].find(e=>Math.ceil(n/e)*minPx <= plotW) || 50;
+    return ds.map((d,i)=>({i, lv:5, lab:`${d.y}년`})).filter(t=>t.i>0 && ds[t.i].y%every===0);
+  }
+  let L = 1; while (L < 5 && lv.filter(v=>v>=L).length*minPx > plotW) L++;
+  const out = [];
+  lv.forEach((v,i)=>{
+    if (v < L || !v) return;
+    const d = ds[i], lab = v===5 ? `${d.y}년` : v>=3 ? `${d.m}월` : `${d.d}`;
+    const t = {i, lv:v, lab}, last = out[out.length-1];
+    if (last && (i-last.i)*step < minPx*(v===5||last.lv===5 ? 1.3 : 1)){ if (v > last.lv) out[out.length-1] = t; return; }
+    out.push(t);
+  });
+  return out;
+}
 function chsChartSvg(view){
   const {bars, ind, off, cur, avg} = view, frame = view.frame || 'D', F = CHS_FRAMES[frame] || CHS_FRAMES.D, CHS_MA = chsMaList(frame);
   const n = bars.length, W = 1100, padL = 10, padR = 66;
   // 비율 차트는 거래량이 없어 그 자리를 가격 칸이 쓴다
-  const P = view.ratio ? {price:{y:14,h:350}, vol:{y:364,h:0}, rsi:{y:396,h:86}, macd:{y:514,h:100}} : {price:{y:14,h:290}, vol:{y:312,h:52}, rsi:{y:396,h:86}, macd:{y:514,h:100}};
-  const H = 646, plotW = W-padL-padR, step = plotW/n;
+  // 날짜 눈금은 가격(+거래량) 칸 바로 아래 축(axY) — 보조지표(RSI·MACD)는 그 아래
+  const P = view.ratio ? {price:{y:14,h:350}, vol:{y:364,h:0}, rsi:{y:424,h:86}, macd:{y:542,h:64}} : {price:{y:14,h:290}, vol:{y:312,h:52}, rsi:{y:424,h:86}, macd:{y:542,h:64}};
+  const axY = P.vol.y + P.vol.h + 2;
+  const H = 614, plotW = W-padL-padR, step = plotW/n;
   const X = i => padL + (i+0.5)*step;
   const sl = arr => arr.slice(off);
   const ma = CHS_MA.map(m=>({...m, vals:sl(ind.ma[m.n])}));
@@ -637,22 +674,19 @@ function chsChartSvg(view){
   const mAbs = Math.max(1e-9, ...[...mc,...sg,...hs].filter(v=>v!=null).map(Math.abs));
   const Ym = v => P.macd.y + P.macd.h/2 - v/mAbs*(P.macd.h/2)*0.92;
   const hist = hs.map((v,i)=>v==null?'':`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${Math.min(Ym(v),Ym(0)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(Ym(v)-Ym(0)).toFixed(1)}" class="${v>=0?'chs-up':'chs-dn'} chs-hist"/>`).join('');
-  // 날짜 눈금 — 봉 단위마다 다른 간격(chsTickKey), 눈금이 12개를 넘으면 건너뛴다
-  const keys = bars.map(b=>chsTickKey(chsDate(b.t), frame));
-  const changes = keys.filter((k,i)=>i>0 && k!==keys[i-1]).length;
-  const every = Math.max(1, Math.ceil(changes/12)); let k = 0;
-  const xTicks = bars.map((b,i)=>{
-    if (i===0 || keys[i]===keys[i-1]) return '';
-    if ((k++ % every)) return '';
-    const d = chsDate(b.t);
-    return `<line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${P.price.y}" y2="${P.macd.y+P.macd.h}" class="chs-vgrid"/><text x="${X(i).toFixed(1)}" y="${H-8}" class="chs-ax" text-anchor="middle">${chsTickLabel(d, frame)}</text>`;
+  // 날짜 눈금 — 세로 점선은 모든 칸을 지나고, 이름표는 가격 칸 아래 축에. 달·해 경계는 진하게.
+  const xTicks = chsXTicks(bars, frame, plotW).map(t=>{
+    const x = X(t.i).toFixed(1);
+    return `<line x1="${x}" x2="${x}" y1="${P.price.y}" y2="${axY}" class="chs-vgrid"/><line x1="${x}" x2="${x}" y1="${P.rsi.y}" y2="${P.macd.y+P.macd.h}" class="chs-vgrid"/><line x1="${x}" x2="${x}" y1="${axY}" y2="${axY+4}" class="chs-axis"/><text x="${x}" y="${axY+17}" class="chs-ax${t.lv>=3?' is-major':''}" text-anchor="middle">${t.lab}</text>`;
   }).join('');
+  // 축 선 — 가격 칸 아래 가로선(x축), 오른쪽 가격 눈금 칸을 가르는 세로선(y축)
+  const axes = `<line x1="${padL}" x2="${W-padR}" y1="${axY}" y2="${axY}" class="chs-axis"/><line x1="${W-padR}" x2="${W-padR}" y1="${P.price.y}" y2="${P.macd.y+P.macd.h}" class="chs-axis"/>`;
   // 진행 중인 마지막 봉(이번 주·달·해)은 옅은 바탕으로 표시한다
   const prog = view.inProgress ? `<rect x="${(X(n-1)-step/2).toFixed(1)}" y="${P.price.y}" width="${step.toFixed(1)}" height="${P.macd.y+P.macd.h-P.price.y}" class="chs-prog"/>` : '';
   const panelLab = (y, t) => `<text x="${padL+4}" y="${y-8}" class="chs-plab">${t}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" class="chs-svg" role="img" aria-label="${F.label} 차트(${log?'로그':'선형'} 눈금) — 가격·이동평균·가우시안 채널·볼린저·거래량·RSI·MACD">
     ${prog}${xTicks}
-    ${grid(pTicks, Yp, pFmt)}
+    ${grid(pTicks, Yp, pFmt)}${axes}
     ${srSvg}${gcSvg}${bbSvg}${avgLine}${candles}${maLines}${optSvg}${sigSvg}${evSvg}
     ${view.ratio?'':panelLab(P.vol.y+2,'')+vol}
     ${panelLab(P.rsi.y,'RSI(14) · 노란 선 = 14봉 평균 · 과열·침체')}${rsiBand}${rsiLines}<path d="${chsPath(rsi,X,Yr)}" class="chs-rsi"/>${ind.rsiMa?`<path d="${chsPath(sl(ind.rsiMa),X,Yr)}" class="chs-rsi-ma"/>`:''}${divSvg}

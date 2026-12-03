@@ -1881,6 +1881,9 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .chs-svg{display:block;width:100%;height:auto}
 .chs-svg .chs-grid{stroke:var(--grid);stroke-width:1}
 .chs-svg .chs-vgrid{stroke:var(--grid);stroke-width:1;stroke-dasharray:2 4}
+/* 축 선 — 가격 칸 아래 x축·가격 눈금을 가르는 y축(2026-12-03) */
+.chs-svg .chs-axis{stroke:var(--bd2);stroke-width:1}
+.chs-svg .chs-ax.is-major{fill:var(--tx);font-weight:600}
 .chs-svg .chs-ax{fill:var(--lab);font-size:var(--fs-cap)}
 .chs-svg .chs-plab{fill:var(--mut);font-size:var(--fs-cap);font-weight:700}
 .chs-svg .chs-zone{fill:var(--lab);font-size:var(--fs-cap)}
@@ -2523,5 +2526,5 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .chs-sw.is-sig{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:9px solid var(--up);border-radius:0;background:none}
 .chs-sw.is-earn{width:14px;height:14px;font-style:normal;font-size:var(--fs-cap);font-weight:800;line-height:14px;text-align:center;color:var(--on-acc);background:var(--lab)}
 .chs-sw.is-opt{height:0;border-top:2px dashed var(--purple);background:none}
-.chs-show-row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.chs-show-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:10px;flex-wrap:wrap}
 .chs-show-row>span{font-size:var(--fs-cap);color:var(--lab)}
