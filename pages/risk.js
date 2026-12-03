@@ -144,7 +144,7 @@ function cbRiskRowHtml(entry){
   const subs=(entry.subs||[]).map(cbRiskSubHtml).join('');
   return `<div class="cb-risk-row is-${v.key}" role="listitem">
       <i class="cb-risk-dot" aria-hidden="true"></i>
-      <span class="cb-risk-row-name"${c.tip?` data-tip="${cbEsc(c.tip)}"`:''}>${cbEsc(title)}${cbRiskPtHtml(entry)}</span>
+      <span class="cb-risk-row-name"><span class="cb-risk-row-label"${c.tip?` data-tip="${cbEsc(c.tip)}"`:''}>${cbEsc(title)}</span>${cbRiskPtHtml(entry)}</span>
       <span class="cb-risk-verdict is-${v.key}">${v.label}</span>
       <b class="cb-risk-row-val cb-num" style="color:${tone}">${cbEsc(value)}</b>
       <div class="cb-risk-row-meter">${meter}</div>

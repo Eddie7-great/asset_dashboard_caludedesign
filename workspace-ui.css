@@ -247,7 +247,7 @@
 
 /* ===== 성과 '한 줄 결승선'(2026-12-02 사용자 결정) — 문장 한 줄 + 수익률 점 그림, 기간 버튼은 이 카드 안 =====
    숫자 카드 6장을 대신한다. 휴대폰은 점 그림 대신 높은 순 막대 목록(.cb-perf-rank). 표는 접어 둔다(.cb-perf-more). */
-#cb-perf2 .cb-perf-hero{padding:26px 32px 22px}
+#cb-perf2 .cb-perf-hero{padding:22px 32px 16px}
 .cb-perf-hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px 24px;flex-wrap:wrap}
 .cb-perf-hero-lead{margin:0;font-size:var(--fs-body);color:var(--mut)}
 .cb-perf-hero-say{margin:4px 0 2px;font-size:var(--fs-lead);font-weight:800;line-height:1.35;letter-spacing:-.01em;color:var(--tx)}
@@ -255,12 +255,12 @@
 .cb-perf-tf{display:flex;gap:4px;padding:3px;border-radius:var(--r-md);background:var(--seg-bg)}
 .cb-perf-tf>button{padding:6px 11px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:var(--fs-cap);font-weight:700;color:var(--mut);cursor:pointer}
 .cb-perf-tf>button.is-on{background:var(--seg-on);color:var(--tx)}
-.cb-perf-dots{position:relative;height:150px;margin:22px 24px 4px}
-.cb-perf-dots-axis{position:absolute;left:0;right:0;top:75px;height:2px;background:var(--bd2)}
-.cb-perf-dots-band{position:absolute;top:66px;height:20px;border-radius:999px;background:color-mix(in srgb,var(--acc) 9%,transparent)}
-.cb-perf-dots-tick{position:absolute;top:86px;transform:translateX(-50%);font-size:var(--fs-cap);color:var(--lab);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cb-perf-dots{position:relative;height:128px;margin:6px 24px 2px}   /* 2026-12-03 사용자 지적: 카드가 세로로 크다 — 위 이름표 높이(축 위 56px)·아래 이름표(축 아래 72px)만 남김 */
+.cb-perf-dots-axis{position:absolute;left:0;right:0;top:56px;height:2px;background:var(--bd2)}
+.cb-perf-dots-band{position:absolute;top:47px;height:20px;border-radius:999px;background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.cb-perf-dots-tick{position:absolute;top:67px;transform:translateX(-50%);font-size:var(--fs-cap);color:var(--lab);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cb-perf-dots-tick.is-zero::before{content:"";position:absolute;left:50%;top:-24px;height:16px;border-left:2px solid var(--lab)}
-.cb-perf-pt{position:absolute;top:75px;width:0;height:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.cb-perf-pt{position:absolute;top:56px;width:0;height:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
 .cb-perf-pt>i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:3px solid var(--panelSolid);background:var(--c);box-shadow:0 0 0 1px var(--c)}
 .cb-perf-pt.is-bench>i{left:-7px;top:-7px;width:14px;height:14px;border:2px solid var(--c);background:var(--panelSolid);box-shadow:none}
 .cb-perf-pt>span{position:absolute;left:0;bottom:14px;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:var(--fs-cap);color:var(--c)}
@@ -371,9 +371,9 @@
 .cb-risk-total>span>small{display:block;font-size:var(--fs-cap);font-weight:700}
 .cb-risk-total>b{font:800 var(--fs-hero)/1 var(--font-num);font-variant-numeric:tabular-nums}
 .cb-risk-note{margin:12px 0 0;font-size:var(--fs-cap);line-height:1.6;color:var(--lab)}
-.cb-risk-focus-item{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(200px,300px);gap:4px 18px;align-items:center;padding:14px 0;border-top:1px solid var(--bd)}
+.cb-risk-focus-item{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(200px,300px);gap:4px 18px;align-items:center;padding:14px 0;border-top:1px solid var(--bd)}
 .cb-risk-say+.cb-risk-focus-item{border-top:0}
-.cb-risk-focus-val{grid-row:1/3;min-width:96px;font-size:var(--fs-lead);font-weight:800;white-space:nowrap}
+.cb-risk-focus-val{grid-row:1/3;min-width:0;font-size:var(--fs-lead);font-weight:800;white-space:nowrap}
 .cb-risk-focus-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-card);font-weight:800;color:var(--tx)}
 .cb-risk-focus-desc{grid-column:2;font-size:var(--fs-body);line-height:1.5;color:var(--mut)}
 .cb-risk-focus-desc>small{display:block;font-size:var(--fs-cap);color:var(--lab)}
@@ -381,7 +381,7 @@
 .cb-risk-focus-meter .cb-meter,.cb-risk-focus-meter .cb-fx-mix,.cb-risk-focus-meter .cb-meter-wrap{margin-top:0}
 .cb-risk-pt{margin-left:6px;font-style:normal;font-size:var(--fs-cap);font-weight:800;color:var(--dn);white-space:nowrap}
 .cb-risk-focus-title>.cb-risk-pt{margin-left:0}
-@media(max-width:1280px){.cb-risk-top{grid-template-columns:290px minmax(0,1fr)}.cb-risk-focus-item{grid-template-columns:auto minmax(0,1fr)}.cb-risk-focus-meter{grid-column:2;grid-row:auto}}
+@media(max-width:1280px){.cb-risk-top{grid-template-columns:290px minmax(0,1fr)}.cb-risk-focus-item{grid-template-columns:150px minmax(0,1fr)}.cb-risk-focus-meter{grid-column:2;grid-row:auto}}
 @media(max-width:1100px){.cb-risk-top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:768px){
   #cb-risk2 .cb-risk-receipt,#cb-risk2 .cb-risk-focus{padding:18px}
@@ -1763,7 +1763,7 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .cb-risk-list-title>b{font-size:var(--fs-card)}
 .cb-risk-counts{display:flex;gap:10px;font-size:var(--fs-cap);color:var(--lab)}
 .cb-risk-counts>.is-bad{color:var(--dn)}.cb-risk-counts>.is-warn{color:var(--warn)}.cb-risk-counts>.is-ok{color:var(--up)}
-.cb-risk-list-head,.cb-risk-row{display:grid;grid-template-columns:10px 136px 52px 76px minmax(200px,1fr) minmax(220px,1fr);align-items:center;column-gap:14px;row-gap:2px}
+.cb-risk-list-head,.cb-risk-row{display:grid;grid-template-columns:10px 176px 56px 92px minmax(220px,1.15fr) minmax(240px,1fr);align-items:center;column-gap:24px;row-gap:2px}
 .cb-risk-list-head{padding:0 4px 6px;border-bottom:1px solid var(--bd);font-size:var(--fs-cap);color:var(--lab)}
 .cb-risk-list-head small{font-size:var(--fs-cap)}
 .cb-risk-list-head .r,.cb-risk-row-val{text-align:right}
@@ -1772,7 +1772,9 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .cb-risk-row{padding:4px;border-bottom:1px solid var(--bd);font-size:var(--fs-body)}
 .cb-risk-dot{width:9px;height:9px;border-radius:50%;background:var(--lab)}
 .cb-risk-row.is-bad .cb-risk-dot{background:var(--dn)}.cb-risk-row.is-warn .cb-risk-dot{background:var(--warn)}.cb-risk-row.is-ok .cb-risk-dot{background:var(--up)}
-.cb-risk-row-name{font-weight:700;color:var(--tx);min-width:0}
+.cb-risk-row-name{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-weight:700;color:var(--tx);min-width:0}
+.cb-risk-row-label{white-space:nowrap}   /* 항목 이름은 한 덩어리 — 줄이 모자라면 감점 배지만 다음 줄로(2026-12-03 사용자 지적: '추정 연 / 변동성') */
+.cb-risk-row-name>.cb-risk-pt{margin-left:0}
 .cb-risk-row>.cb-risk-verdict{justify-self:center}   /* 판정 배지는 머리글 '판정'과 같은 가운데 */
 .cb-risk-row-val{font-weight:800;white-space:nowrap}
 .cb-risk-row-meter{min-width:0}
@@ -1792,7 +1794,7 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .cb-risk-ok-chip>b{margin-left:3px;color:var(--tx)}
 /* 1440px 미만은 설명 칸을 줄 아래로 내리지 않고 게이지 칸을 줄인다. */
 @media(max-width:1439px){
-  .cb-risk-list-head,.cb-risk-row{grid-template-columns:10px 140px 44px 64px minmax(170px,1fr) minmax(180px,1fr);column-gap:9px}
+  .cb-risk-list-head,.cb-risk-row{grid-template-columns:10px 150px 48px 72px minmax(170px,1fr) minmax(180px,1fr);column-gap:12px}
   .cb-risk-row .cb-meter-dir{display:none}   /* 좁으면 '낮을수록 안전'이 눈금 숫자에 붙는다 — 방향은 게이지 말풍선에 그대로 있다 */}
 @media(max-width:860px){
   .cb-risk-list-head{display:none}

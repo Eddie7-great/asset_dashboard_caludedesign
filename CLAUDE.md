@@ -59,7 +59,8 @@
 브라우저 직접 fetch 는 CORS, 서버리스 경유는 KRX 왕복이 시간 제한을 넘는다 — 긴 재시도·영구 이력은 CI 가, 진입 시 조회는 인증 API 의 제한된 HTTP 소스가 맡는다.
 
 - `.github/workflows/etf-holdings.yml` — 평일 KST 07:30(`30 22 * * 1-5` UTC) + 수동. 기준일 확인(`--due`) → 스모크(5행 미만 실패, 30행 미만 경고, 예약 실행에서 받을 ETF 가 없으면 건너뜀) → 파서 단위 테스트 → 수집 → 변경 시에만 커밋. 시크릿 `KV_REST_API_URL`/`KV_REST_API_TOKEN`, KRX 경로는 `KRX_ID`/`KRX_PW` 도(없으면 대체 소스로 조용히 통과할 수 있다).
-- `scripts/collect_etf_holdings.py` — KV `assets` 의 보유 ETF. 국내: KRX 내부 JSON(`bld=dbms/MDC/STAT/standard/MDCSTAT05001`, `isuCd`=12자리 ISIN, 단축코드→ISIN `MDCSTAT04601`) → ZEROIN 전체 → 운용사 어댑터(TIGER 공식 PDF AJAX) → 네이버 → Playwright. 해외: **stockanalysis(전체 바스켓일 때) → 공식 보유명세 파일 → stockanalysis(부분) → yfinance → 티커 별칭.**
+- `scripts/collect_etf_holdings.py` — KV `assets` 의 보유 ETF. 국내: KRX 내부 JSON(`bld=dbms/MDC/STAT/standard/MDCSTAT05001`, `isuCd`=12자리 ISIN, 단축코드→ISIN `MDCSTAT04601`) → ZEROIN 전체 → 운용사 어댑터(TIGER 공식 PDF AJAX) → 네이버 → Playwright.
+  - **ZEROIN 은 etfro.com 종목 JSON(`ZEROIN_JSON_URL`, `parse_etfro_json`)** — 옛 `etf.zeroin.co.kr/etf/<코드>/holdings` 는 표 없는 페이지로 301 된다. JSON 의 `weight_pct` 는 실물 합계 100% 로 다시 나눈 값이라 쓰지 않고 **평가금액 ÷ (NAV × CU 주식 수)** 로 순자산 비중을 낸다(NAV·CU 없으면 안 씀). 전 종목 공시(`policy:'all'`, 공시 수 = 종목 수)가 아니면 쓰지 않는다. FunETF·TIGER 는 GitHub 러너에서 403, KRX 는 계정 비밀번호가 만료되면 '패스워드 변경 필요'로 로그인 실패 — 그때 국내는 이 경로가 받는다. 해외: **stockanalysis(전체 바스켓일 때) → 공식 보유명세 파일 → stockanalysis(부분) → yfinance → 티커 별칭.**
   - **yfinance 를 stockanalysis 앞에 두지 않는다**(`top_holdings` 는 상위 10개뿐인데 먼저 성공하면 체인이 끊긴다). 원칙은 '완전한 출처가 먼저, 부분 출처는 폴백'.
   - **pykrx 래퍼를 쓰지 않는다**(`COMPST_ISU_CD` 를 `[3:9]` 로 잘라 US ISIN 을 망가뜨린다).
   - **파일은 빈칸 없이 쓴다**(`json.dump(..., sort_keys=True, separators=(',', ':'))`, 2026-12-02 — 내용은 예전 indent 판과 같다).
