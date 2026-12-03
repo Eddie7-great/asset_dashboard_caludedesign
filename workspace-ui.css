@@ -163,20 +163,22 @@
 .cb-home-fact>b{margin-left:auto;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cb-home-fact>i{font-style:normal;color:var(--lab)}
 .cb-home-fact:hover>b{color:var(--acc)}
-.cb-home-band{display:flex;gap:4px;height:44px;margin-top:26px}
+.cb-home-band{display:flex;gap:4px;height:44px;margin-top:10px}
 .cb-home-seg{min-width:6px;padding:0;border:0;border-radius:var(--r-md);background:var(--oc);opacity:.82;cursor:pointer;transition:opacity var(--dur-fast) var(--ease-out)}
 .cb-home-seg:hover,.cb-home-seg.is-on{opacity:1}
 .cb-home-seg.is-dim{opacity:.2}
-.cb-home-band-labs{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin-top:10px}
-.cb-home-band-lab{display:grid;grid-template-columns:auto auto;justify-content:start;column-gap:10px;align-items:baseline;margin:0 -8px;padding:4px 8px;border:0;border-radius:var(--r-md);background:none;font:inherit;font-size:var(--fs-cap);color:var(--mut);text-align:left;white-space:nowrap;cursor:pointer}
-.cb-home-band-lab>b{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:var(--fs-body);font-weight:700;color:var(--tx)}
+.cb-home-own-row{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:22px}
+.cb-home-band-labs{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+.cb-home-band-lab{display:flex;align-items:baseline;gap:7px;padding:5px 10px;border:1px solid var(--bd);border-radius:var(--r-md);background:none;font:inherit;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap;cursor:pointer}
+.cb-home-band-lab>b{display:flex;align-items:center;gap:6px;align-self:center;font-size:var(--fs-body);font-weight:700;color:var(--tx)}
 .cb-home-band-lab>b>i{width:8px;height:8px;border-radius:50%}
 .cb-home-band-lab>span{font-size:var(--fs-body);font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums}
-.cb-home-band-lab>em{font-style:normal;color:var(--lab)}
+.cb-home-band-lab>em{font-style:normal;color:var(--lab);font-variant-numeric:tabular-nums}
 .cb-home-band-lab:hover,.cb-home-band-lab.is-on{background:var(--inner-bg)}
+.cb-home-band-lab.is-on{border-color:var(--bd2)}
 .cb-home-band-lab.is-dim{opacity:.55}
 .cb-home-band-all,.cb-home-link{flex:none;padding:0;border:0;background:none;font:inherit;font-size:var(--fs-cap);font-weight:700;color:var(--acc);white-space:nowrap;cursor:pointer}
-.cb-home-hint{margin:10px 0 0;font-size:var(--fs-cap);color:var(--lab)}
+.cb-home-hint{flex:1 1 auto;min-width:0;margin:0;font-size:var(--fs-cap);color:var(--lab)}
 #cb-cdash .cb-home-ledger{padding:22px 26px 14px;min-width:0}
 .cb-home-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
 .cb-home-card-head>b{flex:none;font-size:var(--fs-card);font-weight:800;color:var(--tx)}
@@ -220,6 +222,26 @@
 .cb-home-soon-what>small{display:block;font-size:var(--fs-cap);color:var(--lab)}
 .cb-home-soon-row>em{font-style:normal;font-size:var(--fs-body);font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cb-home-soon-row>em.is-in{color:var(--up)}
+.cb-home-soon-daily{position:relative;border-top:1px solid var(--bd)}
+.cb-home-soon-daily:first-child{border-top:0}
+.cb-home-soon-daily:first-child>.cb-home-soon-row{padding-top:0}
+button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.cb-home-soon-daily>.cb-home-soon-row{border-top:0}
+.cb-home-soon-caret{margin-left:6px;font-style:normal;font-weight:500;color:var(--lab);display:inline-block;transition:transform var(--dur-fast) var(--ease-out)}
+.cb-home-soon-daily.is-open .cb-home-soon-caret{transform:rotate(180deg)}
+.cb-home-soon-daily>.cb-home-soon-row:hover b{color:var(--acc)}
+.cb-home-soon-subs{display:none;margin:0 0 8px 54px;padding:0;list-style:none}
+.cb-home-soon-daily.is-open>.cb-home-soon-subs{display:block}
+.cb-home-soon-sub{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0;font-size:var(--fs-cap)}
+.cb-home-soon-sub>span{display:flex;align-items:baseline;gap:6px;min-width:0}
+.cb-home-soon-sub>span>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--tx)}
+.cb-home-soon-sub>span>small{flex:none;font-size:var(--fs-cap);color:var(--lab)}
+.cb-home-soon-sub>em{font-style:normal;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cb-home-soon-sub .cb-owner-dot{flex:none;align-self:center}
+/* 마우스를 올리면 접힌 채로 같은 내역을 설명 상자로(펼쳤으면 상자 없음) */
+@media (hover:hover){
+  .cb-home-soon-daily:not(.is-open):hover>.cb-home-soon-subs{display:block;position:absolute;z-index:4;top:100%;left:0;right:0;margin:2px 0 0;padding:8px 12px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);color:var(--tiptx);pointer-events:none}
+}
 .cb-home-note,.cb-home-empty{display:block;margin:8px 0 0;font-size:var(--fs-cap);line-height:1.5;color:var(--lab)}
 @media(max-width:1439px){#cb-cdash.cb-home{grid-template-columns:minmax(0,1fr) 300px}.cb-home-total{font-size:var(--fs-display)}}
 /* 1180px 이하는 옆 카드 셋을 장부 아래로 — 장부 칸이 좁아져 종목 이름이 잘리지 않게 */
@@ -235,7 +257,8 @@
   .cb-home-delta>b{font-size:var(--fs-card)}
   .cb-home-delta>em{font-size:var(--fs-cap)}
   .cb-home-band{height:30px;margin-top:18px;gap:3px}
-  .cb-home-band-labs{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
+  .cb-home-own-row{flex-direction:column;align-items:stretch;margin-top:16px}
+  .cb-home-band-labs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   #cb-cdash .cb-home-ledger{padding:16px 16px 8px}
   .cb-home-grp-head{grid-template-columns:minmax(0,1fr) auto 52px;gap:8px 10px}
   .cb-home-grp-name{grid-column:1;grid-row:1}
@@ -247,7 +270,7 @@
 
 /* ===== 성과 '한 줄 결승선'(2026-12-02 사용자 결정) — 문장 한 줄 + 수익률 점 그림, 기간 버튼은 이 카드 안 =====
    숫자 카드 6장을 대신한다. 휴대폰은 점 그림 대신 높은 순 막대 목록(.cb-perf-rank). 표는 접어 둔다(.cb-perf-more). */
-#cb-perf2 .cb-perf-hero{padding:26px 32px 22px}
+#cb-perf2 .cb-perf-hero{padding:22px 32px 16px}
 .cb-perf-hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px 24px;flex-wrap:wrap}
 .cb-perf-hero-lead{margin:0;font-size:var(--fs-body);color:var(--mut)}
 .cb-perf-hero-say{margin:4px 0 2px;font-size:var(--fs-lead);font-weight:800;line-height:1.35;letter-spacing:-.01em;color:var(--tx)}
@@ -255,12 +278,12 @@
 .cb-perf-tf{display:flex;gap:4px;padding:3px;border-radius:var(--r-md);background:var(--seg-bg)}
 .cb-perf-tf>button{padding:6px 11px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:var(--fs-cap);font-weight:700;color:var(--mut);cursor:pointer}
 .cb-perf-tf>button.is-on{background:var(--seg-on);color:var(--tx)}
-.cb-perf-dots{position:relative;height:150px;margin:22px 24px 4px}
-.cb-perf-dots-axis{position:absolute;left:0;right:0;top:75px;height:2px;background:var(--bd2)}
-.cb-perf-dots-band{position:absolute;top:66px;height:20px;border-radius:999px;background:color-mix(in srgb,var(--acc) 9%,transparent)}
-.cb-perf-dots-tick{position:absolute;top:86px;transform:translateX(-50%);font-size:var(--fs-cap);color:var(--lab);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cb-perf-dots{position:relative;height:128px;margin:6px 24px 2px}   /* 2026-12-03 사용자 지적: 카드가 세로로 크다 — 위 이름표 높이(축 위 56px)·아래 이름표(축 아래 72px)만 남김 */
+.cb-perf-dots-axis{position:absolute;left:0;right:0;top:56px;height:2px;background:var(--bd2)}
+.cb-perf-dots-band{position:absolute;top:47px;height:20px;border-radius:999px;background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.cb-perf-dots-tick{position:absolute;top:67px;transform:translateX(-50%);font-size:var(--fs-cap);color:var(--lab);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cb-perf-dots-tick.is-zero::before{content:"";position:absolute;left:50%;top:-24px;height:16px;border-left:2px solid var(--lab)}
-.cb-perf-pt{position:absolute;top:75px;width:0;height:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.cb-perf-pt{position:absolute;top:56px;width:0;height:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
 .cb-perf-pt>i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:3px solid var(--panelSolid);background:var(--c);box-shadow:0 0 0 1px var(--c)}
 .cb-perf-pt.is-bench>i{left:-7px;top:-7px;width:14px;height:14px;border:2px solid var(--c);background:var(--panelSolid);box-shadow:none}
 .cb-perf-pt>span{position:absolute;left:0;bottom:14px;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:var(--fs-cap);color:var(--c)}
@@ -371,9 +394,9 @@
 .cb-risk-total>span>small{display:block;font-size:var(--fs-cap);font-weight:700}
 .cb-risk-total>b{font:800 var(--fs-hero)/1 var(--font-num);font-variant-numeric:tabular-nums}
 .cb-risk-note{margin:12px 0 0;font-size:var(--fs-cap);line-height:1.6;color:var(--lab)}
-.cb-risk-focus-item{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(200px,300px);gap:4px 18px;align-items:center;padding:14px 0;border-top:1px solid var(--bd)}
+.cb-risk-focus-item{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(200px,300px);gap:4px 18px;align-items:center;padding:14px 0;border-top:1px solid var(--bd)}
 .cb-risk-say+.cb-risk-focus-item{border-top:0}
-.cb-risk-focus-val{grid-row:1/3;min-width:96px;font-size:var(--fs-lead);font-weight:800;white-space:nowrap}
+.cb-risk-focus-val{grid-row:1/3;min-width:0;font-size:var(--fs-lead);font-weight:800;white-space:nowrap}
 .cb-risk-focus-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-card);font-weight:800;color:var(--tx)}
 .cb-risk-focus-desc{grid-column:2;font-size:var(--fs-body);line-height:1.5;color:var(--mut)}
 .cb-risk-focus-desc>small{display:block;font-size:var(--fs-cap);color:var(--lab)}
@@ -381,7 +404,7 @@
 .cb-risk-focus-meter .cb-meter,.cb-risk-focus-meter .cb-fx-mix,.cb-risk-focus-meter .cb-meter-wrap{margin-top:0}
 .cb-risk-pt{margin-left:6px;font-style:normal;font-size:var(--fs-cap);font-weight:800;color:var(--dn);white-space:nowrap}
 .cb-risk-focus-title>.cb-risk-pt{margin-left:0}
-@media(max-width:1280px){.cb-risk-top{grid-template-columns:290px minmax(0,1fr)}.cb-risk-focus-item{grid-template-columns:auto minmax(0,1fr)}.cb-risk-focus-meter{grid-column:2;grid-row:auto}}
+@media(max-width:1280px){.cb-risk-top{grid-template-columns:290px minmax(0,1fr)}.cb-risk-focus-item{grid-template-columns:150px minmax(0,1fr)}.cb-risk-focus-meter{grid-column:2;grid-row:auto}}
 @media(max-width:1100px){.cb-risk-top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:768px){
   #cb-risk2 .cb-risk-receipt,#cb-risk2 .cb-risk-focus{padding:18px}
@@ -1763,7 +1786,7 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .cb-risk-list-title>b{font-size:var(--fs-card)}
 .cb-risk-counts{display:flex;gap:10px;font-size:var(--fs-cap);color:var(--lab)}
 .cb-risk-counts>.is-bad{color:var(--dn)}.cb-risk-counts>.is-warn{color:var(--warn)}.cb-risk-counts>.is-ok{color:var(--up)}
-.cb-risk-list-head,.cb-risk-row{display:grid;grid-template-columns:10px 136px 52px 76px minmax(200px,1fr) minmax(220px,1fr);align-items:center;column-gap:14px;row-gap:2px}
+.cb-risk-list-head,.cb-risk-row{display:grid;grid-template-columns:10px 176px 56px 92px minmax(220px,1.15fr) minmax(240px,1fr);align-items:center;column-gap:24px;row-gap:2px}
 .cb-risk-list-head{padding:0 4px 6px;border-bottom:1px solid var(--bd);font-size:var(--fs-cap);color:var(--lab)}
 .cb-risk-list-head small{font-size:var(--fs-cap)}
 .cb-risk-list-head .r,.cb-risk-row-val{text-align:right}
@@ -1772,7 +1795,9 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .cb-risk-row{padding:4px;border-bottom:1px solid var(--bd);font-size:var(--fs-body)}
 .cb-risk-dot{width:9px;height:9px;border-radius:50%;background:var(--lab)}
 .cb-risk-row.is-bad .cb-risk-dot{background:var(--dn)}.cb-risk-row.is-warn .cb-risk-dot{background:var(--warn)}.cb-risk-row.is-ok .cb-risk-dot{background:var(--up)}
-.cb-risk-row-name{font-weight:700;color:var(--tx);min-width:0}
+.cb-risk-row-name{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-weight:700;color:var(--tx);min-width:0}
+.cb-risk-row-label{white-space:nowrap}   /* 항목 이름은 한 덩어리 — 줄이 모자라면 감점 배지만 다음 줄로(2026-12-03 사용자 지적: '추정 연 / 변동성') */
+.cb-risk-row-name>.cb-risk-pt{margin-left:0}
 .cb-risk-row>.cb-risk-verdict{justify-self:center}   /* 판정 배지는 머리글 '판정'과 같은 가운데 */
 .cb-risk-row-val{font-weight:800;white-space:nowrap}
 .cb-risk-row-meter{min-width:0}
@@ -1792,7 +1817,7 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .cb-risk-ok-chip>b{margin-left:3px;color:var(--tx)}
 /* 1440px 미만은 설명 칸을 줄 아래로 내리지 않고 게이지 칸을 줄인다. */
 @media(max-width:1439px){
-  .cb-risk-list-head,.cb-risk-row{grid-template-columns:10px 140px 44px 64px minmax(170px,1fr) minmax(180px,1fr);column-gap:9px}
+  .cb-risk-list-head,.cb-risk-row{grid-template-columns:10px 150px 48px 72px minmax(170px,1fr) minmax(180px,1fr);column-gap:12px}
   .cb-risk-row .cb-meter-dir{display:none}   /* 좁으면 '낮을수록 안전'이 눈금 숫자에 붙는다 — 방향은 게이지 말풍선에 그대로 있다 */}
 @media(max-width:860px){
   .cb-risk-list-head{display:none}

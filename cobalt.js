@@ -17,6 +17,7 @@
 const _dispCur = 'KRW';
 let _cobaltActive = null;
 let _cdashOwner = '전체';      // 홈 소유주 필터 ('전체' 또는 소유주명) — 가족 띠가 바꾼다
+let _cdashDailyOpen = false; // 홈 '앞으로 2주'의 합친 매일 적립 줄을 펼쳤는지 — 다른 화면으로 가면 접힌다(cbResetViewState)
 let _cdashOpenCls = new Set();  // 홈 장부에서 '그 밖 N종목'을 펼친 자산군 — 다른 화면으로 가면 접힌다(cbResetViewState)
 let _famKey = 'all', _famQ = '';
 let _cbDivHistRequested = false;
@@ -1211,10 +1212,20 @@ function cbHomeSoon(rows, asOf, days=14){
   return {daily:[...daily.values()],events:[...evs.values()].sort((a,b)=>a.date-b.date||b.amount-a.amount)};
 }
 const HOME_SOON_MAX=6;
+function cbDashDailyToggle(){
+  _cdashDailyOpen=!_cdashDailyOpen;
+  const li=document.querySelector('#cb-cdash .cb-home-soon-daily'); if(!li) return;
+  li.classList.toggle('is-open',_cdashDailyOpen); li.querySelector('button')?.setAttribute('aria-expanded',String(_cdashDailyOpen));
+}
 function cbHomeSoonHtml(soon, ownerF){
   const WD='일월화수목금토';
   const row=(when,sub,e)=>`<li class="cb-home-soon-row"><span class="cb-home-soon-when">${when}</span><span class="cb-home-soon-what"><b>${cbEsc(e.title)}</b><small>${sub}</small></span><em class="cb-num${e.kind==='div'?' is-in':''}">${e.kind==='div'?'+':''}${shortWon(e.amount)}</em></li>`;
-  const daily=soon.daily.map(g=>row('매일',`${cbEsc(g.owner)} 적립 · 2주 ${g.count}회 · 회당 ${shortWon(g.per)}`,g));
+  const dRow=g=>row('매일',`${cbEsc(g.owner)} 적립 · 2주 ${g.count}회 · 회당 ${shortWon(g.per)}`,g);
+  // 매일 적립이 둘 이상이면 한 줄로 합친다(사용자 결정 2026-12-03) — 누르면 펼치고, 마우스를 올리면 같은 내역을 설명 상자로.
+  const dTot=soon.daily.reduce((s,g)=>s+g.amount,0), dDay=soon.daily.reduce((s,g)=>s+g.per,0);
+  const dSub=g=>`<li class="cb-home-soon-sub"><span><i class="cb-owner-dot" style="background:${cbOwnerColor(g.owner)}"></i><b title="${cbEsc(g.title)}">${cbEsc(g.title)}</b><small>${cbEsc(g.owner)} · ${g.count}회 · 회당 ${shortWon(g.per)}</small></span><em class="cb-num">${shortWon(g.amount)}</em></li>`;
+  const daily=soon.daily.length<2?soon.daily.map(dRow):[`<li class="cb-home-soon-daily${_cdashDailyOpen?' is-open':''}"><button type="button" class="cb-home-soon-row" aria-expanded="${_cdashDailyOpen}" onclick="cbDashDailyToggle()"><span class="cb-home-soon-when">매일</span><span class="cb-home-soon-what"><b>매일 적립 ${soon.daily.length}종목<i class="cb-home-soon-caret" aria-hidden="true">▾</i></b><small>하루 약 ${shortWon(dDay)} · 2주 합계</small></span><em class="cb-num">${shortWon(dTot)}</em></button>`
+    +`<ul class="cb-home-soon-subs">${soon.daily.slice().sort((a,b)=>b.amount-a.amount).map(dSub).join('')}</ul></li>`];
   const evs=soon.events.slice(0,HOME_SOON_MAX).map(e=>row(`${e.date.getMonth()+1}/${e.date.getDate()}<small>${WD[e.date.getDay()]}</small>`,
     `${cbEsc(e.owner)} ${e.kind==='div'?'배당 받음'+(e.est?' (추정)':''):'적립 매수'}`,e));
   const more=soon.events.length-HOME_SOON_MAX;
@@ -1230,10 +1241,11 @@ function cbHomeBandHtml(ownerF){
   const tot=Object.values(by).reduce((s,v)=>s+v,0), owners=OWNERS.filter(o=>by[o]>0);
   if(!tot||!owners.length) return '';
   const st=o=>`${ownerF===o?' is-on':ownerF?' is-dim':''}`;
-  return `<div class="cb-home-band" aria-hidden="true">${owners.map(o=>`<button type="button" tabindex="-1" class="cb-home-seg${st(o)}" style="flex:${(by[o]/tot*100).toFixed(3)} 1 0;--oc:${cbOwnerColor(o)}" data-seg="${o}" onclick="cbDashOwner(this.dataset.seg)"></button>`).join('')}</div>
-    <div class="cb-home-band-labs" role="group" aria-label="가족별 몫 — 누르면 그 사람만 봅니다">${owners.map(o=>`<button type="button" class="cb-home-band-lab${st(o)}" data-owner="${o}" aria-pressed="${ownerF===o}" onclick="cbDashOwner(this.dataset.owner)"><b><i style="background:${cbOwnerColor(o)}"></i>${o}</b><span class="cb-num">${shortWon(by[o])}</span><em>${(by[o]/tot*100).toFixed(0)}%</em></button>`).join('')}
-      ${ownerF?`<button type="button" class="cb-home-band-all" data-owner="전체" onclick="cbDashOwner('전체')">가족 전체 보기</button>`:''}</div>
-    <p class="cb-home-hint">${ownerF?`${cbEsc(ownerF)} 것만 보고 있습니다 · 같은 이름을 다시 누르면 가족 전체`:'띠나 이름을 누르면 그 사람 것만 봅니다'}</p>`;
+  const band=`<div class="cb-home-band" aria-hidden="true">${owners.map(o=>`<button type="button" tabindex="-1" class="cb-home-seg${st(o)}" style="flex:${(by[o]/tot*100).toFixed(3)} 1 0;--oc:${cbOwnerColor(o)}" data-seg="${o}" onclick="cbDashOwner(this.dataset.seg)"></button>`).join('')}</div>`;
+  // 소유주 한 줄(사용자 결정 2026-12-03 A안): 띠 바로 위, 왼쪽 안내 · 오른쪽 '점 이름 비중 금액' 칩
+  return `<div class="cb-home-own-row"><p class="cb-home-hint">${ownerF?`${cbEsc(ownerF)} 것만 보고 있습니다 · 같은 이름을 다시 누르면 가족 전체`:'띠나 이름을 누르면 그 사람 것만 봅니다'}</p>
+    <div class="cb-home-band-labs" role="group" aria-label="가족별 몫 — 누르면 그 사람만 봅니다">${ownerF?`<button type="button" class="cb-home-band-all" data-owner="전체" onclick="cbDashOwner('전체')">가족 전체 보기</button>`:''}${owners.map(o=>`<button type="button" class="cb-home-band-lab${st(o)}" data-owner="${o}" aria-pressed="${ownerF===o}" onclick="cbDashOwner(this.dataset.owner)"><b><i style="background:${cbOwnerColor(o)}"></i>${o}</b><em>${(by[o]/tot*100).toFixed(0)}%</em><span class="cb-num">${shortWon(by[o])}</span></button>`).join('')}</div></div>
+    ${band}`;
 }
 function cbHomeLedgerHtml(groups, nw){
   const maxV=Math.max(1,...groups.map(g=>g.val));
@@ -1527,6 +1539,7 @@ function cbResetViewState(){
   if (typeof _finTsellOpen!=='undefined') _finTsellOpen.clear();   // 리밸런싱 '세금이 적은 순서' 펼친 자산군
   if (typeof _etfExpOwner!=='undefined') _etfExpOwner=null;   // ETF 속 종목 — 소유주 비중 창
   _cdashOpenCls=new Set();   // 홈 장부 '그 밖 N종목' 펼침
+  _cdashDailyOpen=false;     // 홈 '앞으로 2주' 매일 적립 펼침
   if (typeof _cbPerfMoreOpen!=='undefined') _cbPerfMoreOpen=false;   // 성과 기간별 표 펼침
   if (typeof _cbDivShowAll!=='undefined') _cbDivShowAll=false;   // 배당 표 '전체 N종목 보기'
   _cbTableSort={};

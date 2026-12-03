@@ -339,7 +339,11 @@ function cbTwrCardHtml(){
   const ticks=[]; for(let v=bottom;v<=top+1e-9;v+=step) ticks.push(v);
   const line=(get,attrs)=>{ let d=''; pts.forEach((p,i)=>{ const v=get(p); if(v==null) return; d+=(d?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1); }); return d?`<path d="${d}" fill="none" ${attrs}/>`:''; };
   const lastI=pts.length-1;
-  const endLab=(v,txt,cls)=>v==null?'':`<text x="${X(lastI)+8}" y="${(Y(v)+4).toFixed(1)}" class="cb-twr-end ${cls||''}">${txt} ${pct(v)}</text>`;
+  // 끝 이름표 셋(가구·S&P·KOSPI)은 값이 가까우면 겹친다 — cbSpreadLabels 로 15단위씩 벌린다(2026-12-03 사용자 지적)
+  const endVals=[pts[lastI].cum,pts[lastI].b['S&P 500'],pts[lastI].b.KOSPI];
+  const endIdx=endVals.map((v,k)=>v==null?-1:k).filter(k=>k>=0), endYs=[];
+  cbSpreadLabels(endIdx.map(k=>Y(endVals[k])+4),15,pt+8,H-pb+4).forEach((y,j)=>{ endYs[endIdx[j]]=y; });
+  const endLab=(k,txt,cls)=>endVals[k]==null?'':`<text x="${X(lastI)+8}" y="${endYs[k].toFixed(1)}" class="cb-twr-end ${cls||''}">${txt} ${pct(endVals[k])}</text>`;
   const svg=`<svg viewBox="0 0 ${W} ${H}" class="cb-twr-svg" role="img" aria-label="진짜 내 수익률 누적 ${pct(ok[ok.length-1].cum)}">
     ${ticks.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--grid)"${Math.abs(v)<1e-9?' stroke-width="1.5"':''}/><text x="${pl-7}" y="${(Y(v)+4).toFixed(1)}" class="cb-twr-ax" text-anchor="end">${v>0?'+':''}${Math.round(v*100)}%</text>`).join('')}
     ${pts.map((p,i)=>`<text x="${X(i).toFixed(1)}" y="${H-6}" class="cb-twr-ax" text-anchor="middle">${Number(p.ym.slice(5))}월</text>`).join('')}
@@ -347,7 +351,7 @@ function cbTwrCardHtml(){
     ${line(p=>p.b.KOSPI,`stroke="${CB_PERF_BENCH_COLOR.KOSPI}" stroke-width="1.5" stroke-dasharray="5 4"`)}
     ${line(p=>p.cum,`stroke="${color}" stroke-width="2.4"`)}
     ${pts.map((p,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.cum).toFixed(1)}" r="3.5" fill="${color}" stroke="var(--modal-bg)" stroke-width="1.5"><title>${Number(p.ym.slice(5))}월 말 · 누적 ${pct(p.cum)}</title></circle>`).join('')}
-    ${endLab(pts[lastI].cum,ownerF?cbEsc(ownerF):'가구','is-own')}${endLab(pts[lastI].b['S&P 500'],'S&P')}${endLab(pts[lastI].b.KOSPI,'KOSPI')}
+    ${endLab(0,ownerF?cbEsc(ownerF):'가구','is-own')}${endLab(1,'S&P')}${endLab(2,'KOSPI')}
   </svg>`;
   const last=ok[ok.length-1];
   return `<div class="cb-panel fin-section cb-twr-card">${head}

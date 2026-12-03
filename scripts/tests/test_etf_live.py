@@ -19,7 +19,9 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(result['entry']['asOf'], '2026-09-10')
 
     def test_unavailable_and_invalid(self):
-        with patch.object(source, 'fetch_funetf', return_value=([], None)):
+        # 다음 출처(etfro JSON)도 실패시킨다 — 테스트가 실제 네트워크에 기대지 않게
+        with patch.object(source, 'fetch_funetf', return_value=([], None)), \
+                patch.object(source, 'fetch_zeroin', return_value=([], 0.0, None)):
             self.assertFalse(api.get_live_etf('133690')['success'])
         for code in ('', 'QQQ,QLD', '../private', 'https://example.com'):
             with self.assertRaises(ValueError): api.get_live_etf(code)

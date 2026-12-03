@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from etf_common import (  # noqa: E402
     ETF_ALIAS, UA, NON_EQUITY_NAME_RE, fetch_naver, fetch_stockanalysis, fetch_yfinance,
     http_json, is_equity_row, is_kr_code, merge_holdings,
-    norm_holding_code, parse_krx_pdf,
+    norm_holding_code, parse_krx_pdf, _to_float,
 )
 from etf_sources import fetch_local_source, load_index  # noqa: E402
 
@@ -187,6 +187,49 @@ def fetch_krx(code):
 
 # ── 2순위 · 국내 ETF 공통 구성종목 ───────────────────────────────
 ZEROIN_HOLDINGS_URL = 'https://etf.zeroin.co.kr/etf/{code}/holdings'
+# 2026-12 ZEROIN 이 etfro.com 으로 옮기면서 위 주소는 표 없는 요약 페이지로 301 된다(주식 0행 → 11-03 부터 국내 ETF 가
+# '이전 자료 유지'에 머묾). 같은 ZEROIN 자료를 종목마다 JSON 으로 공개한다 — 이 주소를 먼저 쓰고 옛 HTML 파서는 남긴다.
+ZEROIN_JSON_URL = 'https://etfro.com/etf/{code}.json'
+
+
+def parse_etfro_json(data):
+    """etfro(ZEROIN) 종목 JSON → (주식 구성종목, 주식비중, 기준일). 전 종목 공시가 아니면 빈 결과.
+
+    JSON 의 weight_pct 는 '현금·파생을 뺀 실물 합계 = 100%' 로 다시 나눈 값이라 쓰지 않는다(비중 재정규화 금지).
+    대신 평가금액 ÷ (NAV × CU 주식 수) 로 순자산 대비 비중을 직접 낸다. NAV·CU 가 없으면 비중을 만들지 않는다.
+    """
+    if not isinstance(data, dict):
+        return [], 0.0, None
+    h = data.get('holdings') if isinstance(data.get('holdings'), dict) else {}
+    q = data.get('quote') if isinstance(data.get('quote'), dict) else {}
+    items = h.get('items') if isinstance(h.get('items'), list) else []
+    disc = h.get('disclosure') if isinstance(h.get('disclosure'), dict) else {}
+    nav, cu = _to_float(q.get('nav')), _to_float(q.get('cu_unit'))
+    if not items or not nav or not cu or nav <= 0 or cu <= 0:
+        return [], 0.0, None
+    # 전부 받았다는 근거: 공시 방침 all + 공시 수 = 종목 수(파생 행은 순위 없이 덧붙으므로 수에 안 든다)
+    count = _to_float(h.get('count'))
+    ranked = [x for x in items if isinstance(x, dict) and x.get('rank') is not None]
+    if disc.get('policy') != 'all' or count is None or len(ranked) < count or _to_float(disc.get('disclosed')) != count:
+        return [], 0.0, None
+    base = nav * cu
+    picked = []
+    for x in ranked:
+        name = str(x.get('name_ko') or x.get('name') or '').strip()
+        raw = str(x.get('code') or '').strip().upper()
+        ticker = norm_holding_code(raw)
+        if not ticker or not is_equity_row(raw, str(x.get('name') or '')) or not is_equity_row(raw, name):
+            continue
+        val = _to_float(x.get('evaluation_price'))
+        if val is None or val <= 0:
+            continue
+        picked.append((ticker, str(x.get('name') or name or ticker).strip(), val / base * 100))
+    holdings = merge_holdings(picked)
+    as_of = None
+    m = re.fullmatch(r'(\d{4})(\d{2})(\d{2})', str(h.get('as_of') or ''))
+    if m:
+        as_of = '%s-%s-%s' % m.groups()
+    return holdings, round(sum(x['w'] for x in holdings), 2), as_of
 
 
 class _HtmlTableRowsParser(HTMLParser):
@@ -254,11 +297,11 @@ def parse_zeroin_holdings_html(text):
 
 def fetch_zeroin(code, max_attempts=None):
     """운용사와 무관하게 국내 상장 ETF의 전체 구성종목을 받는다."""
-    url = ZEROIN_HOLDINGS_URL.format(code=urllib.parse.quote(str(code).strip()))
+    url = ZEROIN_JSON_URL.format(code=urllib.parse.quote(str(code).strip()))
     headers = {
         'User-Agent': UA,
-        'Accept': 'text/html,application/xhtml+xml',
-        'Referer': 'https://etf.zeroin.co.kr/',
+        'Accept': 'application/json',
+        'Referer': 'https://etfro.com/etf/%s' % urllib.parse.quote(str(code).strip()),
     }
     attempts = len(ZEROIN_RETRY_DELAYS) + 1 if max_attempts is None else max(1, min(3, int(max_attempts)))
     last_as_of = None
@@ -267,7 +310,7 @@ def fetch_zeroin(code, max_attempts=None):
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=EXTERNAL_SOURCE_TIMEOUT) as r:
                 text = r.read().decode('utf-8', 'replace')
-            holdings, eq, as_of = parse_zeroin_holdings_html(text)
+            holdings, eq, as_of = parse_etfro_json(json.loads(text))
             last_as_of = as_of or last_as_of
             print('[zeroin] %s: 주식 %d행 (equityWeight %.1f%%, %s) [%d/%d]'
                   % (code, len(holdings), eq, as_of, attempt, attempts), file=sys.stderr)

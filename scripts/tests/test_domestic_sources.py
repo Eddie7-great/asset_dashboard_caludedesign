@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """국내 ETF 공통·운용사 공식 구성종목 파서 단위 테스트."""
 
+import json
 import os
 import sys
 import urllib.parse
@@ -15,6 +16,7 @@ from collect_etf_holdings import (  # noqa: E402
     fetch_zeroin,
     kr_isin_from_short_code,
     parse_sol_pdf_json,
+    parse_etfro_json,
     parse_tiger_pdf_html,
     parse_zeroin_holdings_html,
 )
@@ -54,6 +56,23 @@ ZEROIN_SAMPLE = """
 <tr><td>4</td><td>KRX금현물</td><td>KRD040200002</td><td>100.00%</td><td>1</td><td>1</td><td>일반상품</td></tr>
 </tbody></table>
 """
+
+# etfro(ZEROIN) 종목 JSON — NAV 1,000원 × CU 100주 = 100,000원이 순자산 기준.
+# weight_pct 는 실물 합계 100% 로 다시 나눈 값이라 쓰지 않는다.
+ETFRO_SAMPLE = {
+    'quote': {'nav': 1000.0, 'cu_unit': 100},
+    'holdings': {
+        'as_of': 20261202, 'count': 4,
+        'disclosure': {'policy': 'all', 'disclosed': 4},
+        'items': [
+            {'rank': 1, 'name': '삼성전자', 'name_ko': None, 'code': '005930', 'weight_pct': 40.0, 'evaluation_price': 32000.0},
+            {'rank': 2, 'name': 'NVIDIA CORP', 'name_ko': '엔비디아', 'code': 'NVDA', 'weight_pct': 30.0, 'evaluation_price': 24000.0},
+            {'rank': 3, 'name': '통안02620-2704-02', 'name_ko': None, 'code': 'KR310101GF43', 'weight_pct': 25.0, 'evaluation_price': 20000.0},
+            {'rank': 4, 'name': 'BERKSHIRE HATHAWAY INC-CL B', 'name_ko': None, 'code': 'BRK/B', 'weight_pct': 5.0, 'evaluation_price': 4000.0},
+            {'rank': None, 'name': 'NDXP US 12/01/26 C26730 INDEX', 'name_ko': None, 'code': 'NDXPZ6C26730', 'weight_pct': None, 'evaluation_price': -130.0},
+        ],
+    },
+}
 
 SOL_SAMPLE = [
     {'STOCK_CODE': 'US67066G1040', 'SEC_NM': 'NVIDIA', 'WT_DISP': '8.19%'},
@@ -184,6 +203,20 @@ def main():
     check(len(live_shape) == 3, '세션 기반 응답을 기존 공식 PDF 파서로 처리')
     check(bool(live_as_of), '실제 응답 기준일을 함께 반환')
 
+    print('\n[etfro(ZEROIN) 종목 JSON 파싱]')
+    etfro, etfro_eq, etfro_as_of = parse_etfro_json(ETFRO_SAMPLE)
+    by = {h['t']: h for h in etfro}
+    check(sorted(by) == ['005930', 'BRK.B', 'NVDA'], '주식 3행만 · 채권·지수 옵션 제외')
+    check(by.get('005930', {}).get('w') == 32.0 and by.get('NVDA', {}).get('w') == 24.0,
+          '순자산(NAV × CU) 대비 비중 — 실물 합계 100% 비중을 쓰지 않는다')
+    check(etfro_eq == 60.0 and etfro_as_of == '2026-12-02', '주식 비중 합·기준일')
+    partial = json.loads(json.dumps(ETFRO_SAMPLE))
+    partial['holdings']['disclosure'] = {'policy': 'top', 'disclosed': 2}
+    check(parse_etfro_json(partial)[0] == [], '전 종목 공시가 아니면 쓰지 않는다(부분 자료를 전체로 적지 않음)')
+    no_nav = json.loads(json.dumps(ETFRO_SAMPLE))
+    no_nav['quote'] = {}
+    check(parse_etfro_json(no_nav)[0] == [], 'NAV·CU 가 없으면 비중을 만들지 않는다')
+
     print('\n[ZEROIN 일시 장애 재시도]')
     zeroin_calls = []
     original_urlopen = collector.urllib.request.urlopen
@@ -193,7 +226,7 @@ def main():
         zeroin_calls.append((request, timeout))
         if len(zeroin_calls) == 1:
             raise TimeoutError('temporary timeout')
-        return FakeResponse(ZEROIN_SAMPLE.encode('utf-8'))
+        return FakeResponse(json.dumps(ETFRO_SAMPLE).encode('utf-8'))
 
     collector.urllib.request.urlopen = fake_urlopen
     collector.time.sleep = lambda *_: None
@@ -203,10 +236,11 @@ def main():
         collector.urllib.request.urlopen = original_urlopen
         collector.time.sleep = original_sleep
     check(len(zeroin_calls) == 2, '타임아웃 뒤 재시도')
-    check(len(retried) == 3 and retried_eq == 42.36 and retried_as_of == '2026-07-27',
+    check('etfro.com/etf/433330.json' in zeroin_calls[-1][0].full_url, '옮긴 주소(etfro JSON)로 요청')
+    check(len(retried) == 3 and retried_eq == 60.0 and retried_as_of == '2026-12-02',
           '재시도 성공 응답 반환')
 
-    print('\n%d개 항목 · 실패 %d건' % (len(holdings) + len(zeroin), len(fails)))
+    print('\n%d개 항목 · 실패 %d건' % (len(holdings) + len(zeroin) + len(etfro), len(fails)))
     return 1 if fails else 0
 
 
