@@ -1230,10 +1230,11 @@ function cbHomeBandHtml(ownerF){
   const tot=Object.values(by).reduce((s,v)=>s+v,0), owners=OWNERS.filter(o=>by[o]>0);
   if(!tot||!owners.length) return '';
   const st=o=>`${ownerF===o?' is-on':ownerF?' is-dim':''}`;
-  return `<div class="cb-home-band" aria-hidden="true">${owners.map(o=>`<button type="button" tabindex="-1" class="cb-home-seg${st(o)}" style="flex:${(by[o]/tot*100).toFixed(3)} 1 0;--oc:${cbOwnerColor(o)}" data-seg="${o}" onclick="cbDashOwner(this.dataset.seg)"></button>`).join('')}</div>
-    <div class="cb-home-band-labs" role="group" aria-label="가족별 몫 — 누르면 그 사람만 봅니다">${owners.map(o=>`<button type="button" class="cb-home-band-lab${st(o)}" data-owner="${o}" aria-pressed="${ownerF===o}" onclick="cbDashOwner(this.dataset.owner)"><b><i style="background:${cbOwnerColor(o)}"></i>${o}</b><span class="cb-num">${shortWon(by[o])}</span><em>${(by[o]/tot*100).toFixed(0)}%</em></button>`).join('')}
-      ${ownerF?`<button type="button" class="cb-home-band-all" data-owner="전체" onclick="cbDashOwner('전체')">가족 전체 보기</button>`:''}</div>
-    <p class="cb-home-hint">${ownerF?`${cbEsc(ownerF)} 것만 보고 있습니다 · 같은 이름을 다시 누르면 가족 전체`:'띠나 이름을 누르면 그 사람 것만 봅니다'}</p>`;
+  const band=`<div class="cb-home-band" aria-hidden="true">${owners.map(o=>`<button type="button" tabindex="-1" class="cb-home-seg${st(o)}" style="flex:${(by[o]/tot*100).toFixed(3)} 1 0;--oc:${cbOwnerColor(o)}" data-seg="${o}" onclick="cbDashOwner(this.dataset.seg)"></button>`).join('')}</div>`;
+  // 소유주 한 줄(사용자 결정 2026-12-03 A안): 띠 바로 위, 왼쪽 안내 · 오른쪽 '점 이름 비중 금액' 칩
+  return `<div class="cb-home-own-row"><p class="cb-home-hint">${ownerF?`${cbEsc(ownerF)} 것만 보고 있습니다 · 같은 이름을 다시 누르면 가족 전체`:'띠나 이름을 누르면 그 사람 것만 봅니다'}</p>
+    <div class="cb-home-band-labs" role="group" aria-label="가족별 몫 — 누르면 그 사람만 봅니다">${ownerF?`<button type="button" class="cb-home-band-all" data-owner="전체" onclick="cbDashOwner('전체')">가족 전체 보기</button>`:''}${owners.map(o=>`<button type="button" class="cb-home-band-lab${st(o)}" data-owner="${o}" aria-pressed="${ownerF===o}" onclick="cbDashOwner(this.dataset.owner)"><b><i style="background:${cbOwnerColor(o)}"></i>${o}</b><em>${(by[o]/tot*100).toFixed(0)}%</em><span class="cb-num">${shortWon(by[o])}</span></button>`).join('')}</div></div>
+    ${band}`;
 }
 function cbHomeLedgerHtml(groups, nw){
   const maxV=Math.max(1,...groups.map(g=>g.val));
