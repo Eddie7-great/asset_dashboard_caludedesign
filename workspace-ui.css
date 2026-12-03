@@ -222,6 +222,26 @@
 .cb-home-soon-what>small{display:block;font-size:var(--fs-cap);color:var(--lab)}
 .cb-home-soon-row>em{font-style:normal;font-size:var(--fs-body);font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cb-home-soon-row>em.is-in{color:var(--up)}
+.cb-home-soon-daily{position:relative;border-top:1px solid var(--bd)}
+.cb-home-soon-daily:first-child{border-top:0}
+.cb-home-soon-daily:first-child>.cb-home-soon-row{padding-top:0}
+button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.cb-home-soon-daily>.cb-home-soon-row{border-top:0}
+.cb-home-soon-caret{margin-left:6px;font-style:normal;font-weight:500;color:var(--lab);display:inline-block;transition:transform var(--dur-fast) var(--ease-out)}
+.cb-home-soon-daily.is-open .cb-home-soon-caret{transform:rotate(180deg)}
+.cb-home-soon-daily>.cb-home-soon-row:hover b{color:var(--acc)}
+.cb-home-soon-subs{display:none;margin:0 0 8px 54px;padding:0;list-style:none}
+.cb-home-soon-daily.is-open>.cb-home-soon-subs{display:block}
+.cb-home-soon-sub{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0;font-size:var(--fs-cap)}
+.cb-home-soon-sub>span{display:flex;align-items:baseline;gap:6px;min-width:0}
+.cb-home-soon-sub>span>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--tx)}
+.cb-home-soon-sub>span>small{flex:none;font-size:var(--fs-cap);color:var(--lab)}
+.cb-home-soon-sub>em{font-style:normal;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cb-home-soon-sub .cb-owner-dot{flex:none;align-self:center}
+/* 마우스를 올리면 접힌 채로 같은 내역을 설명 상자로(펼쳤으면 상자 없음) */
+@media (hover:hover){
+  .cb-home-soon-daily:not(.is-open):hover>.cb-home-soon-subs{display:block;position:absolute;z-index:4;top:100%;left:0;right:0;margin:2px 0 0;padding:8px 12px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);color:var(--tiptx);pointer-events:none}
+}
 .cb-home-note,.cb-home-empty{display:block;margin:8px 0 0;font-size:var(--fs-cap);line-height:1.5;color:var(--lab)}
 @media(max-width:1439px){#cb-cdash.cb-home{grid-template-columns:minmax(0,1fr) 300px}.cb-home-total{font-size:var(--fs-display)}}
 /* 1180px 이하는 옆 카드 셋을 장부 아래로 — 장부 칸이 좁아져 종목 이름이 잘리지 않게 */
