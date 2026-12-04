@@ -14,7 +14,7 @@
 //  - 실적(추세추종 후보만): SEC 공시(api/_sec.ts longHistory). 실적은 판정을 '관망'으로 낮출 수만 있어 후보만 본다.
 //  - 재무(가치투자): SEC 공시로 계산(api/_sec.ts secFundamentals, 2026-12-04 사용자 결정 — FMP 무료 요금제는 대부분 종목을 402 로 막는다).
 //    하루 SCREENER_FUND_PER_RUN(기본 150)종목씩 돌아가며 받고, SEC 가 못 한 종목만 FMP(하루 SCREENER_FMP_PER_RUN 20종목까지).
-//    서버 전용 KV `scrfund:v2:<TKR>` 에 SCREENER_FUND_TTL_DAYS(120)일 둔다. 받은 지 SCREENER_FUND_REFRESH_DAYS(45)일 지나면 다시 받는다.
+//    서버 전용 KV `scrfund:v2:<TKR>` 에 SCREENER_FUND_TTL_DAYS(120)일 둔다. 받은 지 SCREENER_FUND_REFRESH_DAYS(7)일 지나면 다시 계산한다(새 분기 공시가 1주 안에 반영 — 평일 5번 × 150 > 512종목).
 //    그래서 처음 나흘쯤은 가치투자 탭이 일부 종목만 판정한다(받은 종목 수는 파일의 fundCount).
 //  - 시가총액: 재무가 있으면 그 값을 오늘 종가로 다시 잰 것(trdLive), 없으면 SEC 표지 주식 수 × 종가(대략값), 그마저 없으면 빈칸.
 //
@@ -313,7 +313,7 @@ export async function build() {
     const budget = secOn ? envNum('SCREENER_FUND_PER_RUN', 150) : process.env.FMP_API_KEY ? envNum('SCREENER_FMP_PER_RUN', 20) : 0
     let fmpLeft = process.env.FMP_API_KEY ? envNum('SCREENER_FMP_PER_RUN', 20) : 0
     let fmpStop = !fmpLeft
-    const queue = fundQueue(tickers, fund, today, envNum('SCREENER_FUND_REFRESH_DAYS', 45), budget, envNum('SCREENER_FUND_RETRY_DAYS', 3))
+    const queue = fundQueue(tickers, fund, today, envNum('SCREENER_FUND_REFRESH_DAYS', 7), budget, envNum('SCREENER_FUND_RETRY_DAYS', 3))
     for (const t of queue) {
       const hist = await sec.longHistory(t)
       let bundle = { fundamentals: { success: false, error: (hist.fund && hist.fund.error) || 'sec_failed' }, earnings: null }

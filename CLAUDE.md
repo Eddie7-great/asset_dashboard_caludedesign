@@ -87,7 +87,7 @@
   - 일봉: Yahoo 2년(화면 일봉과 같은 범위), 장중 봉 제외, 260봉 미만·달러 아님은 `failures`. 80% 미만이면 쓰지 않는다. 지수 ^GSPC.
   - 상대강도 순위 = `mnvWeightedPerf` 를 목록 안에서 1~99점(`rsRanks`) — 상세 화면이 `scrRsRank` 로 읽는다.
   - 실적은 '8개 통과 + 2단계' 후보만(`needsEarnings` — 실적은 판정을 관망으로 낮출 뿐) SEC `longHistory` 로.
-  - **재무는 SEC 공시 계산으로 하루 `SCREENER_FUND_PER_RUN`(150)종목씩 돌아가며**(`fundQueue`: 처음 보는 종목 → 오래된 순, `SCREENER_FUND_REFRESH_DAYS` 45일, 실패는 `SCREENER_FUND_RETRY_DAYS` 3일) 서버 전용 KV `scrfund:v2:<TKR>`(`{at,F,E,err}`, 120일)에 둔다. SEC 로 못 한 종목만 FMP(하루 `SCREENER_FMP_PER_RUN` 20종목, 429·키 거부면 그 실행의 FMP 만 멈춘다 — 402 는 애플 시세로 '그 종목만 거부'인지 가른다). 가격 관련 값(PER·현금 수익률·시가총액)은 매일 종가로 다시 잰다(`trdLive`).
+  - **재무는 SEC 공시 계산으로 하루 `SCREENER_FUND_PER_RUN`(150)종목씩 돌아가며**(`fundQueue`: 처음 보는 종목 → 오래된 순, `SCREENER_FUND_REFRESH_DAYS` 7일(사용자 결정 2026-12-04 — 새 분기 공시가 1주 안에), 실패는 `SCREENER_FUND_RETRY_DAYS` 3일) 서버 전용 KV `scrfund:v2:<TKR>`(`{at,F,E,err}`, 120일)에 둔다. SEC 로 못 한 종목만 FMP(하루 `SCREENER_FMP_PER_RUN` 20종목, 429·키 거부면 그 실행의 FMP 만 멈춘다 — 402 는 애플 시세로 '그 종목만 거부'인지 가른다). 가격 관련 값(PER·현금 수익률·시가총액)은 매일 종가로 다시 잰다(`trdLive`).
   - 시가총액: 재무가 있으면 `trdLive`, 없으면 SEC frames `dei/EntityCommonStockSharesOutstanding` 최근 4분기 × 종가(종류주가 여럿이면 빈칸), 억 달러.
   - 파일: `{asOf(지수 마지막 봉 날짜), builtAt, universe, fundCount, failures, rows:[{t,name,sector,price,chg,mcap,trend:{v,rsRank,toPivot,eps,from52},value?:{v,pe,peMed,fcfY,roeMin}}]}`, 빈칸 없이. `trend.v` 는 hold·sell 도 남긴다(상대강도 순위 때문에 모든 종목이 줄을 가진다). 매수 대기인데 `toPivot` 이 없으면 '돌파 · 거래량 약함'(VCP weak).
 
