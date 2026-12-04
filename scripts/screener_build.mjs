@@ -297,6 +297,7 @@ export async function build() {
   const fund = {}
   let fundFetched = 0, fundErrors = 0
   const errNames = {}
+  let keyOk = null
   if (kvReady()) {
     try {
       for (let k = 0; k < tickers.length; k += 100) {
@@ -310,15 +311,15 @@ export async function build() {
       const [bundle, hist] = await Promise.all([fmp.fmpBundle(t), sec.longHistory(t)])
       const F = sec.withLongHistory(bundle.fundamentals, hist)
       const err = F && F.success ? null : String((F && F.error) || 'fmp_failed')
-      // 하루 한도·요금제 밖은 보관하지 않고 멈춘다 — 다음 날 같은 순서로 다시
-      if (err === 'fmp_http_401') {   // 어느 주소가 거부하는지 이름만 — 키가 틀리면 모두, 요금제 밖이면 일부
-        const probe = {}
-        for (const [path, extra] of [['quote-short', {}], ['income-statement', { period: 'annual', limit: 5 }], ['income-statement', { period: 'quarter', limit: 5 }], ['ratios', { period: 'annual', limit: 5 }]]) {
-          try { await fmp.fmpGet(path, { symbol: 'AAPL', ...extra }); probe[`${path}:${extra.period || ''}`] = 'ok' } catch (e) { probe[`${path}:${extra.period || ''}`] = String(e.message) }
-        }
-        log('FMP 주소별 →', JSON.stringify(probe))
+      // 하루 한도(429)·키 문제는 보관하지 않고 멈춘다 — 다음 날 같은 순서로 다시.
+      // 401·402·403 은 키가 틀렸을 때도, 무료 요금제가 그 종목만 막을 때도 온다 — 애플 시세 한 번으로 가른다(실행마다 한 번).
+      // 그 종목만 막힌 것이면 실패로 보관하고 다음 종목으로(재시도는 SCREENER_FUND_RETRY_DAYS 뒤).
+      const keyErr = /fmp_http_(401|402|403)/.test(err || '')
+      if (keyErr && keyOk === null) {
+        try { await fmp.fmpGet('quote-short', { symbol: 'AAPL' }); keyOk = true } catch { keyOk = false }
+        log('FMP 키 확인 →', keyOk ? '정상(이 종목만 거부)' : '거부')
       }
-      if (err && /fmp_http_(429|402|401|403)|fmp_not_configured/.test(err)) { log('FMP 한도·키 문제로 멈춤 →', err, err === 'fmp_http_401' ? `(FMP_API_KEY 값이 맞지 않는다 — 길이 ${String(process.env.FMP_API_KEY || '').trim().length}, 영문·숫자만 ${/^[A-Za-z0-9]+$/.test(String(process.env.FMP_API_KEY || '').trim())})` : ''); break }
+      if (err && (/fmp_http_429|fmp_not_configured/.test(err) || (keyErr && !keyOk))) { log('FMP 한도·키 문제로 멈춤 →', err); break }
       const E = sec.pickEarnings(hist.earnings, bundle.earnings)
       fund[t] = { at: today, F: err ? null : F, E: E && E.success ? E : null, err }
       try { await kv(['SET', FUND_PREFIX + t, JSON.stringify(fund[t]), 'EX', Math.round(envNum('SCREENER_FUND_TTL_DAYS', 120) * 86400)]) } catch { /* 보관 실패 — 다음에 다시 받는다 */ }
