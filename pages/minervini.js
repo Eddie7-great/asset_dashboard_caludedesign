@@ -707,7 +707,7 @@ function valNoteHtml(){
       <li>차트·타이밍은 보지 않습니다 — 가치투자자는 언제 오를지보다 무엇을 얼마에 사는지를 봅니다. 사고 나서 더 떨어질 수 있습니다.</li>
       <li>자사주를 많이 사는 회사(애플 등)는 자본이 작아져 ROE 가 크게 나옵니다.</li>
     </ul>
-    <small class="fin-callout">출처: Benjamin Graham, 《The Intelligent Investor》 14장 · 버크셔 해서웨이 인수 기준(2001)·주주서한(1986 주주 이익, 1989) · 재무 FMP(최근 5년) · 해마다 EPS SEC 공시(최대 10년, 액면분할은 지금 주식 수로 맞춤) · 배당 연속 연수 Yahoo 배당 이력. 못 받은 칸은 있는 만큼만 보거나 판정 보류. 지난 재무로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
+    <small class="fin-callout">출처: Benjamin Graham, 《The Intelligent Investor》 14장 · 버크셔 해서웨이 인수 기준(2001)·주주서한(1986 주주 이익, 1989) · 재무 SEC 공시(10-K·10-Q 로 직접 계산, 안 되면 FMP) · 해마다 EPS 최대 10년(액면분할은 지금 주식 수로 맞춤) · PER 은 Yahoo 월봉 종가 · 배당 연속 연수 Yahoo 배당 이력. 못 받은 칸은 있는 만큼만 보거나 판정 보류. 지난 재무로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
   </div>`;
 }
 
@@ -882,7 +882,7 @@ function cbRenderScreen(){
     <div class="cb-panel scr-panel">
       <div class="scr-top">
         ${tabs}
-        <div class="scr-meta">${asOf?`${asOf.m}월 ${asOf.d}일 장 마감 기준 · `:''}${cbEsc(_scr.universe||'')} ${all.length}종목 중 <b>${rows.length}</b>개${T!=='trend' && fundN < all.length ? ` <span class="scr-mut" data-tip="재무 자료(FMP 무료 요금제)는 하루에 받을 수 있는 양이 정해져 있어 매일 20종목씩 차례로 받습니다. 아직 받지 못한 종목은 가치투자 판정에서 빠집니다.">· 재무 받은 종목 ${fundN}개</span>` : ''}</div>
+        <div class="scr-meta">${asOf?`${asOf.m}월 ${asOf.d}일 장 마감 기준 · `:''}${cbEsc(_scr.universe||'')} ${all.length}종목 중 <b>${rows.length}</b>개${T!=='trend' && fundN < all.length ? ` <span class="scr-mut" data-tip="재무 자료는 SEC 공시에서 매일 150종목씩 차례로 계산합니다(SEC 접속 규칙을 지키려고 나눠 받음). 아직 받지 못했거나 공시로 계산할 수 없는 종목은 가치투자 판정에서 빠집니다.">· 재무 받은 종목 ${fundN}개</span>` : ''}</div>
       </div>
       <div class="scr-filters">${sig}${sec}${capSel}
         ${MC.light!=='n' ? `<button class="scr-mac is-${MC.light}" data-scr="tab:macro" onclick="scrPick('tab','macro')" title="매크로 탭에서 자세히"><i class="trd-mini is-${MC.light}"></i>시장(매크로): ${MC.word} ›</button>` : ''}
@@ -897,7 +897,7 @@ function cbRenderScreen(){
     <div class="cb-panel trd-note">
       <div class="cb-panel-title">이 목록은 어떻게 만드나</div>
       <ul>
-        <li>대상: ${cbEsc(_scr.universe||'S&P 500 + 나스닥 100')}. 평일 아침 8시 무렵(한국 시간) 미국 장 마감 일봉으로 다시 계산합니다. 재무는 하루에 받을 수 있는 양이 정해져 있어 매일 20종목씩 돌아가며 새로 받습니다.</li>
+        <li>대상: ${cbEsc(_scr.universe||'S&P 500 + 나스닥 100')}. 평일 아침 8시 무렵(한국 시간) 미국 장 마감 일봉으로 다시 계산합니다. 재무는 SEC 공시(10-K·10-Q)로 직접 계산하며 매일 150종목씩 돌아가며 새로 계산합니다(종목마다 일주일에 한 번). 공시로 계산할 수 없는 칸은 빈칸으로 둡니다.</li>
         <li><b>추세추종 신호</b> = 추세추종 화면의 '매수'·'매수 대기'. <b>가치투자 후보</b> = 가치투자 화면의 '버핏 기준'(훌륭한 회사를 적당한 값에)·'그레이엄 기준'(방어적 투자자 7가지)·'둘 다'. 관망·피하기 종목은 목록에 넣지 않습니다.</li>
         <li>전 종목을 매일 볼 수 있는 대신, 장중 움직임과 당일 거래량은 반영하지 않습니다. 목록은 출발점일 뿐 — 종목 화면에서 근거를 확인하세요.</li>
       </ul>

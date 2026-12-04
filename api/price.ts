@@ -1,6 +1,6 @@
 import type { ApiRequest, ApiResponse } from './_types';
 import { fmpBundle, US_TICKER_RE } from './_fmp';
-import { longHistory, withLongHistory, pickEarnings } from './_sec';
+import { longHistory, withLongHistory, pickEarnings, secEarningsOk } from './_sec';
 import { chartEvents } from './_nasdaq';
 
 const { authenticateRequest, sendAuthFailure } = require('./_auth.js');
@@ -691,13 +691,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     //   - KR 6자 코드는 .KS → .KQ 폴백, JP 4자.T 는 그대로
     //   - 섹터 ETF 심볼도 함께 반환 (클라이언트가 추가 호출하여 상대강도 계산)
     // ── 재무·실적 (종목 찾기 상세 전용) ──
-    //   재무는 FMP(api/_fmp.ts, 최근 5년) 위에 SEC 공시 10년 EPS·Yahoo 배당 연속 연수(api/_sec.ts)를 얹는다.
-    //   실적은 SEC 공시 분기(4분기는 연간 − 9개월 누계)가 먼저, 안 되면 FMP 분기 5개.
+    //   재무는 SEC 공시로 계산한 값(api/_sec.ts secFundamentals, 2026-12-04 사용자 결정)이 먼저 — 안 되면 FMP(api/_fmp.ts, 최근 5년)
+    //   위에 SEC 10년 EPS·Yahoo 배당 연속 연수를 얹는다. 실적은 SEC 공시 분기(4분기는 연간 − 9개월 누계)가 먼저, 안 되면 FMP 분기 5개.
+    //   SEC 로 되면 FMP 를 부르지 않는다(무료 하루 250번을 아낀다).
     //   미국 개별주만. 그 밖(한국 코드·요금제 밖 종목)은 success:false — 화면은 회색(판정 보류)으로 둔다.
     if (type === 'fundamentals' || type === 'earnings') {
       const tkr = singleQuery(req.query.tkr).trim().toUpperCase();
       if (!US_TICKER_RE.test(tkr)) return res.status(200).json({ success: false, error: 'us_stock_only' });
-      const [bundle, hist] = await Promise.all([fmpBundle(tkr), longHistory(tkr)]);
+      const hist = await longHistory(tkr);
+      const secOk = type === 'fundamentals' ? !!(hist.fund && hist.fund.success) : secEarningsOk(hist.earnings);
+      const bundle = secOk ? { fundamentals: null, earnings: null } : await fmpBundle(tkr);
       return res.status(200).json(type === 'fundamentals' ? withLongHistory(bundle.fundamentals, hist) : pickEarnings(hist.earnings, bundle.earnings));
     }
 

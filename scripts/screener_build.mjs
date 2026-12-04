@@ -12,9 +12,10 @@
 //  - 일봉: Yahoo 차트(2년, 화면의 일봉과 같은 범위) + ^GSPC. 장중 봉은 버린다.
 //  - 상대강도 순위: 목록 안에서 같은 가중 식(mnvWeightedPerf — 최근 분기 40%·앞 세 분기 20%씩)으로 1~99점.
 //  - 실적(추세추종 후보만): SEC 공시(api/_sec.ts longHistory). 실적은 판정을 '관망'으로 낮출 수만 있어 후보만 본다.
-//  - 재무(가치투자): FMP 무료 요금제는 하루 250번 — 한 종목에 7번이라 하루에 SCREENER_FMP_PER_RUN(기본 20)종목씩 돌아가며 받고,
-//    서버 전용 KV `scrfund:v1:<TKR>` 에 SCREENER_FUND_TTL_DAYS(120)일 둔다. 받은 지 SCREENER_FUND_REFRESH_DAYS(45)일 지나면 다시 받는다.
-//    그래서 처음 3~4주는 가치투자 탭이 일부 종목만 판정한다(받은 종목 수는 파일의 fundCount).
+//  - 재무(가치투자): SEC 공시로 계산(api/_sec.ts secFundamentals, 2026-12-04 사용자 결정 — FMP 무료 요금제는 대부분 종목을 402 로 막는다).
+//    하루 SCREENER_FUND_PER_RUN(기본 150)종목씩 돌아가며 받고, SEC 가 못 한 종목만 FMP(하루 SCREENER_FMP_PER_RUN 20종목까지).
+//    서버 전용 KV `scrfund:v2:<TKR>` 에 SCREENER_FUND_TTL_DAYS(120)일 둔다. 받은 지 SCREENER_FUND_REFRESH_DAYS(7)일 지나면 다시 계산한다(새 분기 공시가 1주 안에 반영 — 평일 5번 × 150 > 512종목).
+//    그래서 처음 나흘쯤은 가치투자 탭이 일부 종목만 판정한다(받은 종목 수는 파일의 fundCount).
 //  - 시가총액: 재무가 있으면 그 값을 오늘 종가로 다시 잰 것(trdLive), 없으면 SEC 표지 주식 수 × 종가(대략값), 그마저 없으면 빈칸.
 //
 // 환경변수(리포 시크릿): KV_REST_API_URL·KV_REST_API_TOKEN(재무 보관·10년 국채금리), FMP_API_KEY(재무), SEC_USER_AGENT(실적·주식 수).
@@ -36,7 +37,7 @@ export const WIKI_SP500 = 'https://en.wikipedia.org/wiki/List_of_S%26P_500_compa
 export const WIKI_NDX = 'https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies'
 export const yahooChartUrl = (sym) => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=2y`
 export const secSharesFrameUrl = (frame) => `https://data.sec.gov/api/xbrl/frames/dei/EntityCommonStockSharesOutstanding/shares/${frame}.json`
-export const FUND_PREFIX = 'scrfund:v1:'
+export const FUND_PREFIX = 'scrfund:v2:'   // v2 = SEC 공시로 계산한 재무(2026-12-04)
 const envNum = (k, d) => { const n = Number(process.env[k]); return Number.isFinite(n) && n >= 0 ? n : d }
 
 // ── 화면 판정 함수 싣기 ──
@@ -65,7 +66,8 @@ export function loadApi(name) {
   const src = fs.readFileSync(new URL(`api/${name}.ts`, ROOT), 'utf8')
   const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const mod = { exports: {} }
-  vm.runInContext(out, vm.createContext({ module: mod, exports: mod.exports, require, process, console, Buffer, AbortController, URL, Intl, Date, setTimeout, clearTimeout, fetch: (...a) => globalThis.fetch(...a) }))
+  const apiRequire = createRequire(fileURLToPath(new URL(`api/${name}.ts`, ROOT)))
+  vm.runInContext(out, vm.createContext({ module: mod, exports: mod.exports, require: apiRequire, process, console, Buffer, AbortController, URL, Intl, Date, setTimeout, clearTimeout, fetch: (...a) => globalThis.fetch(...a) }))
   return mod.exports
 }
 
@@ -168,10 +170,11 @@ export function valueOf(R, F, M, close) {
   }
 }
 
-// 재무를 받을 차례 — 처음 보는 종목 먼저, 그다음 오래된 순. 실패한 종목도 같은 간격으로 다시 시도한다.
-export function fundQueue(tickers, cached, today, refreshDays, limit) {
+// 재무를 받을 차례 — 처음 보는 종목 먼저, 그다음 오래된 순. 실패한 종목은 retryDays 뒤에 다시 시도한다.
+export function fundQueue(tickers, cached, today, refreshDays, limit, retryDays = refreshDays) {
   const age = (t) => { const c = cached[t]; return c && c.at ? (Date.parse(today) - Date.parse(c.at)) / DAY : Infinity }
-  return tickers.filter(t => age(t) >= refreshDays).sort((a, b) => age(b) - age(a) || (a < b ? -1 : 1)).slice(0, limit)
+  const due = (t) => age(t) >= (cached[t] && !cached[t].F ? Math.min(retryDays, refreshDays) : refreshDays)
+  return tickers.filter(due).sort((a, b) => age(b) - age(a) || (a < b ? -1 : 1)).slice(0, limit)
 }
 
 // ── 받기 ──
@@ -227,9 +230,10 @@ async function secShares(sec, ua, tickers) {
     try {
       const d = await getJson(secSharesFrameUrl(f), { 'User-Agent': ua, Accept: 'application/json' }, 30000)
       for (const x of (d && d.data) || []) if (Number.isFinite(x.val) && x.val > 0) byCik.set(x.cik, x.val)
-    } catch { /* 아직 없는 분기는 404 — 건너뛴다 */ }
+    } catch (e) { console.log('[screener] SEC 주식 수', f, '→', e.status ? `http_${e.status}` : 'fetch_failed') }   // 아직 없는 분기는 404
   }
   const out = {}
+  console.log('[screener] SEC 주식 수 회사', byCik.size)
   for (const t of tickers) { try { const cik = await sec.secCik(t, ua); if (cik != null && byCik.has(cik)) out[t] = byCik.get(cik) } catch { /* 목록 실패면 시가총액 대략값 없음 */ } }
   return out
 }
@@ -278,7 +282,14 @@ export async function build() {
 
   // 4) 서버 모듈(실적·재무·매크로)
   const sec = loadApi('_sec'), fmp = loadApi('_fmp')
-  const ua = sec.secUserAgent()
+  let ua = sec.secUserAgent()
+  // SEC 티커 목록(www.sec.gov)을 한 번 확인 — 거부되면 이번 실행은 SEC 를 쓰지 않는다(종목마다 다시 부르면 429 로 막힌다)
+  if (ua) {
+    try { await sec.secCik('AAPL', ua) } catch (e) {
+      log('SEC 티커 목록 거부 → 이번 실행은 SEC 건너뜀 ·', String(e && e.message || 'sec_fetch_failed'), '(SEC_USER_AGENT 는 "이름 이메일" 모양이어야 한다)')
+      ua = ''; delete process.env.SEC_USER_AGENT
+    }
+  }
   let M = null
   if (kvReady()) { try { const macro = loadApi('macro'); const p = macro.macroPayload(await macro.readCache()); M = p && p.success ? p : null } catch (e) { log('매크로 읽기 실패 →', e.message) } }
 
@@ -286,6 +297,9 @@ export async function build() {
   const tickers = Object.keys(barsOf).sort()
   const fund = {}
   let fundFetched = 0, fundErrors = 0
+  const errNames = {}
+  let keyOk = null
+  const srcN = { SEC: 0, FMP: 0 }
   if (kvReady()) {
     try {
       for (let k = 0; k < tickers.length; k += 100) {
@@ -293,22 +307,53 @@ export async function build() {
         part.forEach((t, j) => { try { const v = vals && vals[j] ? JSON.parse(vals[j]) : null; if (v && v.at) fund[t] = v } catch { /* 깨진 값은 없는 것으로 */ } })
       }
     } catch (e) { log('재무 보관함 읽기 실패 →', e.message) }
-    const budget = process.env.FMP_API_KEY ? envNum('SCREENER_FMP_PER_RUN', 20) : 0
-    const queue = fundQueue(tickers, fund, today, envNum('SCREENER_FUND_REFRESH_DAYS', 45), budget)
+    // 2026-12-04 사용자 결정 '무료 SEC 공시로 직접 계산' — 재무는 SEC 공시(api/_sec.ts secFundamentals)가 먼저, SEC 가 못 한 종목만 FMP.
+    // SEC 는 하루 한도가 없어(초당 10번 규칙만) SCREENER_FUND_PER_RUN(기본 150)종목씩, FMP 는 하루 250번이라 SCREENER_FMP_PER_RUN(20)종목까지만.
+    const secOn = !!sec.secUserAgent()
+    const budget = secOn ? envNum('SCREENER_FUND_PER_RUN', 150) : process.env.FMP_API_KEY ? envNum('SCREENER_FMP_PER_RUN', 20) : 0
+    let fmpLeft = process.env.FMP_API_KEY ? envNum('SCREENER_FMP_PER_RUN', 20) : 0
+    let fmpStop = !fmpLeft
+    const queue = fundQueue(tickers, fund, today, envNum('SCREENER_FUND_REFRESH_DAYS', 7), budget, envNum('SCREENER_FUND_RETRY_DAYS', 3))
     for (const t of queue) {
-      const [bundle, hist] = await Promise.all([fmp.fmpBundle(t), sec.longHistory(t)])
+      const hist = await sec.longHistory(t)
+      let bundle = { fundamentals: { success: false, error: (hist.fund && hist.fund.error) || 'sec_failed' }, earnings: null }
+      const secF = !!(hist.fund && hist.fund.success)
+      if (!secF && !fmpStop && fmpLeft > 0) {
+        fmpLeft--
+        bundle = await fmp.fmpBundle(t)
+        // 보관된 실패(1시간)가 키 문제였을 수 있다 — 한 번은 보관 없이 바로 받는다
+        if (!bundle.fundamentals.success && /fmp_http_(401|402|403)/.test(String(bundle.fundamentals.error))) {
+          try { const raw = await fmp.fmpFetchRaw(t); bundle = { fundamentals: fmp.fmpFundamentals(raw), earnings: fmp.fmpEarnings(raw) } } catch { /* 그대로 실패 */ }
+        }
+        const fe = String(bundle.fundamentals.error || '')
+        // 하루 한도(429)·키 문제면 이 실행에서는 FMP 를 더 부르지 않는다(SEC 는 계속). 401·402·403 은 무료 요금제가 그 종목만 막을 때도 온다 — 애플 시세 한 번으로 가른다.
+        const keyErr = /fmp_http_(401|402|403)/.test(fe)
+        if (keyErr && keyOk === null) {
+          try { await fmp.fmpGet('quote-short', { symbol: 'AAPL' }); keyOk = true } catch { keyOk = false }
+          log('FMP 키 확인 →', keyOk ? '정상(이 종목만 거부)' : '거부')
+        }
+        if (/fmp_http_429|fmp_not_configured/.test(fe) || (keyErr && !keyOk)) { log('FMP 한도·키 문제로 이 실행의 FMP 를 멈춤 →', fe); fmpStop = true }
+        // FMP 가 그 종목을 막았으면 SEC 의 실패 이유를 남긴다(무엇을 고쳐야 하는지가 SEC 쪽이다)
+        if (keyErr) bundle = { fundamentals: { success: false, error: (hist.fund && hist.fund.error) || fe }, earnings: null }
+      }
       const F = sec.withLongHistory(bundle.fundamentals, hist)
-      const err = F && F.success ? null : String((F && F.error) || 'fmp_failed')
-      // 하루 한도·요금제 밖은 보관하지 않고 멈춘다 — 다음 날 같은 순서로 다시
-      if (err && /fmp_http_429|fmp_http_402|fmp_not_configured/.test(err)) { log('FMP 한도·키 문제로 멈춤 →', err); break }
+      const err = F && F.success ? null : String((F && F.error) || 'fund_failed')
+      if (!err) srcN[F.source === 'SEC' ? 'SEC' : 'FMP']++
       const E = sec.pickEarnings(hist.earnings, bundle.earnings)
       fund[t] = { at: today, F: err ? null : F, E: E && E.success ? E : null, err }
       try { await kv(['SET', FUND_PREFIX + t, JSON.stringify(fund[t]), 'EX', Math.round(envNum('SCREENER_FUND_TTL_DAYS', 120) * 86400)]) } catch { /* 보관 실패 — 다음에 다시 받는다 */ }
-      fundFetched++; if (err) fundErrors++
+      fundFetched++; if (err) { fundErrors++; (errNames[err] = errNames[err] || []).push(t) }
       await sleep(400)
     }
   }
-  log(`재무 새로 받음 ${fundFetched}(실패 ${fundErrors}) · 보관 ${Object.values(fund).filter(v => v.F).length}`)
+  log(`재무 새로 받음 ${fundFetched}(실패 ${fundErrors}) · 출처 ${JSON.stringify(srcN)} · 보관 ${Object.values(fund).filter(v => v.F).length}`)
+  // 눈으로 맞춰 볼 표본 — 큰 회사 몇 개의 계산값(공개 재무제표와 대조용, 비밀값 없음)
+  for (const t of ['AAPL', 'MSFT', 'JNJ', 'JPM']) {
+    const F = fund[t] && fund[t].F
+    if (F) log('표본', t, JSON.stringify({ src: F.source, asOf: F.asOf, price: F.price, mcap: F.marketCap && Math.round(F.marketCap), eps: F.eps, bvps: F.bvps && +F.bvps.toFixed(2), fcfTtm: F.fcfTtm && Math.round(F.fcfTtm), netDebt: F.netDebt && Math.round(F.netDebt), pe5: F.peMed5y && +F.peMed5y.toFixed(1), cr: F.currentRatio && +F.currentRatio.toFixed(2), lt: F.ltDebt && Math.round(F.ltDebt), wc: F.workingCapital && Math.round(F.workingCapital), last: F.years && F.years.slice(-1)[0] }))
+  }
+  // 실패 이유는 오류 이름만(fmp_*·sec_* — 키·주소 없음)
+  if (fundErrors) log('재무 실패 이유 →', JSON.stringify(Object.fromEntries(Object.entries(errNames).map(([k, v]) => [k, `${v.length} (${v.slice(0, 12).join(' ')})`]))))
 
   // 6) 시가총액 대략값(재무가 없는 종목)
   const shares = ua ? await secShares(sec, ua, tickers.filter(t => !(fund[t] && fund[t].F))) : {}
@@ -317,6 +362,7 @@ export async function build() {
   const info = new Map(universe.map(u => [u.t, u]))
   const rows = []
   let earnFetched = 0
+  const earnErr = {}
   for (const t of tickers) {
     const bars = barsOf[t], last = bars[bars.length - 1], prevBar = bars[bars.length - 2]
     const fe = fund[t] && fund[t].F ? fund[t] : null
@@ -325,6 +371,7 @@ export async function build() {
     // 실적이 판정을 바꿀 수 있는 후보는 SEC 실적을 받아 다시 본다(보관한 실적보다 새 공시가 먼저)
     if (needsEarnings(res.A) && ua) {
       const hist = await sec.longHistory(t); earnFetched++
+      if (hist.earnings && !hist.earnings.success) earnErr[hist.earnings.error] = (earnErr[hist.earnings.error] || 0) + 1
       const pick = sec.pickEarnings(hist.earnings, E)
       if (pick && pick.success) { E = pick; res = trendOf(R, bars, bench, ranks[t] ?? null, E) }
     }
@@ -333,7 +380,7 @@ export async function build() {
     else if (shares[t]) row.mcap = r2(shares[t] * last.c / 1e8, 1)
     rows.push(row)
   }
-  log(`실적 확인 ${earnFetched}종목`)
+  log(`실적 확인 ${earnFetched}종목`, Object.keys(earnErr).length ? `· 실패 이유 ${JSON.stringify(earnErr)}` : '')
   const asOf = new Date(spx.bars[spx.bars.length - 1].t * 1000).toISOString().slice(0, 10)
   return {
     asOf, builtAt: new Date().toISOString(), universe: UNIVERSE_NAME,

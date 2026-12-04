@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {
   parseSp500, parseNdx, mergeUniverse, normTicker, yahooBars, rsRanks, fundQueue, quarterFrames,
-  loadRules, trendOf, valueOf, needsEarnings, SECTOR_MAP,
+  loadRules, loadApi, trendOf, valueOf, needsEarnings, SECTOR_MAP,
 } from '../screener_build.mjs'
 
 // ── 위키백과 표 ──
@@ -45,10 +45,15 @@ assert.deepEqual(rk, { B: 1, C: 50, A: 99 }, '가장 강한 종목 99점, 약한
 const cached = { A: { at: '2026-11-01' }, B: { at: '2026-12-01' }, C: { at: '2026-09-01' } }
 assert.deepEqual(fundQueue(['A', 'B', 'C', 'D', 'E'], cached, '2026-12-03', 30, 3), ['D', 'E', 'C'])
 assert.deepEqual(fundQueue(['B'], cached, '2026-12-03', 30, 5), [], '받은 지 얼마 안 된 종목은 건너뛴다')
+// 실패한 종목(F 없음)은 짧은 간격으로 다시
+const failed = { A: { at: '2026-11-29', F: null, err: 'fmp_denied' }, B: { at: '2026-11-29', F: {} } }
+assert.deepEqual(fundQueue(['A', 'B'], failed, '2026-12-03', 45, 5, 3), ['A'], '실패한 종목은 3일 뒤 다시, 받은 종목은 45일 뒤')
 assert.deepEqual(quarterFrames(Date.UTC(2026, 11, 3), 3), ['CY2026Q4I', 'CY2026Q3I', 'CY2026Q2I'])
 assert.deepEqual(quarterFrames(Date.UTC(2026, 1, 3), 2), ['CY2026Q1I', 'CY2025Q4I'])
 
 // ── 화면과 같은 판정 함수 ──
+// api 모듈은 api/ 기준으로 require 한다(macro.ts 의 './_auth.js')
+assert.equal(typeof loadApi('macro').macroPayload, 'function', 'macro.ts 를 불러온다')
 const R = loadRules()
 for (const f of ['mnvAnalyze', 'mnvRisk', 'trdVerdict', 'trdEarnings', 'trdQuality', 'trdPrice', 'trdGraham', 'trdLive', 'valVerdict', 'mnvWeightedPerf']) assert.equal(typeof R[f], 'function', `${f} 를 pages/minervini.js 에서 읽는다`)
 const day = 86400

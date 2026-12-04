@@ -274,7 +274,7 @@ assert.match(secSrc, /process\.env\.SEC_USER_AGENT/)
 assert.doesNotMatch(secSrc, /[\w.+-]+@[\w-]+\.[\w.]+/, '연락처(이메일)를 코드에 적지 않는다')
 const priceSrc = fs.readFileSync(new URL('../../api/price.ts', import.meta.url), 'utf8')
 assert.match(priceSrc, /pickEarnings\(hist\.earnings, bundle\.earnings\)/, '실적은 SEC 먼저, 안 되면 FMP')
-assert.match(priceSrc, /withLongHistory\(bundle\.fundamentals, hist\)/, '재무는 FMP 위에 얹는다')
+assert.match(priceSrc, /withLongHistory\(bundle\.fundamentals, hist\)/, '재무는 SEC 계산이 먼저, 안 되면 FMP 위에 얹는다')
 
 const UA = 'Tester tester-contact-xyz'
 const yahooBody = { chart: { result: [{ timestamp: [Date.parse('1980-01-01') / 1000], events: {
@@ -339,8 +339,8 @@ process.env.SEC_USER_AGENT = UA
   assert.equal(env.calls.filter(u => u.includes('yahoo')).length, 1, 'Yahoo 도 한 번')
   assert.ok(env.headers.every(x => x === UA), 'SEC 요청에는 환경변수의 연락처를 그대로')
   assert.ok(!JSON.stringify(re.body).includes(UA) && !JSON.stringify(rf.body).includes(UA), '응답에 연락처가 없다')
-  assert.equal(env.kv.get('ttl:sec:v1:EXMP'), S.SEC_TTL_OK)
-  assert.ok(!env.kv.get('sec:v1:EXMP').includes(UA), '캐시에도 연락처가 없다')
+  assert.equal(env.kv.get('ttl:sec:v2:EXMP'), S.SEC_TTL_OK)
+  assert.ok(!env.kv.get('sec:v2:EXMP').includes(UA), '캐시에도 연락처가 없다')
   const before = env.calls.length
   await call(h, { type: 'earnings', tkr: 'EXMP' })
   assert.equal(env.calls.length, before, '하루 안에는 다시 부르지 않는다')
@@ -348,7 +348,7 @@ process.env.SEC_USER_AGENT = UA
   const rs = await call(h, { type: 'earnings', tkr: 'SCHD' })
   assert.equal(rs.body.success, false)
   assert.equal(rs.body.error, 'sec_no_cik')
-  assert.equal(env.kv.get('ttl:sec:v1:SCHD'), S.SEC_TTL_FAIL)
+  assert.equal(env.kv.get('ttl:sec:v2:SCHD'), S.SEC_TTL_FAIL)
 }
 // 네트워크 오류 문구에 주소·연락처가 섞이지 않는다
 await assert.rejects(S.secFetchFacts('EXMP', UA, async (u, init) => { throw new Error('connect failed ' + u + ' ' + JSON.stringify(init.headers)) }), e => e.message === 'sec_fetch_failed')
