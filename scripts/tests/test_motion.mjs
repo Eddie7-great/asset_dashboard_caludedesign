@@ -11,7 +11,7 @@ const style = read('style.css'), ws = read('workspace-ui.css'), cobalt = read('c
 // 토큰: 이즈 아웃/이즈 인·시간·간격
 assert.match(style, /--ease-out:cubic-bezier\(\.22,1,\.36,1\);--ease-in:cubic-bezier\(\.4,0,1,1\);--dur-fast:150ms;--dur:240ms;--stagger:30ms;/);
 // 메뉴로 화면을 옮길 때 '살짝 떠오르기'(사용자 결정 2026-12-04 B안) — 화면 전체 페이드 대신 카드가 한 장씩
-assert.match(style, /--ease-page:cubic-bezier\(\.33,1,\.68,1\);--dur-page:520ms;--stagger-page:60ms;--rise-page:16px;/);
+assert.match(style, /--ease-page:cubic-bezier\(\.33,1,\.68,1\);--dur-page:600ms;--stagger-page:70ms;--rise-page:22px;/);
 assert.match(style, /\.view-section\{display:none;gap:10px;/, '화면 전체 페이드(fadeIn)는 쓰지 않는다 — 급한 곡선이라 툭 바뀌어 보였다');
 // 스프링·바운스(곡선 값이 1 을 넘거나 0 미만)는 쓰지 않는다
 for (const [file, src] of [['style.css', style], ['workspace-ui.css', ws]]) {
@@ -30,7 +30,7 @@ for (const m of block.matchAll(/([^{}]+)\{[^}]*animation:cb(Rise|Grow|PageRise)/
 }
 assert.match(block, /\.is-entering \.cb-scroll>\*,\.is-entering #portfolio-tables>\*,\.view-section\.is-entering>:not\(\.cb-scroll\):not\(:has\(#portfolio-tables\)\)\{animation:cbPageRise var\(--dur-page\) var\(--ease-page\) both\}/, '카드가 한 장씩 떠오른다');
 assert.match(block, /\.cb-page-entering #main-title,\.cb-page-entering #main-title-sub\{animation:cbFade /, '제목 줄도 함께');
-assert.match(block, /@media\(max-width:768px\)\{:root\{--rise-page:10px\}\}/, '휴대폰은 덜 움직인다');
+assert.match(block, /@media\(max-width:768px\)\{:root\{--rise-page:14px\}\}/, '휴대폰은 덜 움직인다');
 assert.match(block, /@media\(min-width:1101px\)\{#add-modal\.active \.modal-content\{animation:cbSlideIn/, '넓은 화면 수정 패널은 오른쪽에서 슬라이드');
 assert.match(block, /@media\(prefers-reduced-motion:reduce\)\{\.is-entering \*,\.view-section\.is-entering>\*,\.cb-page-entering #main-title,\.cb-page-entering #main-title-sub,#add-modal\.active \.modal-content,\.login-card,\.login-card \*,\.login-error\{animation:none!important\}/, '움직임 줄이기에서는 지연까지 끈다');
 assert.match(style, /@media \(prefers-reduced-motion:reduce\)\{[\s\S]*?animation-duration:\.01ms!important/, '전역 줄이기 규칙 유지');

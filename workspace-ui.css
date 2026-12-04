@@ -689,7 +689,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .is-entering :is(.holdings-kpis,.cb-dca-summary-grid)>*:nth-child(5){animation-delay:calc(var(--stagger)*4)}
 /* 화면 제목·설명 줄도 같은 때 옅게 바뀐다(cbMarkEntering 이 body 에 cb-page-entering 을 붙인다) */
 .cb-page-entering #main-title,.cb-page-entering #main-title-sub{animation:cbFade calc(var(--dur-page)*.6) var(--ease-page) both}
-@media(max-width:768px){:root{--rise-page:10px}}
+@media(max-width:768px){:root{--rise-page:14px}}
 /* 막대 채움 — 왼쪽부터 */
 .is-entering :is(.home-weight-bar i,.fin-bullet-bar,.etf-rank-track>i){transform-origin:left center;animation:cbGrow calc(var(--dur)*2) var(--ease-out) both;animation-delay:calc(var(--stagger)*3)}
 /* 추이 그래프 선은 왼쪽부터 그려지고(pathLength=1 기준) 면은 뒤따라 나타난다. 숫자 카운트업은 cbCountUp(cobalt.js) */

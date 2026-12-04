@@ -1482,7 +1482,7 @@ function cbSyncFeedStatus(){
 const _cbOrigSwitchView = switchView;
 // 페이지에 '들어갈 때만' 순차 등장·막대 채움이 돌도록 잠깐 is-entering 을 붙인다.
 // 시세 갱신(cbRerender)·필터·탭 전환은 이 클래스가 없을 때 다시 그려지므로 움직이지 않는다.
-// 카드가 한 장씩 살짝 떠오르는 '화면 들어가기'(B안, 2026-12-04)는 마지막 카드 지연 0.24초 + 0.52초라 1초 동안 붙여 둔다.
+// 카드가 한 장씩 살짝 떠오르는 '화면 들어가기'(B안, 2026-12-04)는 마지막 카드 지연 0.28초 + 0.6초라 1초 동안 붙여 둔다.
 const CB_ENTER_MS=1000;
 let _cbEnterTimer=null;
 function cbMarkEntering(id){

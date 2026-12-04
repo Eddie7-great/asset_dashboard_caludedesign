@@ -38,7 +38,7 @@
       /* 움직임 토큰 — 나타날 때 이즈 아웃, 사라질 때 이즈 인. 스프링·바운스(1 을 넘는 곡선)는 쓰지 않는다 */
       --ease-out:cubic-bezier(.22,1,.36,1);--ease-in:cubic-bezier(.4,0,1,1);--dur-fast:150ms;--dur:240ms;--stagger:30ms;
       /* 메뉴로 화면을 옮길 때 '살짝 떠오르기'(사용자 결정 2026-12-04 B안) — 곡선이 완만해 끝까지 보인다 */
-      --ease-page:cubic-bezier(.33,1,.68,1);--dur-page:520ms;--stagger-page:60ms;--rise-page:16px;
+      --ease-page:cubic-bezier(.33,1,.68,1);--dur-page:600ms;--stagger-page:70ms;--rise-page:22px;
       --acc2:#0f9488;--acc3:#7c3aed;
       --acct-gen:#5b7fbf;--acct-isa:#2f9e8f;--acct-pen:#b7791f;
       /* 차트 공부 이동평균선 20·60·120일 — dataviz validate_palette 라이트(흰 바탕) 통과, 2026-11-25 */

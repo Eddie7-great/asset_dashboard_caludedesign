@@ -17,6 +17,7 @@
   `cbPageRise`(`--dur-page` 520ms·`--ease-page`·`--stagger-page` 60ms·`--rise-page` 16px/휴대폰 10px)로 올라온다. 제목·설명 줄은
   `body.cb-page-entering` 동안 `cbFade`. 마지막 카드가 끝나도록 `is-entering` 을 700ms → `CB_ENTER_MS`(1000ms). 숫자 카드 줄 안의
   한 칸씩 등장(`cbRise`)·차트 그리기·막대 채움은 그대로. 움직임 줄이기에서는 모두 끈다.
+- 병합 전 Eddie '예전엔 짧아서 거의 없었으니 잘 드러나게' → 시안(520ms·60ms·16px/10px)보다 키워 600ms·70ms·22px(휴대폰 14px).
 
 ## 2026-12-04 종목 찾기 — 가치투자 재무를 SEC 공시로 계산
 
