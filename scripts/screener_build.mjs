@@ -342,7 +342,7 @@ export async function build() {
       const E = sec.pickEarnings(hist.earnings, bundle.earnings)
       fund[t] = { at: today, F: err ? null : F, E: E && E.success ? E : null, err }
       try { await kv(['SET', FUND_PREFIX + t, JSON.stringify(fund[t]), 'EX', Math.round(envNum('SCREENER_FUND_TTL_DAYS', 120) * 86400)]) } catch { /* 보관 실패 — 다음에 다시 받는다 */ }
-      fundFetched++; if (err) { fundErrors++; errNames[err] = (errNames[err] || 0) + 1 }
+      fundFetched++; if (err) { fundErrors++; (errNames[err] = errNames[err] || []).push(t) }
       await sleep(400)
     }
   }
@@ -353,7 +353,7 @@ export async function build() {
     if (F) log('표본', t, JSON.stringify({ src: F.source, asOf: F.asOf, price: F.price, mcap: F.marketCap && Math.round(F.marketCap), eps: F.eps, bvps: F.bvps && +F.bvps.toFixed(2), fcfTtm: F.fcfTtm && Math.round(F.fcfTtm), netDebt: F.netDebt && Math.round(F.netDebt), pe5: F.peMed5y && +F.peMed5y.toFixed(1), cr: F.currentRatio && +F.currentRatio.toFixed(2), lt: F.ltDebt && Math.round(F.ltDebt), wc: F.workingCapital && Math.round(F.workingCapital), last: F.years && F.years.slice(-1)[0] }))
   }
   // 실패 이유는 오류 이름만(fmp_*·sec_* — 키·주소 없음)
-  if (fundErrors) log('재무 실패 이유 →', JSON.stringify(errNames))
+  if (fundErrors) log('재무 실패 이유 →', JSON.stringify(Object.fromEntries(Object.entries(errNames).map(([k, v]) => [k, `${v.length} (${v.slice(0, 12).join(' ')})`]))))
 
   // 6) 시가총액 대략값(재무가 없는 종목)
   const shares = ua ? await secShares(sec, ua, tickers.filter(t => !(fund[t] && fund[t].F))) : {}

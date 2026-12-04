@@ -259,7 +259,8 @@ export function secFundamentals(facts: any, yahoo: YahooLong | null, today?: str
   const s = secSeries(facts, yahoo.splits);
   const yrs = secYears(s, today);
   const eq = inst(EQUITY_TAGS);
-  const bsEnd = (eq.find(l => l.length) || [])[0];
+  // 자기자본 이름을 바꾼 회사가 있다 — 이름 순서가 아니라 가장 최근 날짜
+  const bsEnd = eq.map(l => l[0]).filter(Boolean).sort((a, b) => (a!.end < b!.end ? 1 : -1))[0];
   if (bsEnd && today && spanDays(bsEnd.end, today) > SEC_STALE_Q_DAYS) return { success: false, error: 'sec_stale' };
   if (yrs.length < 3 || !bsEnd) return { success: false, error: 'sec_no_statements' };
   const end = bsEnd.end;
