@@ -281,7 +281,14 @@ export async function build() {
 
   // 4) 서버 모듈(실적·재무·매크로)
   const sec = loadApi('_sec'), fmp = loadApi('_fmp')
-  const ua = sec.secUserAgent()
+  let ua = sec.secUserAgent()
+  // SEC 티커 목록(www.sec.gov)을 한 번 확인 — 거부되면 이번 실행은 SEC 를 쓰지 않는다(종목마다 다시 부르면 429 로 막힌다)
+  if (ua) {
+    try { await sec.secCik('AAPL', ua) } catch (e) {
+      log('SEC 티커 목록 거부 → 이번 실행은 SEC 건너뜀 ·', String(e && e.message || 'sec_fetch_failed'), '(SEC_USER_AGENT 는 "이름 이메일" 모양이어야 한다)')
+      ua = ''; delete process.env.SEC_USER_AGENT
+    }
+  }
   let M = null
   if (kvReady()) { try { const macro = loadApi('macro'); const p = macro.macroPayload(await macro.readCache()); M = p && p.success ? p : null } catch (e) { log('매크로 읽기 실패 →', e.message) } }
 
@@ -304,7 +311,7 @@ export async function build() {
       const F = sec.withLongHistory(bundle.fundamentals, hist)
       const err = F && F.success ? null : String((F && F.error) || 'fmp_failed')
       // 하루 한도·요금제 밖은 보관하지 않고 멈춘다 — 다음 날 같은 순서로 다시
-      if (err && /fmp_http_429|fmp_http_402|fmp_not_configured/.test(err)) { log('FMP 한도·키 문제로 멈춤 →', err); break }
+      if (err && /fmp_http_(429|402|401|403)|fmp_not_configured/.test(err)) { log('FMP 한도·키 문제로 멈춤 →', err, err === 'fmp_http_401' ? '(FMP_API_KEY 값이 맞지 않는다)' : ''); break }
       const E = sec.pickEarnings(hist.earnings, bundle.earnings)
       fund[t] = { at: today, F: err ? null : F, E: E && E.success ? E : null, err }
       try { await kv(['SET', FUND_PREFIX + t, JSON.stringify(fund[t]), 'EX', Math.round(envNum('SCREENER_FUND_TTL_DAYS', 120) * 86400)]) } catch { /* 보관 실패 — 다음에 다시 받는다 */ }
