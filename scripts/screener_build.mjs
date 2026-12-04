@@ -308,7 +308,11 @@ export async function build() {
     const budget = process.env.FMP_API_KEY ? envNum('SCREENER_FMP_PER_RUN', 20) : 0
     const queue = fundQueue(tickers, fund, today, envNum('SCREENER_FUND_REFRESH_DAYS', 45), budget, envNum('SCREENER_FUND_RETRY_DAYS', 3))
     for (const t of queue) {
-      const [bundle, hist] = await Promise.all([fmp.fmpBundle(t), sec.longHistory(t)])
+      let [bundle, hist] = await Promise.all([fmp.fmpBundle(t), sec.longHistory(t)])
+      // 보관된 실패(1시간)가 키 문제였을 수 있다 — 한 번은 보관 없이 바로 받는다
+      if (!bundle.fundamentals.success && /fmp_http_(401|402|403)/.test(String(bundle.fundamentals.error))) {
+        try { const raw = await fmp.fmpFetchRaw(t); bundle = { fundamentals: fmp.fmpFundamentals(raw), earnings: fmp.fmpEarnings(raw) } } catch { /* 그대로 실패 */ }
+      }
       const F = sec.withLongHistory(bundle.fundamentals, hist)
       const err = F && F.success ? null : String((F && F.error) || 'fmp_failed')
       // 하루 한도(429)·키 문제는 보관하지 않고 멈춘다 — 다음 날 같은 순서로 다시.
