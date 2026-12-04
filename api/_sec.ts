@@ -7,7 +7,9 @@
 //    (분할 뒤에 낸 공시는 이미 고쳐서 낸다). 분할 이력을 못 받은 날은 EPS 를 쓰지 않는다(섞이면 가짜 성장이 된다).
 //  - 20년 배당: Yahoo 배당 이력 전체(range=max)에서 끊기지 않은 해 수.
 //  - 숫자를 지어내지 않는다 — 없는 칸은 null, 출처마다 실패하면 FMP 값(있으면)이 그대로 남는다.
-//  - 같은 종목은 하루 한 번만 받는다(KV `sec:v1:<TKR>`, 서버 전용 — api/kv.ts allowlist 밖).
+//  - 2026-12-04 사용자 결정 '무료 SEC 공시로 직접 계산': FMP 무료 요금제가 대부분 종목을 402 로 막아, 가치투자 재무(ROE·영업이익률·FCF·
+//    부채·유동비율·주당순자산·5년 중앙 PER)도 같은 companyfacts 로 계산한다(secFundamentals). 가격은 Yahoo 월봉 종가. FMP 는 SEC 가 실패할 때만.
+//  - 같은 종목은 하루 한 번만 받는다(KV `sec:v2:<TKR>`, 서버 전용 — api/kv.ts allowlist 밖).
 
 export const SEC_TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json';
 export const secFactsUrl = (cik: number) => `https://data.sec.gov/api/xbrl/companyfacts/CIK${String(cik).padStart(10, '0')}.json`;
@@ -18,7 +20,7 @@ export const yahooLongUrl = (tkr: string, nowMs: number = Date.now()) => {
   const p2 = Math.floor(nowMs / 1000), p1 = p2 - Math.round(YAHOO_DIV_WINDOW_YEARS * 365.25 * 86400);
   return `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tkr.replace(/\./g, '-'))}?interval=1mo&period1=${p1}&period2=${p2}&events=div%2Csplits`;
 };
-export const SEC_CACHE_PREFIX = 'sec:v1:';
+export const SEC_CACHE_PREFIX = 'sec:v2:';   // v2 = 재무(fund)·월봉 종가를 함께 담는다
 export const SEC_TTL_OK = 86400;    // 성공 — 하루
 export const SEC_TTL_FAIL = 3600;   // 일부 실패 — 한 시간 뒤 다시
 export const SEC_MAX_QUARTERS = 12; // 화면은 최근 8개(증가율 4개)면 충분 — 넉넉히
@@ -192,8 +194,139 @@ export function secYears(s: SecSeries, today?: string) {
   });
 }
 
+// ── 재무(가치투자) — companyfacts 로 직접 계산(2026-12-04 사용자 결정). pages/minervini.js trdQuality·trdPrice·trdGraham·trdLive 가
+//    읽는 모양 그대로(api/_fmp.ts fmpFundamentals 와 같다), 금액은 억 달러, 해는 오래된 것이 먼저. 못 잰 칸은 null(지어내지 않는다).
+const EOK = 1e8;
+export const EQUITY_TAGS = ['StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'];
+export const OCF_TAGS = ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'];
+export const CAPEX_TAGS = ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'];
+export const OPINC_TAGS = ['OperatingIncomeLoss'];
+export const LTDEBT_TAGS = ['LongTermDebtNoncurrent', 'LongTermDebtAndCapitalLeaseObligations', 'LongTermDebt'];
+export const CUR_DEBT_TAGS = ['DebtCurrent', 'LongTermDebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent'];
+export const SHORT_BORROW_TAGS = ['ShortTermBorrowings', 'CommercialPaper'];
+export const CASH_TAGS = ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'];
+export const STINV_TAGS = ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'];
+export const SHARES_TAGS = ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfSharesOutstandingBasic'];
+
+export type Instant = { end: string; val: number; filed: string };
+// 한 시점 값(대차대조표) — 같은 날짜가 여러 공시에 나오면 가장 늦게 낸 값. 최근이 앞.
+export function secInstants(facts: any): Instant[] {
+  const m = new Map<string, Instant>();
+  for (const f of Array.isArray(facts) ? facts : []) {
+    if (!f || f.start || !DATE_RE.test(String(f.end)) || !DATE_RE.test(String(f.filed))) continue;
+    if (typeof f.val !== 'number' || !Number.isFinite(f.val) || !/^10-[KQ]/.test(String(f.form || ''))) continue;
+    const cur = m.get(f.end);
+    if (!cur || f.filed > cur.filed) m.set(f.end, { end: f.end, val: f.val, filed: f.filed });
+  }
+  return [...m.values()].sort((a, b) => (a.end < b.end ? 1 : -1));
+}
+const instAt = (list: Instant[], end: string) => list.find(x => Math.abs(spanDays(x.end, end)) <= 10) || null;
+// 여러 이름 중 그 날짜에 값이 있는 첫 이름
+const firstInst = (lists: Instant[][], end: string) => { for (const l of lists) { const x = instAt(l, end); if (x) return x.val; } return null; };
+
+// 최근 12개월(TTM) — 현금흐름표는 10-Q 가 '연초부터 누계'라 '최근 연간 + 올해 누계 − 작년 같은 누계'. 최근이 연간이면 그 값.
+export function secTtm(periods: Period[]): { end: string; val: number } | null {
+  const a = secAnnual(periods)[0];
+  if (!a) return null;
+  const ytd = periods.filter(p => Math.abs(spanDays(addDays(a.end, 1), p.start)) <= 7 && p.end > a.end && spanDays(p.start, p.end) < SPAN_Y[0])
+    .sort((x, y) => (x.end < y.end ? 1 : -1))[0];
+  if (!ytd) return { end: a.end, val: a.val };
+  const prev = periods.find(p => Math.abs(spanDays(a.start, p.start)) <= 7 && Math.abs(spanDays(p.end, ytd.end) - 365.25) <= 12);
+  return prev ? { end: ytd.end, val: a.val + ytd.val - prev.val } : { end: a.end, val: a.val };
+}
+const ttmFirst = (lists: Period[][]) => { for (const l of lists) { const t = secTtm(l); if (t) return t; } return null; };
+
+const medianOf = (xs: number[]): number | null => {
+  if (!xs.length) return null;
+  const s = xs.slice().sort((a, b) => a - b), k = Math.floor(s.length / 2);
+  return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2;
+};
+// 회계연도 끝 무렵의 월봉 종가 — 끝난 날이 그 달 15일 전이면(1월 첫 주에 끝나는 해) 전달 종가
+export function closeAtEnd(closes: { m: string; c: number }[], end: string): number | null {
+  const d = Number(end.slice(8, 10));
+  const m = d < 15 ? addDays(end.slice(0, 8) + '01', -1).slice(0, 7) : end.slice(0, 7);
+  const x = closes.find(c => c.m === m);
+  return x ? x.c : null;
+}
+
+export function secFundamentals(facts: any, yahoo: YahooLong | null, today?: string) {
+  if (!facts) return { success: false, error: 'sec_fetch_failed' };
+  if (!yahoo) return { success: false, error: 'yahoo_splits_unavailable' };
+  const g = (facts.facts && facts.facts['us-gaap']) || {};
+  const units = (tag: string, unit = 'USD') => (g[tag] && g[tag].units && g[tag].units[unit]) || [];
+  const inst = (tags: string[]) => tags.map(t => secInstants(units(t)));
+  const dur = (tags: string[]) => tags.map(t => secPeriods(units(t)));
+  const s = secSeries(facts, yahoo.splits);
+  const yrs = secYears(s, today);
+  const eq = inst(EQUITY_TAGS);
+  const bsEnd = (eq.find(l => l.length) || [])[0];
+  if (bsEnd && today && spanDays(bsEnd.end, today) > SEC_STALE_Q_DAYS) return { success: false, error: 'sec_stale' };
+  if (yrs.length < 3 || !bsEnd) return { success: false, error: 'sec_no_statements' };
+  const end = bsEnd.end;
+  const equity = firstInst(eq, end);
+  const tca = firstInst(inst(['AssetsCurrent']), end), tcl = firstInst(inst(['LiabilitiesCurrent']), end);
+  // 부채 = 장기(1년 넘는 몫) + 1년 안 몫 + 단기 차입·기업어음. 장기부채 이름이 하나도 없으면 모른다(null) — 0 으로 두지 않는다.
+  const ltDebt = firstInst(inst(LTDEBT_TAGS), end);
+  const curDebt = firstInst(inst(CUR_DEBT_TAGS), end);
+  const shortB = inst(SHORT_BORROW_TAGS).map(l => { const x = instAt(l, end); return x ? x.val : 0; }).reduce((a, b) => a + b, 0);
+  const ltTotal = firstInst(inst(['LongTermDebt']), end);   // 1년 안 몫까지 든 장기부채 — 있으면 이것 + 단기 차입
+  const debt = ltTotal != null ? ltTotal + shortB : ltDebt != null ? ltDebt + (curDebt || 0) + shortB : null;
+  const cash0 = firstInst(inst(CASH_TAGS), end);
+  const stInv = firstInst(inst(STINV_TAGS), end);
+  const cash = cash0 == null ? null : cash0 + (stInv || 0);
+  // 주식 수 — 최근 기간의 희석 가중평균(분할 맞춤). EPS 와 같은 주식 수라 주당순자산·시가총액이 EPS 와 어긋나지 않는다.
+  let shares: number | null = null;
+  for (const t of SHARES_TAGS) {
+    const list = secPeriods(units(t, 'shares'), (v, filed) => v * splitFactor(yahoo.splits, filed))
+      .filter(p => spanDays(p.start, p.end) <= SPAN_Y[1]).sort((a, b) => (a.end < b.end ? 1 : a.end > b.end ? -1 : spanDays(a.start, a.end) - spanDays(b.start, b.end)));
+    if (list.length && spanDays(list[0].end, end) > -120) { shares = list[0].val; break; }
+  }
+  // EPS TTM — 최근 4분기가 한 해 안에 이어질 때만(같은 이름으로)
+  let eps: number | null = null;
+  for (const l of s.epsQ) {
+    const q = l.slice(0, 4);
+    if (q.length === 4 && Math.abs(spanDays(q[3].end, q[0].end) - 273) <= 25) { eps = r4(q.reduce((a, p) => a + p.val, 0)); break; }
+  }
+  const ocf = dur(OCF_TAGS), capex = dur(CAPEX_TAGS);
+  const ocfT = ttmFirst(ocf), capT = ttmFirst(capex);
+  const fcfTtm = ocfT && capT && Math.abs(spanDays(ocfT.end, capT.end)) <= 10 ? (ocfT.val - capT.val) / EOK : null;
+  // 해마다 — EPS 는 secYears(분할 맞춤), ROE = 순이익 ÷ 그해 말 자기자본, 영업이익률 = 영업이익 ÷ 매출, FCF = 영업현금흐름 − 설비투자
+  const niA = NI_TAGS.map(t => secAnnual(secPeriods(units(t)))), opA = OPINC_TAGS.map(t => secAnnual(secPeriods(units(t))));
+  const ocfA = ocf.map(secAnnual), capA = capex.map(secAnnual);
+  const years = yrs.map(y => {
+    const ni = firstAt(niA, y.end), eqY = firstInst(eq, y.end), op = firstAt(opA, y.end), rev = firstAt(s.revA, y.end);
+    const o = firstAt(ocfA, y.end), c = firstAt(capA, y.end);
+    return {
+      fy: y.fy, end: y.end, eps: y.eps,
+      roe: ni && eqY != null && eqY > 0 ? (ni.val / eqY) * 100 : null,
+      opMargin: op && rev && rev.val > 0 ? (op.val / rev.val) * 100 : null,
+      fcf: o && c ? (o.val - c.val) / EOK : null,
+    };
+  });
+  // 5년 중앙 PER — 최근 다섯 해의 '회계연도 끝 달 종가 ÷ 그해 EPS'(흑자 해만)
+  const closes = yahoo.closes || [];
+  const pes = yrs.slice(-5).map(y => { const c = closeAtEnd(closes, y.end); return c != null && y.eps > 0 ? c / y.eps : null; }).filter((v): v is number => v != null);
+  const price = closes.length ? closes[closes.length - 1].c : null;
+  return {
+    success: true, source: 'SEC', asOf: end,
+    price,
+    marketCap: price != null && shares ? (price * shares) / EOK : null,
+    eps,
+    bvps: equity != null && shares ? equity / shares : null,
+    fcfTtm,
+    netDebt: debt != null && cash != null ? (debt - cash) / EOK : null,
+    peMed5y: medianOf(pes),
+    currentRatio: tca != null && tcl ? tca / tcl : null,
+    ltDebt: ltDebt == null ? null : ltDebt / EOK,
+    workingCapital: tca != null && tcl != null ? (tca - tcl) / EOK : null,
+    divYears: null,
+    years,
+    epsSource: 'SEC',
+  };
+}
+
 // ── Yahoo 배당·분할(월봉 전체 기간) ──
-export type YahooLong = { divDates: string[]; splits: Split[]; firstYear: number | null; windowFrom?: number | null };
+export type YahooLong = { divDates: string[]; splits: Split[]; firstYear: number | null; windowFrom?: number | null; closes?: { m: string; c: number }[] };
 export function yahooLongParse(d: any): YahooLong | null {
   const r = d && d.chart && Array.isArray(d.chart.result) ? d.chart.result[0] : null;
   if (!r || !Array.isArray(r.timestamp) || !r.timestamp.length) return null;
@@ -207,7 +340,11 @@ export function yahooLongParse(d: any): YahooLong | null {
     return num > 0 && den > 0 && Number.isFinite(sec) && num !== den ? { date: iso(sec), ratio: num / den } : null;
   }).filter((x): x is Split => !!x).sort((a, b) => (a.date < b.date ? -1 : 1));
   const t0 = Number(r.timestamp[0]);
-  return { divDates, splits, firstYear: Number.isFinite(t0) ? new Date(t0 * 1000).getUTCFullYear() : null };
+  // 월봉 종가(분할 반영 — Yahoo 차트 종가는 분할을 맞춰 준다). 'YYYY-MM' 은 그 달. 5년 중앙 PER·지금 가격에 쓴다.
+  const cl = r.indicators && Array.isArray(r.indicators.quote) && r.indicators.quote[0] ? r.indicators.quote[0].close : null;
+  const closes = Array.isArray(cl) ? r.timestamp.map((t: any, i: number) => ({ m: iso(Number(t)).slice(0, 7), c: Number(cl[i]) }))
+    .filter((x: any) => Number.isFinite(x.c) && x.c > 0) : [];
+  return { divDates, splits, firstYear: Number.isFinite(t0) ? new Date(t0 * 1000).getUTCFullYear() : null, closes };
 }
 
 // 끊기지 않고 배당을 준 해 수와 그 첫해 — 올해 아직 안 줬으면 작년부터 센다. 배당이 없으면 0(확인된 0).
@@ -222,11 +359,17 @@ export function divStreak(dates: string[], today: string): { years: number; from
 
 // ── 화면이 받는 모양으로 합치기 ──
 // divCapped: 받은 기간(31년)의 첫해까지 끊김 없이 이어져 실제로는 더 길 수 있다 — 화면은 'N년 이상'
-export type LongHistory = { earnings: any; years: { fy: string; end: string; eps: number }[] | null; divYears: number | null; divFrom: number | null; divCapped?: boolean };
+export type LongHistory = { earnings: any; years: { fy: string; end: string; eps: number }[] | null; divYears: number | null; divFrom: number | null; divCapped?: boolean; fund?: any };
 
 // 재무(FMP) 위에 SEC 10년 EPS·Yahoo 배당 연속 연수를 얹는다. FMP 가 실패했으면 그대로(가격·대차대조표가 없어 판정할 수 없다).
 // 해는 기간 끝 날짜로 맞추고, 겹치는 해의 EPS 는 SEC(분할 맞춤) 하나로 쓴다 — 한 줄에 두 출처의 EPS 를 섞지 않는다.
+// 2026-12-04: SEC 로 계산한 재무(hist.fund)가 있으면 그것이 먼저 — 목록(배치)과 상세 화면이 같은 출처를 쓴다. 없을 때만 FMP.
 export function withLongHistory(fund: any, hist: LongHistory | null) {
+  if (hist && hist.fund && hist.fund.success) {
+    const out: any = { ...hist.fund };
+    if (Number.isFinite(hist.divYears)) { out.divYears = hist.divYears; out.divFrom = hist.divFrom; out.divCapped = !!hist.divCapped; }
+    return out;
+  }
   if (!fund || !fund.success || !hist) return fund;
   const out: any = { ...fund };
   if (Number.isFinite(hist.divYears)) { out.divYears = hist.divYears; out.divFrom = hist.divFrom; out.divCapped = !!hist.divCapped; }
@@ -247,9 +390,9 @@ export function withLongHistory(fund: any, hist: LongHistory | null) {
 }
 
 // 실적은 분기 증가율이 하나라도 있는 쪽 — SEC 가 먼저(분기가 길다), 아니면 FMP(분기 5개)
+export const secEarningsOk = (e: any) => !!(e && e.success && Array.isArray(e.quarters) && e.quarters.some((q: any) => q && Number.isFinite(q.epsGrowth)));
 export function pickEarnings(secE: any, fmpE: any) {
-  const ok = (e: any) => e && e.success && Array.isArray(e.quarters) && e.quarters.some((q: any) => q && Number.isFinite(q.epsGrowth));
-  if (ok(secE)) return secE;
+  if (secEarningsOk(secE)) return secE;
   if (fmpE && fmpE.success) return fmpE;
   // 둘 다 실패 — SEC 의 이유를 보인다(연락처가 없어 부르지 않았을 때만 FMP 의 이유)
   return secE && (secE.success || secE.error !== 'sec_not_configured') ? secE : (fmpE || secE);
@@ -320,7 +463,8 @@ export function buildLongHistory(facts: any, factsErr: string | null, yahoo: Yah
     const y = secYears(s, today);
     years = y.length ? y : null;
   }
-  return { earnings, years, divYears, divFrom, divCapped, ok: !!(earnings.success && divYears != null) };
+  const fund = facts ? secFundamentals(facts, yahoo, today) : { success: false, error: factsErr || 'sec_fetch_failed' };
+  return { earnings, years, divYears, divFrom, divCapped, fund, ok: !!(earnings.success && divYears != null) };
 }
 
 // ── KV(Upstash) — api/_fmp.ts·api/macro.ts 와 같은 방식, 서버만 쓰는 키 ──
