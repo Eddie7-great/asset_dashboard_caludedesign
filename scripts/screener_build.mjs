@@ -311,6 +311,13 @@ export async function build() {
       const F = sec.withLongHistory(bundle.fundamentals, hist)
       const err = F && F.success ? null : String((F && F.error) || 'fmp_failed')
       // 하루 한도·요금제 밖은 보관하지 않고 멈춘다 — 다음 날 같은 순서로 다시
+      if (err === 'fmp_http_401') {   // 어느 주소가 거부하는지 이름만 — 키가 틀리면 모두, 요금제 밖이면 일부
+        const probe = {}
+        for (const [path, extra] of [['quote-short', {}], ['income-statement', { period: 'annual', limit: 5 }], ['income-statement', { period: 'quarter', limit: 5 }], ['ratios', { period: 'annual', limit: 5 }]]) {
+          try { await fmp.fmpGet(path, { symbol: 'AAPL', ...extra }); probe[`${path}:${extra.period || ''}`] = 'ok' } catch (e) { probe[`${path}:${extra.period || ''}`] = String(e.message) }
+        }
+        log('FMP 주소별 →', JSON.stringify(probe))
+      }
       if (err && /fmp_http_(429|402|401|403)|fmp_not_configured/.test(err)) { log('FMP 한도·키 문제로 멈춤 →', err, err === 'fmp_http_401' ? `(FMP_API_KEY 값이 맞지 않는다 — 길이 ${String(process.env.FMP_API_KEY || '').trim().length}, 영문·숫자만 ${/^[A-Za-z0-9]+$/.test(String(process.env.FMP_API_KEY || '').trim())})` : ''); break }
       const E = sec.pickEarnings(hist.earnings, bundle.earnings)
       fund[t] = { at: today, F: err ? null : F, E: E && E.success ? E : null, err }
