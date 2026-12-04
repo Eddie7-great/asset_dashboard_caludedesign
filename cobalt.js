@@ -1482,12 +1482,15 @@ function cbSyncFeedStatus(){
 const _cbOrigSwitchView = switchView;
 // 페이지에 '들어갈 때만' 순차 등장·막대 채움이 돌도록 잠깐 is-entering 을 붙인다.
 // 시세 갱신(cbRerender)·필터·탭 전환은 이 클래스가 없을 때 다시 그려지므로 움직이지 않는다.
+// 카드가 한 장씩 살짝 떠오르는 '화면 들어가기'(B안, 2026-12-04)는 마지막 카드 지연 0.24초 + 0.52초라 1초 동안 붙여 둔다.
+const CB_ENTER_MS=1000;
 let _cbEnterTimer=null;
 function cbMarkEntering(id){
   document.querySelectorAll('.view-section.is-entering').forEach(e=>e.classList.remove('is-entering'));
+  document.body.classList.remove('cb-page-entering');
   const v=document.getElementById('view-'+id); if(!v) return;
-  void v.offsetWidth; v.classList.add('is-entering');
-  clearTimeout(_cbEnterTimer); _cbEnterTimer=setTimeout(()=>v.classList.remove('is-entering'),700);
+  void v.offsetWidth; v.classList.add('is-entering'); document.body.classList.add('cb-page-entering');
+  clearTimeout(_cbEnterTimer); _cbEnterTimer=setTimeout(()=>{v.classList.remove('is-entering');document.body.classList.remove('cb-page-entering');},CB_ENTER_MS);
 }
 // 숫자 카드의 큰 숫자를 0 에서 최종값까지 올린다(들어갈 때만). 통화 기호와 숫자는 같은 텍스트 노드에
 // 둔 채 통째로 바꾼다 — 기호를 다른 요소로 떼면 금액 가리기(_maskAmountText)가 금액을 못 알아본다.
@@ -1502,7 +1505,7 @@ function cbCountUpText(parts,p){
   const eased=1-Math.pow(1-Math.min(1,Math.max(0,p)),4), from=Number(parts.from)||0;
   return parts.pre+(from+(parts.num-from)*eased).toLocaleString('en-US',{minimumFractionDigits:parts.dec,maximumFractionDigits:parts.dec})+parts.post;
 }
-const CB_COUNT_UP_MS=600;   // is-entering(700ms) 안에 끝난다
+const CB_COUNT_UP_MS=600;   // is-entering(CB_ENTER_MS) 안에 끝난다
 function cbCountUp(id){
   if(typeof requestAnimationFrame!=='function') return;
   if(typeof _amountPrivacyEnabled!=='undefined'&&_amountPrivacyEnabled) return;
