@@ -311,7 +311,7 @@ export async function build() {
       const F = sec.withLongHistory(bundle.fundamentals, hist)
       const err = F && F.success ? null : String((F && F.error) || 'fmp_failed')
       // 하루 한도·요금제 밖은 보관하지 않고 멈춘다 — 다음 날 같은 순서로 다시
-      if (err && /fmp_http_(429|402|401|403)|fmp_not_configured/.test(err)) { log('FMP 한도·키 문제로 멈춤 →', err, err === 'fmp_http_401' ? '(FMP_API_KEY 값이 맞지 않는다)' : ''); break }
+      if (err && /fmp_http_(429|402|401|403)|fmp_not_configured/.test(err)) { log('FMP 한도·키 문제로 멈춤 →', err, err === 'fmp_http_401' ? `(FMP_API_KEY 값이 맞지 않는다 — 길이 ${String(process.env.FMP_API_KEY || '').trim().length}, 영문·숫자만 ${/^[A-Za-z0-9]+$/.test(String(process.env.FMP_API_KEY || '').trim())})` : ''); break }
       const E = sec.pickEarnings(hist.earnings, bundle.earnings)
       fund[t] = { at: today, F: err ? null : F, E: E && E.success ? E : null, err }
       try { await kv(['SET', FUND_PREFIX + t, JSON.stringify(fund[t]), 'EX', Math.round(envNum('SCREENER_FUND_TTL_DAYS', 120) * 86400)]) } catch { /* 보관 실패 — 다음에 다시 받는다 */ }
