@@ -112,7 +112,7 @@ export function fmpEarnings(raw: FmpRaw) {
 export function fmpSymbol(tkr: string): string { return tkr.replace(/\./g, '-'); }
 
 export async function fmpGet(path: string, params: Record<string, string | number>, fetchImpl: typeof fetch = fetch): Promise<any[]> {
-  const key = String(process.env.FMP_API_KEY || '');
+  const key = String(process.env.FMP_API_KEY || '').trim();   // 붙여 넣을 때 딸려 온 빈칸·줄바꿈은 뗀다
   if (!key) throw new Error('fmp_not_configured');
   const u = new URL(`${FMP_BASE}/${path}`);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
