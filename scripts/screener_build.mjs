@@ -65,7 +65,8 @@ export function loadApi(name) {
   const src = fs.readFileSync(new URL(`api/${name}.ts`, ROOT), 'utf8')
   const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const mod = { exports: {} }
-  vm.runInContext(out, vm.createContext({ module: mod, exports: mod.exports, require, process, console, Buffer, AbortController, URL, Intl, Date, setTimeout, clearTimeout, fetch: (...a) => globalThis.fetch(...a) }))
+  const apiRequire = createRequire(fileURLToPath(new URL(`api/${name}.ts`, ROOT)))
+  vm.runInContext(out, vm.createContext({ module: mod, exports: mod.exports, require: apiRequire, process, console, Buffer, AbortController, URL, Intl, Date, setTimeout, clearTimeout, fetch: (...a) => globalThis.fetch(...a) }))
   return mod.exports
 }
 
@@ -168,10 +169,11 @@ export function valueOf(R, F, M, close) {
   }
 }
 
-// 재무를 받을 차례 — 처음 보는 종목 먼저, 그다음 오래된 순. 실패한 종목도 같은 간격으로 다시 시도한다.
-export function fundQueue(tickers, cached, today, refreshDays, limit) {
+// 재무를 받을 차례 — 처음 보는 종목 먼저, 그다음 오래된 순. 실패한 종목은 retryDays 뒤에 다시 시도한다.
+export function fundQueue(tickers, cached, today, refreshDays, limit, retryDays = refreshDays) {
   const age = (t) => { const c = cached[t]; return c && c.at ? (Date.parse(today) - Date.parse(c.at)) / DAY : Infinity }
-  return tickers.filter(t => age(t) >= refreshDays).sort((a, b) => age(b) - age(a) || (a < b ? -1 : 1)).slice(0, limit)
+  const due = (t) => age(t) >= (cached[t] && !cached[t].F ? Math.min(retryDays, refreshDays) : refreshDays)
+  return tickers.filter(due).sort((a, b) => age(b) - age(a) || (a < b ? -1 : 1)).slice(0, limit)
 }
 
 // ── 받기 ──
@@ -227,9 +229,10 @@ async function secShares(sec, ua, tickers) {
     try {
       const d = await getJson(secSharesFrameUrl(f), { 'User-Agent': ua, Accept: 'application/json' }, 30000)
       for (const x of (d && d.data) || []) if (Number.isFinite(x.val) && x.val > 0) byCik.set(x.cik, x.val)
-    } catch { /* 아직 없는 분기는 404 — 건너뛴다 */ }
+    } catch (e) { console.log('[screener] SEC 주식 수', f, '→', e.status ? `http_${e.status}` : 'fetch_failed') }   // 아직 없는 분기는 404
   }
   const out = {}
+  console.log('[screener] SEC 주식 수 회사', byCik.size)
   for (const t of tickers) { try { const cik = await sec.secCik(t, ua); if (cik != null && byCik.has(cik)) out[t] = byCik.get(cik) } catch { /* 목록 실패면 시가총액 대략값 없음 */ } }
   return out
 }
@@ -286,6 +289,7 @@ export async function build() {
   const tickers = Object.keys(barsOf).sort()
   const fund = {}
   let fundFetched = 0, fundErrors = 0
+  const errNames = {}
   if (kvReady()) {
     try {
       for (let k = 0; k < tickers.length; k += 100) {
@@ -294,7 +298,7 @@ export async function build() {
       }
     } catch (e) { log('재무 보관함 읽기 실패 →', e.message) }
     const budget = process.env.FMP_API_KEY ? envNum('SCREENER_FMP_PER_RUN', 20) : 0
-    const queue = fundQueue(tickers, fund, today, envNum('SCREENER_FUND_REFRESH_DAYS', 45), budget)
+    const queue = fundQueue(tickers, fund, today, envNum('SCREENER_FUND_REFRESH_DAYS', 45), budget, envNum('SCREENER_FUND_RETRY_DAYS', 3))
     for (const t of queue) {
       const [bundle, hist] = await Promise.all([fmp.fmpBundle(t), sec.longHistory(t)])
       const F = sec.withLongHistory(bundle.fundamentals, hist)
@@ -304,11 +308,13 @@ export async function build() {
       const E = sec.pickEarnings(hist.earnings, bundle.earnings)
       fund[t] = { at: today, F: err ? null : F, E: E && E.success ? E : null, err }
       try { await kv(['SET', FUND_PREFIX + t, JSON.stringify(fund[t]), 'EX', Math.round(envNum('SCREENER_FUND_TTL_DAYS', 120) * 86400)]) } catch { /* 보관 실패 — 다음에 다시 받는다 */ }
-      fundFetched++; if (err) fundErrors++
+      fundFetched++; if (err) { fundErrors++; errNames[err] = (errNames[err] || 0) + 1 }
       await sleep(400)
     }
   }
   log(`재무 새로 받음 ${fundFetched}(실패 ${fundErrors}) · 보관 ${Object.values(fund).filter(v => v.F).length}`)
+  // 실패 이유는 오류 이름만(fmp_*·sec_* — 키·주소 없음)
+  if (fundErrors) log('재무 실패 이유 →', JSON.stringify(errNames))
 
   // 6) 시가총액 대략값(재무가 없는 종목)
   const shares = ua ? await secShares(sec, ua, tickers.filter(t => !(fund[t] && fund[t].F))) : {}
@@ -317,6 +323,7 @@ export async function build() {
   const info = new Map(universe.map(u => [u.t, u]))
   const rows = []
   let earnFetched = 0
+  const earnErr = {}
   for (const t of tickers) {
     const bars = barsOf[t], last = bars[bars.length - 1], prevBar = bars[bars.length - 2]
     const fe = fund[t] && fund[t].F ? fund[t] : null
@@ -325,6 +332,7 @@ export async function build() {
     // 실적이 판정을 바꿀 수 있는 후보는 SEC 실적을 받아 다시 본다(보관한 실적보다 새 공시가 먼저)
     if (needsEarnings(res.A) && ua) {
       const hist = await sec.longHistory(t); earnFetched++
+      if (hist.earnings && !hist.earnings.success) earnErr[hist.earnings.error] = (earnErr[hist.earnings.error] || 0) + 1
       const pick = sec.pickEarnings(hist.earnings, E)
       if (pick && pick.success) { E = pick; res = trendOf(R, bars, bench, ranks[t] ?? null, E) }
     }
@@ -333,7 +341,7 @@ export async function build() {
     else if (shares[t]) row.mcap = r2(shares[t] * last.c / 1e8, 1)
     rows.push(row)
   }
-  log(`실적 확인 ${earnFetched}종목`)
+  log(`실적 확인 ${earnFetched}종목`, Object.keys(earnErr).length ? `· 실패 이유 ${JSON.stringify(earnErr)}` : '')
   const asOf = new Date(spx.bars[spx.bars.length - 1].t * 1000).toISOString().slice(0, 10)
   return {
     asOf, builtAt: new Date().toISOString(), universe: UNIVERSE_NAME,

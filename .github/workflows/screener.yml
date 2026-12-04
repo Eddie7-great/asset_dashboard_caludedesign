@@ -9,6 +9,11 @@ on:
     # UTC 22:45 = 한국 07:45(화~토) — 뉴욕 장 마감 뒤. ETF 구성종목 수집(22:30)과 겹치지 않게 15분 뒤.
     - cron: '45 22 * * 1-5'
   workflow_dispatch:
+    inputs:
+      fmp_per_run:
+        description: '이번 실행에서 재무를 받을 종목 수(FMP 무료 하루 250번 = 종목당 7번)'
+        required: false
+        default: '20'
   push:
     branches: [main]
     paths:
@@ -46,6 +51,7 @@ jobs:
           KV_REST_API_TOKEN: ${{ secrets.KV_REST_API_TOKEN }}
           FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          SCREENER_FMP_PER_RUN: ${{ inputs.fmp_per_run || '20' }}
         run: node scripts/screener_build.mjs
 
       - name: 변경분 커밋
