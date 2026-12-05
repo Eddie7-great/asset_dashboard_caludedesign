@@ -119,8 +119,10 @@ function retCalculate(input){
   const contributed=current+monthly*n;
   return {fv,withdraw,contributed,growth:fv-contributed,realRate:real*100,months:n,drawMonths:m,series};
 }
+// 은퇴 자금 예상은 목표 화면 아래로 옮겼다(2026-12-05) — 처음 값은 그 화면의 소유주 범위에서
+function retOwner(){ return typeof _finPlanOwner!=='undefined'?_finPlanOwner:_simOwner; }
 function retDefaults(){
-  const rows=finRows(finOwnerF(_simOwner));
+  const rows=finRows(finOwnerF(retOwner()));
   const current=rows.reduce((s,r)=>s+r.val,0), monthly=rows.reduce((s,r)=>s+cbDcaPerMonthKRW(r.i),0);
   return {age:40,retireAge:60,endAge:90,current:Math.round(current/10000),monthly:Math.round(monthly/1000)/10,ret:4,infl:2,currentAuto:true};
 }
@@ -142,18 +144,22 @@ function retHtml(){
       ${retField('monthly','은퇴 전 월 적립액','만원','min="0" step="any"')}
       ${retField('ret','연 수익률 가정','%','min="-10" max="20" step="any"')}
       ${retField('infl','연 물가상승률 가정','%','min="-5" max="15" step="any"')}
-      <p class="sim-weight-total">현재 투자자산과 월 적립액의 처음 값은 ${cbEsc(_simOwner)} 보유 자산과 적립식 규칙에서 가져옵니다. 고쳐 써도 원장은 바뀌지 않습니다.</p>
+      <p class="sim-weight-total">현재 투자자산과 월 적립액의 처음 값은 ${cbEsc(retOwner())} 보유 자산과 적립식 규칙에서 가져옵니다. 고쳐 써도 원장은 바뀌지 않습니다.</p>
     </section><section class="sim-results" aria-label="은퇴 자금 예상 결과"><p id="ret-error" class="sim-error" role="status" hidden></p><div id="ret-result"></div></section></div>
     <p class="sim-assumptions">계산 기준: 입력한 수익률이 매년 똑같이 난다고 가정하고 물가상승률을 빼 모든 금액을 오늘 돈의 가치로 보여 줍니다. 월 적립액도 물가만큼 늘려 넣는다고 봅니다. 실제 수익률은 해마다 크게 달라지며 은퇴 직전·직후의 하락은 이 계산보다 결과를 더 나쁘게 만듭니다. 세금·수수료·환율과 국민연금·퇴직연금 등 다른 소득은 넣지 않았습니다. 예측이나 투자 권유가 아니며 저장되지 않습니다.</p>`;
 }
 function retInput(key,value){ _retState[key]=simValue(value); if(key==='current')_retState.currentAuto=false; retUpdate(); }
-function retReset(){ _retState=null; cbRenderSimulator(); document.getElementById('ret-age')?.focus(); }
+function retReset(){ _retState=null; if(typeof _cobaltActive!=='undefined'&&_cobaltActive==='plan2') cbRenderPlan(); else cbRenderSimulator(); document.getElementById('ret-age')?.focus(); }
 function retChartSvg(r,retireAge){
-  const W=640,H=220,L=58,R=12,T=12,B=26,pts=r.series,max=Math.max(...pts.map(p=>p.bal),1);
+  // 눈금은 다른 금액 그래프와 같은 공통 뼈대(cbAxisTicks·cbAmtAxisPad·cbAmtGridSvg) — 예전에는 왼쪽 여백 58px 고정에
+  // 최댓값의 0·½·1 을 눈금으로 써서 '₩1억 8,681만' 같은 긴 라벨 앞부분이 잘렸다(2026-12-05).
+  const W=640,H=220,R=12,T=12,B=26,pts=r.series,top=Math.max(...pts.map(p=>p.bal),1);
+  const step=(()=>{ const raw=top/4, mag=Math.pow(10,Math.floor(Math.log10(raw))), n=raw/mag; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*mag; })();
+  const tickVals=cbAxisTicks(0, Math.ceil(top/step)*step, step), max=tickVals[tickVals.length-1]||1, L=cbAmtAxisPad(tickVals, 48);
   const x=i=>L+(W-L-R)*i/(pts.length-1), y=v=>T+(H-T-B)*(1-v/max);
   const line=pts.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.bal).toFixed(1)}`).join(' ');
   const ri=pts.findIndex(p=>p.age===retireAge);
-  const ticks=[0,.5,1].map(f=>`<line x1="${L}" x2="${W-R}" y1="${y(max*f).toFixed(1)}" y2="${y(max*f).toFixed(1)}" style="stroke:var(--grid)"></line><text x="${L-7}" y="${(y(max*f)+3.5).toFixed(1)}" text-anchor="end" font-size="12" style="fill:var(--lab)">${cbAmtAxisLab(max*f)}</text>`).join('');
+  const ticks=cbAmtGridSvg(tickVals, y, L, W-R);
   const ages=[0,ri,pts.length-1].filter((v,i,a)=>v>=0&&a.indexOf(v)===i).map(i=>`<text x="${x(i).toFixed(1)}" y="${H-7}" text-anchor="${i===0?'start':i===pts.length-1?'end':'middle'}" font-size="12" style="fill:var(--lab)">${pts[i].age}세${i===ri?' 은퇴':''}</text>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="나이별 자산 추정. ${pts[0].age}세 ${cbDisp(pts[0].bal)}에서 ${retireAge}세 ${cbDisp(r.fv)}까지 늘고 ${pts[pts.length-1].age}세에 모두 쓰는 가정">
     ${ticks}<path d="${line} L${x(pts.length-1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z" style="fill:var(--acc)" fill-opacity=".10"></path>

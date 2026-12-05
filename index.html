@@ -346,6 +346,10 @@
       <label class="trade-skip"><input type="checkbox" id="trade-pl-skip" onchange="tradePreview()"> 실현손익은 이미 기록함 — 보유 수량만 줄이기</label>
       <p class="trade-note trade-pl-match" id="trade-pl-match" hidden></p>
     </div>
+    <div class="form-group f-col">
+      <label class="form-label" for="trade-reason">이유 (선택 — 차트 공부 '내 매매'에서 다시 봅니다)</label>
+      <input type="text" class="form-input" id="trade-reason" maxlength="200" placeholder="예: 200일선 지지 확인, 실적 발표 전 일부 정리" data-no-comma="1">
+    </div>
     <div class="trade-preview" id="trade-preview" role="status" aria-live="polite"></div>
     <p class="trade-error" id="trade-error" role="alert" hidden></p>
     <button type="button" class="btn-submit" style="width:100%" onclick="submitTrade()">등록</button>

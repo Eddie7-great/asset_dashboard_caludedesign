@@ -14,7 +14,7 @@ let _chsPickInfo = null, _chsQuery = '', _chsSearchErr = null, _chsSearchBusy = 
 const _chsRecent = [];
 const CHS_RECENT_MAX = 3; // 최근 조회 3개 — 새로 보면 맨 앞, 가장 오래된 것이 빠진다(2026-11-26 사용자 요청)
 // 겹쳐 그릴 지표(켜고 끄기) — 화면을 옮겨도 유지(메모리)
-const _chsShow = {ma:true, gc:true, bb:false, div:true, sr:true, sig:true, ev:true};
+const _chsShow = {ma:true, gc:true, bb:false, div:true, sr:true, sig:true, ev:true, my:true};
 // 가격 눈금 — 기본 선형, '로그' 버튼으로 바꾼다(2026-11-26 사용자 결정 — 봉 단위와 상관없이 기본 선형). 지표 계산은 그대로, 눈금만 바뀐다.
 let _chsLog = false;
 function chsLogToggle(){ _chsLog = !_chsLog; cbRenderChart(); cbRestoreFilterFocus('cb-chart2','data-chs-log','1'); }
@@ -28,7 +28,7 @@ function chsLogTicks(lo, hi, count){
   }
   return out;
 }
-const CHS_OVERLAYS = [['ma','이동평균'],['gc','가우시안 채널'],['bb','볼린저 2σ'],['div','다이버전스'],['sr','지지·저항'],['sig','신호'],['ev','실적·옵션']];
+const CHS_OVERLAYS = [['ma','이동평균'],['gc','가우시안 채널'],['bb','볼린저 2σ'],['div','다이버전스'],['sr','지지·저항'],['sig','신호'],['ev','실적·옵션'],['my','내 매매']];
 // 지지·저항 상자 — 좌우 lb·rb 봉보다 높은 고점(저항)·낮은 저점(지지)에서 시작해 ATR(14) × h 두께로 오른쪽으로 뻗고,
 // 종가가 상자를 뚫고 나가면 거기서 끝난다. 아직 안 뚫린 상자는 kind 마다 최근 keep 개, 뚫린 상자는 minLen 봉 이상 버틴 것만.
 const CHS_SR = {lb:10, rb:10, h:0.5, keep:3, minLen:15};
@@ -546,7 +546,8 @@ function chsChartSvg(view){
   // 날짜 눈금은 가격(+거래량) 칸 바로 아래 축(axY) — 보조지표(RSI·MACD)는 그 아래
   const P = view.ratio ? {price:{y:14,h:350}, vol:{y:364,h:0}, rsi:{y:424,h:86}, macd:{y:542,h:64}} : {price:{y:14,h:290}, vol:{y:312,h:52}, rsi:{y:424,h:86}, macd:{y:542,h:64}};
   const axY = P.vol.y + P.vol.h + 2;
-  const H = 614, plotW = W-padL-padR, step = plotW/n;
+  // 차트 연습 문제(view.blank)는 가린 봉 수만큼 오른쪽에 빈 칸을 남긴다
+  const H = 614, plotW = W-padL-padR, step = plotW/(n + (view.blank||0));
   const X = i => padL + (i+0.5)*step;
   const sl = arr => arr.slice(off);
   const ma = CHS_MA.map(m=>({...m, vals:sl(ind.ma[m.n])}));
@@ -564,6 +565,7 @@ function chsChartSvg(view){
   const optLv = opt ? [['callWall','콜 벽','is-call'],['putWall','풋 벽','is-put'],['maxPain','맥스페인','is-pain']]
       .map(([k,l,cls])=>({v:opt[k], l, cls})).filter(o=>o.v>0 && Math.abs(o.v/lastC-1)*100 <= CHS_OPT_RANGE) : [];
   widen(optLv.map(o=>o.v));
+  if (view.pat){ widen([view.pat.neck]); if (view.pat.target!=null) widen([view.pat.target]); }
   const avgIn = !!(avg && avg.price>=lo*0.75 && avg.price<=hi*1.25);
   view.avgShown = avgIn;
   if (avgIn){ lo=Math.min(lo,avg.price); hi=Math.max(hi,avg.price); }
@@ -637,6 +639,16 @@ function chsChartSvg(view){
     const y = Math.max(yTop+2, Yp(bars[k].h)-5);
     return `<path d="M${x.toFixed(1)},${y.toFixed(1)} l${s2},${(-s2*1.6).toFixed(1)} l${-2*s2},0 Z" class="chs-sig is-sell"/>`;
   }).join('') : '';
+  // 내 매매 — 매수·매도 창이 남긴 기록(ext_data.tradeLog). 산 날 ▲ 은 저가 아래, 판 날 ▼ 은 고가 위, 번호는 아래 표와 같다.
+  const mySvg = show.my && Array.isArray(view.trades) ? view.trades.filter(r=>r.i>=0 && r.i<n).map(r=>{
+    const x = X(r.i), buy = r.side==='buy', cls = buy ? 'is-buy' : 'is-sell', s3 = 7;
+    if (buy){
+      const y = Math.min(yBot-26, Yp(bars[r.i].l)+8);
+      return `<path d="M${x.toFixed(1)},${y.toFixed(1)} l${s3},13 l${-2*s3},0 Z" class="chs-my ${cls}"/><text x="${x.toFixed(1)}" y="${(y+28).toFixed(1)}" text-anchor="middle" class="chs-my-lab ${cls}">산 날 ${r.no}</text>`;
+    }
+    const y = Math.max(yTop+26, Yp(bars[r.i].h)-8);
+    return `<path d="M${x.toFixed(1)},${y.toFixed(1)} l${s3},-13 l${-2*s3},0 Z" class="chs-my ${cls}"/><text x="${x.toFixed(1)}" y="${(y-18).toFixed(1)}" text-anchor="middle" class="chs-my-lab ${cls}">판 날 ${r.no}</text>`;
+  }).join('') : '';
   // 옵션 가격대 — 오른쪽 끝 22% 구간에 점선, 이름표는 가격 눈금 칸(y축 오른쪽)에 색 상자로.
   // 상자끼리 17px 안으로 붙으면 아래 것을 밀어 내린다.
   const optX1 = padL + plotW*0.78;
@@ -684,17 +696,52 @@ function chsChartSvg(view){
   // 날짜 눈금 — 세로 점선은 모든 칸을 지나고, 이름표는 가격 칸 아래 축에. 달·해 경계는 진하게.
   const xTicks = chsXTicks(bars, frame, plotW).map(t=>{
     const x = X(t.i).toFixed(1);
-    return `<line x1="${x}" x2="${x}" y1="${P.price.y}" y2="${axY}" class="chs-vgrid"/><line x1="${x}" x2="${x}" y1="${P.rsi.y}" y2="${P.macd.y+P.macd.h}" class="chs-vgrid"/><line x1="${x}" x2="${x}" y1="${axY}" y2="${axY+4}" class="chs-axis"/><text x="${x}" y="${axY+17}" class="chs-ax${t.lv>=3?' is-major':''}" text-anchor="middle">${t.lab}</text>`;
+    return `<line x1="${x}" x2="${x}" y1="${P.price.y}" y2="${axY}" class="chs-vgrid"/><line x1="${x}" x2="${x}" y1="${P.rsi.y}" y2="${P.macd.y+P.macd.h}" class="chs-vgrid"/><line x1="${x}" x2="${x}" y1="${axY}" y2="${axY+4}" class="chs-axis"/><text x="${x}" y="${axY+17}" class="chs-ax${t.lv>=3?' is-major':''}" text-anchor="middle">${view.blank && t.lv===5 ? '1월' : t.lab}</text>`;
   }).join('');
   // 축 선 — 가격 칸 아래 가로선(x축), 오른쪽 가격 눈금 칸을 가르는 세로선(y축)
   const axes = `<line x1="${padL}" x2="${W-padR}" y1="${axY}" y2="${axY}" class="chs-axis"/><line x1="${W-padR}" x2="${W-padR}" y1="${P.price.y}" y2="${P.macd.y+P.macd.h}" class="chs-axis"/>`;
   // 진행 중인 마지막 봉(이번 주·달·해)은 옅은 바탕으로 표시한다
   const prog = view.inProgress ? `<rect x="${(X(n-1)-step/2).toFixed(1)}" y="${P.price.y}" width="${step.toFixed(1)}" height="${P.macd.y+P.macd.h-P.price.y}" class="chs-prog"/>` : '';
+  // 차트 연습(2026-12-05) — 문제: 오른쪽 가린 칸 · 결과: 가렸던 구간을 옅게 칠하고 답한 자리에 세로 점선
+  const yAll2 = P.macd.y+P.macd.h;
+  let pracSvg = '';
+  if (view.blank){
+    const x0 = X(n)-step/2, w = view.blank*step;
+    pracSvg = `<rect x="${x0.toFixed(1)}" y="${P.price.y}" width="${w.toFixed(1)}" height="${yAll2-P.price.y}" rx="8" class="chs-prac-hide"/>`
+      + `<text x="${(x0+w/2).toFixed(1)}" y="${(P.price.y+P.price.h/2).toFixed(1)}" text-anchor="middle" class="chs-prac-big">여기부터 가림</text>`
+      + `<text x="${(x0+w/2).toFixed(1)}" y="${(P.price.y+P.price.h/2+22).toFixed(1)}" text-anchor="middle" class="chs-prac-sub">다음 ${view.blank}봉은?</text>`;
+  } else if (view.hideFrom!=null && view.hideFrom < n){
+    const x0 = X(view.hideFrom)-step/2;
+    pracSvg = `<rect x="${x0.toFixed(1)}" y="${P.price.y}" width="${(W-padR-x0).toFixed(1)}" height="${yAll2-P.price.y}" class="chs-prac-shade"/>`
+      + `<line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${P.price.y}" y2="${yAll2}" class="chs-prac-cut"/>`
+      + `<text x="${(x0-6).toFixed(1)}" y="${P.price.y+13}" text-anchor="end" class="chs-prac-sub">여기까지 보고 답함</text>`
+      + `<text x="${(x0+6).toFixed(1)}" y="${P.price.y+13}" class="chs-prac-lab">가렸던 ${n-view.hideFrom}봉</text>`;
+  }
+  // 패턴 — 꼭짓점 동그라미·이름표, 목선(문제 칸까지 이어짐), 결과에서는 교과서 목표선
+  let patSvg = '';
+  const pt = view.pat;
+  if (pt){
+    const xEnd = W-padR, nx = v => Math.max(padL, Math.min(xEnd, v));
+    const ny = Yp(pt.neck);
+    patSvg += `<line x1="${nx(X(pt.pts[0].i)).toFixed(1)}" x2="${xEnd}" y1="${ny.toFixed(1)}" y2="${ny.toFixed(1)}" class="chs-pat-neck"/>`
+      + `<text x="${(nx(X(pt.pts[0].i))+4).toFixed(1)}" y="${(ny-6).toFixed(1)}" class="chs-pat-lab">목선 ${chsNum(pt.neck,cur)}</text>`;
+    pt.pts.forEach(q=>{
+      if (q.i < 0 || q.i >= n) return;
+      const y = Yp(q.v), below = q.low, ly = below ? y+24 : y-14;
+      patSvg += `<circle cx="${X(q.i).toFixed(1)}" cy="${y.toFixed(1)}" r="8" class="chs-pat-pt"/>`
+        + `<text x="${X(q.i).toFixed(1)}" y="${Math.max(P.price.y+12, Math.min(P.price.y+P.price.h-4, ly)).toFixed(1)}" text-anchor="middle" class="chs-pat-lab">${q.lab}</text>`;
+    });
+    if (pt.target!=null){
+      const ty = Yp(pt.target);
+      if (ty >= P.price.y && ty <= P.price.y+P.price.h) patSvg += `<line x1="${nx(X(pt.cut)).toFixed(1)}" x2="${xEnd}" y1="${ty.toFixed(1)}" y2="${ty.toFixed(1)}" class="chs-pat-target"/><text x="${xEnd-6}" y="${(ty < P.price.y+40 ? ty+16 : ty-6).toFixed(1)}" text-anchor="end" class="chs-pat-tlab">교과서 목표 ${chsNum(pt.target,cur)}</text>`;
+    }
+    if (pt.brk!=null && pt.brk>=0 && pt.brk<n) patSvg += `<circle cx="${X(pt.brk).toFixed(1)}" cy="${Yp(bars[pt.brk].c).toFixed(1)}" r="5" class="chs-pat-brk"/><text x="${(X(pt.brk)+8).toFixed(1)}" y="${(Yp(bars[pt.brk].c)+16).toFixed(1)}" class="chs-pat-tlab">목선 돌파</text>`;
+  }
   const panelLab = (y, t) => `<text x="${padL+4}" y="${y-8}" class="chs-plab">${t}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" class="chs-svg" role="img" aria-label="${F.label} 차트(${log?'로그':'선형'} 눈금) — 가격·이동평균·가우시안 채널·볼린저·거래량·RSI·MACD">
     ${prog}${xTicks}
     ${grid(pTicks, Yp, pFmt)}${axes}${optSvg}
-    ${srSvg}${gcSvg}${bbSvg}${avgLine}${candles}${maLines}${sigSvg}${evSvg}
+    ${srSvg}${gcSvg}${bbSvg}${avgLine}${candles}${maLines}${sigSvg}${evSvg}${mySvg}${patSvg}${pracSvg}
     ${view.ratio?'':panelLab(P.vol.y+2,'')+vol}
     ${panelLab(P.rsi.y,'RSI(14) · 노란 선 = 14봉 평균 · 과열·침체')}${rsiBand}${rsiLines}<path d="${chsPath(rsi,X,Yr)}" class="chs-rsi"/>${ind.rsiMa?`<path d="${chsPath(sl(ind.rsiMa),X,Yr)}" class="chs-rsi-ma"/>`:''}${divSvg}
     ${panelLab(P.macd.y,'MACD(12,26,9) · 힘')}<line x1="${padL}" x2="${W-padR}" y1="${Ym(0)}" y2="${Ym(0)}" class="chs-ref"/><text x="${W-padR+8}" y="${Ym(0)+4}" class="chs-ax">0</text>${hist}<path d="${chsPath(mc,X,Ym)}" class="chs-macd"/><path d="${chsPath(sg,X,Ym)}" class="chs-signal"/>
@@ -709,11 +756,11 @@ function chsHover(evt, pre='chs'){
   if (!evt){ tip.hidden = true; line.style.display = 'none'; return; }
   const svg = evt.currentTarget.ownerSVGElement || evt.currentTarget.closest('svg');
   const rect = svg.getBoundingClientRect(), scale = 1100/rect.width;
-  const x = (evt.clientX-rect.left)*scale, n = v.bars.length, step = (1100-10-(v.padR||66))/n;
+  const x = (evt.clientX-rect.left)*scale, n = v.bars.length, step = (1100-10-(v.padR||66))/(n+(v.blank||0));
   const i = Math.max(0, Math.min(n-1, Math.floor((x-10)/step)));
   const cx = 10+(i+0.5)*step; line.setAttribute('x1',cx); line.setAttribute('x2',cx); line.style.display='';
   const b = v.bars[i], g = i+v.off, prev = v.allBars[g-1], d = chsDate(b.t), cur = v.cur, frame = v.frame || 'D';
-  const dateLab = frame==='Y' ? `${d.y}년` : frame==='M' ? `${d.y}년 ${d.m}월` : frame==='W' ? `${d.y}년 ${d.m}월 ${d.d}일 주` : `${d.y}년 ${d.m}월 ${d.d}일`;
+  const dateLab = v.blank ? `${d.m}월 ${d.d}일` : frame==='Y' ? `${d.y}년` : frame==='M' ? `${d.y}년 ${d.m}월` : frame==='W' ? `${d.y}년 ${d.m}월 ${d.d}일 주` : `${d.y}년 ${d.m}월 ${d.d}일`;
   const progLab = v.inProgress && i===v.bars.length-1 ? ' · 진행 중' : '';
   const chg = prev ? (b.c/prev.c-1)*100 : null;
   const row = (k,val,cls='') => `<div><span>${k}</span><b class="cb-num ${cls}">${val}</b></div>`;
@@ -845,8 +892,467 @@ function chsFlag(info, data){
   const pseudo = {tkr:info.tkr, name:info.name, grp:'주식', cur:cur||'USD'};
   return cbFlagCell({cls:cbCls(pseudo), i:pseudo},24,14);
 }
+// ── 차트 패턴 찾기(2026-12-05 사용자 결정 '패턴 모드') — 종목 찾기 배치(scripts/screener_build.mjs)와 차트 연습이 같은 함수를 쓴다 ──
+// 교과서 패턴 넷을 고점·저점(좌우 lb·rb 봉, chsPivots)으로 근사해 찾는다. 사람이 그은 선과 다를 수 있다 — 화면이 그렇게 밝힌다.
+//  쌍바닥(db)  이어진 두 저점이 3% 안, 그 사이 고점(목선)이 두 저점보다 8% 이상 높고, 첫 저점 앞 40봉 안에 목선보다 높은 값이 있다(내려와서 생긴 바닥)
+//  쌍봉(dt)    거울상
+//  역머리어깨(ihs) 이어진 세 저점 중 가운데(머리)가 양옆보다 3% 이상 낮고 두 어깨가 5% 안, 목선 = 두 사이 고점의 평균
+//  머리어깨(hs)    거울상
+// 문제를 내는 시점(cut) = 마지막 점이 확정되는 봉(오른쪽 rb 봉 뒤). 그때까지 종가가 목선을 넘지 않은 것만.
+function chsPatCfg(){ return {lb:5, rb:5, minGap:12, maxGap:80, eq:0.03, depth:0.08, pre:40, hsGap:[8,60], hsHead:0.03, hsEq:0.05, after:20}; }
+const CHS_PAT_NAMES = {db:'쌍바닥', dt:'쌍봉', ihs:'역머리어깨', hs:'머리어깨'};
+function chsPatterns(bars, cfg){
+  cfg = cfg || chsPatCfg();
+  const H = bars.map(b=>b.h), L = bars.map(b=>b.l), C = bars.map(b=>b.c), n = bars.length, out = [];
+  const ext = (arr, a, b, hi) => { let m = hi ? -Infinity : Infinity, k = a; for (let j = a; j <= b; j++){ if (hi ? arr[j] > m : arr[j] < m){ m = arr[j]; k = j; } } return [m, k]; };
+  const lows = chsPivots(L, cfg.lb, cfg.rb, 'lo'), highs = chsPivots(H, cfg.lb, cfg.rb, 'hi');
+  const stillInside = (from, cut, neck, dir) => { for (let j = from; j <= cut; j++){ if (dir*(C[j]-neck) > 0) return false; } return true; };
+  // 쌍바닥(dir 1)·쌍봉(dir −1)
+  [[lows, 1, 'db'], [highs, -1, 'dt']].forEach(([pv, dir, k])=>{
+    const P = dir===1 ? L : H, Q = dir===1 ? H : L;
+    for (let m = 1; m < pv.length; m++){
+      const a = pv[m-1], b = pv[m], gap = b-a;
+      if (gap < cfg.minGap || gap > cfg.maxGap || Math.abs(P[b]/P[a]-1) > cfg.eq) continue;
+      const [neck, ni] = ext(Q, a, b, dir===1);
+      const near = dir===1 ? Math.max(P[a],P[b]) : Math.min(P[a],P[b]);
+      if (dir*(neck/near-1) < cfg.depth) continue;
+      const [pre] = ext(Q, Math.max(0, a-cfg.pre), a, dir===1);
+      if (dir*(pre-neck) < 0) continue;
+      const cut = b + cfg.rb; if (cut >= n || !stillInside(b, cut, neck, dir)) continue;
+      out.push({k, dir, pts:[a, b], peaks:[ni], neck, ext:dir===1 ? Math.min(P[a],P[b]) : Math.max(P[a],P[b]), cut});
+    }
+  });
+  // 역머리어깨(dir 1)·머리어깨(dir −1)
+  [[lows, 1, 'ihs'], [highs, -1, 'hs']].forEach(([pv, dir, k])=>{
+    const P = dir===1 ? L : H, Q = dir===1 ? H : L;
+    for (let m = 2; m < pv.length; m++){
+      const a = pv[m-2], b = pv[m-1], c = pv[m];
+      if ([b-a, c-b].some(g=>g < cfg.hsGap[0] || g > cfg.hsGap[1])) continue;
+      if (Math.abs(P[a]/P[c]-1) > cfg.hsEq) continue;
+      if (dir*(P[a]-P[b]) < P[b]*cfg.hsHead || dir*(P[c]-P[b]) < P[b]*cfg.hsHead) continue;
+      const [p1, i1] = ext(Q, a, b, dir===1), [p2, i2] = ext(Q, b, c, dir===1), neck = (p1+p2)/2;
+      if (dir*(neck - (dir===1 ? Math.max(P[a],P[c]) : Math.min(P[a],P[c]))) <= 0) continue;
+      const cut = c + cfg.rb; if (cut >= n || !stillInside(c, cut, neck, dir)) continue;
+      out.push({k, dir, pts:[a, b, c], peaks:[i1, i2], neck, ext:P[b], cut});
+    }
+  });
+  // 같은 자리(문제 시점 5봉 안)에 둘 이상 걸리면 먼저 찾은 것 하나만
+  out.sort((x,y)=>x.cut-y.cut);
+  return out.filter((p,j)=>!out.slice(0,j).some(q=>Math.abs(q.cut-p.cut) < 5));
+}
+// 문제 시점 뒤 k봉 동안 실제로 어떻게 됐나(순수 함수) — 교과서 목표 = 목선 ± (목선과 바닥·꼭대기의 거리)
+//  brk = 종가가 목선을 패턴 방향으로 넘음 · fail = 그 전에 종가가 바닥(꼭대기)을 반대로 넘음 · stay = 둘 다 아님
+function chsPatOutcome(bars, p, k){
+  k = k || chsPatCfg().after;
+  const end = p.cut + k; if (end >= bars.length) return null;
+  const C = bars.map(b=>b.c), target = p.neck + p.dir*Math.abs(p.neck - p.ext);
+  let brkAt = -1, failAt = -1, hitAt = -1, best = p.dir===1 ? -Infinity : Infinity;
+  for (let j = p.cut+1; j <= end; j++){
+    if (brkAt < 0 && failAt < 0 && p.dir*(C[j]-p.ext) < 0) failAt = j;
+    if (brkAt < 0 && failAt < 0 && p.dir*(C[j]-p.neck) > 0) brkAt = j;
+    const far = p.dir===1 ? bars[j].h : bars[j].l;
+    best = p.dir===1 ? Math.max(best, far) : Math.min(best, far);
+    if (brkAt >= 0 && hitAt < 0 && p.dir*(far-target) >= 0) hitAt = j;
+  }
+  return {cls: brkAt >= 0 ? 'brk' : failAt >= 0 ? 'fail' : 'stay', brkAt, failAt, hitAt, target, best, chg:(C[end]/C[p.cut]-1)*100};
+}
+// ── 내 매매 복기(2026-12-05 사용자 결정 '매수·매도 내역과 연동') ──
+// 매수·매도 창(core/holdings.js submitTrade)이 남긴 기록에서 이 종목 것만, 소유주 버튼 범위로. 번호는 날짜 순 ①②③.
+const CHS_MY_AFTER = 20;   // 'N거래일 뒤' — 그날 종가 대비 단순 변화(맞힌 비율이 아니다)
+function chsMyNo(k){ return k < 20 ? String.fromCharCode(0x2460 + k) : `(${k+1})`; }
+function chsMyTrades(tkr, ownerF, log){
+  return (log||[]).filter(r=>r && chsApiTkr(r.tkr)===tkr && (!ownerF || r.owner===ownerF))
+    .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).map((r,k)=>({...r, no:chsMyNo(k)}));
+}
+// 거래일 뒤 변화(순수 함수) — 일봉에서 그날(또는 다음 거래일) 종가 기준. 아직 N거래일이 안 됐으면 지금까지의 변화와 날 수.
+function chsMyAfter(daily, date, k=CHS_MY_AFTER){
+  if (!Array.isArray(daily) || !daily.length) return null;
+  const j = chsBarAt(daily, date, 'D'); if (j < 0) return null;
+  const end = Math.min(daily.length-1, j+k);
+  return {pct:(daily[end].c/daily[j].c-1)*100, days:end-j, done:end-j>=k};
+}
+function chsMyLook(r, a){
+  if (!a) return '—';
+  if (!a.done) return `아직 ${a.days}거래일째`;
+  return r.side==='buy' ? (a.pct>=0 ? '판단이 맞았던 쪽' : '판단과 반대로 감') : (a.pct>=0 ? '판 뒤 더 오름 — 일찍 판 셈' : '판 뒤 내림 — 잘 판 셈');
+}
+function chsMyTableHtml(trades, daily, name, held){
+  if (!trades.length){
+    return held ? `<p class="chs-note chs-my-empty">이 종목의 매수·매도 기록이 아직 없습니다 — 보유 목록에서 종목명을 눌러 매수·매도를 적으면(이유 칸 포함) 차트에 산 날·판 날이 찍힙니다.</p>` : '';
+  }
+  const fmtD = d => d.replace(/-0?/g,'.').replace(/^(\d{4})\./,'$1.');
+  return `<div class="chs-my-box">
+      <div class="chs-my-head"><span class="cb-panel-title">내 매매 기록 · ${cbEsc(name)}</span><small>보유 목록의 매수·매도 창에서 적은 것 · ${cbEsc(_chsOwner==='전체'?'가족 전체':_chsOwner)}</small></div>
+      <div class="cb-scroll"><table class="chs-w-tbl chs-my-tbl">
+        <thead><tr><th>매매</th><th>날짜</th><th>소유주</th><th class="r">가격 × 수량</th><th>그때 이유</th><th class="r">${CHS_MY_AFTER}거래일 뒤</th><th>되돌아보기</th></tr></thead>
+        <tbody>${trades.map(r=>{ const a = chsMyAfter(daily, r.date), buy = r.side==='buy';
+          return `<tr><td><b class="chs-my-side ${buy?'is-buy':'is-sell'}">${buy?'산 날':'판 날'} ${r.no}</b></td><td class="cb-num">${fmtD(r.date)}</td><td>${cbOwnerTag(r.owner)}</td>
+            <td class="r cb-num">${r.price!=null?chsNum(r.price, r.cur):'—'} × ${Number(r.qty).toLocaleString('ko-KR',{maximumFractionDigits:6})}</td>
+            <td class="chs-my-why">${r.reason?cbEsc(r.reason):'<span class="scr-mut">적지 않음</span>'}</td>
+            <td class="r cb-num ${a?(a.pct>=0?'is-up':'is-dn'):''}">${a?`${a.pct>=0?'+':'−'}${Math.abs(a.pct).toFixed(1)}%`:'—'}</td><td class="chs-my-look">${chsMyLook(r, a)}</td></tr>`; }).join('')}</tbody>
+      </table></div>
+      <p class="chs-w-note">'${CHS_MY_AFTER}거래일 뒤' = 그날 종가 대비 단순 변화(Yahoo 일봉) · 맞힌 비율이 아니라 내 판단을 다시 보는 기록 · 매수·매도 창에 이유 칸을 둔 2026-12-05 이후 매매부터 찍힙니다</p>
+    </div>`;
+}
+// ── 차트 연습(2026-12-05 사용자 결정) — 지난 차트의 오른쪽을 가리고 다음 20봉을 맞힌다. 점수는 저장하지 않는다(이번 판만). ──
+//  무작위: 종목 찾기 목록(S&P 500·나스닥 100) 아무 종목 · 지난 2년 안 아무 날 · 오른다/내린다/옆으로(±3% 안)
+//  패턴: 배치가 찾아 둔 예시(data/patterns.json — 같은 함수 chsPatterns 로 찾음) → ① 모양 이름 ② 다음 20봉. 통계는 그 파일이 센 숫자만.
+// 지표는 가린 날까지의 봉으로만 다시 계산한다 — 오른쪽 봉을 보는 고점·저점·신호가 미래를 엿보지 않게.
+const CHS_PRAC = {show:120, after:20, flat:3, minCut:200};
+const CHS_PAT_URLS = [
+  'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_caludedesign/main/data/patterns.json',
+  'data/patterns.json',
+];
+let _chsPrac = null, _chsPatDoc;
+async function chsPatLoad(){
+  if (_chsPatDoc!==undefined) return _chsPatDoc;
+  let doc = null;
+  for (const url of CHS_PAT_URLS){
+    try { const r = await fetch(url, {cache:'no-cache'}); const d = r.ok ? await r.json() : null; if (d && Array.isArray(d.items)){ doc = d; break; } } catch(e){ /* 다음 주소 */ }
+  }
+  return (_chsPatDoc = doc);
+}
+function chsPracRec(){ return {n:0, ok:0, ind:{trend:[0,0,0], rsi:[0,0,0], macd:[0,0,0]}, pat:{n:0, name:0, next:0, byKind:{}}}; }
+function chsPracStart(mode){
+  _chsPrac = {mode:mode==='pat'?'pat':'rand', no:0, rec:chsPracRec(), q:null, ans:null, res:null, busy:false, err:null, only:null};
+  chsPracNext();
+}
+function chsPracEnd(){ _chsPrac = null; cbRenderChart(); }
+async function chsPracBars(t){
+  if (_chsCache[t]) return _chsCache[t];
+  const d = await chsFetchBars(t, 'D'); _chsCache[t] = d; return d;
+}
+function chsPracRand(n){ return Math.floor(Math.random()*n); }
+async function chsPracPool(){
+  if (typeof scrLoad==='function' && _scr===undefined) await scrLoad();
+  const pool = (_scr && Array.isArray(_scr.rows) ? _scr.rows : []).map(r=>({t:r.t, name:r.name}));
+  if (!pool.length) chsHoldings(null).forEach(r=>pool.push({t:r.tkr, name:r.name}));
+  return pool;
+}
+async function chsPracPickRand(){
+  const pool = await chsPracPool(), pick = pool[chsPracRand(pool.length)]; if (!pick) return null;
+  const d = await chsPracBars(pick.t), n = d.bars.length;
+  if (n < CHS_PRAC.minCut + CHS_PRAC.after + 1) return null;
+  const cut = CHS_PRAC.minCut + chsPracRand(n - CHS_PRAC.minCut - CHS_PRAC.after);
+  return {t:pick.t, name:pick.name, cur:d.cur, cut, bars:d.bars};
+}
+async function chsPracPickPat(only){
+  const doc = await chsPatLoad(), pool = await chsPracPool();
+  const nameOf = t => (pool.find(x=>x.t===t)||{}).name || t;
+  const items = (doc && doc.items || []).filter(x=>!only || x.k===only);
+  if (items.length){
+    const it = items[chsPracRand(items.length)], d = await chsPracBars(it.t);
+    const at = Date.UTC(+it.d.slice(0,4), +it.d.slice(5,7)-1, +it.d.slice(8,10))/1000;
+    const p = chsPatterns(d.bars).find(p=>p.k===it.k && Math.abs(d.bars[p.cut].t-at) <= 4*86400 && chsPatOutcome(d.bars,p));
+    return p ? {t:it.t, name:nameOf(it.t), cur:d.cur, cut:p.cut, bars:d.bars, pat:p} : null;
+  }
+  // 예시 파일이 아직 없으면 화면에서 같은 함수로 찾는다(통계는 비워 둔다)
+  const pick = pool[chsPracRand(pool.length)]; if (!pick) return null;
+  const d = await chsPracBars(pick.t);
+  const ps = chsPatterns(d.bars).filter(p=>(!only || p.k===only) && chsPatOutcome(d.bars,p));
+  if (!ps.length) return null;
+  const p = ps[chsPracRand(ps.length)];
+  return {t:pick.t, name:pick.name, cur:d.cur, cut:p.cut, bars:d.bars, pat:p};
+}
+async function chsPracNext(only){
+  const P = _chsPrac; if (!P || P.busy) return;
+  if (only!==undefined) P.only = only || null;
+  P.busy = true; P.err = null; P.q = null; P.ans = null; P.res = null; cbRenderChart();
+  try {
+    for (let k = 0; k < 8 && !P.q; k++){
+      const q = P.mode==='pat' ? await chsPracPickPat(P.only) : await chsPracPickRand();
+      if (q) P.q = q;
+    }
+    if (P.q) P.no++; else P.err = '문제를 만들지 못했습니다 — 잠시 뒤 다시 눌러 주세요.';
+  } catch(e){ P.err = '차트를 받지 못했습니다 — 잠시 뒤 다시 눌러 주세요.'; }
+  P.busy = false;
+  if (_chsPrac===P && _cobaltActive==='chart2') cbRenderChart();
+}
+// 가린 날 기준 지표가 가리킨 쪽(순수 함수) — '읽는 법' 판단 기준 그대로. 오름 'up' · 내림 'down' · 판단 없음 null
+function chsPracCalls(q){
+  if (!q) return null;
+  return {
+    trend: q.trend==='up' ? 'up' : q.trend==='dn' ? 'down' : null,
+    rsi: q.rsi==null ? null : q.rsi>=70 ? 'down' : q.rsi<=30 ? 'up' : null,
+    macd: q.macdUp==null ? null : q.macdUp ? 'up' : 'down',
+  };
+}
+function chsPracDir(pct, flat=CHS_PRAC.flat){ return pct > flat ? 'up' : pct < -flat ? 'down' : 'flat'; }
+// 무작위 문제 채점(순수 함수) — 가린 20봉 뒤 종가 변화 · 지표별 맞음/틀림 · 가린 구간에 생긴 일
+function chsPracGrade(bars, cut, dir, k=CHS_PRAC.after){
+  const end = cut + k, base = bars[cut].c, pct = (bars[end].c/base-1)*100, actual = chsPracDir(pct);
+  const read = chsQuickRead(bars.slice(0, cut+1)), calls = chsPracCalls(read);
+  let lo = cut+1, hi = cut+1;
+  for (let j = cut+1; j <= end; j++){ if (bars[j].l < bars[lo].l) lo = j; if (bars[j].h > bars[hi].h) hi = j; }
+  const rsi = chsRsi(bars.slice(0, end+1).map(b=>b.c), 14);
+  let cross = null;
+  for (let j = cut+1; j <= end && !cross; j++){
+    if (rsi[j-1]!=null && rsi[j]!=null){
+      if (rsi[j-1] < 70 && rsi[j] >= 70) cross = {i:j, kind:'hot', v:rsi[j]};
+      else if (rsi[j-1] > 30 && rsi[j] <= 30) cross = {i:j, kind:'cold', v:rsi[j]};
+      else if (rsi[j-1] >= 70 && rsi[j] < 70) cross = {i:j, kind:'cool', v:rsi[j]};
+    }
+  }
+  return {pct, actual, ok:dir===actual, read, calls, lo:{i:lo, v:bars[lo].l, pct:(bars[lo].l/base-1)*100}, hi:{i:hi, v:bars[hi].h, pct:(bars[hi].h/base-1)*100}, cross};
+}
+function chsPracAnswer(kind, v){
+  const P = _chsPrac; if (!P || !P.q || P.res) return;
+  P.ans = {...(P.ans||{}), [kind]:v};
+  const q = P.q;
+  if (P.mode==='rand' && P.ans.dir){
+    const g = chsPracGrade(q.bars, q.cut, P.ans.dir);
+    P.res = g; P.rec.n++; if (g.ok) P.rec.ok++;
+    ['trend','rsi','macd'].forEach(k=>{ const c = g.calls && g.calls[k], r = P.rec.ind[k]; if (!c) r[2]++; else { r[1]++; if (c===g.actual) r[0]++; } });
+  } else if (P.mode==='pat' && P.ans.name && P.ans.next){
+    const o = chsPatOutcome(q.bars, q.pat), nameOk = P.ans.name===q.pat.k, nextOk = P.ans.next===o.cls;
+    P.res = {o, nameOk, nextOk};
+    const R = P.rec.pat, b = R.byKind[q.pat.k] || (R.byKind[q.pat.k] = [0,0]);
+    R.n++; if (nameOk) R.name++; if (nextOk) R.next++; b[1]++; if (nameOk && nextOk) b[0]++;
+  }
+  cbRenderChart();
+  cbRestoreFilterFocus('cb-chart2','data-chs-prac', P.res ? 'next' : kind+':'+v);
+}
+const CHS_PRAC_DIRS = [['up','오른다'],['down','내린다'],['flat','옆으로 (±3% 안)']];
+function chsPracNextOpts(dir){
+  return dir===1 ? [['brk','목선을 뚫고 오른다'],['fail','다시 내린다 (바닥 아래로)'],['stay','목선 아래에 머문다']]
+    : [['brk','목선을 깨고 내린다'],['fail','다시 오른다 (꼭대기 위로)'],['stay','목선 위에 머문다']];
+}
+function chsPracDateOf(bars, i){ const d = chsDate(bars[i].t); return `${d.m}/${d.d}`; }
+function chsPracFullDate(bars, i){ const d = chsDate(bars[i].t); return `${d.y}.${d.m}.${d.d}`; }
+function chsPracCardHtml(){
+  const P = _chsPrac, q = P.q, isPat = P.mode==='pat';
+  const title = `${isPat?'패턴 문제':'차트 연습'} · ${P.no||1}번째 문제${P.res?' 결과':''}`;
+  const btn = (attr, on, label, fn) => `<button type="button" class="cb-btn${on?' is-on':''}" data-chs-prac="${attr}" aria-pressed="${!!on}" onclick="${fn}">${label}</button>`;
+  const tools = `<div class="chs-prac-tools">${P.res?`<button type="button" class="cb-btn" data-chs-prac="next" onclick="chsPracNext()">다음 문제 ›</button>${isPat&&q?`<button type="button" class="cb-btn" onclick="chsPracNext('${q.pat.k}')">${CHS_PAT_NAMES[q.pat.k]}만 더 풀기</button>`:''}${isPat&&P.only?`<button type="button" class="cb-btn" onclick="chsPracNext('')">모든 패턴</button>`:''}`:''}<button type="button" class="cb-btn" onclick="chsPracEnd()">연습 끝내기</button></div>`;
+  let body = '';
+  if (P.busy || !q){
+    body = P.err ? `<p class="trd-err" role="alert">${cbEsc(P.err)}</p><button type="button" class="cb-btn" onclick="chsPracNext()">다시 시도</button>` : `<p class="chs-note" role="status">문제를 고르는 중… (지난 차트를 받는 중)</p>`;
+  } else if (!isPat && !P.res){
+    const r = chsQuickRead(q.bars.slice(0, q.cut+1)), c = chsPracCalls(r);
+    const w = (v, up, dn, mid) => v==='up' ? `<b class="is-up">${up}</b>` : v==='down' ? `<b class="is-dn">${dn}</b>` : `<b>${mid}</b>`;
+    body = `<div class="chs-prac-q">
+        <div><small>가린 직전 차트가 말하는 것</small><p>추세 ${w(c&&c.trend,'오름','내림','엇갈림')}(이동평균 넷 중 ${chsQuickAbove(q.bars,q.cut)}개 위) · RSI <b>${r&&r.rsi!=null?Math.round(r.rsi):'—'}</b>${r&&r.rsi>=70?' 과열':r&&r.rsi<=30?' 침체':''} · MACD ${w(c&&c.macd,'시그널 위','시그널 아래','—')}</p></div>
+        <div><small>다음 ${CHS_PRAC.after}봉은?</small><div class="chs-prac-opts">${CHS_PRAC_DIRS.map(([k,l])=>btn('dir:'+k, false, l, `chsPracAnswer('dir','${k}')`)).join('')}</div></div>
+      </div>
+      <p class="chs-w-note">종목 찾기 목록(S&P 500·나스닥 100)의 아무 종목 · 지난 2년 안 아무 날에서 오른쪽을 가립니다 · 답하면 가린 부분과 종목·날짜를 공개 · 지표는 가린 날까지의 봉으로만 계산</p>`;
+  } else if (!isPat){
+    const g = P.res, cut = q.cut, B = q.bars, dirLab = k => (CHS_PRAC_DIRS.find(x=>x[0]===k)||['',''])[1].replace(/ \(.*\)/,'');
+    const callLab = v => v==='up' ? '오름 쪽' : v==='down' ? '내림 쪽' : '판단 없음';
+    const okLab = v => !v ? '<span class="scr-mut">—</span>' : v===g.actual ? '<b class="is-up">맞음</b>' : '<b class="is-dn">틀림</b>';
+    const r = g.read, above = chsQuickAbove(B, cut);
+    const ind = [['추세', r&&r.trend ? `이동평균 넷 중 ${above}개 위` : '—', g.calls&&g.calls.trend], ['RSI(14)', r&&r.rsi!=null ? `${Math.round(r.rsi)}${r.rsi>=70?' 과열':r.rsi<=30?' 침체':''}` : '—', g.calls&&g.calls.rsi], ['MACD', r&&r.macdUp!=null ? (r.macdUp?'시그널 위':'시그널 아래') : '—', g.calls&&g.calls.macd]];
+    const ev = [[g.lo.i, `가린 구간 최저가 ${chsNum(g.lo.v,q.cur)} (답한 날보다 ${g.lo.pct>=0?'+':'−'}${Math.abs(g.lo.pct).toFixed(1)}%)`],
+      g.cross ? [g.cross.i, `RSI 가 ${g.cross.kind==='hot'?'70 위로 올라감(과열)':g.cross.kind==='cold'?'30 아래로 내려감(침체)':'70 아래로 내려옴'} (${Math.round(g.cross.v)})`] : null,
+      [g.hi.i, `가린 구간 최고가 ${chsNum(g.hi.v,q.cur)} (답한 날보다 ${g.hi.pct>=0?'+':'−'}${Math.abs(g.hi.pct).toFixed(1)}%)`]]
+      .filter(Boolean).sort((a,b)=>a[0]-b[0]).map(([i,t])=>`<li><b>${chsPracDateOf(B,i)}</b> ${t}</li>`);
+    const R = P.rec, f = k => { const x = R.ind[k]; return `${x[0]}/${x[1]}${x[2]?` <small>(판단 없음 ${x[2]})</small>`:''}`; };
+    body = `<div class="chs-prac-res">
+        <div class="chs-prac-ans"><small>정답 공개</small><div class="chs-prac-name">${cbEsc(q.name||q.t)} <span class="chs-tkr">${cbEsc(q.t)} · ${chsPracFullDate(B,cut)} 기준</span></div>
+          <p>다음 ${CHS_PRAC.after}봉 <b class="${g.pct>=0?'is-up':'is-dn'}">${g.pct>=0?'+':'−'}${Math.abs(g.pct).toFixed(1)}%</b> → ${dirLab(g.actual)}</p>
+          <p>내 답: ${dirLab(P.ans.dir)} · ${g.ok?'<b class="is-up">맞음</b>':'<b class="is-dn">틀림</b>'}</p>
+          <small>${chsNum(B[cut].c,q.cur)} → ${chsNum(B[cut+CHS_PRAC.after].c,q.cur)} (${chsPracFullDate(B,cut)} → ${chsPracFullDate(B,cut+CHS_PRAC.after)})</small></div>
+        <div><small>답하기 직전 지표가 가리킨 쪽 vs 실제</small><table class="chs-w-tbl chs-prac-tbl"><thead><tr><th>지표</th><th>그때 값</th><th>가리킨 쪽</th><th>결과</th></tr></thead><tbody>${ind.map(([a,b,c])=>`<tr><td>${a}</td><td>${b}</td><td>${callLab(c)}</td><td>${okLab(c)}</td></tr>`).join('')}</tbody></table></div>
+        <div><small>가린 ${CHS_PRAC.after}봉 안에 생긴 일</small><ul class="chs-prac-ev">${ev.join('')}</ul></div>
+      </div>
+      <div class="chs-prac-rec"><span>이번 판 기록(${R.n}문제)</span><span>내 답 <b>${R.ok}/${R.n}</b> 맞음</span><span>추세를 따랐다면 <b>${f('trend')}</b></span><span>RSI 를 따랐다면 <b>${f('rsi')}</b></span><span>MACD 를 따랐다면 <b>${f('macd')}</b></span></div>
+      <p class="chs-w-note">결과는 그 종목의 실제 지난 가격 그대로(Yahoo 일봉) · 지표가 '맞았다/틀렸다'는 이번 한 번의 대조일 뿐 설명이 아닙니다 · ±3% 안이면 '옆으로' · 공부용, 매매 신호 아님</p>`;
+  } else if (!P.res){
+    const kinds = Object.keys(CHS_PAT_NAMES), a = P.ans || {};
+    body = `<div class="chs-prac-q is-pat">
+        <div><small>① 이 모양 이름은?</small><div class="chs-prac-opts">${kinds.map(k=>btn('name:'+k, a.name===k, CHS_PAT_NAMES[k]+(a.name===k?' ✓':''), `chsPracAnswer('name','${k}')`)).join('')}</div></div>
+        <div><small>② 다음 ${CHS_PRAC.after}봉은?</small><div class="chs-prac-opts">${chsPracNextOpts(q.pat.dir).map(([k,l])=>btn('next:'+k, a.next===k, l+(a.next===k?' ✓':''), `chsPracAnswer('next','${k}')`)).join('')}</div></div>
+      </div>
+      <p class="chs-w-note">둘 다 고르면 정답을 공개합니다${P.only?` · 지금은 ${CHS_PAT_NAMES[P.only]}만`:''} · 예시는 매일 배치가 종목 찾기 목록 ${_chsPatDoc&&_chsPatDoc.items?_chsPatDoc.items.length.toLocaleString('ko-KR')+'개':''} 지난 차트에서 같은 규칙(고점·저점 좌우 5봉)으로 찾은 근사 — 사람이 그은 선과 다를 수 있음 · A·B·C = 꼭짓점</p>`;
+  } else {
+    const {o, nameOk, nextOk} = P.res, p = q.pat, B = q.bars, cut = q.cut, end = cut+CHS_PRAC.after;
+    const st = _chsPatDoc && _chsPatDoc.stats && _chsPatDoc.stats[p.k], pc = (a,b) => b ? `${Math.round(a/b*100)}%` : '—';
+    const vol = o.brkAt>=0 ? (()=>{ const v = B[o.brkAt].v||0, prev = B.slice(Math.max(0,o.brkAt-20), o.brkAt).map(b=>b.v||0), avg = prev.reduce((s,x)=>s+x,0)/(prev.length||1); return avg>0 && v>0 ? v/avg : null; })() : null;
+    const nextLab = (chsPracNextOpts(p.dir).find(x=>x[0]===P.ans.next)||['',''])[1];
+    const reach = p.dir===1 ? (o.best-p.neck)/(o.target-p.neck) : (p.neck-o.best)/(p.neck-o.target);
+    const mine = P.rec.pat.byKind[p.k] || [0,0];
+    body = `<div class="chs-prac-res">
+        <div class="chs-prac-ans"><small>정답 공개</small><div class="chs-prac-name">${CHS_PAT_NAMES[p.k]} <span class="chs-tkr">${cbEsc(q.name||q.t)} ${cbEsc(q.t)} · ${chsPracFullDate(B,cut)} 기준</span></div>
+          <p>① 이름: ${nameOk?'<b class="is-up">맞음</b>':`<b class="is-dn">틀림</b> (고른 것: ${CHS_PAT_NAMES[P.ans.name]})`}</p>
+          <p>② 내 답: ${cbEsc(nextLab)} · ${nextOk?'<b class="is-up">맞음</b>':'<b class="is-dn">틀림</b>'}</p>
+          <p>다음 ${CHS_PRAC.after}봉 <b class="${o.chg>=0?'is-up':'is-dn'}">${o.chg>=0?'+':'−'}${Math.abs(o.chg).toFixed(1)}%</b></p></div>
+        <div><small>교과서 vs 실제</small><table class="chs-w-tbl chs-prac-tbl"><thead><tr><th></th><th>교과서</th><th>실제</th></tr></thead><tbody>
+          <tr><td>방향</td><td>목선 ${p.dir===1?'돌파 후 오름':'이탈 후 내림'}</td><td>${o.brkAt>=0?`<b class="is-up">${chsPracDateOf(B,o.brkAt)} 목선 ${p.dir===1?'돌파':'이탈'}</b>`:o.failAt>=0?`<b class="is-dn">${chsPracDateOf(B,o.failAt)} ${p.dir===1?'바닥 아래로':'꼭대기 위로'}</b>`:`${CHS_PRAC.after}봉 안에 목선을 못 넘음`}</td></tr>
+          <tr><td>목표가</td><td>목선 ${p.dir===1?'+':'−'} 깊이 = ${chsNum(o.target,q.cur)}</td><td>${CHS_PRAC.after}봉 ${p.dir===1?'최고':'최저'} ${chsNum(o.best,q.cur)} ${o.hitAt>=0?'<b class="is-up">(목표 도달)</b>':`(목표의 ${Math.max(0,Math.round(reach*100))}%까지)`}</td></tr>
+          <tr><td>거래량</td><td>돌파 때 늘어남</td><td>${vol!=null?`돌파 날 평소의 약 ${vol.toFixed(1)}배`:'—'}</td></tr>
+        </tbody></table></div>
+        <div><small>이 앱이 모은 ${CHS_PAT_NAMES[p.k]} 예시 결과</small><table class="chs-w-tbl chs-prac-tbl"><tbody>
+          <tr><td>모든 ${CHS_PAT_NAMES[p.k]}</td><td class="r"><b>${st?st.n.toLocaleString('ko-KR')+'개':'—'}</b></td></tr>
+          <tr><td>${CHS_PRAC.after}봉 안에 목선 ${p.dir===1?'돌파':'이탈'}</td><td class="r">${st?pc(st.brk,st.n):'—'}</td></tr>
+          <tr><td>목선 넘은 뒤 교과서 목표 도달</td><td class="r">${st?pc(st.hit,st.brk):'—'}</td></tr>
+          <tr><td>반대로 감(${p.dir===1?'바닥 아래로':'꼭대기 위로'})</td><td class="r">${st?pc(st.fail,st.n):'—'}</td></tr>
+          <tr><td>내 ${CHS_PAT_NAMES[p.k]} 문제 적중(이름·다음 둘 다)</td><td class="r"><b>${mine[0]}/${mine[1]}</b></td></tr>
+        </tbody></table>${st?'':'<small class="scr-mut">예시 통계는 매일 배치가 모은 뒤 보입니다</small>'}</div>
+      </div>
+      <p class="chs-w-note">'교과서 목표' = 목선 ± (목선 − 바닥·꼭대기), 흔히 쓰는 어림 규칙 · 비율은 배치가 실제로 센 값(${_chsPatDoc&&_chsPatDoc.asOf?cbEsc(_chsPatDoc.asOf)+' 기준, ':''}지난 2년, 종목 찾기 목록) · 이번 한 번 맞았다고 그 패턴이 맞는 것은 아님 · 공부용, 매매 신호 아님</p>`;
+  }
+  return `<div class="cb-panel chs-prac" id="chs-prac">
+      <div class="chs-prac-head"><span class="cb-panel-title">${title}</span>${tools}</div>
+      ${body}
+    </div>`;
+}
+// 가린 날 이동평균 넷 중 가격이 위에 있는 수
+function chsQuickAbove(bars, cut){
+  const closes = bars.slice(0, cut+1).map(b=>b.c), c = closes[closes.length-1];
+  return CHS_MA_N.filter(n=>{ const m = chsSma(closes, n)[closes.length-1]; return m!=null && c > m; }).length;
+}
+function chsPracRender(el){
+  const P = _chsPrac, q = P.q;
+  cbSetHead('지난 차트의 오른쪽을 가리고 다음 20봉을 맞히는 연습 · 공부용(매매 신호 아님) · 점수는 저장하지 않음', '');
+  const card = chsPracCardHtml();
+  if (!q){ el.innerHTML = card; return; }
+  const done = !!P.res, after = CHS_PRAC.after, cut = q.cut;
+  const all = q.bars.slice(0, cut+1+(done?after:0)), ind = chsIndicators(all);
+  const keep0 = P.mode==='pat' ? Math.max(CHS_PRAC.show, cut - q.pat.pts[0] + 25) : CHS_PRAC.show;
+  const keep = Math.min(all.length, keep0 + (done?after:0)), off = all.length - keep, bars = all.slice(off);
+  let pat = null;
+  if (q.pat){
+    const p = q.pat, low = p.dir===1, B = q.bars;
+    const labs = done ? (p.pts.length===2 ? [low?'저점 1':'고점 1', low?'저점 2':'고점 2'] : ['왼쪽 어깨', low?'머리(바닥)':'머리', '오른쪽 어깨']) : ['A','B','C'];
+    pat = {neck:p.neck, cut:cut-off, pts:p.pts.map((i,k)=>({i:i-off, v:low?B[i].l:B[i].h, low, lab:labs[k]}))};
+    if (done){ const o = P.res.o; pat.target = o.target; pat.brk = o.brkAt>=0 ? o.brkAt-off : null; }
+  }
+  const view = {bars, allBars:all, ind, off, cur:q.cur, avg:null, frame:'D', inProgress:false, show:{..._chsShow, ev:false, my:false}, log:_chsLog, ratio:false, ev:null, trades:[], blank:done?0:after, hideFrom:done?cut+1-off:null, pat};
+  _chsView = view;
+  const svg = chsChartSvg(view);
+  const qAll = q.bars.slice(0, cut+1), reads = chsReadings(qAll, chsIndicators(qAll), null, 'D', null);
+  const sel = `<div class="owner-tabs chs-show" role="group" aria-label="겹쳐 그릴 지표">${CHS_OVERLAYS.filter(([k])=>k!=='ev'&&k!=='my').map(([k,l])=>`<button class="owner-btn${_chsShow[k]?' active':''}" data-chs-show="${k}" aria-pressed="${_chsShow[k]}" onclick="chsToggle('${k}')">${l}</button>`).join('')}</div>`;
+  const logBtn = `<div class="owner-tabs" role="group" aria-label="가격 눈금"><button class="owner-btn${_chsLog?' active':''}" data-chs-log="1" aria-pressed="${_chsLog}" onclick="chsLogToggle()">로그</button></div>`;
+  const pseudo = {tkr:q.t, name:q.name, grp:'주식', cur:q.cur||'USD'};
+  el.innerHTML = `${card}<div class="cb-panel chs-panel">
+      <div class="chs-head"><div class="cb-panel-title">${done?cbFlagCell({cls:cbCls(pseudo), i:pseudo},24,14)+`<span class="chs-name">${cbEsc(q.name||q.t)}</span> <span class="chs-tkr">${cbEsc(q.t)}</span>`:'<span class="chs-name">??? 종목</span>'}</div><div class="chs-tools">${logBtn}</div></div>
+      <div class="chs-show-row"><div class="chs-price"><small>${done?`가린 날 ${chsPracFullDate(q.bars,cut)} · Yahoo 일봉`:'일봉 · 종목·날짜는 답한 뒤 공개'}</small></div><div class="chs-show-btns"><span>겹쳐 그리기</span>${sel}</div></div>
+      <div class="chs-plot cb-chart-scroll"><div class="chs-plot-inner">${svg}<div id="chs-tip" class="chs-tip" hidden></div></div></div>
+      <div class="chs-reads" style="--chs-cols:${reads.length<=4?reads.length:Math.ceil(reads.length/2)}">${reads.map(r=>`<div class="chs-read is-${r.tone}"><div class="chs-read-head"><span>${r.title}</span>${r.value?`<b class="cb-num">${r.value}</b>`:''}</div><div class="chs-read-word">${r.word}</div><p>${r.text}</p>${r.note?`<small>${r.note}</small>`:''}</div>`).join('')}</div>
+      <p class="chs-w-note">아래 읽기 카드는 가린 날(답하기 직전)까지의 봉으로 계산한 것입니다.</p>
+    </div>`;
+}
+// ── 지켜보는 종목(2026-12-05 사용자 결정 '관심 종목 · 내 보유 점검표') ──
+// 차트 공부 맨 위 카드. 탭 둘: 관심 종목(가족 공용 목록 ext_data.watchlist) · 내 보유(보유 주식·ETF 전부).
+// 판정 규칙은 새로 만들지 않는다 — '읽는 법'의 판단 기준(추세 = 이동평균 넷 위·아래, RSI 70·30, MACD 대 시그널)과
+// 종목 찾기 목록(data/screener.json)의 추세추종 판정을 그대로 보여 준다. 일봉은 차트와 같은 캐시(_chsCache)를 쓴다.
+let _chsWatchTab = 'watch';
+const _chsWatchBusy = new Set();
+const CHS_WATCH_CONC = 3;   // 일봉을 한 번에 받는 종목 수
+// 마지막 봉 기준 한 줄 읽기(순수 함수) — 차트의 chsReadings 와 같은 기준
+function chsQuickRead(bars){
+  if (!Array.isArray(bars) || bars.length < 2) return null;
+  const closes = bars.map(b=>b.c), i = closes.length-1, c = closes[i];
+  const ma = CHS_MA_N.map(n=>chsSma(closes, n)[i]);
+  const known = ma.filter(v=>v!=null), above = ma.filter(v=>v!=null && c > v).length;
+  const trend = !known.length ? null : above===known.length ? 'up' : above===0 ? 'dn' : 'mid';
+  const rsi = chsRsi(closes, 14)[i];
+  const m = chsMacd(closes), macdUp = m.macd[i]!=null && m.signal[i]!=null ? m.macd[i] >= m.signal[i] : null;
+  const ma200 = ma[3]!=null ? (c/ma[3]-1)*100 : null;
+  return {price:c, chg:(c/closes[i-1]-1)*100, trend, rsi:rsi==null?null:rsi, macdUp, ma200, n:known.length};
+}
+function chsWatchList(){ return Array.isArray(window._watchlist) ? window._watchlist : []; }
+function chsWatchHas(t){ return chsWatchList().some(w=>w.t===String(t||'').toUpperCase()); }
+function chsWatchCanSave(){ return !isMobileLayout() && window._kvLoadState?.ext==='ready'; }
+async function chsWatchSave(prev){
+  const r = await saveExtDataToKV();
+  if (!r || !r.ok){ if (!r || !r.reverted) window._watchlist = prev; chsWatchRefresh(); }
+}
+function chsWatchToggle(t, name){
+  if (!t || chsRatioParts(t) || !chsWatchCanSave()) return;
+  const key = String(t).toUpperCase(), prev = chsWatchList();
+  if (chsWatchHas(key)) window._watchlist = prev.filter(w=>w.t!==key);
+  else {
+    if (prev.length >= WATCHLIST_MAX) return;
+    window._watchlist = [...prev, {t:key, name:String(name||chsNameOf(t)||key).slice(0,80), at:finLocalDateKey(new Date())}];
+  }
+  cbRenderChart(); chsWatchSave(prev);
+}
+function chsWatchMemo(t, v){
+  if (!chsWatchCanSave()) return;
+  const prev = chsWatchList(), memo = String(v||'').trim().slice(0,80);
+  const cur = prev.find(w=>w.t===t); if (!cur || (cur.memo||'')===memo) return;
+  window._watchlist = prev.map(w=>w.t===t ? {...w, memo} : w);
+  chsWatchSave(prev);
+}
+function chsWatchTabPick(k){ _chsWatchTab = k==='hold' ? 'hold' : 'watch'; chsWatchRefresh(); cbRestoreFilterFocus('cb-chart2','data-chs-wtab',_chsWatchTab); }
+function chsWatchOpen(t){ chsPick(t); const p = document.querySelector('#cb-chart2 .chs-panel'); if (p && p.scrollIntoView) p.scrollIntoView({block:'start', behavior:'smooth'}); }
+// 보이는 탭의 종목 일봉을 CHS_WATCH_CONC 개씩 받는다 — 받는 대로 카드만 다시 그린다(차트는 그대로)
+function chsWatchEnsure(tkrs){
+  const todo = tkrs.filter(t=>!_chsCache[t] && !_chsErr[t] && !_chsWatchBusy.has(t));
+  if (!todo.length) return;
+  let k = 0;
+  const next = async () => {
+    while (k < todo.length){
+      const t = todo[k++]; _chsWatchBusy.add(t);
+      try { _chsCache[t] = await chsFetchBars(t, 'D'); } catch(e){ _chsErr[t] = (e&&e.message)||'조회 실패'; }
+      finally { _chsWatchBusy.delete(t); }
+      chsWatchRefresh();
+    }
+  };
+  for (let j = 0; j < Math.min(CHS_WATCH_CONC, todo.length); j++) next();
+}
+function chsWatchRefresh(){
+  const box = document.getElementById('chs-watch');
+  if (box && _cobaltActive==='chart2') box.outerHTML = chsWatchHtml();
+}
+function chsWChip(tone, text){ return `<span class="chs-wchip is-${tone}">${text}</span>`; }
+function chsWatchCells(t){
+  const d = _chsCache[t], q = d ? chsQuickRead(d.bars) : null;
+  if (!q) return {q:null, wait: _chsErr[t] ? '<span class="scr-mut">일봉을 받지 못함</span>' : '<span class="scr-mut">받는 중…</span>', cur:''};
+  const cur = d.cur || '';
+  return {q, cur,
+    trend: q.trend==='up' ? chsWChip('up','모두 위') : q.trend==='dn' ? chsWChip('warn','모두 아래') : q.trend ? chsWChip('mid','섞임') : '—',
+    rsi: q.rsi==null ? '—' : q.rsi>=70 ? `<b class="is-dn">${Math.round(q.rsi)} 과열</b>` : q.rsi<=30 ? `<b class="is-up">${Math.round(q.rsi)} 침체</b>` : String(Math.round(q.rsi)),
+    macd: q.macdUp==null ? '—' : q.macdUp ? chsWChip('up','시그널 위') : chsWChip('dn','시그널 아래'),
+    ma200: q.ma200==null ? '<span class="scr-mut">봉 부족</span>' : chsWChip(q.ma200>=0?'up':'warn', `${q.ma200>=0?'위':'아래'} ${q.ma200>=0?'+':'−'}${Math.abs(q.ma200).toFixed(0)}%`),
+  };
+}
+function chsWatchHtml(){
+  const ownerF = _chsOwner==='전체' ? null : _chsOwner;
+  const watch = chsWatchList(), hold = chsHoldings(ownerF);
+  const tab = _chsWatchTab;
+  if (tab==='watch' && watch.length && typeof scrLoad==='function' && _scr===undefined && !_scrBusy) scrLoad().then(()=>{ if (_scr!==undefined) chsWatchRefresh(); });
+  chsWatchEnsure(tab==='watch' ? watch.map(w=>w.t) : hold.map(r=>r.tkr));
+  const canSave = chsWatchCanSave();
+  const tabs = `<div class="sim-view-tabs" role="group" aria-label="지켜보는 종목 종류">${[['watch',`관심 종목 ${watch.length}`],['hold',`내 보유 ${hold.length}`]].map(([k,l])=>`<button type="button" class="cb-btn" data-chs-wtab="${k}" aria-pressed="${tab===k}" onclick="chsWatchTabPick('${k}')">${l}</button>`).join('')}</div>`;
+  const name = (t, n) => `<td class="chs-w-name"><b>${cbEsc(t)}</b>${n && n!==t ? `<small title="${cbEsc(n)}">${cbEsc(n)}</small>` : ''}</td>`;
+  const open = t => `<button type="button" class="chs-w-open" onclick="chsWatchOpen('${cbEsc(t)}')">차트 ›</button>`;
+  let body;
+  if (tab==='watch'){
+    const scrRow = t => _scr && Array.isArray(_scr.rows) ? _scr.rows.find(r=>r.t===t.replace('.','-')) || null : null;
+    const verdict = t => {
+      const r = scrRow(t);
+      if (!r) return CHS_KR_CODE.test(t) ? '<span class="scr-mut">국내 · 판정 없음</span>' : _scr===undefined ? '<span class="scr-mut">…</span>' : '<span class="scr-mut">목록 밖</span>';
+      const v = r.trend && TRD_VERDICTS[r.trend.v];
+      return v ? chsWChip(v.tone==='acc'?'acc':v.tone, v.word) : '—';
+    };
+    body = watch.length ? `<div class="cb-scroll chs-w-scroll"><table class="chs-w-tbl is-watch">
+        <thead><tr><th>종목</th><th class="r">현재가</th><th class="r">오늘</th><th>200일선</th><th>RSI(14)</th><th>추세추종 판정</th><th>메모</th><th><span class="sr-only">동작</span></th></tr></thead>
+        <tbody>${watch.map(w=>{ const c = chsWatchCells(w.t); return `<tr>${name(w.t, w.name)}${c.q
+          ? `<td class="r cb-num">${chsNum(c.q.price, c.cur)}</td><td class="r cb-num ${c.q.chg>=0?'is-up':'is-dn'}">${c.q.chg>=0?'+':'−'}${Math.abs(c.q.chg).toFixed(1)}%</td><td>${c.ma200}</td><td>${c.rsi}</td>`
+          : `<td colspan="4">${c.wait}</td>`}<td>${verdict(w.t)}</td>
+          <td class="chs-w-memo">${canSave ? `<label class="sr-only" for="chs-wm-${cbEsc(w.t)}">${cbEsc(w.t)} 메모</label><input id="chs-wm-${cbEsc(w.t)}" class="cb-input" type="text" maxlength="80" data-no-comma="1" placeholder="메모" value="${cbEsc(w.memo||'')}" onchange="chsWatchMemo('${cbEsc(w.t)}', this.value)">` : cbEsc(w.memo||'—')}</td>
+          <td class="r chs-w-act">${open(w.t)}${canSave?`<button type="button" class="chs-w-del" onclick="chsWatchToggle('${cbEsc(w.t)}')" aria-label="${cbEsc(w.t)} 관심 종목에서 빼기">✕</button>`:''}</td></tr>`; }).join('')}</tbody></table></div>`
+      : cbEmptyHtml('관심 종목이 아직 없습니다','아래 차트 제목 옆 ☆ 를 누르면 그 종목이 여기에 들어옵니다. 목록은 가족이 함께 봅니다.',[],{compact:true});
+  } else {
+    body = hold.length ? `<div class="cb-scroll chs-w-scroll"><table class="chs-w-tbl is-hold">
+        <thead><tr><th>종목</th><th>소유주</th><th>추세 · 이동평균 넷</th><th>과열·침체 · RSI</th><th>힘 · MACD</th><th>200일선</th><th><span class="sr-only">동작</span></th></tr></thead>
+        <tbody>${hold.map(r=>{ const c = chsWatchCells(r.tkr); return `<tr>${name(r.tkr, r.name)}<td class="chs-w-owners">${[...r.owners].sort((a,b)=>cbOwnerRank(a)-cbOwnerRank(b)).map(o=>cbOwnerTag(o)).join(' ')}</td>${c.q
+          ? `<td>${c.trend}</td><td>${c.rsi}</td><td>${c.macd}</td><td>${c.ma200}</td>` : `<td colspan="4">${c.wait}</td>`}<td class="r chs-w-act">${open(r.tkr)}</td></tr>`; }).join('')}</tbody></table></div>`
+      : cbEmptyHtml('보유 주식이 없습니다','보유 목록에 주식·ETF 를 넣으면 여기서 한 줄씩 점검합니다.',[],{compact:true});
+  }
+  const note = tab==='watch'
+    ? '판정은 종목 찾기 목록(S&P 500·나스닥 100)에 있는 종목만 · 200일선·RSI 는 차트 공부와 같은 계산 · 목록은 가족 공동 저장 · 차트 제목 옆 ☆ 로 넣고 뺍니다'
+    : `가족이 가진 주식·ETF 전부${ownerF?` 중 ${cbEsc(ownerF)} 몫`:''} · 판정 규칙은 아래 '읽는 법'의 판단 기준 그대로(새 규칙 없음) · 공부용, 매매 신호 아님`;
+  return `<div class="cb-panel chs-watch" id="chs-watch">
+      <div class="chs-watch-head"><span class="cb-panel-title">지켜보는 종목</span>${tabs}</div>
+      ${body}
+      <p class="chs-w-note">${note}</p>
+    </div>`;
+}
 function cbRenderChart(){
   const el = document.getElementById('cb-chart2'); if (!el) return;
+  if (_chsPrac){ chsPracRender(el); return; }
   if (_chsOwner!=='전체' && OWNERS.indexOf(_chsOwner)<0) _chsOwner = '전체';
   const ownerF = _chsOwner==='전체' ? null : _chsOwner;
   const list = chsHoldings(ownerF), F = chsFrame(), frame = CHS_FRAMES[_chsFrame] ? _chsFrame : 'D';
@@ -865,11 +1371,12 @@ function cbRenderChart(){
         <button class="cb-btn" type="submit"${_chsSearchBusy?' disabled':''}>${_chsSearchBusy?'찾는 중…':'보기'}</button>
         <label class="chs-cmp" title="두 종목의 가격 비율(앞 ÷ 뒤)을 봉 차트로 — 오르면 앞 종목이 상대적으로 강함"><input type="checkbox" data-chs-cmp="1"${_chsCompare?' checked':''} onchange="chsCompareToggle(this.checked)"> 비교</label>
       </form>
+      <div class="chs-prac-start" role="group" aria-label="차트 연습"><span>연습</span><button type="button" class="trd-chip" onclick="chsPracStart('rand')" title="지난 차트의 오른쪽을 가리고 다음 20봉이 오를지 내릴지 맞혀 봅니다">다음 20봉 맞히기</button><button type="button" class="trd-chip" onclick="chsPracStart('pat')" title="쌍바닥·쌍봉·머리어깨·역머리어깨 예시로 이름과 다음 20봉을 맞혀 봅니다">패턴 문제</button></div>
       ${recent.length?`<div class="chs-recent" role="group" aria-label="최근 조회"><span>최근</span>${recent.map(t=>chip(t, t===_chsTkr)).join('')}</div>`:''}
       ${_chsSearchErr?`<p class="trd-err chs-err" role="alert">${cbEsc(_chsSearchErr)}</p>`:''}
     </div>`;
   if (!_chsTkr){
-    el.innerHTML = `<div class="cb-panel chs-panel">${search}${cbEmptyHtml('볼 종목을 검색하세요','종목 이름이나 티커를 넣으면 그 종목의 봉 차트와 지표를 여기서 봅니다.',[])}</div>`;
+    el.innerHTML = `${chsWatchHtml()}<div class="cb-panel chs-panel">${search}${cbEmptyHtml('볼 종목을 검색하세요','종목 이름이나 티커를 넣으면 그 종목의 봉 차트와 지표를 여기서 봅니다.',[])}</div>`;
     return;
   }
   const info = _chsPickInfo && _chsPickInfo.tkr===_chsTkr ? _chsPickInfo : chsInfoFor(_chsTkr);
@@ -899,7 +1406,11 @@ function cbRenderChart(){
     const evOk = _chsShow.ev && (frame==='D'||frame==='W') && chsEvWanted(_chsTkr, cur);
     if (evOk && !_chsEv[_chsTkr]) chsLoadEvents(_chsTkr);
     const ev = evOk && _chsEv[_chsTkr] && _chsEv[_chsTkr].success ? _chsEv[_chsTkr] : null;
-    _chsView = {bars, allBars:all, ind, off, cur, avg, frame, inProgress, show:{..._chsShow}, log:_chsLog, ratio, ev};
+    const trades = ratio ? [] : chsMyTrades(_chsTkr, ownerF, window._tradeLog);
+    const tradesAt = trades.map(r=>({...r, i:chsBarAt(all, r.date, frame) - off}));
+    _chsView = {bars, allBars:all, ind, off, cur, avg, frame, inProgress, show:{..._chsShow}, log:_chsLog, ratio, ev, trades:tradesAt};
+    const dailyForMy = frame==='D' ? all : (_chsCache[chsCacheKey(_chsTkr,'D')]||{}).bars;
+    const myHtml = _chsShow.my && !ratio ? chsMyTableHtml(trades, dailyForMy, info.name, !!row) : '';
     const fx = ratio && data.fx && Array.isArray(data.fx.from) ? data.fx.from : null;
     const rn = rp ? rp.map(chsNameOf) : [];
     const ratioNote = ratio ? `${cbEsc(rn[0])} 가격 ÷ ${cbEsc(rn[1])} 가격 — 선이 오르면 ${cbEsc(rn[0])} 쪽이 ${cbEsc(rn[1])}보다 강했다는 뜻입니다. 고가·저가는 근사값이고 거래량은 없습니다.${fx?` 두 종목 통화가 달라(${cbEsc(fx[0])}·${cbEsc(fx[1])}) 날마다의 환율로 둘 다 달러로 바꿔 나눴습니다 — 환율 변화까지 들어간 비교입니다.`:''}` : '';
@@ -915,11 +1426,13 @@ function cbRenderChart(){
       ${ratio?`<p class="chs-note">${ratioNote}</p>`:''}
       ${fewBars.length||inProgress?`<p class="chs-note">${inProgress?`마지막 봉(옅은 바탕)은 아직 끝나지 않은 이번 ${frame==='W'?'주':frame==='M'?'달':'해'}입니다 — 끝날 때까지 모양이 바뀝니다. `:''}${fewBars.length?`${F.label}이 ${all.length}개뿐이라 ${fewBars.join('·')}은 그릴 수 없습니다.`:''}</p>`:''}
       <div class="chs-plot cb-chart-scroll"><div class="chs-plot-inner">${svg}<div id="chs-tip" class="chs-tip" hidden></div></div></div>
+      ${myHtml}
       <div class="chs-reads" style="--chs-cols:${reads.length<=4?reads.length:Math.ceil(reads.length/2)}">${reads.map(r=>`<div class="chs-read is-${r.tone}"><div class="chs-read-head"><span>${r.title}</span>${r.value?`<b class="cb-num">${r.value}</b>`:''}</div><div class="chs-read-word">${r.word}</div><p>${r.text}</p>${r.note?`<small>${r.note}</small>`:''}</div>`).join('')}</div>`;
   }
-  el.innerHTML = `<div class="cb-panel chs-panel">
+  const star = info.ratio ? '' : `<button type="button" class="chs-star${chsWatchHas(_chsTkr)?' is-on':''}" aria-pressed="${chsWatchHas(_chsTkr)}" onclick="chsWatchToggle('${cbEsc(_chsTkr)}','${cbEsc(info.name)}')" title="${chsWatchHas(_chsTkr)?'관심 종목에서 빼기':'관심 종목에 넣기'}"${chsWatchCanSave()?'':' disabled'}>${chsWatchHas(_chsTkr)?'★':'☆'}<span class="sr-only">관심 종목</span></button>`;
+  el.innerHTML = `${chsWatchHtml()}<div class="cb-panel chs-panel">
       ${search}
-      <div class="chs-head"><div class="cb-panel-title">${chsFlag(info, data)}<span class="chs-name" title="${cbEsc(info.name)}">${cbEsc(info.name)}</span>${info.name!==info.tkr&&!info.ratio?` <span class="chs-tkr">${cbEsc(info.tkr)}</span>`:''}${row?'<span class="chs-mine">보유</span>':''}${info.ratio?'<span class="chs-mine">비율</span>':''}</div><div class="chs-tools">${ranges}${logBtn}${frames}</div></div>
+      <div class="chs-head"><div class="cb-panel-title">${chsFlag(info, data)}<span class="chs-name" title="${cbEsc(info.name)}">${cbEsc(info.name)}</span>${star}${info.name!==info.tkr&&!info.ratio?` <span class="chs-tkr">${cbEsc(info.tkr)}</span>`:''}${row?'<span class="chs-mine">보유</span>':''}${info.ratio?'<span class="chs-mine">비율</span>':''}</div><div class="chs-tools">${ranges}${logBtn}${frames}</div></div>
       <div class="chs-show-row">${priceHead}<div class="chs-show-btns"><span>겹쳐 그리기</span>${sel}</div></div>
       ${body}
     </div>

@@ -29,6 +29,7 @@ import ts from 'typescript'
 const ROOT = new URL('../', import.meta.url)
 const require = createRequire(fileURLToPath(new URL('package.json', ROOT)))
 export const OUT_PATH = fileURLToPath(new URL('data/screener.json', ROOT))
+export const PAT_PATH = fileURLToPath(new URL('data/patterns.json', ROOT))
 export const UNIVERSE_NAME = 'S&P 500 + 나스닥 100'
 const UA_BOT = 'asset-dashboard-screener/1.0 (GitHub Actions; personal dashboard)'
 const UA_BROWSER = 'Mozilla/5.0'
@@ -59,6 +60,31 @@ export function loadRules() {
   vm.runInContext([fnSrc(chart, 'chsSma'), fnSrc(chart, 'chsNum'), fnSrc(data, 'escHtml'), fnSrc(cobalt, 'cbEsc')].join('\n'), ctx)
   vm.runInContext(read('pages/minervini.js'), ctx)
   return ctx
+}
+
+// 차트 연습 패턴 모드(2026-12-05 사용자 결정) — 차트 공부의 패턴 찾기 함수(chsPatterns·chsPatOutcome)를 그대로 꺼내 같은 일봉에 돌린다.
+export function loadPatternRules() {
+  const chart = fs.readFileSync(new URL('pages/chart-study.js', ROOT), 'utf8')
+  const ctx = vm.createContext({})
+  vm.runInContext(['chsPivots', 'chsPatCfg', 'chsPatterns', 'chsPatOutcome'].map(n => fnSrc(chart, n)).join('\n'), ctx)
+  return ctx
+}
+const ymd = (t) => new Date(t * 1000).toISOString().slice(0, 10)
+// 예시 목록 + 패턴마다 실제로 센 통계 — 화면은 이 파일의 숫자만 보여 준다(교과서 적중률을 지어내지 않는다).
+// 예시 = {t:티커, k:패턴, d:문제 시점 날짜}. 모양(점·목선)은 화면이 같은 함수로 다시 찾는다(파일을 작게).
+export function buildPatterns(P, barsOf) {
+  const stats = {}, items = []
+  for (const t of Object.keys(barsOf).sort()) {
+    const bars = barsOf[t]
+    for (const p of P.chsPatterns(bars)) {
+      const o = P.chsPatOutcome(bars, p)
+      if (!o) continue
+      const s = stats[p.k] || (stats[p.k] = { n: 0, brk: 0, fail: 0, hit: 0 })
+      s.n++; if (o.cls === 'brk') s.brk++; if (o.cls === 'fail') s.fail++; if (o.hitAt >= 0) s.hit++
+      items.push({ t, k: p.k, d: ymd(bars[p.cut].t) })
+    }
+  }
+  return { stats, items }
 }
 
 // api/ 의 TS 모듈(밑줄 파일·macro.ts)을 러너에서 그대로 부른다 — scripts/macro_fred_refresh.mjs 와 같은 방식
@@ -382,16 +408,25 @@ export async function build() {
   }
   log(`실적 확인 ${earnFetched}종목`, Object.keys(earnErr).length ? `· 실패 이유 ${JSON.stringify(earnErr)}` : '')
   const asOf = new Date(spx.bars[spx.bars.length - 1].t * 1000).toISOString().slice(0, 10)
-  return {
+  const doc = {
     asOf, builtAt: new Date().toISOString(), universe: UNIVERSE_NAME,
     fundCount: rows.filter(r => r.value).length, failures: failed.sort(), rows,
   }
+  // 패턴 예시는 다른 파일(data/patterns.json)로 — JSON 에 섞이지 않게 열거되지 않는 속성으로 넘긴다
+  try {
+    const pat = buildPatterns(loadPatternRules(), barsOf)
+    Object.defineProperty(doc, 'patterns', { value: { asOf, universe: UNIVERSE_NAME, after: 20, ...pat }, enumerable: false })
+    log(`패턴 예시 ${pat.items.length}개`, JSON.stringify(pat.stats))
+  } catch (e) { log('패턴 찾기 실패 →', e.message) }
+  return doc
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
   const doc = await build()
   // 빈칸 없이 쓴다(ETF 구성종목 파일과 같은 규칙) — 크기를 줄이고 한 줄 diff 를 피한다
   fs.writeFileSync(OUT_PATH, JSON.stringify(doc) + '\n')
+  // 빈 결과(0개)는 쓰지 않는다 — 직전 파일을 그대로 둔다
+  if (doc.patterns && doc.patterns.items.length) fs.writeFileSync(PAT_PATH, JSON.stringify(doc.patterns) + '\n')
   const count = (k, vs) => doc.rows.filter(r => r[k] && vs.includes(r[k].v)).length
   console.log(JSON.stringify({ asOf: doc.asOf, rows: doc.rows.length, trend: count('trend', ['buy', 'wait']), value: count('value', ['buy', 'graham', 'both']), fundCount: doc.fundCount, failures: doc.failures.length }))
 }

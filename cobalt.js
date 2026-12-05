@@ -1450,6 +1450,9 @@ function cbRerender(){
   if (_cobaltActive && CB_VIEWS[_cobaltActive]){
     try{
       if(_cobaltActive==='sim2'&&document.getElementById('sim-result')){simUpdate();retUpdate();}
+      // 목표 아래 은퇴 자금·리밸런싱 '새 돈으로만' 칸에 입력하는 중이면 화면을 다시 그리지 않고 결과만(입력·포커스 유지)
+      else if(_cobaltActive==='plan2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.fin-retire')) retUpdate();
+      else if(_cobaltActive==='rebal2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.fin-newmoney')) finNewMoneyUpdate();
       else CB_VIEWS[_cobaltActive]();
     }catch(e){ console.error('[cobalt render]', e); }
   }
@@ -1541,6 +1544,7 @@ function cbResetViewState(){
   if (typeof _finMcSel!=='undefined') _finMcSel=null;   // 목표 달성 확률 — 고른 목표(가정 수익률은 설정이라 둔다)
   if (typeof _finTsellOpen!=='undefined') _finTsellOpen.clear();   // 리밸런싱 '세금이 적은 순서' 펼친 자산군
   if (typeof _etfExpOwner!=='undefined') _etfExpOwner=null;   // ETF 속 종목 — 소유주 비중 창
+  if (typeof _chsPrac!=='undefined') _chsPrac=null;   // 차트 연습 — 다른 화면에 가면 끝낸다(점수는 저장하지 않는다)
   _cdashOpenCls=new Set();   // 홈 장부 '그 밖 N종목' 펼침
   _cdashDailyOpen=false;     // 홈 '앞으로 2주' 매일 적립 펼침
   if (typeof _cbPerfMoreOpen!=='undefined') _cbPerfMoreOpen=false;   // 성과 기간별 표 펼침
