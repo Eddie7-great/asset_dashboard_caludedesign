@@ -100,9 +100,9 @@ for (const k of ['tradeLog', 'watchlist']) {
 }
 
 // ── 화면 연결 ──
-assert.match(src, /el\.innerHTML = `\$\{chsWatchHtml\(\)\}<div class="cb-panel chs-panel">/, '지켜보는 종목은 차트 공부 맨 위')
+assert.match(src, /el\.innerHTML = `\$\{chsWatchHtml\(\)\}<div class="cb-panel chs-panel\$\{_chsMeasureOn\?/, '지켜보는 종목은 차트 공부 맨 위')
 assert.match(src, /\['ev','실적·옵션'\],\['my','내 매매'\]\]/, "겹쳐 그리기에 '내 매매'")
-assert.match(src, /function cbRenderChart\(\)\{\n  const el = [^\n]*\n  if \(_chsPrac\)\{ chsPracRender\(el\); return; \}/, '연습 중에는 연습 화면')
+assert.match(src, /function cbRenderChart\(\)\{\n  const el = [^\n]*\n  chsMeasureBind\(\);\n  if \(_chsPrac\)\{ chsPracRender\(el\); chsMeasureDraw\(\); return; \}/, '연습 중에는 연습 화면')
 assert.match(src, /if \(typeof _chsPrac!=='undefined'\) _chsPrac=null;/, '다른 화면으로 가면 연습을 끝낸다(cbResetViewState)')
 assert.match(src, /chsPracRender[\s\S]*show:\{\.\.\._chsShow, ev:false, my:false\}/, '연습 중에는 오늘 기준 옵션·내 매매를 그리지 않는다(답을 엿보지 않게)')
 assert.match(src, /chsWatchHtml[\s\S]*_scr===undefined && !_scrBusy\) scrLoad\(\)/, '종목 찾기 목록을 불러오는 중이면 다시 부르지 않는다(무한 반복 방지)')

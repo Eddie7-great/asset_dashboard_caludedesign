@@ -66,3 +66,25 @@ const t1 = plain(ctx.chsXTicks(daily([2025, 11, 1], 250), 'D', 1024))
 assert.ok(t1.some(t => t.lab === '2026년') && t1.some(t => t.lv === 2) && !t1.some(t => t.lv === 1), '1년은 해·달·15일')
 for (const ts of [t3, t1]) ts.slice(1).forEach((t, k) => assert.ok((t.i - ts[k].i) * 1024 / (ts === t3 ? 63 : 250) >= 36, '이름표 36px 간격'))
 console.log('test_chart_signals: ok')
+
+// 가격대별 거래량·구간 재기·1년 범위(2026-12-06)
+{
+  vm.runInContext(constSrc('CHS_VP'), ctx)
+  for (const f of ['chsVolProfile', 'chsMeasure', 'chsYearRange']) vm.runInContext(fnSrc(f), ctx)
+  // 봉 하나의 거래량은 저가~고가에 고르게 나뉜다 — 합은 그대로
+  const vp = plain(ctx.chsVolProfile([{ l: 10, h: 20, v: 100 }, { l: 18, h: 18, v: 50 }], 10, 20, 10))
+  assert.equal(Math.round(vp.vol.reduce((a, b) => a + b, 0)), 150, '거래량 합 보존')
+  assert.equal(vp.poc, 8, '한 값에 몰린 거래가 가장 많은 칸')
+  assert.equal(Math.round(vp.vol[0]), 10)
+  assert.equal(ctx.chsVolProfile([{ l: 1, h: 2, v: 0 }], 1, 2), null, '거래량 없으면 그리지 않는다')
+  // 구간 재기 — 순서와 상관없이 앞 봉 → 뒤 봉, 날짜 수는 달력 날짜
+  const mb = [{ t: 0, c: 100 }, { t: 86400, c: 90 }, { t: 7 * 86400, c: 125 }]
+  const m = plain(ctx.chsMeasure(mb, 2, 0))
+  assert.deepEqual([m.a, m.b, m.pct, m.diff, m.bars, m.days], [0, 2, 25, 25, 2, 7])
+  // 1년 범위 — 최근 n봉의 저가·고가, 지금 자리
+  const yb = Array.from({ length: 300 }, (_, i) => ({ l: i < 40 ? 1 : 50, h: 100, c: 75 }))
+  const yr = plain(ctx.chsYearRange(yb))
+  assert.deepEqual([yr.lo, yr.hi, yr.pos, yr.fromHi, yr.fromLo], [50, 100, 50, -25, 50], '252봉 밖의 옛 저점은 빼고')
+  assert.equal(ctx.chsYearRange([{ l: 5, h: 5, c: 5 }, { l: 5, h: 5, c: 5 }]), null, '범위가 없으면 빈칸')
+}
+console.log('test_chart_signals: 가격대별 거래량·구간 재기·1년 범위 OK')

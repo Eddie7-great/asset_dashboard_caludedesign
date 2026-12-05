@@ -815,6 +815,37 @@ function scrRows(){
   if (_scrSig!=='all') rows = rows.filter(r => { const v = _scrTab==='value' ? r.value.v : r.trend.v; return v===_scrSig || (_scrTab==='value' && v==='both'); });
   return {all, rows, tOk, vOk};
 }
+// 섹터 온도(2026-12-06 사용자 결정) — 추세추종 판정(trend.v)을 섹터마다 센 것. 새 판정 없이 배치가 매긴 값을 세기만 한다.
+// sig = 매수·매수 대기, hold = 관망, sell = 매도·피하기. 줄 순서는 평균 상대강도 순위(rsRank) 높은 순.
+function scrSectorHeat(rows){
+  const by = {};
+  (Array.isArray(rows) ? rows : []).forEach(r=>{
+    if (!r || !r.sector || !r.trend) return;
+    const o = by[r.sector] || (by[r.sector] = {k:r.sector, n:0, sig:0, hold:0, sell:0, rsSum:0, rsN:0});
+    o.n++;
+    const v = r.trend.v;
+    if (v==='buy' || v==='wait') o.sig++; else if (v==='hold') o.hold++; else if (v==='sell') o.sell++;
+    if (Number.isFinite(r.trend.rsRank)){ o.rsSum += r.trend.rsRank; o.rsN++; }
+  });
+  return Object.values(by).map(o=>({k:o.k, n:o.n, sig:o.sig, hold:o.hold, sell:o.sell, rs:o.rsN ? o.rsSum/o.rsN : null}))
+    .sort((a,b)=>(b.rs??-1)-(a.rs??-1) || b.n-a.n || String(a.k).localeCompare(String(b.k)));
+}
+function scrSectorPick(k){ _scrSector = _scrSector===k ? '전체' : k; cbRenderScreen(); cbRestoreFilterFocus('cb-screen2','data-scr-heat',_scrSector==='전체'?k:_scrSector); }
+function scrHeatHtml(all, asOf){
+  const list = scrSectorHeat(all);
+  if (!list.length) return '';
+  const cols = [['sig','매수 · 매수 대기','up'],['hold','관망','acc'],['sell','매도 · 피하기','dn']];
+  const cell = (o, [k,,tone]) => { const v = o[k], p = o.n ? v/o.n : 0;
+    return `<span class="scr-heat-cell is-${tone}" style="--p:${Math.round(6+p*70)}%"><b class="cb-num">${v}</b><span class="cb-num">${Math.round(p*100)}%</span></span>`; };
+  const rs = o => o.rs==null ? '<span class="scr-mut">—</span>' : `<span class="scr-heat-rs"><span class="scr-heat-rs-bar"><i style="width:${o.rs.toFixed(0)}%"></i></span><b class="cb-num">${o.rs.toFixed(0)}</b></span>`;
+  return `<div class="cb-panel scr-heat">
+      <div class="scr-heat-head"><span class="cb-panel-title">섹터 온도</span><small>추세추종 판정을 섹터마다 센 것${asOf?` · ${asOf.m}월 ${asOf.d}일 장 마감`:''} · ${all.length}종목 · 줄을 누르면 아래 표가 그 섹터만 · 진할수록 그 섹터에서 비중이 큼</small></div>
+      <div class="scr-heat-grid" role="group" aria-label="섹터 온도">
+        <span class="scr-heat-th">섹터 (강한 순)</span><span class="scr-heat-th r">종목</span>${cols.map(c=>`<span class="scr-heat-th">${c[1]}</span>`).join('')}<span class="scr-heat-th">평균 상대강도 순위</span>
+        ${list.map(o=>`<div class="scr-heat-row${_scrSector===o.k?' is-on':''}${_scrSector!=='전체'&&_scrSector!==o.k?' is-dim':''}" role="button" tabindex="0" data-scr-heat="${cbEsc(o.k)}" aria-pressed="${_scrSector===o.k}" onclick="scrSectorPick('${cbEsc(o.k)}')"><b>${cbEsc(cbSectorName(o.k))}</b><span class="cb-num r scr-mut">${o.n}</span>${cols.map(c=>cell(o,c)).join('')}${rs(o)}</div>`).join('')}
+      </div>
+    </div>`;
+}
 function cbRenderScreen(){
   const el = trdOnly('screen2'); if (!el) return;
   cbSetHead('검색하지 않아도 규칙상 매수 신호가 나온 미국 주식을 골라 보여 줍니다 · 스타일마다 따로 · 규칙 확인용(투자 권유 아님)');
@@ -878,7 +909,7 @@ function cbRenderScreen(){
   };
   const asOf = _scr.asOf ? chsDate(Date.parse(_scr.asOf+'T00:00:00Z')/1000) : null;
   const MC = trdMacro(_trdMacro); trdLoadMacro();
-  el.innerHTML = `
+  el.innerHTML = `${T==='trend' ? scrHeatHtml(all, asOf) : ''}
     <div class="cb-panel scr-panel">
       <div class="scr-top">
         ${tabs}

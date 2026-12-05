@@ -187,6 +187,8 @@ function cbRenderPerf(){
     </details>
     <div class="cb-perf-sec"><b>실제 기록</b><span>넣은 돈·뺀 돈이 그대로 담긴 진짜 금액</span></div>
     ${cbTwrCardHtml()}
+    ${cbMonthStepsHtml()}
+    ${cbGrassHtml()}
     ${typeof finInvestTrendCard==='function'?finInvestTrendCard():''}
     ${cbFxEffectCardHtml()}`;
   cbScrollChartsToLatest(el);
@@ -313,6 +315,97 @@ function cbBenchMonthReturn(ends, ym){
   return Number.isFinite(a)&&Number.isFinite(b)?(1+b/100)/(1+a/100)-1:null;
 }
 function cbTwrOwner(o){ _cbTwrOwner=o; cbRenderPerf(); cbRestoreFilterFocus('cb-perf2','data-twr-owner',o); }
+// 이번 달 계단(2026-12-06 사용자 결정) — '넣은 돈 vs 값이 오른 몫' 막대(reportFlowSeries)와 같은 나눗셈(reportHoldingDiff)을
+// 이번 달 하나만 계단으로 펼친다: 지난달 말 투자자산 → + 넣은 돈 → + 값 변동 → 오늘. 새 계산 없음 — 합이 오늘 금액과 같다.
+// 지난달 말 종목 기록(월말 보관)이 없으면 그리지 않는다(지어내지 않음). 배당은 따로 나누지 않는다(받은 배당은 현금 기록에 섞여 있다).
+function cbMonthSteps(ownerF, todayKey){
+  if(typeof reportTimeline!=='function'||typeof reportHoldingDiff!=='function') return null;
+  const ym=String(todayKey).slice(0,7), prevYm=reportPrevYm(ym), tl=reportTimeline(ownerF,todayKey);
+  const cur=tl.find(m=>m.ym===ym), prev=tl.find(m=>m.ym===prevYm);
+  const d=cur&&prev&&cur.entry&&prev.entry?reportHoldingDiff(prev.entry.holdings,cur.entry.holdings,ownerF):null;
+  if(!d) return {ym, prevYm, none:true};
+  return {ym, prevYm, start:d.prevTotal, flow:d.flow, market:d.market, end:d.curTotal};
+}
+function cbMonthStepsHtml(){
+  const ownerF=_cbTwrOwner==='전체'?null:_cbTwrOwner, todayKey=finLocalDateKey(new Date());
+  const st=cbMonthSteps(ownerF,todayKey);
+  if(!st) return '';
+  const m0=Number(st.prevYm.slice(5)), m1=Number(st.ym.slice(5)), who=ownerF?cbEsc(ownerF):'가구 전체';
+  const head=`<div class="fin-section-head"><span>이번 달 투자자산은 어디서 늘었나 <span style="color:var(--dim);font-weight:500">· ${m1}월 1일 ~ 오늘 · ${who} · 위 소유주 버튼을 따름</span></span></div>`;
+  if(st.none) return `<div class="cb-panel fin-section cb-step-card">${head}<p class="cb-twr-empty">${m0}월 말 종목 기록이 있어야 나눌 수 있습니다 — 매일 자동 기록이 월말 보관을 남깁니다.</p></div>`;
+  const steps=[{k:'base',lab:`${m0}월 말 투자자산`,v:st.start},{k:'in',lab:st.flow>=0?'넣은 돈':'뺀 돈',v:st.flow},{k:'mk',lab:st.market>=0?'값이 오른 몫':'값이 내린 몫',v:st.market},{k:'base',lab:'오늘',v:st.end}];
+  let run=0; const bars=steps.map(x=>{ if(x.k==='base'){ run=x.v; return {...x,a:0,b:x.v}; } const a=run; run+=x.v; return {...x,a,b:run}; });
+  const vals=bars.flatMap(b=>b.k==='base'?[b.b]:[b.a,b.b]), hi=Math.max(...vals), lo0=Math.min(...vals), span=Math.max(hi-lo0, Math.abs(hi)*0.02, 1);
+  const lo=Math.max(0, lo0-span*0.9);   // 막대 바닥은 0원이 아니다 — 변화가 보이게 아래를 잘랐다(그렇게 적는다)
+  const W=760, H=230, top=30, bot=H-28, bw=104, gap=(W-40-bw*bars.length)/(bars.length-1);
+  const Y=v=>top+(hi+span*0.08-v)/(hi+span*0.08-lo)*(bot-top), X=k=>20+k*(bw+gap);
+  const cls=b=>b.k==='base'?'is-base':b.k==='in'?(b.v>=0?'is-in':'is-out'):(b.v>=0?'is-up':'is-dn');
+  const lab=b=>b.k==='base'?cbDisp(b.v):`${b.v>=0?'+':'−'}${shortWon(Math.abs(b.v))}`;
+  const g=bars.map((b,k)=>{
+    const y1=Y(Math.max(b.a,b.b)), y2=b.k==='base'?bot:Y(Math.min(b.a,b.b)), x=X(k);
+    const link=k<bars.length-1?`<line x1="${(x+bw).toFixed(1)}" x2="${(x+bw+gap).toFixed(1)}" y1="${Y(b.b).toFixed(1)}" y2="${Y(b.b).toFixed(1)}" class="cb-step-link"/>`:'';
+    return `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw}" height="${Math.max(2,y2-y1).toFixed(1)}" rx="4" class="cb-step-bar ${cls(b)}"><title>${b.lab} ${lab(b)}</title></rect>`
+      +`<text x="${(x+bw/2).toFixed(1)}" y="${(y1-8).toFixed(1)}" text-anchor="middle" class="cb-step-val">${lab(b)}</text>`
+      +`<text x="${(x+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle" class="cb-step-lab">${b.lab}</text>`+link;
+  }).join('');
+  const ch=st.end-st.start, tot=Math.abs(st.flow)+Math.abs(st.market);
+  const share=v=>tot>0?Math.round(Math.abs(v)/tot*100):0;
+  return `<div class="cb-panel fin-section cb-step-card">${head}
+    <div class="cb-step-grid"><svg viewBox="0 0 ${W} ${H}" class="cb-step-svg" role="img" aria-label="${m0}월 말 ${cbDisp(st.start)}에서 넣은 돈 ${lab(bars[1])}, 값 변동 ${lab(bars[2])}로 오늘 ${cbDisp(st.end)}">${g}</svg>
+      <div class="cb-step-side"><div>${ch>=0?'늘어난':'줄어든'} 금액 <b class="cb-num" style="${cbUpDn(ch)}">${cbSignDisp(ch)}</b></div>
+        <div>움직임 중 ${st.flow>=0?'넣은 돈':'뺀 돈'} <b class="cb-num">${share(st.flow)}%</b> · ${st.market>=0?'값이 오른 몫':'값이 내린 몫'} <b class="cb-num">${share(st.market)}%</b></div>
+        <small>'넣은 돈과 값이 오른 몫' 막대와 같은 계산(지난달 말 보관 + 오늘 보유)을 이번 달만 계단으로 펼친 것입니다. 넣은 돈 = 매입금액 변화(현금 포함), 받은 배당도 여기에 섞입니다. 수익률이 아니고, 막대 바닥은 0원이 아닙니다.</small></div></div></div>`;
+}
+// 투자자산 잔디(2026-12-06 사용자 결정) — 매일 남는 투자자산 기록(finSnapshotInvestment)끼리 '바로 앞 기록보다 늘었나 줄었나'를 칸 하나로.
+// 기록에는 넣은 돈이 따로 없어 입금·출금한 날도 그 금액만큼 늘거나 준 날로 칠해진다(화면이 그렇게 밝힌다). 수익률이 아니다.
+// 첫 기록이 있는 주부터 최대 weeks 주, 일요일 시작. 진하기 4단계 = |변화| ÷ (|변화| 상위 10% 값).
+function cbGrassDays(history, ownerF, todayKey, weeks=53){
+  const val=e=>ownerF?finSnapshotOwnerInvestment(e,ownerF):finSnapshotInvestment(e);
+  const pts=(Array.isArray(history)?history:[]).filter(e=>e&&typeof e.date==='string'&&e.date<=todayKey)
+    .map(e=>({date:e.date,v:val(e)})).filter(p=>Number.isFinite(p.v)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const chg=new Map(); pts.forEach((p,k)=>{ if(k>0) chg.set(p.date, p.v-pts[k-1].v); });
+  if(!chg.size) return null;
+  const d0=t=>{ const [y,m,d]=t.split('-').map(Number); return new Date(y,m-1,d); };
+  const end=d0(todayKey), lim=new Date(end); lim.setDate(lim.getDate()-(weeks-1)*7-end.getDay());
+  let start=d0(pts[1].date); if(start<lim) start=lim;
+  start.setDate(start.getDate()-start.getDay());
+  const cells=[];
+  for(const d=new Date(start); d<=end; d.setDate(d.getDate()+1)){ const k=finLocalDateKey(d); cells.push({date:k, wd:d.getDay(), ch:chg.has(k)?chg.get(k):null}); }
+  const list=cells.filter(c=>c.ch!=null), abs=list.map(c=>Math.abs(c.ch)).sort((a,b)=>a-b);
+  const ref=abs[Math.min(abs.length-1, Math.floor(abs.length*0.9))]||0;
+  cells.forEach(c=>{ c.lv=c.ch==null||c.ch===0||!(ref>0)?0:Math.min(4,Math.max(1,Math.ceil(Math.abs(c.ch)/ref*4))); });
+  const byCh=list.slice().sort((a,b)=>b.ch-a.ch);
+  return {cells, days:list.length, upN:list.filter(c=>c.ch>0).length, dnN:list.filter(c=>c.ch<0).length,
+    best:byCh[0]&&byCh[0].ch>0?byCh[0]:null, worst:byCh.length&&byCh[byCh.length-1].ch<0?byCh[byCh.length-1]:null};
+}
+function cbGrassHtml(){
+  const ownerF=_cbTwrOwner==='전체'?null:_cbTwrOwner, todayKey=finLocalDateKey(new Date());
+  const gd=cbGrassDays(window._netWorthHistory, ownerF, todayKey);
+  const who=ownerF?cbEsc(ownerF):'가구 전체';
+  const head=`<div class="fin-section-head"><span>투자자산 잔디 <span style="color:var(--dim);font-weight:500">· 날마다 바로 앞 기록보다 늘었나 줄었나 · ${who} · 위 소유주 버튼을 따름</span></span></div>`;
+  if(!gd) return `<div class="cb-panel fin-section cb-grass-card">${head}<p class="cb-twr-empty">투자자산 일별 기록이 이틀 이상 쌓이면 보입니다.</p></div>`;
+  const cell=13, gap=3, L=28, T=20, cols=Math.ceil(gd.cells.length/7), W=L+cols*(cell+gap), H=T+7*(cell+gap);
+  const md=k=>{ const [,m,d]=k.split('-').map(Number); return `${m}월 ${d}일`; };
+  const amt=v=>`${v>=0?'+':'−'}${shortWon(Math.abs(v))}`;
+  let g='', lastM='';
+  gd.cells.forEach((c,k)=>{
+    const col=Math.floor(k/7), x=L+col*(cell+gap), y=T+c.wd*(cell+gap), m=c.date.slice(5,7);
+    if(c.wd===0 && m!==lastM && Number(c.date.slice(8))<=7 || k===0){ lastM=m; g+=`<text x="${x}" y="12" class="cb-grass-ax">${Number(m)}월</text>`; }
+    const cls=c.ch==null?'is-none':c.ch===0?'is-zero':(c.ch>0?'is-up':'is-dn')+' lv'+c.lv;
+    g+=`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="3" class="cb-grass-cell ${cls}"><title>${md(c.date)} · ${c.ch==null?'기록 없음':amt(c.ch)}</title></rect>`;
+  });
+  ['월','수','금'].forEach((t,k)=>{ g+=`<text x="0" y="${T+(k*2+1)*(cell+gap)+11}" class="cb-grass-ax">${t}</text>`; });
+  const li=gd.cells.length-1, lc=gd.cells[li];
+  g+=`<rect x="${L+Math.floor(li/7)*(cell+gap)-1.5}" y="${T+lc.wd*(cell+gap)-1.5}" width="${cell+3}" height="${cell+3}" rx="4" class="cb-grass-today"/>`;
+  const sw=(cls,t)=>`<span><i class="cb-grass-sw ${cls}"></i>${t}</span>`;
+  return `<div class="cb-panel fin-section cb-grass-card">${head}
+    <div class="cb-grass-legend">${sw('is-dn lv4','줄어든 날')}${sw('is-up lv1','조금')}${sw('is-up lv4','많이 늘어난 날')}${sw('is-none','기록 없음')}</div>
+    <div class="cb-grass-grid"><div class="cb-grass-scroll"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="cb-grass-svg" role="img" aria-label="최근 ${gd.days}일 기록 중 늘어난 날 ${gd.upN}일, 줄어든 날 ${gd.dnN}일">${g}</svg></div>
+      <div class="cb-grass-side"><div>늘어난 날 <b class="cb-num" style="color:var(--up)">${gd.upN}</b> · 줄어든 날 <b class="cb-num" style="color:var(--dn)">${gd.dnN}</b> <small>· 기록 ${gd.days}일</small></div>
+        ${gd.best?`<div>가장 크게 늘어난 날 <b class="cb-num">${md(gd.best.date)} ${amt(gd.best.ch)}</b></div>`:''}
+        ${gd.worst?`<div>가장 크게 줄어든 날 <b class="cb-num">${md(gd.worst.date)} ${amt(gd.worst.ch)}</b></div>`:''}
+        <small>매일 오후 남는 투자자산 기록끼리 비교한 금액이라 수익률이 아닙니다. 입금·출금한 날은 그 돈만큼 늘거나 준 날로 칠해집니다(기록에 넣은 돈이 따로 남지 않습니다).</small></div></div></div>`;
+}
 function cbTwrCardHtml(){
   if(typeof reportTwrSeries!=='function') return '';
   const ownerF=_cbTwrOwner==='전체'?null:_cbTwrOwner, todayKey=finLocalDateKey(new Date());

@@ -120,6 +120,17 @@ assert.match(divMonths, /<span class="cb-divm-who"><i style="background:#999"><\
   assert.match(html, /<em class="cb-num">26\.5만<\/em><i style="height:96px"><\/i>/, '가장 큰 달이 막대 높이 기준')
   assert.match(html, /<em class="cb-num">12만<\/em><i style="height:43px"><\/i>/, '막대 높이는 최대 달 대비')
 }
+{
+  // 작년 실제(2026-12-06) — 점선 테두리는 같은 눈금(둘 중 큰 값이 96px), ▲▼ 비교는 세후 기준(cmp)일 때만
+  const amt = [0, 120000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], prev = Array(12).fill(0); prev[1] = 240000
+  const det = Array.from({ length: 12 }, () => [])
+  const withCmp = dividendContext.cbDivMonthsHtml({ monthAmt: amt, monthDetails: det }, -1, { amt: prev, cmp: true })
+  assert.match(withCmp, /<i style="height:48px"><\/i><span class="cb-divm-ghost" style="height:96px"/, '작년이 더 크면 작년이 눈금 기준')
+  assert.match(withCmp, /cb-divm-yoy is-dn">▼50%/, '작년 같은 달보다 50% 적음')
+  const noCmp = dividendContext.cbDivMonthsHtml({ monthAmt: amt, monthDetails: det }, -1, { amt: prev, cmp: false })
+  assert.doesNotMatch(noCmp, /cb-divm-yoy/, '세전 예상과 세후 입금은 % 로 견주지 않는다')
+  assert.match(noCmp, /cb-divm-ghost/)
+}
 assert.match(workspaceSource, /\.cb-divm-bar>i\{[^}]*background:var\(--div-bar\)\}/, '배당 막대는 손익색(--up)이 아닌 배당 전용 색')
 assert.match(fs.readFileSync(new URL('../../style.css', import.meta.url), 'utf8'), /--div-bar:#3f63c9[\s\S]*--div-bar:#7d9bf0/, '라이트·다크 배당 막대 색 토큰')
 

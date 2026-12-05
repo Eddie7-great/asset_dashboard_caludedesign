@@ -1247,7 +1247,15 @@ function cbHomeBandHtml(ownerF){
     <div class="cb-home-band-labs" role="group" aria-label="가족별 몫 — 누르면 그 사람만 봅니다">${ownerF?`<button type="button" class="cb-home-band-all" data-owner="전체" onclick="cbDashOwner('전체')">가족 전체 보기</button>`:''}${owners.map(o=>`<button type="button" class="cb-home-band-lab${st(o)}" data-owner="${o}" aria-pressed="${ownerF===o}" onclick="cbDashOwner(this.dataset.owner)"><b><i style="background:${cbOwnerColor(o)}"></i>${o}</b><em>${(by[o]/tot*100).toFixed(0)}%</em><span class="cb-num">${shortWon(by[o])}</span></button>`).join('')}</div></div>
     ${band}`;
 }
-function cbHomeLedgerHtml(groups, nw){
+// 자산군 막대 위 목표 눈금(2026-12-06 사용자 결정) — 리밸런싱 목표 비중(finTargetAnalysis 그대로)을 같은 눈금(가장 큰 자산군 = 막대 끝)에 세로선으로.
+// 허용 편차를 넘으면(|편차| > 허용 — '확인할 것'·리밸런싱 화면과 같은 기준) 글자를 주황으로. 목표가 없으면(0%) 그리지 않는다.
+function cbHomeTargetOf(key, ta, nw, maxV){
+  const x=ta&&ta.total>0&&Array.isArray(ta.result)?ta.result.find(r=>r.key===key):null;
+  if(!x||!(x.targetPct>0)||!(nw>0)||!(maxV>0)) return null;
+  const pos=x.targetPct/100*nw/maxV*100, th=Number(ta.threshold)||0;
+  return {target:x.targetPct, drift:x.drift, out:Math.abs(x.drift)>th, pos:Math.min(100,pos), over:pos>100};
+}
+function cbHomeLedgerHtml(groups, nw, ta){
   const maxV=Math.max(1,...groups.map(g=>g.val));
   const gainCell=(v,off)=>`<span class="cb-home-g cb-num" style="${cbGainStyle(v,off)}">${off?'—':cbSignDisp(v)}</span>`;
   const pctCell=(v,off)=>`<span class="cb-home-g cb-num" style="${cbGainStyle(v,off||v==null)}">${off||v==null?'—':cbPct(v)}</span>`;
@@ -1261,8 +1269,10 @@ function cbHomeLedgerHtml(groups, nw){
     const shown=open?g.rows:g.rows.slice(0,HOME_LEDGER_FOLD);
     return `<section class="cb-home-grp" style="--cc:${cl.color}"><div class="cb-home-grp-head">`
       +`<span class="cb-home-grp-name">${cbEsc(cl.label)}<small>${g.rows.length}종목</small></span>`
-      +`<span class="cb-home-grp-bar" aria-hidden="true"><i style="width:${(g.val/maxV*100).toFixed(1)}%"></i></span>`
-      +`<span class="cb-home-grp-pct cb-num">${nw>0?(g.val/nw*100).toFixed(1):'0.0'}%</span>`
+      +(()=>{ const t=cbHomeTargetOf(g.key,ta,nw,maxV), dr=t?`${t.drift>=0?'+':'−'}${Math.abs(t.drift).toFixed(1)}%p`:'';
+        return `<span class="cb-home-grp-bar${t?' has-tgt':''}" aria-hidden="true"><i style="width:${(g.val/maxV*100).toFixed(1)}%"></i>`
+          +(t?`<b class="cb-home-tgt${t.over?' is-over':''}" style="left:${t.pos.toFixed(1)}%"></b><small class="cb-home-tgt-lab${t.out?' is-out':''}">목표 ${t.target}% · ${dr}</small>`:'')
+          +`</span><span class="cb-home-grp-pct cb-num">${nw>0?(g.val/nw*100).toFixed(1):'0.0'}%${t?`<span class="sr-only"> · 목표 ${t.target}%, ${dr}${t.out?', 허용 범위 밖':''}</span>`:''}</span>`; })()
       +`<span class="cb-home-v cb-num">${cbDisp(g.val)}</span>${gainCell(g.gain,g.cash)}${pctCell(g.pct,g.cash)}</div>`
       +shown.map(row).join('')
       +(rest.length?`<button type="button" class="cb-home-more" data-cls="${g.key}" aria-expanded="${open}" onclick="cbDashLedgerMore(this.dataset.cls)">${open?'접기 ▴':`그 밖 ${rest.length}종목 <b class="cb-num">${cbDisp(rest.reduce((s,r)=>s+r.val,0))}</b> 펼치기 ▾`}</button>`:'')
@@ -1318,7 +1328,7 @@ function cbRenderDash(){
     <section class="cb-panel cb-home-ledger" aria-label="자산군별 보유">
       <div class="cb-home-card-head"><b>무엇을 들고 있나</b><span class="cb-home-ledger-sub">자산군마다 큰 ${HOME_LEDGER_FOLD}종목 · 모두 ${mergedRows.length}종목 · 같은 사람의 같은 종목은 계좌를 합쳐 한 줄</span><span class="cb-m-only">종목은 보유 탭에서</span></div>
       <div class="cb-home-colh" aria-hidden="true"><span>종목</span><span>비중</span><span></span><span>평가액</span><span>평가손익</span><span>수익률</span></div>
-      ${groups.length?cbHomeLedgerHtml(groups,nw):cbEmptyHtml('보유 자산이 없습니다','종목을 등록하면 자산군별로 모아 보여 드립니다.',[CB_EMPTY_ADD],{compact:true})}
+      ${groups.length?cbHomeLedgerHtml(groups,nw,(()=>{ try{ return typeof finTargetAnalysis==='function'?finTargetAnalysis(ownerF):null; }catch(e){ return null; } })()):cbEmptyHtml('보유 자산이 없습니다','종목을 등록하면 자산군별로 모아 보여 드립니다.',[CB_EMPTY_ADD],{compact:true})}
     </section>
     <div class="cb-home-side">
       ${checks.length?`<section class="cb-panel cb-home-card cb-home-checks" data-k="checks" role="status"><div class="cb-home-card-head"><b>확인할 것 ${checks.length}</b></div>
