@@ -236,31 +236,7 @@ assert.doesNotMatch(cobaltSource, /width:44px;text-align:right">관리<\/span>/,
 assert.match(scriptSource, /holdings-broker-filter-inline/, '주식 종목 수 옆에 증권사·계좌 필터 배치')
 assert.match(scriptSource, /classList\.toggle\('holdings-owner-tabs', viewId==='holdings'\)/, '자산 내역 소유주 탭 전용 여백 적용')
 assert.match(styleSource, /#view-holdings \.pt-table th\.sortable\{position:sticky\}/, '수량부터 수익률까지 정렬 헤더도 스크롤 중 고정')
-// 홈 '가족 장부 한 장'(2026-12-02 사용자 결정) — 예전 보유 표·선택 종목 창 대신 자산군별 장부.
-// 같은 사람의 같은 종목은 계좌를 합친 한 줄(cbMergeRows), 자산군마다 큰 5종목 + '그 밖 N종목 펼치기'.
-assert.match(cobaltSource, /const groups=cbHomeLedgerGroups\(mergedRows\);/, '장부는 병합된 행(cbMergeRows)으로 묶는다')
-assert.match(cobaltSource, /const HOME_LEDGER_FOLD=5;/, '자산군마다 큰 5종목만 먼저')
-assert.match(cobaltSource, /class="cb-home-more" data-cls="\$\{g\.key\}" aria-expanded="\$\{open\}" onclick="cbDashLedgerMore\(this\.dataset\.cls\)"/, '그 밖 N종목 펼치기는 진짜 버튼 + aria-expanded')
-assert.match(cobaltSource, /function cbDashLedgerMore\(key\)\{[\s\S]*?cbRestoreFilterFocus\('cb-cdash','data-cls',key\)/, '펼친 뒤 같은 버튼으로 포커스 복귀')
-assert.match(cobaltSource, /_cdashOpenCls=new Set\(\)/, '화면을 옮기면 펼침을 접는다(cbResetViewState)')
+// 홈 프로 틀(2026-12-06 사용자 결정) — 자세한 검사는 test_pro_dashboard.mjs. 예전 보유 표·종목 창은 다시 넣지 않는다.
 assert.match(cobaltSource, /data-live-key="\$\{liveKeyOf\(r\.i,true\)\}"/, '홈 평가액 칸은 시세 바뀜 표시 키를 그대로 단다')
-assert.match(cobaltSource, /class="cb-home-band-lab\$\{st\(o\)\}" data-owner="\$\{o\}" aria-pressed="\$\{ownerF===o\}" onclick="cbDashOwner\(this\.dataset\.owner\)"/, '가족 띠 이름은 키보드로 고르는 소유주 버튼(aria-pressed)')
-assert.match(cobaltSource, /cbSetHead\(`\$\{ownerF\?cbEsc\(ownerF\)\+' 투자자산':'가족 투자자산'\}[^`]*`,''\)/, '홈 머리줄에는 소유주 버튼을 두지 않는다(가족 띠가 대신)')
-assert.doesNotMatch(cobaltSource, /home-table-column|home-stock-summary|cbDashPick|cb-dash-pop/, '예전 보유 표·종목 요약·자산 배분 창은 없앴다')
-{
-  const ctx = vm.createContext({})
-  vm.runInContext(extractFunction(cobaltSource, 'cbHomeLedgerGroups'), ctx)
-  const r = (cls, val, gain, cost, extra = {}) => ({ cls, val, gain, cost, i: { grp: cls === 'cash' ? '현금' : '주식', ...extra } })
-  const groups = ctx.cbHomeLedgerGroups([
-    r('us', 100, 10, 90), r('kr', 500, -50, 550), r('us', 300, 30, 270), r('cash', 50, 0, 50),
-    r('us', 40, 5, 0, { costUnknown: true }),
-  ])
-  assert.deepEqual([...groups.map(g => g.key)], ['kr', 'us', 'cash'], '자산군은 평가액 큰 순')
-  const us = groups.find(g => g.key === 'us')
-  assert.deepEqual([...us.rows.map(x => x.val)], [300, 100, 40], '자산군 안 종목도 평가액 큰 순')
-  assert.equal(us.val, 440, '자산군 평가액은 모든 줄 합(취득가 미상 포함)')
-  assert.equal(us.gain, 40, '손익은 취득가 미상을 뺀다(보유 목록과 같은 기준)')
-  assert.equal(us.pct, 40 / 360, '수익률 분모 = 취득가 미상을 뺀 매입금액')
-  assert.equal(groups.find(g => g.key === 'cash').pct, null, '현금은 수익률 없음')
-}
+assert.doesNotMatch(cobaltSource, /home-table-column|home-stock-summary|cbDashPick|cb-dash-pop|cbHomeLedgerGroups|cbHomeBandHtml/, '예전 보유 표·종목 요약·자산 배분 창·가족 장부·가족 띠는 없앴다')
 console.log('PASS 자산 DCA 칼럼 분리·대시보드 실제 계좌 수 집계')

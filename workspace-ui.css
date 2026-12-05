@@ -146,79 +146,148 @@
 .fin-bullet-row.out .fin-bullet-note{color:var(--warn);font-weight:700}
 @media(max-width:768px){.fin-bullet-row{grid-template-columns:72px minmax(0,1fr) 44px;gap:6px}}
 
-/* ===== 홈 '가족 장부 한 장'(2026-12-02 사용자 결정) — 큰 총액 + 가족 띠 · 자산군별 장부 · 옆 카드 셋 =====
-   숫자 카드 5장·도넛·섹터 지도·기여 TOP·보유 표를 대신한다. 판(유리)에는 색을 칠하지 않고, 색은 가족 띠·자산군 막대에만 쓴다. */
-#cb-cdash.cb-home{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
-#cb-cdash .cb-home-hero{grid-column:1/-1;padding:28px 32px 24px;min-width:0}
-.cb-home-top{display:flex;align-items:flex-end;flex-wrap:wrap;gap:16px 40px}
-.cb-home-total-box{min-width:0}
-.cb-home-total-lab{font-size:var(--fs-body);color:var(--mut)}
-.cb-home-total{display:block;margin-top:6px;font:800 var(--fs-hero)/1.04 var(--font-num);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--tx);white-space:nowrap}
-.cb-home-deltas{display:flex;gap:28px;margin-bottom:6px}
-.cb-home-delta>span{display:block;font-size:var(--fs-cap);color:var(--lab)}
-.cb-home-delta>b{display:inline-block;margin-top:2px;font:800 var(--fs-sub)/1.2 var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cb-home-delta>em{margin-left:6px;font-style:normal;font-size:var(--fs-body);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cb-home-facts{display:flex;flex-direction:column;gap:2px;min-width:220px;margin:0 0 4px auto}
-.cb-home-fact{display:flex;align-items:baseline;gap:12px;width:100%;padding:7px 0;border:0;border-bottom:1px solid var(--bd);background:none;font:inherit;font-size:var(--fs-body);color:var(--mut);text-align:left;cursor:pointer}
-.cb-home-fact>b{margin-left:auto;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cb-home-fact>i{font-style:normal;color:var(--lab)}
-.cb-home-fact:hover>b{color:var(--acc)}
-.cb-home-band{display:flex;gap:4px;height:44px;margin-top:10px}
-.cb-home-seg{min-width:6px;padding:0;border:0;border-radius:var(--r-md);background:var(--oc);opacity:.82;cursor:pointer;transition:opacity var(--dur-fast) var(--ease-out)}
-.cb-home-seg:hover,.cb-home-seg.is-on{opacity:1}
-.cb-home-seg.is-dim{opacity:.2}
-.cb-home-own-row{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:22px}
-.cb-home-band-labs{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
-.cb-home-band-lab{display:flex;align-items:baseline;gap:7px;padding:5px 10px;border:1px solid var(--bd);border-radius:var(--r-md);background:none;font:inherit;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap;cursor:pointer}
-.cb-home-band-lab>b{display:flex;align-items:center;gap:6px;align-self:center;font-size:var(--fs-body);font-weight:700;color:var(--tx)}
-.cb-home-band-lab>b>i{width:8px;height:8px;border-radius:50%}
-.cb-home-band-lab>span{font-size:var(--fs-body);font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums}
-.cb-home-band-lab>em{font-style:normal;color:var(--lab);font-variant-numeric:tabular-nums}
-.cb-home-band-lab:hover,.cb-home-band-lab.is-on{background:var(--inner-bg)}
-.cb-home-band-lab.is-on{border-color:var(--bd2)}
-.cb-home-band-lab.is-dim{opacity:.55}
-.cb-home-band-all,.cb-home-link{flex:none;padding:0;border:0;background:none;font:inherit;font-size:var(--fs-cap);font-weight:700;color:var(--acc);white-space:nowrap;cursor:pointer}
-.cb-home-hint{flex:1 1 auto;min-width:0;margin:0;font-size:var(--fs-cap);color:var(--lab)}
-#cb-cdash .cb-home-ledger{padding:22px 26px 14px;min-width:0}
+/* ===== 프로 대시보드 공통 틀(2026-12-06 사용자 결정 '전 화면에 같은 규칙으로') =====
+   머리줄 한 줄(소유주·기준) → 지표 한 줄(칸을 선으로만 나눈 한 판) → 큰 그래프 → 표. 12칸 격자, 짧은 제목, 설명은 말풍선.
+   cobalt.js cbProKpis·cbProHead·cbProSeg·cbProHover. 판(유리)은 그대로 — 색은 그래프·막대·칩에만. */
+#cb-cdash.pro,#cb-perf2.pro{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-content:start;align-items:stretch}
+.pro>*{min-width:0}
+.pro .pro-c12,.pro>.pro-kpis{grid-column:span 12}
+.pro .pro-c8{grid-column:span 8}.pro .pro-c4{grid-column:span 4}.pro .pro-c7{grid-column:span 7}.pro .pro-c5{grid-column:span 5}.pro .pro-c6{grid-column:span 6}
+.pro .pro-col{display:flex;flex-direction:column;gap:14px;align-self:stretch}
+.pro .pro-p{padding:16px 18px 14px}
+.pro-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;margin:0 0 10px}
+.pro-h>b{font-size:var(--fs-card);font-weight:800;color:var(--tx);white-space:nowrap}
+.pro-h-r{display:flex;align-items:center;gap:10px;min-width:0;font-size:var(--fs-cap);color:var(--lab);white-space:nowrap}
+.pro-seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--bd);border-radius:var(--r-md);background:var(--seg-bg)}
+.pro-seg>button{min-height:24px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--mut);font:700 var(--fs-cap) var(--font-ui);cursor:pointer;white-space:nowrap}
+.pro-seg>button.on{background:var(--seg-on);color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.pro-seg>button:hover:not(.on){color:var(--tx)}
+.pro-link{flex:none;padding:0;border:0;background:none;font:700 var(--fs-cap) var(--font-ui);color:var(--acc);cursor:pointer;white-space:nowrap}
+.pro-empty{margin:18px 0;font-size:var(--fs-body);color:var(--lab)}
+.pro-note{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:10px 0 0;font-size:var(--fs-cap);color:var(--lab)}
+.pro-note .pro-link{margin-left:auto}
+/* 지표 한 줄 — 카드 여러 장이 아니라 한 판을 세로선으로 나눈다. 첫 칸(대표 값)만 조금 넓다. */
+.pro-kpis{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));padding:0;overflow:hidden}
+.pro-kpis.is-home{grid-template-columns:minmax(0,1.45fr) repeat(5,minmax(0,1fr))}
+.pro-kpi{display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 18px 13px;border:0;border-left:1px solid var(--bd);border-radius:0;background:none;font:inherit;color:inherit;text-align:left}
+.pro-kpi:first-child{border-left:0}
+button.pro-kpi{cursor:pointer;transition:background-color var(--dur-fast) var(--ease-out)}
+button.pro-kpi:hover{background:var(--inner-bg)}
+.pro-kpi>small{font-size:var(--fs-cap);font-weight:700;color:var(--lab);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pro-kpi-v{display:flex;align-items:baseline;gap:5px;min-width:0}
+.pro-kpi-v>b{font-size:var(--fs-title);font-weight:800;line-height:1.25;letter-spacing:-.01em;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-kpi)}
+.pro-kpi-v>i{font-style:normal;font-size:var(--fs-body);font-weight:700;color:var(--lab)}
+.pro-kpi>em{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px;margin-top:auto;font-style:normal;font-size:var(--fs-cap);color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pro-kpi>em>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pro-kpi>em b{font-weight:700}
+button.pro-kpi>em>span:last-child{color:var(--lab)}
+button.pro-kpi:hover>em>span:last-child{color:var(--acc)}
+.pro-spark{display:block;flex:none}
+/* 그래프 — SVG 는 칸 폭에 맞춰 같은 비율로 늘어나고, 십자선·설명 상자는 같은 % 위치의 HTML 이다. */
+.pro-chart{position:relative}
+.pro-chart [hidden]{display:none}
+.pro-svg{display:block;width:100%;height:auto;overflow:visible}
+.pro-ax{font-size:var(--fs-cap);fill:var(--lab);font-variant-numeric:tabular-nums}
+.pro-xh-v,.pro-xh-h,.pro-xh-dot{position:absolute;pointer-events:none}
+.pro-xh-v{width:0;border-left:1px dashed var(--t2);transform:translateX(-.5px)}
+.pro-xh-h{height:0;border-top:1px dashed var(--bd2)}
+.pro-xh-dot{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--modal-bg) 85%,transparent)}
+.pro-xh-tip{position:absolute;z-index:3;display:flex;flex-direction:column;gap:2px;min-width:150px;padding:8px 11px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);color:var(--tiptx);font-size:var(--fs-cap);pointer-events:none;white-space:nowrap}
+.pro-xh-tip>em{font-style:normal;color:var(--lab)}
+.pro-xh-tip>b{font-size:var(--fs-card);font-weight:800}
+.pro-xh-tip>span{display:flex;justify-content:space-between;gap:12px;color:var(--mut)}
+.pro-xh-tip>span>b,.pro-xh-tip>span>i{font-style:normal;font-weight:700}
+.pro-xh-tip .pro-xh-sw{display:inline-block;width:10px;height:3px;margin-right:6px;border-radius:var(--r-sm);vertical-align:3px}
+.pro-stats{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 22px;margin-top:8px;font-size:var(--fs-cap);color:var(--lab);font-variant-numeric:tabular-nums}
+.pro-stats b{color:var(--tx);font-weight:700}
+.pro-stats-r{display:flex;align-items:baseline;gap:8px;margin-left:auto}
+/* 표 — 머리글 오른쪽 정렬(첫 칸·.l 만 왼쪽), 줄 사이 옅은 선, 합계 줄은 위 선 + 굵게 */
+.pro-t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.pro-t th{padding:0 8px 8px;border-bottom:1px solid var(--bd2);font-size:var(--fs-cap);font-weight:700;color:var(--lab);text-align:right;white-space:nowrap}
+.pro-t td{padding:8px;border-bottom:1px solid var(--bd);font-size:var(--fs-body);color:var(--tx);text-align:right;white-space:nowrap}
+.pro-t th:first-child,.pro-t td:first-child{padding-left:0;text-align:left}
+.pro-t th:last-child,.pro-t td:last-child{padding-right:0}
+.pro-t th.l,.pro-t td.l{text-align:left}
+.pro-t tbody tr:last-child td{border-bottom:0}
+.pro-t tfoot td{border-top:1px solid var(--bd2);border-bottom:0;font-weight:800}
+.pro-t tbody tr{transition:background-color var(--dur-fast) var(--ease-out)}
+.pro-t tbody tr:hover{background:var(--inner-bg)}
+.pro-nm{display:flex;align-items:center;gap:8px;min-width:0;font-weight:700}
+.pro-nm>i{flex:none;width:9px;height:9px;border-radius:var(--r-sm)}
+.pro-nm.is-item{gap:4px}
+.pro-nm>b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.pro-wcell{width:42%}
+.pro-wbar{position:relative;min-width:60px;height:var(--bar-h);border-radius:999px;background:var(--inner-bg)}
+.pro-wbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
+.pro-wbar>b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--tx);opacity:.75}
+.pro-chip{display:inline-block;padding:1px 7px;border-radius:var(--r-sm);font-size:var(--fs-cap);font-weight:800;color:var(--lab);font-variant-numeric:tabular-nums}
+.pro-chip.is-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+/* 홈 */
+.pro-home .pro-top .pro-nm>b{max-width:220px}
+.pro-home .cb-home-card{padding:16px 18px 14px;min-width:0}
+.pro-home .cb-home-soon{flex:1 1 auto}
+.pro-home .cb-home-card-head{align-items:center;min-height:28px;margin-bottom:10px}
+@media(max-width:1599px){.pro-kpi-v>b{font-size:var(--fs-sub)}}
+@media(max-width:1439px){.pro-kpi{padding:13px 14px 12px}.pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-title)}}
+@media(max-width:1280px){
+  .pro-kpis.is-home{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pro-kpis.is-home>.pro-kpi:nth-child(4){border-left:0}
+  .pro-kpis.is-home>.pro-kpi:nth-child(n+4){border-top:1px solid var(--bd)}
+  .pro-kpis.is-home .pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-title)}
+}
+@media(max-width:1180px){.pro .pro-c8,.pro .pro-c4,.pro .pro-c7,.pro .pro-c5{grid-column:span 12}.pro .pro-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start}}
+@media(max-width:768px){
+  #cb-cdash.pro,#cb-perf2.pro{gap:12px}
+  .pro-kpis.is-home{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pro-kpis.is-home>.pro-kpi{border-left:1px solid var(--bd);border-top:1px solid var(--bd)}
+  .pro-kpis.is-home>.pro-kpi:nth-child(odd){border-left:0}
+  .pro-kpis.is-home>.pro-kpi:nth-child(-n+2){border-top:0}
+  .pro-kpi{padding:12px 14px}
+  .pro-kpi-v>b,.pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-sub)}
+  .pro .pro-p{padding:14px 14px 12px}
+  .pro .pro-col{display:contents}
+  .pro-hide-m{display:none}
+  .pro-stats-r{margin-left:0}
+}
+/* 성과(2026-12-06) — 지표 7칸 · 누적 수익률 + 낙폭 · 월별 수익률 표 · 손익 기여 · 넣은 돈/계단 */
+.pro-kpis.is-perf{grid-template-columns:repeat(7,minmax(0,1fr))}
+.pro-legend{display:flex;align-items:center;gap:14px;font-size:var(--fs-cap);color:var(--mut)}
+.pro-legend>span{display:inline-flex;align-items:center;gap:6px}
+.pro-legend>span>i{width:14px;height:3px;border-radius:var(--r-sm)}
+.pro-perf .cb-perf-chart-panel{padding:0;border:0;background:none;box-shadow:none}
+.pro-perf .cb-perf-detail-panel{margin-top:10px}
+.pro-heat-wrap{overflow-x:auto}
+.pro-heat{min-width:640px}
+.pro-heat th,.pro-heat td{padding:6px 3px;text-align:center}
+.pro-heat td{font-size:var(--fs-cap);font-weight:700;border-bottom:0}
+.pro-heat td:first-child,.pro-heat th:first-child{padding-right:10px;text-align:left;color:var(--mut)}
+.pro-heat td.pro-heat-c{border-radius:var(--r-sm)}
+.pro-heat td.is-live{outline:1px dashed var(--bd2);outline-offset:-2px}
+.pro-heat .pro-heat-y{border-left:1px solid var(--bd2);font-weight:800}
+.pro-heat tr.is-bench td{padding-top:2px;padding-bottom:10px;font-weight:500;color:var(--lab)}
+.pro-heat tbody tr:hover{background:none}
+.pro-attr{display:grid;grid-template-columns:minmax(80px,auto) minmax(60px,1fr) 64px;gap:10px 12px;align-items:center;font-size:var(--fs-body);font-variant-numeric:tabular-nums}
+.pro-attr>b{text-align:right;font-weight:800}
+.pro-hbar{position:relative;height:12px}
+.pro-hbar::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--bd2)}
+.pro-hbar>i{position:absolute;top:2px;bottom:2px;border-radius:var(--r-sm)}
+.pro-attr-sum{padding-top:8px;border-top:1px solid var(--bd2);font-weight:800}
+.pro-perf .cb-step-grid{grid-template-columns:1fr;gap:10px;margin-top:0}
+.pro-perf .cb-step-side{grid-template-columns:1fr 1fr;gap:4px 16px}
+.pro-perf .cb-step-side small{grid-column:1/-1;max-width:none}
+#cb-perf2.pro>.cb-fx-card{grid-column:span 12;margin-top:0}
+#cb-perf2.pro>.fin-trend-card{grid-column:span 12;margin-top:0!important}
+@media(min-width:769px){#cb-perf2.pro>.fin-trend-card{display:none}}
+@media(max-width:1280px){.pro-kpis.is-perf{grid-template-columns:repeat(4,minmax(0,1fr))}.pro-kpis.is-perf>.pro-kpi:nth-child(5){border-left:0}.pro-kpis.is-perf>.pro-kpi:nth-child(n+5){border-top:1px solid var(--bd)}}
+@media(max-width:768px){.pro-kpis.is-perf{grid-template-columns:repeat(2,minmax(0,1fr))}.pro-kpis.is-perf>.pro-kpi{border-left:1px solid var(--bd);border-top:1px solid var(--bd)}.pro-kpis.is-perf>.pro-kpi:nth-child(odd){border-left:0}.pro-kpis.is-perf>.pro-kpi:nth-child(-n+2){border-top:0}.pro-perf .cb-step-side{grid-template-columns:1fr}}
+/* 홈 오른쪽 열 '확인할 것'·'앞으로 2주'(예전 홈에서 그대로 옮겼다) */
+.cb-home-link{flex:none;padding:0;border:0;background:none;font:inherit;font-size:var(--fs-cap);font-weight:700;color:var(--acc);white-space:nowrap;cursor:pointer}
 .cb-home-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
 .cb-home-card-head>b{flex:none;font-size:var(--fs-card);font-weight:800;color:var(--tx)}
 .cb-home-card-head>span{min-width:0;font-size:var(--fs-cap);color:var(--lab);text-align:right}
-/* 장부 6칸 — 종목(이름은 비중 막대 칸까지 걸친다) · 비중 막대 · 비중 % · 평가액 · 평가손익 · 수익률. 행마다 같은 틀이라 칸이 맞는다. */
-.cb-home-colh,.cb-home-grp-head,.cb-home-row{display:grid;grid-template-columns:minmax(130px,1.4fr) minmax(48px,1fr) 52px 132px 112px 64px;gap:14px;align-items:center}
-.cb-home-colh{padding:0 0 8px;border-bottom:1px solid var(--bd);font-size:var(--fs-cap);color:var(--lab)}
-.cb-home-colh>span:nth-child(n+3){text-align:right}
-.cb-home-grp{padding:12px 0 8px;border-bottom:1px solid var(--bd)}
-.cb-home-grp:last-child{border-bottom:0}
-.cb-home-grp-head{padding-bottom:4px}
-.cb-home-grp-name{display:flex;align-items:center;gap:8px;min-width:0;font-size:var(--fs-card);font-weight:800;color:var(--tx);white-space:nowrap}
-.cb-home-grp-name::before{content:"";flex:none;width:10px;height:10px;border-radius:var(--r-sm);background:var(--cc)}
-.cb-home-grp-name>small{font-size:var(--fs-cap);font-weight:500;color:var(--lab)}
-.cb-home-grp-bar{height:var(--bar-h);overflow:hidden;border-radius:999px;background:var(--inner-bg)}
-.cb-home-grp-bar>i{display:block;height:100%;border-radius:999px;background:var(--cc)}
-/* 목표 눈금(2026-12-06) — 막대 위 세로선 + 아래 작은 글자. 허용 범위 밖이면 주황 */
-.cb-home-grp-bar.has-tgt{position:relative;overflow:visible}
-.cb-home-tgt{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--tx);opacity:.75}
-.cb-home-tgt.is-over{opacity:.4}
-.cb-home-tgt-lab{position:absolute;left:0;top:10px;font-size:var(--fs-cap);color:var(--lab);white-space:nowrap}
-.cb-home-tgt-lab.is-out{color:var(--warn)}
-.cb-home-grp-head:has(.has-tgt){padding-bottom:20px}
-@media (max-width:768px){.cb-home-tgt-lab{display:none}.cb-home-grp-head:has(.has-tgt){padding-bottom:4px}}
-.cb-home-grp-pct{text-align:right;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums}
-.cb-home-v,.cb-home-g{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cb-home-v{color:var(--tx)}
-.cb-home-g{font-weight:700}
-.cb-home-grp-head>.cb-home-v,.cb-home-grp-head>.cb-home-g{font-weight:800}
-.cb-home-row{padding:5px 0;font-size:var(--fs-body)}
-.cb-home-row>.cb-home-name{grid-column:1/4;display:flex;align-items:center;gap:8px;min-width:0;padding-left:18px}
-.cb-home-name>.cb-owner-dot,.cb-home-name>small{flex:none}
-.cb-home-name>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--tx)}
-.cb-home-name>small{font-size:var(--fs-cap);color:var(--lab)}
 .cb-home-stale{flex:none;width:6px;height:6px;border-radius:50%;background:var(--warn)}
-.cb-home-more{display:flex;align-items:center;gap:8px;margin:4px 0 2px 18px;padding:4px 0;border:0;background:none;font:inherit;font-size:var(--fs-cap);font-weight:700;color:var(--acc);cursor:pointer}
-.cb-home-more>b{font-weight:700;color:var(--mut)}
-.cb-home-side{display:flex;flex-direction:column;gap:16px;min-width:0}
 #cb-cdash .cb-home-card{padding:20px 22px;min-width:0}
-#cb-cdash .cb-dash-trend-card{width:100%}
 .cb-home-checks ul,.cb-home-soon-list{margin:0;padding:0;list-style:none}
 .cb-home-checks li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--bd);font-size:var(--fs-body);color:var(--tx)}
 .cb-home-checks li:first-child,.cb-home-soon-row:first-child{padding-top:0;border-top:0}
@@ -251,80 +320,10 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
   .cb-home-soon-daily:not(.is-open):hover>.cb-home-soon-subs{display:block;position:absolute;z-index:4;top:100%;left:0;right:0;margin:2px 0 0;padding:8px 12px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);color:var(--tiptx);pointer-events:none}
 }
 .cb-home-note,.cb-home-empty{display:block;margin:8px 0 0;font-size:var(--fs-cap);line-height:1.5;color:var(--lab)}
-@media(max-width:1439px){#cb-cdash.cb-home{grid-template-columns:minmax(0,1fr) 300px}.cb-home-total{font-size:var(--fs-display)}}
-/* 1180px 이하는 옆 카드 셋을 장부 아래로 — 장부 칸이 좁아져 종목 이름이 잘리지 않게 */
-@media(max-width:1180px){#cb-cdash.cb-home{grid-template-columns:minmax(0,1fr)}.cb-home-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start}}
-@media(max-width:768px){
-  #cb-cdash.cb-home{gap:12px}
-  #cb-cdash .cb-home-side{display:contents}
-  #cb-cdash>.cb-home-hero{order:1}#cb-cdash [data-k="checks"]{order:2}#cb-cdash>.cb-home-ledger{order:3}#cb-cdash [data-k="trend"]{order:4}#cb-cdash [data-k="soon"]{order:5}
-  #cb-cdash .cb-home-hero{padding:20px 18px 18px}
-  .cb-home-top{gap:14px}
-  .cb-home-total{font-size:var(--fs-big)}
-  .cb-home-deltas{gap:22px;margin:0}
-  .cb-home-delta>b{font-size:var(--fs-card)}
-  .cb-home-delta>em{font-size:var(--fs-cap)}
-  .cb-home-band{height:30px;margin-top:18px;gap:3px}
-  .cb-home-own-row{flex-direction:column;align-items:stretch;margin-top:16px}
-  .cb-home-band-labs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  #cb-cdash .cb-home-ledger{padding:16px 16px 8px}
-  .cb-home-grp-head{grid-template-columns:minmax(0,1fr) auto 52px;gap:8px 10px}
-  .cb-home-grp-name{grid-column:1;grid-row:1}
-  .cb-home-grp-head>.cb-home-v{grid-column:2;grid-row:1}
-  .cb-home-grp-pct{grid-column:3;grid-row:1}
-  .cb-home-grp-bar{grid-column:1/-1;grid-row:2}
-  #cb-cdash .cb-home-card{padding:16px 18px}
-}
 
-/* ===== 성과 '한 줄 결승선'(2026-12-02 사용자 결정) — 문장 한 줄 + 수익률 점 그림, 기간 버튼은 이 카드 안 =====
-   숫자 카드 6장을 대신한다. 휴대폰은 점 그림 대신 높은 순 막대 목록(.cb-perf-rank). 표는 접어 둔다(.cb-perf-more). */
-#cb-perf2 .cb-perf-hero{padding:22px 32px 16px}
-.cb-perf-hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px 24px;flex-wrap:wrap}
-.cb-perf-hero-lead{margin:0;font-size:var(--fs-body);color:var(--mut)}
-.cb-perf-hero-say{margin:4px 0 2px;font-size:var(--fs-lead);font-weight:800;line-height:1.35;letter-spacing:-.01em;color:var(--tx)}
-.cb-perf-hero-sub,.cb-perf-hero-note{margin:0;font-size:var(--fs-cap);line-height:1.6;color:var(--lab)}
-.cb-perf-tf{display:flex;gap:4px;padding:3px;border-radius:var(--r-md);background:var(--seg-bg)}
-.cb-perf-tf>button{padding:6px 11px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:var(--fs-cap);font-weight:700;color:var(--mut);cursor:pointer}
-.cb-perf-tf>button.is-on{background:var(--seg-on);color:var(--tx)}
-.cb-perf-dots{position:relative;height:128px;margin:6px 24px 2px}   /* 2026-12-03 사용자 지적: 카드가 세로로 크다 — 위 이름표 높이(축 위 56px)·아래 이름표(축 아래 72px)만 남김 */
-.cb-perf-dots-axis{position:absolute;left:0;right:0;top:56px;height:2px;background:var(--bd2)}
-.cb-perf-dots-band{position:absolute;top:47px;height:20px;border-radius:999px;background:color-mix(in srgb,var(--acc) 9%,transparent)}
-.cb-perf-dots-tick{position:absolute;top:67px;transform:translateX(-50%);font-size:var(--fs-cap);color:var(--lab);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cb-perf-dots-tick.is-zero::before{content:"";position:absolute;left:50%;top:-24px;height:16px;border-left:2px solid var(--lab)}
-.cb-perf-pt{position:absolute;top:56px;width:0;height:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
-.cb-perf-pt>i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:3px solid var(--panelSolid);background:var(--c);box-shadow:0 0 0 1px var(--c)}
-.cb-perf-pt.is-bench>i{left:-7px;top:-7px;width:14px;height:14px;border:2px solid var(--c);background:var(--panelSolid);box-shadow:none}
-.cb-perf-pt>span{position:absolute;left:0;bottom:14px;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:var(--fs-cap);color:var(--c)}
-.cb-perf-pt.is-bench>span{color:var(--mut)}
-.cb-perf-pt.is-low>span{top:32px;bottom:auto}
-.cb-perf-pt>span>b{display:block;font-size:var(--fs-card);font-weight:800;color:var(--tx)}
-.cb-perf-pt.is-dim{opacity:.35}
-.cb-perf-pt.is-on>i{box-shadow:0 0 0 3px var(--c)}
-.cb-perf-rank{display:none;margin-top:14px}
-.cb-perf-rk{display:grid;grid-template-columns:76px minmax(0,1fr) 64px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--bd);font-size:var(--fs-body)}
-.cb-perf-rk:first-child{border-top:0}
-.cb-perf-rk>span:first-child{display:flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap;color:var(--tx)}
-.cb-perf-rk>span:first-child>i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
-.cb-perf-rk.is-bench>span:first-child{font-weight:500;color:var(--mut)}
-.cb-perf-rk.is-bench>span:first-child>i{width:9px;height:9px;box-sizing:border-box;border:2px solid var(--lab);background:none}
-.cb-perf-rk-tr{position:relative;height:var(--bar-h);overflow:hidden;border-radius:999px;background:var(--inner-bg)}
-.cb-perf-rk-tr>i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--c)}
-.cb-perf-rk-tr>i.is-neg{opacity:.45}
-.cb-perf-rk.is-bench .cb-perf-rk-tr>i{opacity:.55}
-.cb-perf-rk>b{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+/* 성과 '지금 보유 가정' 그래프 아래 기간별 표(접어 둔다) */
 .cb-perf-more{margin-top:4px}
 .cb-perf-more>summary{padding:10px 4px;font-size:var(--fs-body);font-weight:700;color:var(--acc);cursor:pointer}
-.cb-perf-sec{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:14px 4px 0;font-size:var(--fs-body);color:var(--mut)}
-.cb-perf-sec>b{font-size:var(--fs-card);font-weight:800;color:var(--tx)}
-@media(max-width:768px){
-  #cb-perf2 .cb-perf-hero{padding:20px 18px 18px}
-  .cb-perf-hero-head{flex-direction:column}
-  .cb-perf-hero-say{font-size:var(--fs-sub)}
-  .cb-perf-tf{align-self:stretch}
-  .cb-perf-tf>button{flex:1;padding:7px 0}
-  .cb-perf-rank{display:block}
-  .cb-perf-sec{margin:10px 4px 0}
-}
 
 /* ===== 배당 '12달 달력 한 장'(2026-12-02 사용자 결정) — 큰 합계 + 사실 네 줄 + 다음 입금, 아래 12달(막대 + 받는 종목) =====
    숫자 카드 6장·월별 막대 그래프·향후 90일 카드를 대신한다. 막대 색은 배당 전용 --div-bar, 이번 달부터는 빗금(추정). 휴대폰은 달마다 한 줄. */
@@ -714,17 +713,18 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 @keyframes cbDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .is-entering .fin-nw-line{stroke-dasharray:1;animation:cbDraw calc(var(--dur)*2.5) var(--ease-out) both}
 .is-entering .fin-nw-area{animation:cbFade var(--dur) var(--ease-out) both;animation-delay:calc(var(--dur)*1.5)}
-/* 재설계 화면(2026-12-02)은 화면마다 한 번만 움직인다(700ms 안에 끝난다).
-   홈: 가족 띠가 사람마다 차례로 자라고 자산군 막대가 뒤따른다. 총액 카운트업은 cbCountUp([data-count-up]) */
-.is-entering .cb-home-seg{transform-origin:left center;animation:cbGrow calc(var(--dur)*2) var(--ease-out) both}
-.is-entering .cb-home-seg:nth-child(2){animation-delay:calc(var(--stagger)*2)}
-.is-entering .cb-home-seg:nth-child(3){animation-delay:calc(var(--stagger)*4)}
-.is-entering .cb-home-seg:nth-child(n+4){animation-delay:calc(var(--stagger)*6)}
-.is-entering .cb-home-grp-bar>i{transform-origin:left center;animation:cbGrow calc(var(--dur)*1.75) var(--ease-out) both;animation-delay:var(--dur)}
-/* 성과: 점이 0% 자리에서 제 자리로 미끄러진다 — 비교 지수 먼저, 가족은 그다음(--k 는 순서) */
-@keyframes cbPerfSlide{from{left:var(--x0)}to{left:var(--x1)}}
-.is-entering .cb-perf-pt{animation:cbPerfSlide calc(var(--dur)*1.75) var(--ease-out) both;animation-delay:calc(var(--stagger)*var(--k))}
-.is-entering .cb-perf-pt>span>b{animation:cbFade var(--dur) var(--ease-out) both;animation-delay:calc(var(--dur) + var(--stagger)*var(--k))}
+/* 재설계 화면(2026-12-02)은 화면마다 한 번만 움직인다(1초 안에 끝난다).
+   프로 대시보드 효과(2026-12-06 사용자 결정 '대신 효과는 하고싶어') — 지표 칸이 왼쪽부터 차례로 올라오고(숫자는 cbCountUp)
+   그래프 선이 왼쪽부터 그려진 뒤 면과 끝점이 나타나고 막대는 왼쪽부터 자란다. 시세 갱신과 필터 재렌더에는 돌지 않는다(.is-entering 아래에서만) */
+.is-entering .pro-kpi{animation:cbRise var(--dur-page) var(--ease-page) both;animation-delay:calc(var(--stagger-page)*.6)}
+.is-entering .pro-kpi:nth-child(2){animation-delay:calc(var(--stagger-page)*1.2)}
+.is-entering .pro-kpi:nth-child(3){animation-delay:calc(var(--stagger-page)*1.8)}
+.is-entering .pro-kpi:nth-child(4){animation-delay:calc(var(--stagger-page)*2.4)}
+.is-entering .pro-kpi:nth-child(5){animation-delay:calc(var(--stagger-page)*3)}
+.is-entering .pro-kpi:nth-child(n+6){animation-delay:calc(var(--stagger-page)*3.6)}
+.is-entering .pro-draw{stroke-dasharray:1;animation:cbDraw calc(var(--dur-page)*1.1) var(--ease-page) both;animation-delay:calc(var(--stagger-page)*2)}
+.is-entering .pro-area,.is-entering .pro-end{animation:cbFade var(--dur) var(--ease-out) both;animation-delay:calc(var(--dur-page)*1.1)}
+.is-entering .pro-wbar>i,.is-entering .pro-hbar>i{transform-origin:left center;animation:cbGrow var(--dur-page) var(--ease-page) both;animation-delay:calc(var(--stagger-page)*2 + var(--stagger)*var(--k,0))}
 /* 배당: 12달 막대가 1월부터 차례로 솟는다 */
 @keyframes cbGrowUp{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 .is-entering .cb-divm-bar>i{transform-origin:center bottom;animation:cbGrowUp calc(var(--dur)*1.5) var(--ease-out) both;animation-delay:calc(var(--stagger)*var(--k))}
@@ -2287,8 +2287,7 @@ i.real{background:var(--acc)}
 .cb-vc-foot{margin:12px 0 0;font-size:var(--fs-cap);color:var(--t3)}
 @media (max-width:1100px){.cb-vc-body{grid-template-columns:1fr}}
 
-/* ===== 성과: 진짜 내 수익률(2026-11-25 시안) — pages/performance.js cbTwrCardHtml, 계산은 workspace-pages.js reportTwrSeries ===== */
-.cb-twr-card{margin-bottom:12px}
+/* ===== 성과: 환율 효과 ===== */
 /* 환율 효과(2026-11-25 시안) — 평가손익 + 환율 효과 = 원화로 본 손익 */
 .cb-fx-card{margin-top:12px;padding:15px 17px;min-width:0}
 .cb-fx-head small{font-size:var(--fs-cap);color:var(--lab);font-weight:500}
@@ -2314,29 +2313,6 @@ i.real{background:var(--acc)}
 .cb-fx-empty{margin:12px 0 0;font-size:var(--fs-cap);color:var(--dim)}
 .cb-fx-note{margin:8px 0 0;font-size:var(--fs-cap);color:var(--t3)}
 .form-label-sub{font-size:var(--fs-cap);font-weight:500;color:var(--t3);margin-left:4px}
-.cb-twr-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
-.cb-twr-stats>div{display:flex;flex-direction:column;gap:2px;min-width:0}
-.cb-twr-stats small{font-size:var(--fs-cap);color:var(--lab)}
-.cb-twr-stats b{font-size:var(--fs-kpi);font-weight:800}
-.cb-twr-stats em{font-style:normal;font-size:var(--fs-cap);color:var(--mut)}
-.cb-twr-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:var(--fs-cap);color:var(--mut)}
-.cb-twr-legend span{display:inline-flex;align-items:center;gap:6px}
-.cb-twr-legend i{display:inline-block;width:16px;height:3px;border-radius:var(--r-sm)}
-.cb-twr-plot{min-width:720px}
-.cb-twr-svg{display:block;width:100%;height:auto;margin-top:4px}
-.cb-twr-svg .cb-twr-ax{fill:var(--lab);font-size:var(--fs-cap)}
-.cb-twr-svg .cb-twr-end{fill:var(--mut);font-size:var(--fs-cap)}
-.cb-twr-svg .cb-twr-end.is-own{fill:var(--tx);font-weight:700}
-.cb-twr-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin-top:10px}
-.cb-twr-months>div{display:flex;flex-direction:column;gap:1px;padding:7px 8px;border-radius:var(--r-md);background:var(--inner-bg);min-width:0}
-.cb-twr-months>div.is-live{outline:1px dashed var(--bd2)}
-.cb-twr-months>div.is-none b{color:var(--lab)}
-.cb-twr-months small{font-size:var(--fs-cap);color:var(--lab)}
-.cb-twr-months b{font-size:var(--fs-body);font-weight:800}
-.cb-twr-months em{font-style:normal;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-twr-empty{color:var(--lab);font-size:var(--fs-cap);margin:14px 0 4px}
-@media (max-width:1280px){.cb-twr-months{grid-template-columns:repeat(6,minmax(0,1fr))}}
-@media (max-width:768px){.cb-twr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cb-twr-months{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* ===== 목표 달성 확률(2026-11-25 시안) — finance.js finGoalMcHtml. 목표 목록(확률) | 고른 목표의 10~90% 범위 그래프 ===== */
 .fin-mc{padding:16px 18px;margin-top:12px;min-width:0}
@@ -2602,8 +2578,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   #page-head .owner-tabs{flex-wrap:nowrap!important}
   .mob-back:not([hidden]){display:inline-flex;align-items:center;justify-content:center;width:28px;height:32px;margin-right:2px;padding:0;border:0;background:none;font:inherit;font-size:var(--fs-title);color:var(--t2);cursor:pointer}
   .cb-m-only{display:block}
-  /* 홈 — 총액·오늘·산 값보다 + 가족 띠 → 확인할 것 → 자산군 줄(종목은 보유 탭에서) → 30일 → 앞으로 2주 */
-  #view-cdash .cb-home-facts,#view-cdash .cb-home-colh,#view-cdash .cb-home-row,#view-cdash .cb-home-more,#view-cdash .cb-home-grp-head>.cb-home-g,#view-cdash .cb-home-ledger-sub{display:none!important}
+  /* 홈(2026-12-06 프로 틀) — 지표 4칸(투자자산·오늘·평가손익·올해 수익률) → 확인할 것 → 추이 → 자산 배분 → 앞으로 2주(배당·리스크 칸과 보유 상위는 PC) */
+  #view-cdash .pro-kpi[data-k="div"],#view-cdash .pro-kpi[data-k="risk"],#view-cdash [data-k="top"]{display:none!important}
+  #view-cdash [data-k="checks"]{order:-1}
   /* 보유 — 평가액·평가손익 두 카드 + 자산군 탭 + 카드 목록 */
   #view-holdings .holdings-kpi.is-cost,#view-holdings .holdings-kpi.is-stale{display:none!important}
   /* 배당 — 큰 합계 + 사실 네 줄 + 다음 입금 + 12달 목록(종목 표·세금 카드는 PC) */
@@ -2617,8 +2594,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   #view-cashflow #cf-couple-flow{order:-1}
   #view-cashflow .cf-detail-panel,#view-cashflow .cf-flow-note,#view-cashflow .cf-stack-note{display:none!important}
   /* 더보기 › 성과 = 진짜 내 수익률·수익률 카드·그래프 / 투자자산 추이 = 그 카드만 */
-  body[data-mpart="perf"] #cb-perf2>:not(.cb-perf-hero):not(.cb-perf-sec):not(.cb-twr-card):not(.cb-perf-chart-panel){display:none!important}
-  #cb-perf2 .cb-perf-dots,#cb-perf2 .cb-perf-dots-note{display:none!important}
+  body[data-mpart="perf"] #cb-perf2>:not(.pro-kpis):not([data-k="main"]):not([data-k="months"]){display:none!important}
+  body[data-mpart="perf"] #cb-perf2 .cb-perf-more,body[data-mpart="perf"] #cb-perf2 .pro-legend{display:none!important}
   body[data-mpart="perf"] #cb-perf2 .cb-perf-legend{display:none!important}
   body[data-mpart="trend"] #cb-perf2>:not(.fin-trend-card),body[data-mpart="trend"] #cb-head-widgets{display:none!important}
   body[data-mpart="trend"] #cb-perf2 .fin-callout,body[data-mpart="trend"] #cb-perf2 .fin-flow-block,body[data-mpart="trend"] #cb-perf2 .fin-nw-stats>:nth-child(n+3){display:none!important}
@@ -2692,24 +2669,6 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .cb-step-side b{color:var(--tx)}.cb-step-side>div:first-child b{font-size:var(--fs-card)}
 .cb-step-side small{font-size:var(--fs-cap);color:var(--lab);max-width:340px}
 @media (max-width:1100px){.cb-step-grid{grid-template-columns:1fr}}
-/* 성과 '투자자산 잔디'(2026-12-06) */
-.cb-grass-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:var(--fs-cap);color:var(--mut)}
-.cb-grass-legend>span{display:inline-flex;align-items:center;gap:5px}
-.cb-grass-sw{display:inline-block;width:12px;height:12px;border-radius:var(--r-sm)}
-.cb-grass-grid{display:grid;grid-template-columns:auto minmax(220px,1fr);gap:28px;align-items:center;margin-top:12px}
-.cb-grass-scroll{overflow-x:auto;max-width:100%}
-.cb-grass-svg{display:block}
-.cb-grass-ax{fill:var(--lab);font-size:var(--fs-cap)}
-.cb-grass-cell.is-none,.cb-grass-sw.is-none{fill:var(--bd2);background:var(--bd2);opacity:.6}
-.cb-grass-cell.is-zero{fill:var(--lab);opacity:.25}
-.cb-grass-cell.is-up,.cb-grass-sw.is-up{fill:var(--up);background:var(--up)}
-.cb-grass-cell.is-dn,.cb-grass-sw.is-dn{fill:var(--dn);background:var(--dn)}
-.cb-grass-cell.lv1,.cb-grass-sw.lv1{opacity:.25}.cb-grass-cell.lv2{opacity:.45}.cb-grass-cell.lv3{opacity:.7}.cb-grass-cell.lv4,.cb-grass-sw.lv4{opacity:.95}
-.cb-grass-today{fill:none;stroke:var(--tx);stroke-width:1.5}
-.cb-grass-side{display:grid;gap:10px;font-size:var(--fs-body);color:var(--mut)}
-.cb-grass-side b{color:var(--tx)}.cb-grass-side>div:first-child b{font-size:var(--fs-card)}
-.cb-grass-side small{font-size:var(--fs-cap);color:var(--lab);max-width:340px}
-@media (max-width:1100px){.cb-grass-grid{grid-template-columns:1fr}}
 .chs-sw.is-vp{height:8px;background:var(--acc);opacity:.45}
 /* 가격대별 거래량·구간 재기(2026-12-06) — 막대는 지금 가격 아래 초록·위 빨강을 옅게, 가장 많은 칸은 강조색 */
 .chs-vp{opacity:.2}

@@ -25,8 +25,8 @@ const block = css.slice(css.indexOf('/* ===== 휴대폰 핵심만'));
 assert.ok(css.indexOf('/* ===== 휴대폰 핵심만') > 0);
 assert.match(block, /^\.mobile-tabbar,\.mob-back,\.cb-m-only\{display:none\}/m, 'PC 에서는 아래 탭·돌아가기·휴대폰 전용 글이 없다');
 const mq = block.slice(block.indexOf('@media(max-width:768px){'));
-// 2026-12-02 재설계: 홈은 종목 줄을 빼고 자산군 줄만(종목은 보유 탭), 배당은 12달 세로 목록, 목표는 시간 길 카드(세로 길)만
-for (const sel of ['#view-cdash .cb-home-row', '#view-cdash .cb-home-facts', '#view-divm .cb-divm-cal', '#view-risk2 .cb-risk-extra', "#cb-plan2>:not(.fin-goal-hero)", '#view-risk2 .cb-risk-row-meter', '#view-risk2 .cb-risk-focus-meter'])
+// 2026-12-06 프로 틀: 홈은 지표 4칸(배당·리스크 칸과 보유 상위 표는 PC), 배당은 12달 세로 목록, 목표는 시간 길 카드(세로 길)만
+for (const sel of ['#view-cdash .pro-kpi[data-k="div"]', '#view-cdash [data-k="top"]', '#view-divm .cb-divm-cal', '#view-risk2 .cb-risk-extra', "#cb-plan2>:not(.fin-goal-hero)", '#view-risk2 .cb-risk-row-meter', '#view-risk2 .cb-risk-focus-meter'])
   assert.ok(mq.includes(sel), '휴대폰에서 뺀다: ' + sel);
 assert.doesNotMatch(block, /#[0-9a-f]{3,6}\b/i, '색은 토큰만');
 assert.doesNotMatch(block, /font-size:\s*\d/, '글자 크기는 토큰');
