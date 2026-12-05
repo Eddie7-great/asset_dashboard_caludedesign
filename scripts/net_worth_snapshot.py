@@ -310,10 +310,13 @@ def build_entry(assets, balance_sheet, rates, date_str):
     liabilities = sum_amounts(bs.get('liabilities'))
 
     portfolio_by_owner = {}
+    cost_by_owner = {}
     net_by_owner = {}
+    # 매입원가(현금 포함) — 앱 updateNetWorthSnapshot 의 cost/costByOwner 와 같은 값(JS Math.round 와 같게 _round).
     for owner in OWNERS:
         owned = sum(asset_value_krw(a, rates) for a in assets if owner_of(a) == owner)
         portfolio_by_owner[owner] = round(owned)
+        cost_by_owner[owner] = _round(sum(report_cost_krw(a, rates) for a in assets if owner_of(a) == owner))
         net_by_owner[owner] = round(
             portfolio_by_owner[owner]
             + sum_amounts(bs.get('assets'), owner)
@@ -328,6 +331,8 @@ def build_entry(assets, balance_sheet, rates, date_str):
         'liabilities': round(liabilities),
         'portfolioByOwner': portfolio_by_owner,
         'netByOwner': net_by_owner,
+        'cost': _round(sum(report_cost_krw(a, rates) for a in assets)),
+        'costByOwner': cost_by_owner,
     }
 
 

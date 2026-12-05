@@ -33,13 +33,14 @@ def check(name, got, expected):
 # ── 픽스처 ──────────────────────────────────────────────────────
 RATES = {'USD': 1400.0, 'JPY': 9.5, 'KRW': 1}
 ASSETS = [
-    {'owner': '본인', 'grp': '주식', 'tkr': 'SCHD', 'cur': 'USD', 'qty': 100, 'curP': 80},
-    {'owner': '본인', 'grp': '주식', 'tkr': '005930', 'cur': 'KRW', 'qty': 50, 'curP': 70000},
-    {'owner': '아내', 'grp': '가상화폐', 'tkr': 'BTC', 'cur': 'USD', 'qty': 0.5, 'curP': 90000},
+    {'owner': '본인', 'grp': '주식', 'tkr': 'SCHD', 'cur': 'USD', 'qty': 100, 'curP': 80, 'avgP': 60.5},
+    {'owner': '본인', 'grp': '주식', 'tkr': '005930', 'cur': 'KRW', 'qty': 50, 'curP': 70000, 'avgP': 61000},
+    # 가상화폐 원화 평단(1천만 이상) — 환율로 나눠 달러로 본 뒤 다시 곱한다(assetAvgNative)
+    {'owner': '아내', 'grp': '가상화폐', 'tkr': 'BTC', 'cur': 'USD', 'qty': 0.5, 'curP': 90000, 'avgP': 98000000},
     # 금: curP가 이미 '단위당 원화'라 환율을 곱하면 안 된다 (이중 환산 방지)
-    {'owner': '아내', 'grp': '금', 'tkr': 'GOLD', 'cur': 'KRW', 'unit': '돈', 'qty': 10, 'curP': 600000},
+    {'owner': '아내', 'grp': '금', 'tkr': 'GOLD', 'cur': 'KRW', 'unit': '돈', 'qty': 10, 'curP': 600000, 'avgP': 450000},
     {'owner': '자녀1', 'grp': '주식', 'tkr': '7203', 'cur': 'JPY', 'qty': 20, 'curP': 3000},
-    {'owner': '아버지', 'grp': '현금', 'tkr': 'KRW', 'cur': 'KRW', 'qty': 1, 'curP': 5000000},
+    {'owner': '아버지', 'grp': '현금', 'tkr': 'KRW', 'cur': 'KRW', 'qty': 1, 'curP': 5000000, 'avgP': 5000000},
     # owner 누락 → script.js filterByOwner 와 같이 '본인'으로 본다
     {'grp': '주식', 'tkr': 'AAPL', 'cur': 'USD', 'qty': 10, 'curP': 200},
 ]
@@ -140,7 +141,7 @@ if js is not None:
 print('\n[평가액 규칙]')
 # 금 10돈 × 600,000원 = 6,000,000원 (환율 곱하지 않음)
 check('금은 환율을 곱하지 않는다',
-      batch.asset_value_krw({'grp': '금', 'cur': 'KRW', 'qty': 10, 'curP': 600000}, RATES), 6000000)
+      batch.asset_value_krw({'grp': '금', 'cur': 'KRW', 'qty': 10, 'curP': 600000, 'avgP': 450000}, RATES), 6000000)
 check('미국 주식은 USD 환율 적용',
       batch.asset_value_krw({'grp': '주식', 'cur': 'USD', 'qty': 100, 'curP': 80}, RATES), 100 * 80 * 1400)
 check('일본 주식은 1엔당 환율 적용',
@@ -153,6 +154,12 @@ print('\n[소유주 분해]')
 check('owner 누락은 본인으로', batch.owner_of({'grp': '주식'}), '본인')
 # 본인: SCHD 11,200,000 + 삼성전자 3,500,000 + AAPL 2,800,000 = 17,500,000
 check('본인 포트폴리오', py['portfolioByOwner']['본인'], 17500000)
+# 매입원가(2026-12-06) — SCHD 100×60.5×1400 + 005930 50×61000 = 11,520,000 (AAPL 은 평단 없음 → 0)
+check('본인 매입원가', py['costByOwner']['본인'], 11520000)
+# 아내: BTC 0.5×98,000,000 + 금 10×450,000 = 53,500,000
+check('아내 매입원가', py['costByOwner']['아내'], 53500000)
+check('자녀1 매입원가(평단 없음 → 0)', py['costByOwner']['자녀1'], 0)
+check('전체 매입원가 = 소유주 합', py['cost'], sum(py['costByOwner'].values()))
 # 본인 순자산 = 17,500,000 + 부동산 500,000,000 − 대출 200,000,000
 check('본인 순자산(기타자산·부채 반영)', py['netByOwner']['본인'], 317500000)
 # 아내: BTC 0.5 × 90,000 × 1,400 = 63,000,000 + 금 6,000,000 = 69,000,000

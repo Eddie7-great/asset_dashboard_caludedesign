@@ -963,3 +963,4 @@ GitHub 의 예약 실행(`schedule`)은 공용 스케줄러라 **몇 시간씩 �
 
 검증: `scripts/tests/test_number_consistency.mjs`, `test_net_worth_snapshot.py`(앱 ↔ 배치 대조, CI 에서 node 실패는 실패).
 - 표를 스크롤할 때 머리줄 뒤로 아래 줄 글자가 겹쳐 보이면: 그 표를 품은 유리판이 판 자체에 뒤 흐림(backdrop-filter)을 걸고 있는지 본다. 크롬은 그 안쪽 머리줄의 흐림을 그리지 않는다 — 흐림을 `::before` 로 옮기는 목록(workspace-ui.css '위에 붙는 표 머리줄이 있는 유리판')에 그 판을 더한다(2026-11-30).
+- (2026-12-06) 매일 기록의 `cost`·`costByOwner` 는 앱(`assetCostKRW`)과 배치(`report_cost_krw`)가 같은 값 — `test_net_worth_snapshot.py` 대조. `_normalizeNetWorthRows` 가 두 필드를 버리면 배치 값이 다음 앱 저장에 지워진다(`test_viz_extras.mjs`).

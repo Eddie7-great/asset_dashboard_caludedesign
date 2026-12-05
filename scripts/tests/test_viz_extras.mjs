@@ -61,4 +61,15 @@ assert.match(src, /reportHoldingDiff\(prev\.entry\.holdings,cur\.entry\.holdings
   const gl = ctx.cbGrassDays(long, null, long[long.length - 1].date)
   assert.ok(gl.cells.length <= 53 * 7 && gl.cells.length > 52 * 7, '최대 53주')
 }
+// 매일 기록의 매입원가(2026-12-06) — 불러올 때 지우지 않는다(지우면 다음 저장 때 배치가 남긴 값까지 사라진다)
+{
+  const sd = readSource('script.js')
+  const fs2 = name => { const s0 = sd.indexOf(`function ${name}(`); assert.ok(s0 >= 0, name); let d = 0, i = sd.indexOf('{', sd.indexOf(')', s0)); for (let j = i; j < sd.length; j++) { if (sd[j] === '{') d++; else if (sd[j] === '}' && --d === 0) return sd.slice(s0, j + 1) } }
+  const c2 = vm.createContext({ OWNERS: ['본인', '아내', '자녀1', '아버지'] })
+  for (const f of ['_safeStoredNumber', '_isStoredDateKey', '_normalizeOwnerAmountMap', '_normalizeNetWorthRows']) vm.runInContext(fs2(f), c2)
+  const [row] = plain(c2._normalizeNetWorthRows([{ date: '2026-12-05', schemaV: 2, total: 100, portfolio: 100, cost: 80, costByOwner: { 본인: 80 } }]))
+  assert.equal(row.cost, 80)
+  assert.deepEqual(row.costByOwner, { 본인: 80, 아내: 0, 자녀1: 0, 아버지: 0 })
+  assert.match(sd, /cost: Math\.round\(sumCost\(getFilteredAssets\('전체'\)\)\), costByOwner \}/, '앱 기록이 매입원가를 남긴다')
+}
 console.log('test_viz_extras: OK')

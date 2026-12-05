@@ -26,6 +26,9 @@ function updateNetWorthSnapshot() {
   const todayStr = _cfLocalDateKey(new Date());
   // 평가액은 화면과 같은 assetValueKRW(core/data.js) — 배치 asset_value_krw 와 test_net_worth_snapshot.py 가 대조한다.
   const sumAssets = (arr) => arr.reduce((s, a) => s + assetValueKRW(a), 0);
+  // 매입원가(현금 포함, 2026-12-06) — 이틀 기록의 원가 차이 = 그날 넣거나 뺀 돈. 성과의 일별 수익률이 입금일을 '오른 날'로 세지 않게 한다.
+  // 월말 보관 reportHoldingDiff 의 flow 와 같은 정의(assetCostKRW). 배치 build_entry 가 report_cost_krw 로 같은 값을 남긴다.
+  const sumCost = (arr) => arr.reduce((s, a) => s + assetCostKRW(a), 0);
   const portfolio = sumAssets(getFilteredAssets('전체'));
   const bs = window._balanceSheet || {};
   const nonInvestmentAssets = (bs.assets||[]).reduce((s,x)=>s+(Number(x.amount)||0),0);
@@ -34,15 +37,17 @@ function updateNetWorthSnapshot() {
   // 소유주별 포트폴리오 스냅샷 — 순자산 추이 차트의 소유주 필터링에 사용
   const owners = OWNERS;
   const portfolioByOwner = {};
+  const costByOwner = {};
   const netByOwner = {};
   const ownerSum = (list, o) => (list||[]).filter(x=>x && x.owner===o).reduce((s,x)=>s+(Number(x.amount)||0),0);
   owners.forEach(o => {
     portfolioByOwner[o] = Math.round(sumAssets(getFilteredAssets(o)));
+    costByOwner[o] = Math.round(sumCost(getFilteredAssets(o)));
     netByOwner[o] = Math.round(portfolioByOwner[o] + ownerSum(bs.assets, o) - ownerSum(bs.liabilities, o));
   });
   // schemaV 1 = total 이 투자자산만 담던 시절. 2 = 기타자산·부채까지 포함.
   // 정의가 섞이면 순자산 변화 분석의 잔차가 왜곡되므로 버전을 함께 기록한다.
-  const entry = { date: todayStr, schemaV: 2, total: Math.round(total), portfolio: Math.round(portfolio), nonInvestmentAssets:Math.round(nonInvestmentAssets), liabilities:Math.round(liabilities), portfolioByOwner, netByOwner };
+  const entry = { date: todayStr, schemaV: 2, total: Math.round(total), portfolio: Math.round(portfolio), nonInvestmentAssets:Math.round(nonInvestmentAssets), liabilities:Math.round(liabilities), portfolioByOwner, netByOwner, cost: Math.round(sumCost(getFilteredAssets('전체'))), costByOwner };
   const hist = window._netWorthHistory;
   const idx = hist.findIndex(h => h.date === todayStr);
   if (idx > -1) hist[idx] = entry;

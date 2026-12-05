@@ -289,6 +289,9 @@ function _normalizeNetWorthRows(rows){
     if(owns('liabilities'))row.liabilities=_safeStoredNumber(item.liabilities,{min:0,max:1_000_000_000_000_000});
     if(owns('portfolioByOwner'))row.portfolioByOwner=_normalizeOwnerAmountMap(item.portfolioByOwner);
     if(owns('netByOwner'))row.netByOwner=_normalizeOwnerAmountMap(item.netByOwner);
+    // 매입원가(2026-12-06) — 이틀의 차이 = 그날 넣거나 뺀 돈. 빠뜨리면 다음 저장 때 배치가 남긴 값까지 지워진다.
+    if(owns('cost'))row.cost=_safeStoredNumber(item.cost,{min:0,max:1_000_000_000_000_000});
+    if(owns('costByOwner'))row.costByOwner=_normalizeOwnerAmountMap(item.costByOwner);
     return row;
   }).filter(Boolean);
 }
