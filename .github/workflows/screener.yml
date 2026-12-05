@@ -23,6 +23,7 @@ on:
     paths:
       - 'scripts/screener_build.mjs'
       - '.github/workflows/screener.yml'
+      - 'pages/chart-study.js'
 
 permissions:
   contents: write
@@ -61,13 +62,13 @@ jobs:
 
       - name: 변경분 커밋
         run: |
-          if git diff --quiet -- data/screener.json; then
+          if [ -z "$(git status --porcelain -- data/screener.json data/patterns.json)" ]; then
             echo "변경 없음 — 커밋하지 않습니다."
             exit 0
           fi
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/screener.json
+          git add data/screener.json data/patterns.json
           git commit -m "chore(data): 종목 찾기 목록 갱신 $(date -u -d '+9 hours' +%Y-%m-%d)"
           # 다른 배치(ETF 구성종목)가 먼저 푸시했으면 그 위에 다시 얹어 최대 세 번
           for k in 1 2 3; do

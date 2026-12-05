@@ -61,7 +61,7 @@ assert.match(financeSource, /function finInvestTrendCard\(/, '추이는 투자�
 assert.match(scriptSource, /balanceSheet:window\._balanceSheet/, '저장된 부동산·부채 값은 그대로 보존한다')
 assert.match(financeSource, /function cbRenderPlan\([\s\S]*cbOwnerBtns\(_finPlanOwner/, '목표·리밸런싱에 소유주 탭 제공')
 assert.match(financeSource, /function finNwChartSvg\(/, '순자산 추이 차트 렌더러 제공')
-assert.match(financeSource, /function cbRenderPlan\([\s\S]*목표 비중과 리밸런싱[\s\S]*월 DCA 보정안[\s\S]*계좌 배치 진단/, '목표·리밸런싱·DCA 보정·계좌 배치 진단 제공')
+assert.match(financeSource, /function cbRenderPlan\([\s\S]*목표 비중과 리밸런싱[\s\S]*새 돈 배분[\s\S]*계좌 배치 진단/, '목표·리밸런싱·새 돈 배분·계좌 배치 진단 제공')
 assert.match(financeSource, /function cbRenderDataStatus\([\s\S]*데이터 신뢰 점검[\s\S]*최근 확인/, '데이터 출처·최근 확인·상태 센터 제공')
 assert.match(styleSource, /@media \(max-width:768px\)\{\.fin-data-grid\{grid-template-columns:1fr\}/, '데이터 상태 카드 그리드는 모바일에서 1열(목표는 세로 길 — workspace-ui.css)')
 
@@ -154,13 +154,14 @@ Object.assign(context, {
 })
 context.window._netWorthHistory = []
 context.window._divDataCache = {}
-vm.runInContext("var _finMcRet=5, _finMcSel=null; const _finTsellOpen=new Set();", context)
+vm.runInContext("var _finMcRet=5, _finMcSel=null, _finRetOpen=false, _finNewMoney=null; const _finTsellOpen=new Set();", context)
+vm.runInContext(extractFunction(fs.readFileSync(new URL('../../simulator.js', import.meta.url), 'utf8'), 'simCalculate') + '\nfunction simAmtText(v){ return String(v); }\nfunction simValue(v){ return Number(String(v).replace(/,/g, \'\')); }', context)
 vm.runInContext(financeSource.match(/const FIN_GOAL_ROAD_FEW=\d+;/)[0], context)
 vm.runInContext(assetValueSource(), context)
 for (const name of ['cbAmtGridSvg', 'cbAxisTicks', 'cbAmtAxisPad', 'cbOwnerTag', 'cbGainStyle']) vm.runInContext(extractFunction(cobaltSource, name), context)
 vm.runInContext(extractFunction(scriptSource, 'allocateDividendTax'), context)
 vm.runInContext(extractFunction(workspacePagesSource, 'cbEmptyHtml'), context)
-for (const name of ['finMobileNote', 'finGoalFind', 'finSnapshotKind', 'finSnapshotNumber', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finNwSeries', 'finNwStats', 'finNwCoverage', 'finNwCoverageNote', 'finNwChartSvg', 'finInvestTrendCard', 'finGoalCurrent', 'finGoalAllocate', 'finGoalMonthlyDca', 'finGoalStatus', 'finGoalRows', 'finGoalChip', 'finGoalDday', 'finGoalTone', 'finGoalCardPlace', 'finGoalHeroHtml', 'finMcRng', 'finGoalMonteCarlo', 'finGoalVol', 'finMcTone', 'finGoalMcRows', 'finGoalMcChartSvg', 'finGoalMcHtml', 'finGoalCardHtml', 'finGoalContext', 'finPortfolioReferences', 'finAccountDiagnostics', 'finAccountTree', 'finTreeHtml', 'finAccountTreeHtml', 'finRebalBulletHtml', 'finSellKind', 'finTaxAwareSellPlan', 'finTaxAwareSellHtml', 'cbRenderPlan', 'finFreshAge', 'finDataStatusRows', 'cbRenderDataStatus', 'finSaveAndRender']) {
+for (const name of ['finRetireHtml', 'finNewMoneyBarHtml', 'finNewMoneyInput', 'finNewMoneyUpdate', 'finMobileNote', 'finGoalFind', 'finSnapshotKind', 'finSnapshotNumber', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finNwSeries', 'finNwStats', 'finNwCoverage', 'finNwCoverageNote', 'finNwChartSvg', 'finInvestTrendCard', 'finGoalCurrent', 'finGoalAllocate', 'finGoalMonthlyDca', 'finGoalStatus', 'finGoalRows', 'finGoalChip', 'finGoalDday', 'finGoalTone', 'finGoalCardPlace', 'finGoalHeroHtml', 'finMcRng', 'finGoalMonteCarlo', 'finGoalVol', 'finMcTone', 'finGoalMcRows', 'finGoalMcChartSvg', 'finGoalMcHtml', 'finGoalCardHtml', 'finGoalContext', 'finPortfolioReferences', 'finAccountDiagnostics', 'finAccountTree', 'finTreeHtml', 'finAccountTreeHtml', 'finRebalBulletHtml', 'finSellKind', 'finTaxAwareSellPlan', 'finTaxAwareSellHtml', 'cbRenderPlan', 'finFreshAge', 'finDataStatusRows', 'cbRenderDataStatus', 'finSaveAndRender']) {
   vm.runInContext(extractFunction(financeSource, name), context)
 }
 assert.equal(Math.round(context.finNwStats([{ v: 100 }, { v: 80 }]).mdd), -20, '양수 순자산은 기존 MDD 계산 유지')

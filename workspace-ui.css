@@ -1948,6 +1948,94 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .chs-search .trd-chip.is-on{border-color:var(--acc);color:var(--acc)}
 .chs-search .chs-err{flex-basis:100%;margin:0}
 .chs-mine{margin-left:8px;padding:1px 7px;border-radius:20px;border:1px solid var(--bd2);font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
+/* 차트 공부 — 지켜보는 종목(관심 종목·내 보유 점검표, 2026-12-05 사용자 결정) */
+.chs-watch{margin-bottom:16px;padding:16px 18px}
+.chs-watch-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.chs-watch-head .sim-view-tabs{margin:0}
+.chs-w-scroll{max-height:420px;overflow:auto}
+.chs-w-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-body)}
+.chs-w-tbl th{padding:8px 10px;text-align:left;font-size:var(--fs-cap);font-weight:700;color:var(--lab);border-bottom:1px solid var(--bd);white-space:nowrap}
+.chs-w-tbl td{padding:8px 10px;border-bottom:1px solid var(--bd);vertical-align:middle;white-space:nowrap}
+.chs-w-tbl tr:last-child td{border-bottom:0}
+.chs-w-tbl .r{text-align:right}
+.chs-w-tbl .is-up{color:var(--up)}.chs-w-tbl .is-dn{color:var(--dn)}
+.chs-w-name b{font-weight:800;color:var(--tx)}
+.chs-w-name small{margin-left:8px;color:var(--lab);font-size:var(--fs-cap);display:inline-block;max-width:200px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.chs-w-memo{min-width:180px;width:30%}
+.chs-w-memo input{width:100%;height:28px;font-size:var(--fs-cap)}
+.chs-w-act{width:1%}
+.chs-w-open{border:0;background:none;color:var(--acc);font:inherit;font-size:var(--fs-cap);font-weight:700;cursor:pointer;padding:4px 6px}
+.chs-w-del{border:0;background:none;color:var(--lab);font:inherit;cursor:pointer;padding:4px 6px}
+.chs-w-del:hover,.chs-w-del:focus-visible{color:var(--dn)}
+.chs-wchip{display:inline-block;padding:1px 8px;border-radius:var(--r-sm);border:1px solid currentColor;font-size:var(--fs-cap);font-weight:700;line-height:1.6}
+.chs-wchip.is-up{color:var(--up)}.chs-wchip.is-dn{color:var(--dn)}.chs-wchip.is-warn{color:var(--warn)}.chs-wchip.is-acc{color:var(--acc)}.chs-wchip.is-mid{color:var(--lab)}
+.chs-w-note{margin:10px 0 0;font-size:var(--fs-cap);color:var(--lab)}
+.chs-star{margin-left:6px;border:0;background:none;color:var(--lab);font-size:var(--fs-card);line-height:1;cursor:pointer;padding:2px 4px}
+.chs-star.is-on{color:var(--gold)}
+.chs-star:disabled{cursor:default;opacity:.6}
+.chs-svg .chs-my{stroke:var(--modal-bg);stroke-width:1.5}
+.chs-svg .chs-my.is-buy{fill:var(--acc)}.chs-svg .chs-my.is-sell{fill:var(--warn)}
+.chs-svg .chs-my-lab{font-size:var(--fs-cap);font-weight:700;paint-order:stroke;stroke:var(--modal-bg);stroke-width:4px;stroke-linejoin:round}
+.chs-svg .chs-my-lab.is-buy{fill:var(--acc)}.chs-svg .chs-my-lab.is-sell{fill:var(--warn)}
+.chs-my-box{margin:14px 0 4px;padding:14px 16px;border-radius:var(--r-lg);background:var(--inner-bg)}
+.chs-my-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.chs-my-head small{font-size:var(--fs-cap);color:var(--lab)}
+.chs-my-side.is-buy{color:var(--acc)}.chs-my-side.is-sell{color:var(--warn)}
+.chs-w-tbl td.chs-my-why{white-space:normal;min-width:200px}
+.chs-my-look{color:var(--lab)}
+/* 리밸런싱 '새 돈으로만' 줄·목표 아래 은퇴 자금(2026-12-05 사용자 결정 — 투자 시뮬레이터 합치기) */
+.fin-newmoney{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:10px 0;padding:10px 14px;border-radius:var(--r-md);background:var(--inner-bg);font-size:var(--fs-body);color:var(--tx)}
+.fin-newmoney-lab{font-weight:700}
+.fin-newmoney label{display:inline-flex;align-items:center;gap:6px;color:var(--mut)}
+.fin-newmoney input{height:30px;padding:0 8px;border:1px solid var(--bd2);border-radius:var(--r-sm);background:var(--inner);color:var(--tx);text-align:right;font:inherit}
+#fin-nm-monthly{width:84px}#fin-nm-months{width:60px}
+.fin-newmoney-gap{margin-left:auto;color:var(--mut)}
+.fin-newmoney-gap b{color:var(--tx)}
+.fin-retire{margin-top:16px;padding:16px 18px}
+.fin-retire>summary{display:flex;align-items:baseline;gap:12px;cursor:pointer;list-style:none}
+.fin-retire>summary::-webkit-details-marker{display:none}
+.fin-retire>summary::after{content:'▾';margin-left:auto;color:var(--lab)}
+.fin-retire[open]>summary::after{content:'▴'}
+.fin-retire>summary small{font-size:var(--fs-cap);color:var(--lab)}
+.fin-retire[open]>summary{margin-bottom:12px}
+.chs-prac-start{display:flex;align-items:center;gap:6px;flex:none;font-size:var(--fs-cap);color:var(--lab)}
+.chs-prac-start>span{margin-right:2px}
+/* 차트 연습(2026-12-05 사용자 결정) */
+.chs-prac{margin-bottom:16px;padding:16px 18px}
+.chs-prac-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.chs-prac-tools{display:flex;gap:8px;flex-wrap:wrap}
+.chs-prac-q{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px 28px;align-items:start}
+.chs-prac-q.is-pat{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.chs-prac-q small,.chs-prac-res small{display:block;font-size:var(--fs-cap);color:var(--lab);margin-bottom:6px}
+.chs-prac-q p{margin:0;font-size:var(--fs-body);color:var(--tx)}
+.chs-prac-opts{display:flex;gap:8px;flex-wrap:wrap}
+.chs-prac .cb-btn.is-on{border-color:var(--up);color:var(--up)}
+.chs-prac .is-up{color:var(--up)}.chs-prac .is-dn{color:var(--dn)}
+.chs-prac-res{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr) minmax(0,1fr);gap:14px 28px;align-items:start}
+.chs-prac-ans p{margin:4px 0;font-size:var(--fs-body)}
+.chs-prac-name{font-size:var(--fs-card);font-weight:800;color:var(--tx);margin-bottom:4px}
+.chs-prac-name .chs-tkr{font-size:var(--fs-cap);font-weight:500;color:var(--lab)}
+.chs-prac-tbl td,.chs-prac-tbl th{padding:6px 8px}
+.chs-prac-tbl td{white-space:normal}
+.chs-prac-ev{margin:0;padding:0;list-style:none;font-size:var(--fs-body)}
+.chs-prac-ev li{padding:6px 0;border-bottom:1px solid var(--bd)}
+.chs-prac-ev li:last-child{border-bottom:0}
+.chs-prac-ev b{display:inline-block;min-width:44px;color:var(--tx)}
+.chs-prac-rec{display:flex;gap:8px 20px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:var(--r-md);background:var(--inner-bg);font-size:var(--fs-cap);color:var(--lab)}
+.chs-prac-rec b{color:var(--tx)}
+.chs-svg .chs-prac-hide{fill:var(--modal-bg);stroke:var(--bd2);stroke-dasharray:6 4}
+.chs-svg .chs-prac-big{fill:var(--tx);font-size:var(--fs-card);font-weight:800}
+.chs-svg .chs-prac-sub{fill:var(--lab);font-size:var(--fs-cap)}
+.chs-svg .chs-prac-lab{fill:var(--acc);font-size:var(--fs-cap);font-weight:700}
+.chs-svg .chs-prac-shade{fill:var(--acc);opacity:.07}
+.chs-svg .chs-prac-cut{stroke:var(--acc);stroke-width:1.2;stroke-dasharray:5 4}
+.chs-svg .chs-pat-neck{stroke:var(--acc);stroke-width:1.4;stroke-dasharray:6 4}
+.chs-svg .chs-pat-pt{fill:none;stroke:var(--acc);stroke-width:1.8}
+.chs-svg .chs-pat-lab{fill:var(--acc);font-size:var(--fs-cap);font-weight:700;paint-order:stroke;stroke:var(--modal-bg);stroke-width:4px;stroke-linejoin:round}
+.chs-svg .chs-pat-target{stroke:var(--warn);stroke-width:1.6;stroke-dasharray:6 4}
+.chs-svg .chs-pat-tlab{fill:var(--warn);font-size:var(--fs-cap);font-weight:700;paint-order:stroke;stroke:var(--modal-bg);stroke-width:4px;stroke-linejoin:round}
+.chs-svg .chs-pat-brk{fill:var(--warn);stroke:var(--modal-bg);stroke-width:1.5}
+@media (max-width:1100px){.chs-prac-q,.chs-prac-q.is-pat,.chs-prac-res{grid-template-columns:1fr}}
 .chs-sw.is-gc{height:8px;background:var(--up);opacity:.45}
 .chs-sw.is-bb{height:0;border-top:1.5px dashed var(--t3);background:none}
 .chs-svg .chs-gc{stroke:none;opacity:.13}

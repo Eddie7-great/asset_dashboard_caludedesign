@@ -119,8 +119,10 @@ function retCalculate(input){
   const contributed=current+monthly*n;
   return {fv,withdraw,contributed,growth:fv-contributed,realRate:real*100,months:n,drawMonths:m,series};
 }
+// 은퇴 자금 예상은 목표 화면 아래로 옮겼다(2026-12-05) — 처음 값은 그 화면의 소유주 범위에서
+function retOwner(){ return typeof _finPlanOwner!=='undefined'?_finPlanOwner:_simOwner; }
 function retDefaults(){
-  const rows=finRows(finOwnerF(_simOwner));
+  const rows=finRows(finOwnerF(retOwner()));
   const current=rows.reduce((s,r)=>s+r.val,0), monthly=rows.reduce((s,r)=>s+cbDcaPerMonthKRW(r.i),0);
   return {age:40,retireAge:60,endAge:90,current:Math.round(current/10000),monthly:Math.round(monthly/1000)/10,ret:4,infl:2,currentAuto:true};
 }
@@ -142,12 +144,12 @@ function retHtml(){
       ${retField('monthly','은퇴 전 월 적립액','만원','min="0" step="any"')}
       ${retField('ret','연 수익률 가정','%','min="-10" max="20" step="any"')}
       ${retField('infl','연 물가상승률 가정','%','min="-5" max="15" step="any"')}
-      <p class="sim-weight-total">현재 투자자산과 월 적립액의 처음 값은 ${cbEsc(_simOwner)} 보유 자산과 적립식 규칙에서 가져옵니다. 고쳐 써도 원장은 바뀌지 않습니다.</p>
+      <p class="sim-weight-total">현재 투자자산과 월 적립액의 처음 값은 ${cbEsc(retOwner())} 보유 자산과 적립식 규칙에서 가져옵니다. 고쳐 써도 원장은 바뀌지 않습니다.</p>
     </section><section class="sim-results" aria-label="은퇴 자금 예상 결과"><p id="ret-error" class="sim-error" role="status" hidden></p><div id="ret-result"></div></section></div>
     <p class="sim-assumptions">계산 기준: 입력한 수익률이 매년 똑같이 난다고 가정하고 물가상승률을 빼 모든 금액을 오늘 돈의 가치로 보여 줍니다. 월 적립액도 물가만큼 늘려 넣는다고 봅니다. 실제 수익률은 해마다 크게 달라지며 은퇴 직전·직후의 하락은 이 계산보다 결과를 더 나쁘게 만듭니다. 세금·수수료·환율과 국민연금·퇴직연금 등 다른 소득은 넣지 않았습니다. 예측이나 투자 권유가 아니며 저장되지 않습니다.</p>`;
 }
 function retInput(key,value){ _retState[key]=simValue(value); if(key==='current')_retState.currentAuto=false; retUpdate(); }
-function retReset(){ _retState=null; cbRenderSimulator(); document.getElementById('ret-age')?.focus(); }
+function retReset(){ _retState=null; if(typeof _cobaltActive!=='undefined'&&_cobaltActive==='plan2') cbRenderPlan(); else cbRenderSimulator(); document.getElementById('ret-age')?.focus(); }
 function retChartSvg(r,retireAge){
   // 눈금은 다른 금액 그래프와 같은 공통 뼈대(cbAxisTicks·cbAmtAxisPad·cbAmtGridSvg) — 예전에는 왼쪽 여백 58px 고정에
   // 최댓값의 0·½·1 을 눈금으로 써서 '₩1억 8,681만' 같은 긴 라벨 앞부분이 잘렸다(2026-12-05).

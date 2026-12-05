@@ -264,7 +264,7 @@ assert.match(script, /function _cfAutoTransferMonthAmount[\s\S]{0,400}cfImportCo
 assert.match(script, /cfImportCovers\(at\.owner\|\|'미지정', ym\)\) return;\n    let shouldApply/, '덮어쓴 달은 자동이체를 다시 적지 않는다')
 const gift = fs.readFileSync(new URL('../../pages/gift.js', import.meta.url), 'utf8')
 assert.equal((gift.match(/cfImportCovers\(/g) || []).length, 2, '증여 채움 두 곳(연결 자동이체·손으로 적은 기록)')
-assert.match(script, /cfImport:window\._cfImport\|\|null\}\);/, '_extSnapshot 에 cfImport')
+assert.match(script, /cfImport:window\._cfImport\|\|null,tradeLog:/, '_extSnapshot 에 cfImport')
 assert.match(script, /window\._cfImport=d\.cfImport\|\|null;/, '_extRestore')
 assert.match(script, /cfImport: window\._cfImport \|\| null,/, '저장 payload')
 assert.match(script, /'taxSaving','cfImport'\]/, '로드 objectFields')

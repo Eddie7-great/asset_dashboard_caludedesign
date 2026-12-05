@@ -4,7 +4,7 @@ const APP_NAV = [
   {menu:'holdings',title:'자산 관리',views:[['holdings','보유 목록']]},
   {menu:'perf2',title:'투자 분석',views:[['perf2','성과'],['risk2','리스크'],['bubble','구성'],['chart2','차트 공부'],['screen2','종목 찾기']]},
   {menu:'divm',title:'배당',views:[['divm','배당']]},
-  {menu:'plan2',title:'투자 계획',views:[['plan2','목표'],['rebal2','리밸런싱'],['sim2','투자 시뮬레이터']]},
+  {menu:'plan2',title:'투자 계획',views:[['plan2','목표'],['rebal2','리밸런싱']]},
   {menu:'cashflow',title:'현금 흐름',views:[['cashflow','현금 흐름']]},
   {menu:'tax2',title:'세금·증여',views:[['tax2','실현손익·세금'],['gift2','가족 증여']]},
   {menu:'report2',title:'결산 리포트',views:[['report2','결산']]},
@@ -21,7 +21,8 @@ const NAV_MODES = {
   report2:[['report2','월간'],['reporty','연간']],
 };
 let _navModeLast={}, _navKeepOwner=false, _navAssetQ='';
-function navResolve(id){ return id==='snap'||id==='dashboard'||id==='balance2'?'cdash':id; }
+// 투자 시뮬레이터(sim2)는 리밸런싱·목표로 합쳤다(2026-12-05 사용자 결정) — 예전 주소는 리밸런싱으로
+function navResolve(id){ return id==='snap'||id==='dashboard'||id==='balance2'?'cdash':id==='sim2'?'rebal2':id; }
 function navHost(id){ id=navResolve(id); return NAV_HOST[id]||id; }
 function navGroup(id){ const host=navHost(id); return APP_NAV.find(g=>g.views.some(v=>v[0]===host)); }
 // 세부 메뉴를 누르면 그 메뉴에서 마지막으로 본 보기로 간다(메모리에만, 처음엔 첫 보기).
@@ -163,7 +164,7 @@ const MOB_MORE=[
   {key:'report',view:'report2',label:'결산',sub:'한 달을 장으로 넘겨 봅니다'},
   {key:'cal',view:'cal2',label:'일정',sub:'이번 달 배당·자동이체·적립 매수'},
 ];
-const MOB_PC_ONLY=['계좌별·구성원별·적립식','비중 지도·ETF 속 종목','차트 공부','종목 찾기','리밸런싱','투자 시뮬레이터','세금·증여','고정비','데이터 상태 자세히'];
+const MOB_PC_ONLY=['계좌별·구성원별·적립식','비중 지도·ETF 속 종목','차트 공부','종목 찾기','리밸런싱','세금·증여','고정비','데이터 상태 자세히'];
 let _mobPerfPart='perf';
 function mobTabOf(id){ return MOB_TABS.includes(id)?id:'more2'; }
 function mobMoreItem(id){ return MOB_MORE.find(m=>m.view===id&&(!m.part||m.part===_mobPerfPart))||null; }
