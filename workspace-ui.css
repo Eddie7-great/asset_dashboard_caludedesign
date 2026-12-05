@@ -134,7 +134,7 @@
 .fin-bullet{margin:4px 0 12px;padding:10px 12px;border-radius:var(--r-md);background:var(--inner)}
 .fin-bullet-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:var(--fs-cap);font-weight:800;color:var(--lab)}
 .fin-bullet-head small{font-weight:500;font-size:var(--fs-micro);color:var(--dim);display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
-.fin-bullet-key{display:inline-block;margin-left:6px}.fin-bullet-key.bar{width:10px;height:6px;border-radius:0 2px 2px 0;background:var(--mut)}.fin-bullet-key.target{width:2px;height:10px;background:var(--tx)}.fin-bullet-key.band{width:12px;height:8px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--up) 22%,transparent)}
+.fin-bullet-key{display:inline-block;margin-left:6px}.fin-bullet-key.bar{width:10px;height:6px;border-radius:0 2px 2px 0;background:var(--mut)}.fin-bullet-key.target{width:2px;height:10px;background:var(--tx)}.fin-bullet-key.band{width:12px;height:8px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--up) 34%,transparent)}
 .fin-bullet-row[data-tip]{border-bottom:0;cursor:default}
 .fin-bullet-row{display:grid;grid-template-columns:minmax(72px,110px) minmax(0,1fr) 48px;align-items:center;gap:10px;min-height:24px;font-size:var(--fs-cap)}
 .fin-bullet-label{display:flex;align-items:center;gap:6px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fin-bullet-label i{width:7px;height:7px;border-radius:var(--r-sm);flex-shrink:0}
@@ -149,7 +149,7 @@
 /* ===== 프로 대시보드 공통 틀(2026-12-06 사용자 결정 '전 화면에 같은 규칙으로') =====
    머리줄 한 줄(소유주·기준) → 지표 한 줄(칸을 선으로만 나눈 한 판) → 큰 그래프 → 표. 12칸 격자, 짧은 제목, 설명은 말풍선.
    cobalt.js cbProKpis·cbProHead·cbProSeg·cbProHover. 판(유리)은 그대로 — 색은 그래프·막대·칩에만. */
-#cb-cdash.pro,#cb-perf2.pro{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-content:start;align-items:stretch}
+#cb-cdash.pro,#cb-perf2.pro{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-content:start;align-items:stretch;grid-auto-rows:max-content}
 .pro>*{min-width:0}
 .pro .pro-c12,.pro>.pro-kpis{grid-column:span 12}
 .pro .pro-c8{grid-column:span 8}.pro .pro-c4{grid-column:span 4}.pro .pro-c7{grid-column:span 7}.pro .pro-c5{grid-column:span 5}.pro .pro-c6{grid-column:span 6}
@@ -2370,8 +2370,8 @@ i.real{background:var(--acc)}
 @media (max-width:1100px){.fin-mc-body{grid-template-columns:1fr}}
 
 /* 시세 바뀜 표시(2026-11-25 시안) — liveFlashApply 가 붙인다. 0.6초 동안 옅은 바탕만, 글자색·크기는 그대로. */
-@keyframes cbLiveUp{from{background-color:color-mix(in srgb,var(--up) 22%,transparent)}to{background-color:transparent}}
-@keyframes cbLiveDn{from{background-color:color-mix(in srgb,var(--dn) 20%,transparent)}to{background-color:transparent}}
+@keyframes cbLiveUp{from{background-color:color-mix(in srgb,var(--up) 34%,transparent)}to{background-color:transparent}}
+@keyframes cbLiveDn{from{background-color:color-mix(in srgb,var(--dn) 32%,transparent)}to{background-color:transparent}}
 .is-live-up{animation:cbLiveUp .6s var(--ease-out)}
 .is-live-dn{animation:cbLiveDn .6s var(--ease-out)}
 @media(prefers-reduced-motion:reduce){.is-live-up,.is-live-dn{animation:none}}
