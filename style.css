@@ -1048,7 +1048,7 @@
     /* 종목 집중도(ETF 룩스루) 행 — 고정 폭 합계가 542px 라 인라인으로 두면 좁은 화면에서
        마지막 '직접/ETF' 칸이 화면 밖으로 밀려 잘린다. 클래스로 빼서 폭을 조절한다. */
     .cb-lt-row{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:var(--fs-cap)}
-    .cb-lt-name{width:148px;flex-shrink:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cb-lt-name{width:148px;flex-shrink:0;font-weight:700;line-height:1.3}
     .cb-lt-bar{flex:1;min-width:120px;height:var(--bar-h-lg);border-radius:var(--r-sm);background:var(--inner)}
     .cb-lt-pct{width:54px;flex-shrink:0;text-align:right;font-weight:800}
     .cb-lt-detail{width:190px;flex-shrink:0;font-size:var(--fs-micro);color:var(--lab);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
