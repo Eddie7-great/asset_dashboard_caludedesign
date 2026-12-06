@@ -1317,7 +1317,7 @@ function chsQuickAbove(bars, cut){
 }
 function chsPracRender(el){
   const P = _chsPrac, q = P.q;
-  cbSetHead('지난 차트의 오른쪽을 가리고 다음 20봉을 맞히는 연습 · 공부용(매매 신호 아님) · 점수는 저장하지 않음', '');
+  cbSetHead('공부용 · 점수는 저장하지 않음', '');
   const card = chsPracCardHtml();
   if (!q){ el.innerHTML = card; return; }
   const done = !!P.res, after = CHS_PRAC.after, cut = q.cut;
@@ -1478,7 +1478,7 @@ function cbRenderChart(){
   if (!F.ranges[_chsRange]) _chsRange = F.def;
   // 처음 들어오면 내 종목 첫째(평가액 순)를 보여 주고, 그 뒤로는 검색한 종목을 유지한다
   if (!_chsTkr && list[0]){ _chsTkr = list[0].tkr; _chsPickInfo = {tkr:list[0].tkr, name:list[0].name, cur:list[0].cur, ref:list[0].ref}; chsRemember(_chsTkr); }
-  cbSetHead('미국·국내 종목을 검색해 봉 차트(일·주·월·년)로 추세·과열·힘을 읽는 연습 · 공부용(매매 신호 아님)', cbOwnerBtns(_chsOwner,'chsOwner'));
+  cbSetHead('공부용 · 매매 신호 아님', cbOwnerBtns(_chsOwner,'chsOwner'));
   // 검색 줄 — 검색 상자 · 보기 · 최근 조회 5개를 한 줄에(2026-11-26 사용자 요청 — '내 종목' 목록은 뺐다)
   const chip = (t, on) => { const nm = chsNameOf(t); return `<button class="trd-chip${on?' is-on':''}" onclick="chsPick('${cbEsc(t)}')" title="${cbEsc(nm)}${nm!==t?' · '+cbEsc(t):''}"${on?' aria-current="true"':''}>${cbEsc(nm)}</button>`; };
   const recent = _chsRecent.slice(0, CHS_RECENT_MAX);

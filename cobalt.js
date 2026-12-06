@@ -51,10 +51,11 @@ const CB_SEC_PALETTE = ['#5b9bff','#c084fc','#f2a33c','#4ecdc4','#fb7185','#8bd3
 const CB_VIEWS  = { etf2:cbRenderEtfExplorer, cdash:cbRenderDash, perf2:cbRenderPerf, fam2:cbRenderFam, risk2:cbRenderRisk, divm:cbRenderDiv, plan2:cbRenderPlan, rebal2:cbRenderPlan, sim2:cbRenderSimulator, gift2:cbRenderGift, tax2:cbRenderTax, dca2:cbRenderDca, data2:cbRenderDataStatus, acct2:cbRenderAccounts, cal2:cbRenderCalendar, report2:cbRenderReport, reporty:cbRenderReportYear, chart2:cbRenderChart, trend2:cbRenderTrend, value2:cbRenderValue, macro2:cbRenderMacro, screen2:cbRenderScreen, more2:cbRenderMore };
 const CB_TITLES = { etf2:'ETF 탐색', cdash:'대시보드', perf2:'성과 비교', fam2:'구성원별 보유', risk2:'리스크 진단', divm:'배당 관리', plan2:'목표·리밸런싱', gift2:'가족 증여', tax2:'양도소득세', dca2:'적립식 매수 계획', data2:'데이터 상태', acct2:'계좌별 보기', cal2:'일정', report2:'월간 결산', reporty:'연간 결산', chart2:'차트 공부', trend2:'추세추종', value2:'가치투자', macro2:'매크로', screen2:'종목 찾기', more2:'더보기' };
 // cobalt.js 가 렌더하지 않는 기존 화면의 소제목 — 헤더가 페이지마다 비었다 채웠다 하지 않도록 함께 관리한다.
+// 머리줄 설명은 숫자를 읽는 데 필요한 '기준'만 적는다 — '~를 관리합니다'·사용 안내 문장 금지(2026-12-06 'AI 티' 점검 시안 3)
 const CB_LEGACY_SUB = {
-  holdings: '보유 자산을 추가·수정하고 계좌별 기록을 관리합니다 · 적립식 매수 등록·수정은 보유 종목에서 진행합니다',
-  cashflow: '월별 수입·지출 기록과 고정비 관리 · 고정비로 분류한 항목이 투자 계획 > 목표의 현금 안전판 기준이 됩니다',
-  bubble:   '주식·ETF·가상화폐·금·현금 비중 비교 · ETF는 펀드 단위이며 칸을 클릭하면 하위 종목으로 들어갑니다',
+  holdings: '전일 종가 기준 · 원화 환산',
+  cashflow: '부부 맞벌이 합산 · 원화',
+  bubble:   '칸을 누르면 ETF 속 종목',
 };
 
 // ───────────────────────── 헬퍼 ─────────────────────────
@@ -1714,3 +1715,28 @@ refreshPyData = async function(...args){
 
 // 리스크 페이지에 들어갈 때까지 기다리지 않고 앱을 열자마자 최신 ETF 스냅샷을 확인한다.
 cbEnsureEtfHoldings();
+
+// ── ⓘ 는 '용어'에만(2026-12-06 Eddie 'AI 티' 점검 시안 2 '진행해줘') ──
+// 예전엔 말풍선이 달린 글자마다 ⓘ 가 붙어 한 화면에 26개까지 보였다. 이제 계산법을 알아야 읽히는 용어(CB_TIP_TERMS)에만 남기고,
+// '투자자산'·'오늘 손익'처럼 뜻이 뻔한 이름과 표 줄 안 값 옆(금액·'공제 적용' 등)은 아이콘을 뺀다(.tip-plain).
+// 아이콘만 빼는 것이라 마우스를 올리면 나오는 설명은 그대로다. 화면 함수마다 손대지 않고 여기 한 곳에서 판정한다.
+const CB_TIP_TERMS = /샤프|변동성|낙폭|상관|기본공제|과세|배당세|ISA|연금|상대강도|피벗|ATR|ADR|PV|세액|공제|시가수익률|매입가 대비|순입금|평단|올해 수익률|리스크 점수|느는 속도|환율 효과|기여|세제|장내 차익|거래세|과세표준|참고율|손실 상계|평가손실|줄일 때 세금/;
+function cbTipIconPlain(text, inRow){
+  const t = String(text || '').trim();
+  if (inRow && /[0-9₩]|적용|과세이연/.test(t)) return true;
+  return !CB_TIP_TERMS.test(t);
+}
+function cbTipIconSweep(){
+  document.querySelectorAll('span[data-tip],small[data-tip],em[data-tip]').forEach(e => {
+    const inRow = !!e.closest('tbody tr,[class*="-row"],li') && !e.closest('[class*="head"],thead');
+    e.classList.toggle('tip-plain', cbTipIconPlain(e.textContent, inRow));
+  });
+}
+(function cbTipIconWatch(){
+  if (typeof MutationObserver === 'undefined' || !document.body) return;
+  let queued = false;
+  const run = () => { queued = false; cbTipIconSweep(); };
+  cbTipIconSweep();
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } })
+    .observe(document.body, { subtree:true, childList:true });
+})();

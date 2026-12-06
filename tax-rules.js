@@ -487,11 +487,11 @@
     return `<details class="tax-rule-disclosure" data-tax-rule-version="${escapeHtml(period.id)}">
       <summary>
         <span class="tax-rule-badge">${escapeHtml(year)}년 적용</span>
-        <span class="tax-rule-summary-title">${escapeHtml(disclosure.title)} · ${escapeHtml(period.id)}</span>
+        <span class="tax-rule-summary-title">${escapeHtml(disclosure.title)}</span>
         <span class="tax-rule-status is-${escapeHtml(status.state)}">${escapeHtml(status.label)}</span>
       </summary>
       <div class="tax-rule-body">
-        <div class="tax-rule-meta"><span>계산 대상 <b>${escapeHtml(periodLabel)}</b></span><span>사람 검토 <b>${escapeHtml(period.verifiedAt)}</b></span><span>다음 검토 <b>${escapeHtml(period.nextReviewAt || '과거 수치 확인본')}</b></span></div>
+        <div class="tax-rule-meta"><span>규칙 버전 <b>${escapeHtml(period.id)}</b></span><span>계산 대상 <b>${escapeHtml(periodLabel)}</b></span><span>사람 검토 <b>${escapeHtml(period.verifiedAt)}</b></span><span>다음 검토 <b>${escapeHtml(period.nextReviewAt || '과거 수치 확인본')}</b></span></div>
         <div class="tax-rule-columns">
           <section><h4>계산에 적용</h4><ul>${appliedItems(scope, period).map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></section>
           <section><h4>계산 가정</h4><ul>${disclosure.assumptions.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></section>

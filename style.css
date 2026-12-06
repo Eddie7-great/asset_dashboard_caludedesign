@@ -215,7 +215,7 @@
        밑줄이 화면마다 수십 개 겹쳐 강조처럼 읽혔다. 표식은 글자형(span·small·em)에만 붙인다 —
        막대·타일·버튼 같은 덩어리 요소는 말풍선만 둔다. */
     [data-tip]{position:relative;cursor:help}
-    :is(span,small,em)[data-tip]:not(.cb-tip-block):not([data-overflow-tip]):not(.cb-tax-treatment):not(.cal-chip):not(.fin-ice-seg):not(.cb-risk-pt)::after{content:"ⓘ";display:inline-block;margin-left:3px;font-size:var(--fs-cap);line-height:1;color:var(--dim);vertical-align:.08em;font-weight:400;text-decoration:none}
+    :is(span,small,em)[data-tip]:not(.cb-tip-block):not([data-overflow-tip]):not(.cb-tax-treatment):not(.cal-chip):not(.fin-ice-seg):not(.cb-risk-pt):not(.tip-plain)::after{content:"ⓘ";display:inline-block;margin-left:3px;font-size:var(--fs-cap);line-height:1;color:var(--dim);vertical-align:.08em;font-weight:400;text-decoration:none}
     /* 말풍선은 전 페이지 공통 body 포털(.table-float-tip)에서 표시한다.
        pseudo-element를 병행하면 스크롤 패널에 잘리고 hover 순간 레이아웃이 흔들린다. */
     /* 블록형 툴팁 대상(progress bar 세그먼트 등) — 점선 밑줄 제거 */
@@ -1048,7 +1048,7 @@
     /* 종목 집중도(ETF 룩스루) 행 — 고정 폭 합계가 542px 라 인라인으로 두면 좁은 화면에서
        마지막 '직접/ETF' 칸이 화면 밖으로 밀려 잘린다. 클래스로 빼서 폭을 조절한다. */
     .cb-lt-row{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:var(--fs-cap)}
-    .cb-lt-name{width:148px;flex-shrink:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cb-lt-name{width:148px;flex-shrink:0;font-weight:700;line-height:1.3}
     .cb-lt-bar{flex:1;min-width:120px;height:var(--bar-h-lg);border-radius:var(--r-sm);background:var(--inner)}
     .cb-lt-pct{width:54px;flex-shrink:0;text-align:right;font-weight:800}
     .cb-lt-detail{width:190px;flex-shrink:0;font-size:var(--fs-micro);color:var(--lab);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

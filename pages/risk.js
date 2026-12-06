@@ -217,7 +217,7 @@ function cbRenderRisk(){
   // 경고·주의 중 앞의 셋(이미 경고 → 주의 순)을 '먼저 손볼 곳'으로, 나머지(경고·주의·보류)는 목록에
   const topCards=mainCards.filter(e=>e.verdict.key==='bad'||e.verdict.key==='warn').slice(0,CB_RISK_FOCUS_MAX);
   const restCards=mainCards.filter(e=>!topCards.includes(e));
-  cbSetHead('규칙 기반 자동 점검', cbOwnerBtns(_cbRiskOwner,'cbRiskOwner'));
+  cbSetHead('지금 보유 기준 · 전일 종가', cbOwnerBtns(_cbRiskOwner,'cbRiskOwner'));
   const counts=['bad','warn','hold','ok'].map(k=>{
     const n=[...restCards,...okCards].filter(e=>e.verdict.key===k).length, lab={bad:'경고',warn:'주의',hold:'보류',ok:'양호'}[k];
     return n?`<span class="is-${k}">${lab} ${n}</span>`:'';
