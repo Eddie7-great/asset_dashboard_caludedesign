@@ -15,7 +15,6 @@ window._giftActual = window._giftActual || (function(){
   }catch(e){ return {}; }
 })();
 
-const CB_GIFT_SEG_COLORS  = ['#5b9bff','#4ecdc4','#f2a33c','#c084fc'];
 const CB_GIFT_MINOR_LIMIT=_taxRuleValue('gift.minorLinealAscendantDeductionKrw',20_000_000);
 const CB_GIFT_ADULT_LIMIT=_taxRuleValue('gift.adultLinealAscendantDeductionKrw',50_000_000);
 const CB_GIFT_CHILD_SEGS  = [
@@ -26,8 +25,10 @@ const CB_GIFT_CHILD_SEGS  = [
 ];
 const CB_GIFT_CHILD_DEFAULT  = [150000, 200000, 300000, 400000];
 const CB_GIFT_SPOUSE_LIMIT=_taxRuleValue('gift.spouseDeductionKrw',600_000_000);
-const CB_GIFT_SPOUSE_COLOR   = '#4ecdc4';
-const CB_GIFT_GREY           = '#94a3c8';
+// 증여 그래프는 한 색(테마 대표색) — 공제 한도를 넘는 구간만 경고색(2026-12-06 'AI 티' 점검: 예전 파랑·청록·주황·보라 네 색은 뜻 없는 무지개였다).
+// SVG 에서 CSS 변수를 쓰려면 fill 속성이 아니라 style 로 준다.
+const CB_GIFT_SPOUSE_COLOR   = 'var(--acc)';
+const CB_GIFT_GREY           = 'var(--lab)';
 
 // 증여 계획은 소유주별로 나뉜 값이 아니라 가구 공통 계획 하나다(자녀 한 명, 배우자 한 명).
 // 그래서 소유주 탭은 금액을 다시 계산하지 않고 **그 소유주가 당사자인 계획만** 남긴다.
@@ -336,7 +337,7 @@ function cbGiftChildPlan(){
     const monthly = cbGiftChildAmt(k);
     const nominal = monthly * 120;
     const pv = monthly * f120;
-    return { ...g, idx:k, color:CB_GIFT_SEG_COLORS[k], monthly, nominal, pv,
+    return { ...g, idx:k, color:(g.limit>0&&pv>=g.limit)?'var(--warn)':'var(--acc)', monthly, nominal, pv,
       usePct: g.limit>0 ? pv/g.limit*100 : 0 };
   });
 }
@@ -392,10 +393,10 @@ function cbGiftChildChartSvg(w,h){
   rows.forEach((r,k)=>{
     const xc = X(k) + slot/2;
     const yN = Y(r.cumNom);
-    out+=`<rect x="${(xc-bw/2).toFixed(1)}" y="${yN.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,padT+plotH-yN).toFixed(1)}" rx="1.5" fill="${CB_GIFT_GREY}" opacity="0.35"></rect>`;
+    out+=`<rect x="${(xc-bw/2).toFixed(1)}" y="${yN.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,padT+plotH-yN).toFixed(1)}" rx="1.5" style="fill:${CB_GIFT_GREY}" opacity="0.35"></rect>`;
     if (r.seg && r.segPv>0){
       const yP = Y(r.segPv);
-      out+=`<rect x="${(xc-bw/2).toFixed(1)}" y="${yP.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,padT+plotH-yP).toFixed(1)}" rx="1.5" fill="${r.seg.color}" opacity="0.9"></rect>`;
+      out+=`<rect x="${(xc-bw/2).toFixed(1)}" y="${yP.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,padT+plotH-yP).toFixed(1)}" rx="1.5" style="fill:${r.seg.color}" opacity="0.9"></rect>`;
     }
   });
   // X축 나이 라벨
@@ -436,10 +437,10 @@ function cbGiftSpouseChartSvg(w,h){
   rows.forEach((r,k)=>{
     const xc = X(k) + slot/2;
     const yA = Y(r.cumAll);
-    out+=`<rect x="${(xc-bw/2).toFixed(1)}" y="${yA.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,padT+plotH-yA).toFixed(1)}" rx="1.5" fill="${CB_GIFT_GREY}" opacity="0.35"></rect>`;
+    out+=`<rect x="${(xc-bw/2).toFixed(1)}" y="${yA.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,padT+plotH-yA).toFixed(1)}" rx="1.5" style="fill:${CB_GIFT_GREY}" opacity="0.35"></rect>`;
     if (r.segCum>0){
       const yS = Y(r.segCum);
-      out+=`<rect x="${(xc-bw/2).toFixed(1)}" y="${yS.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,padT+plotH-yS).toFixed(1)}" rx="1.5" fill="${CB_GIFT_SPOUSE_COLOR}" opacity="0.9"></rect>`;
+      out+=`<rect x="${(xc-bw/2).toFixed(1)}" y="${yS.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,padT+plotH-yS).toFixed(1)}" rx="1.5" style="fill:${CB_GIFT_SPOUSE_COLOR}" opacity="0.9"></rect>`;
     }
   });
   // 10년 구간 경계
@@ -451,7 +452,7 @@ function cbGiftSpouseChartSvg(w,h){
     out+=`<text x="${(X(k)+slot/2).toFixed(1)}" y="${h-6}" style="fill:var(--lab)" font-size="12" text-anchor="middle">${my+k}</text>`;
   }
   out+=`<text x="${(X(years-1)+slot/2).toFixed(1)}" y="${h-6}" style="fill:var(--lab)" font-size="12" text-anchor="middle">${my+years-1}</text>`;
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto" role="img" aria-label="부부 증여 계획. 회색은 전체 계획 누계, 청록색은 입력한 계획 구간 누계이며 각 구간이 공제 갱신일을 뜻하지 않습니다."><title>부부 증여 계획 · 구간은 공제 갱신일 아님</title>${out}</svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto" role="img" aria-label="부부 증여 계획. 회색은 전체 계획 누계, 색 막대는 입력한 계획 구간 누계이며 각 구간이 공제 갱신일을 뜻하지 않습니다."><title>부부 증여 계획 · 구간은 공제 갱신일 아님</title>${out}</svg>`;
 }
 
 // ── 렌더 ────────────────────────────────────────────────────

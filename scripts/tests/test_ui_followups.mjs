@@ -421,8 +421,9 @@ assert.equal(upcomingAnnual[0].amount, 120_000, '연 1회 지급은 회차 금�
 assert.match(cobaltSource, /세액 참고 합계[\s\S]*일반 · 해외주식[\s\S]*'해외 기본공제'[\s\S]*일반 · 국내주식[\s\S]*ISA 계좌[\s\S]*연금저축 계좌/, '양도소득세 상단 위젯을 참고합계·해외·공제·국내·ISA·연금 순으로 배치')
 {
   // 여섯 장 모두 같은 뼈대 — 대표 숫자·세부 줄이 같은 높이에서 시작한다(2026-11-25)
-  const top = cobaltSource.slice(cobaltSource.indexOf('<div class="cb-tax-summary-grid">'), cobaltSource.indexOf('${taxSummary.legacy?'))
-  assert.equal((top.match(/\$\{cbTaxCardHtml\(\{/g) || []).length, 6, '세금 상단 카드는 cbTaxCardHtml 6장')
+  // 2026-12-06: 카드 여섯 장은 taxCards 배열로 만들고, 올해 기록 없는 계좌는 아래 접힌 줄(.cb-tax-quiet)로 내린다
+  const top = cobaltSource.slice(cobaltSource.indexOf('const taxCards = ['), cobaltSource.indexOf('${taxSummary.legacy?'))
+  assert.equal((top.match(/html:cbTaxCardHtml\(\{/g) || []).length, 6, '세금 상단 카드는 cbTaxCardHtml 6장')
   assert.doesNotMatch(top, /cb-tax-ded-col|cb-tax-half-card|style="display:flex;justify-content:space-between/, '반 높이 카드·인라인 줄 스타일을 다시 쓰지 않는다')
   assert.match(cobaltSource, /heroLab:'연간 현금흐름 참고세액'/, "ISA '연간 현금흐름 참고' 표기는 줄이지 않는다")
   assert.match(workspaceSource, /\.cb-tax-card-row>b\{[^}]*white-space:nowrap/, '세부 줄 값은 줄바꿈하지 않는다')
