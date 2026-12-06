@@ -91,6 +91,9 @@ const ctx = vm.createContext({
   holdingsEsc: s => String(s == null ? '' : s).replace(/"/g, '&quot;'),
   getHoldingsBrokerCellHtml: () => '', getHoldingsAssetCellHtml: () => '', getDcaMergedCellHtml: () => '',
   portfolioSortHeader: () => '<th></th>', holdingsWeightHtml: () => '', holdingsRowMatches: () => true,
+  holdingsDayHtml: () => '', holdingsMixHtml: () => '',
+  // 지표 한 줄(2026-12-06 시안3) — 칸 이름과 값만 꺼내 본다
+  cbProKpis: cells => cells.map(c => `<span>${c.label}</span><b>${c.value}</b>`).join(''),
   applyPortfolioSort: () => {}, normTkr: t => String(t || '').toUpperCase().replace(/\.(KS|KQ)$/, ''),
   curMeta: c => ({ KRW: { symbol: '₩', cashDecimals: 0 }, USD: { symbol: '$', cashDecimals: 2 }, JPY: { symbol: '¥', cashDecimals: 0 }, AUD: { symbol: 'A$', cashDecimals: 2 } }[c] || { symbol: '₩', cashDecimals: 0 }),
   curSymbol(c) { return this.curMeta(c).symbol },
@@ -133,15 +136,15 @@ assert.ok(Math.abs(12345.6789 * Math.round(2.1374 * 1391.37) - 12345.6789 * 2.13
 // 숫자 카드 합계 = 홈 총액(같은 종목 합)
 const kpi = vm.runInContext("renderPortfolio('전체',{kpisOnly:true})", ctx)
 const total = ctx.pfolioData.reduce((s, i) => s + ctx.cbValKRW(i), 0)
-assert.ok(kpi.includes(`<span>평가액</span><b>₩${Math.round(total).toLocaleString()}</b>`), '보유 목록 평가액 카드 = 홈 총액')
+assert.ok(kpi.includes(`<span>지금 가치</span><b>₩${Math.round(total).toLocaleString()}</b>`), '보유 목록 지금 가치 = 홈 총액')
 const costAll = ctx.pfolioData.filter(i => i.grp !== '현금' && !i.costUnknown).reduce((s, i) => s + ctx.cbCostKRW(i), 0)
-assert.ok(kpi.includes(`<span>매입금액</span><b>₩${Math.round(costAll).toLocaleString()}</b>`), '보유 목록 매입금액 카드 = 홈 평가손익 % 의 분모')
+assert.ok(kpi.includes(`<span>산 돈</span><b>₩${Math.round(costAll).toLocaleString()}</b>`), '보유 목록 산 돈 = 홈 평가손익 % 의 분모')
 
 // 소유주 하나만 보아도 같다
 for (const owner of ['본인', '아내', '자녀1']) {
   const k = vm.runInContext(`renderPortfolio(${JSON.stringify(owner)},{kpisOnly:true})`, ctx)
   const t = ctx.pfolioData.filter(i => i.owner === owner).reduce((s, i) => s + ctx.cbValKRW(i), 0)
-  assert.ok(k.includes(`<span>평가액</span><b>₩${Math.round(t).toLocaleString()}</b>`), `${owner} 평가액 카드`)
+  assert.ok(k.includes(`<span>지금 가치</span><b>₩${Math.round(t).toLocaleString()}</b>`), `${owner} 지금 가치`)
 }
 
 // 순자산 기록(홈·성과 추이) · 결산 — 소유주별 합계와 종목별 금액

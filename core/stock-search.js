@@ -746,6 +746,39 @@ function holdingsWeightHtml(val, total, max, cls){
   const pct=total>0?v/total*100:0;
   return `<span class="holdings-weight"><span class="home-weight-bar" aria-hidden="true"><i style="width:${width.toFixed(1)}%;background:${color}"></i></span><span class="holdings-weight-pct">${pct.toFixed(1)}%</span></span>`;
 }
+// 현재가 칸 아랫줄의 '오늘'(전일 대비, 2026-12-06 시안3) — 홈 보유 표와 같은 값(dayP ÷ prevP). 시세 미조회·자료 없음이면 비운다.
+function holdingsDayHtml(i){
+  if(!i||!(i.grp==='주식'||i.grp==='가상화폐')||i._priceStale||i.dayP==null||!(i.prevP>0)) return '';
+  const p=i.dayP/i.prevP*100, cls=p>0?'c-up':p<0?'c-dn':'';
+  return `<span class="holdings-day ${cls}" title="오늘 · 전일 종가 대비">${p>0?'+':p<0?'−':''}${Math.abs(p).toFixed(2)}%</span>`;
+}
+// 쌓은 막대 한 줄 + 범례(비중 %·짧은 금액). 리스크 판정 분포와 같은 .pro-stack 틀.
+function holdingsStackHtml(parts, k0){
+  const tot=parts.reduce((s,x)=>s+x.v,0);
+  if(!(tot>0)) return '';
+  return `<div class="pro-stack" role="img" aria-label="${holdingsEsc(parts.map(x=>`${x.l} ${(x.v/tot*100).toFixed(1)}%`).join(', '))}">${parts.map((x,k)=>`<i style="flex:${(x.v/tot*100).toFixed(2)} 1 0;background:${x.c};--k:${(k0||0)+k}" title="${holdingsEsc(x.l)}"></i>`).join('')}</div>`
+    +`<div class="pro-stack-leg">${parts.map(x=>`<span><i style="background:${x.c}"></i>${holdingsEsc(x.l)} <b class="cb-num">${(x.v/tot*100).toFixed(1)}%</b> <small class="cb-num">${shortWon(x.v)}</small></span>`).join('')}</div>`;
+}
+// 보유 목록 위 두 판(2026-12-06 시안3) — '어디에 담겨 있나'(자산군) · '누구 몫인가'(소유주, 전체일 때만).
+// 값은 줄마다 assetValueKRW 하나. 1위·상위 5는 같은 종목(티커)을 소유주·계좌와 상관없이 합친 값이다(현금 제외).
+function holdingsMixHtml(items, showOwner){
+  if(typeof cbProHead!=='function'||!items||!items.length) return '';
+  const val=i=>assetValueKRW(i)||0;
+  const tot=items.reduce((s,i)=>s+val(i),0); if(!(tot>0)) return '';
+  const byCls={};
+  items.forEach(i=>{ const c=typeof cbCls==='function'?cbCls(i):i.grp; const m=(typeof CB_CLS!=='undefined'&&CB_CLS[c])||{label:i.grp,color:'var(--lab)'}; (byCls[c]=byCls[c]||{l:m.label,c:m.color,v:0}).v+=val(i); });
+  const clsParts=Object.values(byCls).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const byTkr=new Map();
+  items.filter(i=>i.grp!=='현금').forEach(i=>{ const k=normTkr(i.tkr)||i.name||''; const e=byTkr.get(k)||{name:i.name||i.tkr||'',v:0}; e.v+=val(i); byTkr.set(k,e); });
+  const top=[...byTkr.values()].sort((a,b)=>b.v-a.v), t5=top.slice(0,5).reduce((s,x)=>s+x.v,0);
+  const topTxt=top.length?`1위 ${holdingsEsc(top[0].name)} ${(top[0].v/tot*100).toFixed(1)}% · 상위 ${Math.min(5,top.length)} ${(t5/tot*100).toFixed(0)}%`:'';
+  const ownParts=showOwner?OWNERS.map(o=>({l:o,c:ownerColors[o]||'var(--lab)',v:items.filter(i=>i.owner===o).reduce((s,i)=>s+val(i),0)})).filter(x=>x.v>0):[];
+  const two=ownParts.length>1;
+  return `<div class="holdings-mix${two?'':' is-one'}">`
+    +`<section class="cb-panel pro-p holdings-mix-card">${cbProHead('어디에 담겨 있나',`<span>${topTxt}</span>`,'자산군별 평가액 비중입니다. 1위·상위 5는 같은 종목을 소유주·계좌와 상관없이 합친 값입니다(현금 제외).')}${holdingsStackHtml(clsParts)}</section>`
+    +(two?`<section class="cb-panel pro-p holdings-mix-card">${cbProHead('누구 몫인가','<span>소유주별 평가액</span>')}${holdingsStackHtml(ownParts,clsParts.length)}</section>`:'')
+    +`</div>`;
+}
 function holdingsEsc(s){ return escHtml(s); }
 function updateOverflowTooltip(el){
   if (!el) return false;

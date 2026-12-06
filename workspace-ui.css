@@ -511,7 +511,17 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .home-weight-bar i{display:block;height:100%;border-radius:var(--r-sm)}
 
 /* ===== 보유 목록 (2026-10-30) — 숫자 카드 · 자산군 탭 · 한 줄 도구 · 오른쪽 수정 패널 ===== */
-.holdings-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+/* 보유(2026-12-06 시안3) — 지표 한 줄(.pro-kpis.holdings-kpis) → 어디에 담겨 있나 | 누구 몫인가 → 표. 현재가 아랫줄 '오늘'. */
+.holdings-mix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.holdings-mix.is-one{grid-template-columns:minmax(0,1fr)}
+.holdings-mix-card{min-width:0;padding:16px 18px 14px}
+.holdings-day{display:block;margin-top:2px;font-size:var(--fs-cap);font-weight:700;font-variant-numeric:tabular-nums;color:var(--lab)}
+.holdings-day.c-up{color:var(--up)}.holdings-day.c-dn{color:var(--dn)}
+@media(max-width:1100px){
+  .pro-kpis.holdings-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pro-kpis.holdings-kpis>.pro-kpi:nth-child(4){border-left:0}
+  .pro-kpis.holdings-kpis>.pro-kpi:nth-child(n+4){border-top:1px solid var(--bd)}
+}
 .holdings-kpi{border:1px solid var(--bd);border-radius:var(--r-lg);}
 .holdings-kpi span{font-size:var(--fs-body);color:var(--mut)}
 .holdings-kpi b{font:800 var(--fs-kpi)/1.15 var(--font-ui);letter-spacing:-.02em;overflow-wrap:anywhere}
@@ -540,8 +550,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .holdings-group .pt-table-wrap{padding:0 14px 14px}
 /* 시세 미조회 행 — 색만이 아니라 현재가 칸의 '미조회' 표식이 글자로도 알린다 */
 #view-holdings .pt-table tbody tr:has(.price-stale-tag){background:color-mix(in srgb,var(--warn) 9%,transparent)}
-@media(max-width:1100px){.holdings-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:768px){.holdings-kpis{gap:8px}.holdings-kpi b{font-size:var(--fs-title)}}
+@media(max-width:768px){.holdings-kpi b{font-size:var(--fs-title)}}
 /* 수정 창 — 넓은 화면에서는 가운데 팝업 대신 오른쪽 패널로 붙여 표를 보면서 고친다.
    같은 #add-modal DOM·같은 저장 함수를 쓰고 모양만 바꾼다. 좁은 화면은 기존 팝업 그대로다. */
 @media(min-width:1101px){
@@ -549,7 +558,10 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
   #add-modal .modal-content{pointer-events:auto;width:440px;max-width:none!important;height:100%;max-height:none;box-sizing:border-box;border-radius:0;border-width:0 0 0 1px;box-shadow:-12px 0 32px -18px rgba(15,23,42,.35);overflow:auto!important}
   body:has(#add-modal.active) .content-area{padding-right:440px;box-sizing:border-box}
   /* 패널이 열려 본문이 좁아지면 숫자 카드는 2열, 표는 줄이지 않고 옆으로 밀어 본다(금액이 잘리거나 두 줄로 꺾이지 않게) */
-  body:has(#add-modal.active) .holdings-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body:has(#add-modal.active) .pro-kpis.holdings-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body:has(#add-modal.active) .pro-kpis.holdings-kpis>.pro-kpi:nth-child(4){border-left:0}
+  body:has(#add-modal.active) .pro-kpis.holdings-kpis>.pro-kpi:nth-child(n+4){border-top:1px solid var(--bd)}
+  body:has(#add-modal.active) .holdings-mix{grid-template-columns:minmax(0,1fr)}
   body:has(#add-modal.active) #view-holdings .pt-table-wrap{overflow-x:auto}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed{min-width:960px}
 }
@@ -715,10 +727,6 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .is-entering .cb-scroll>*:nth-child(n+5),.is-entering #portfolio-tables>*:nth-child(n+5){animation-delay:calc(var(--stagger-page)*4)}
 /* 숫자 카드 줄 안의 카드도 한 칸씩 */
 #view-holdings.is-entering .pt-table th,.is-entering .cb-thead,.is-entering #cf-fixed-table thead,.is-entering #cf-detail-table thead,.is-entering .cf-fixed-table-toolbar,.is-entering .cb-family-table-toolbar,.is-entering .cb-div-table-toolbar,.is-entering .cb-dca-table-toolbar,.is-entering .cb-family-head,.is-entering .cb-div-head{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.is-entering .holdings-kpis>*:nth-child(2){animation-delay:calc(var(--stagger)*1)}
-.is-entering .holdings-kpis>*:nth-child(3){animation-delay:calc(var(--stagger)*2)}
-.is-entering .holdings-kpis>*:nth-child(4){animation-delay:calc(var(--stagger)*3)}
-.is-entering .holdings-kpis>*:nth-child(5){animation-delay:calc(var(--stagger)*4)}
 /* 화면 제목·설명 줄도 같은 때 옅게 바뀐다(cbMarkEntering 이 body 에 cb-page-entering 을 붙인다) */
 .cb-page-entering #main-title,.cb-page-entering #main-title-sub{animation:cbFade calc(var(--dur-page)*.6) var(--ease-page) both}
 @media(max-width:768px){:root{--rise-page:14px}}
@@ -1118,6 +1126,8 @@ button,input,select,textarea{font-family:var(--font-ui)}
 @media(min-width:769px) and (max-width:1519px){
   #view-holdings .pt-table td,#view-holdings .pt-table th{font-size:var(--fs-cap);padding-left:4px;padding-right:4px}
   #view-holdings .pt-table th.sortable{padding-right:11px}
+  /* 소유주 머리글이 '소유주…'로 잘렸다(2026-12-06) — 좁은 화면은 왼쪽 들여쓰기를 줄인다(말줄임 금지) */
+  #view-holdings .pt-table th.holdings-owner-head{padding-left:6px!important}
 }
 /* 매수·매도 입력(2026-11-17) — 종목명이 버튼이다. 밑줄은 hover·포커스에서만 */
 .holdings-trade-link{cursor:pointer}
@@ -2642,7 +2652,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   #view-cdash .pro-kpi[data-k="div"],#view-cdash .pro-kpi[data-k="risk"],#view-cdash [data-k="top"]{display:none!important}
   #view-cdash [data-k="checks"]{order:-1}
   /* 보유 — 평가액·평가손익 두 카드 + 자산군 탭 + 카드 목록 */
-  #view-holdings .holdings-kpi.is-cost,#view-holdings .holdings-kpi.is-stale{display:none!important}
+  #view-holdings .pro-kpi[data-k="cost"],#view-holdings .pro-kpi[data-k="stale"],#view-holdings .holdings-mix{display:none!important}
+  #view-holdings .pro-kpi[data-k="nw"]{grid-column:1/-1}
   /* 배당 — 지표 여섯 칸 + 12달 목록(받는 사람·종목 표는 PC) */
   #view-divm .cb-div-owners,#view-divm .cb-div-history-panel,#view-divm .tax-rule-disclosure,#view-divm .cb-divm-cal,#view-divm .cb-divm-legend{display:none!important}
   body[data-mview="divm"] #cb-head-widgets .cb-div-basis,body[data-mview="divm"] #cb-head-widgets .cb-div-year{display:none!important}
