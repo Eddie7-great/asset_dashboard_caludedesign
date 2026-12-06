@@ -22,7 +22,7 @@ const plain = x => JSON.parse(JSON.stringify(x))
   assert.deepEqual([h[1].n, h[1].sig, h[1].hold, h[1].sell, h[1].rs], [2, 1, 0, 1, 80])
   assert.equal(h[2].rs, null)
 }
-assert.match(src, /\$\{T==='trend' \? scrHeatHtml\(all, asOf\) : ''\}/, '섹터 온도는 추세추종 탭에서만')
+assert.match(src, /\$\{T==='trend' \? scrHeatHtml\(all, asOf, KR\) : ''\}/, '섹터 온도는 추세추종 탭에서만')
 
 // 이번 달 계단 — 새 나눗셈 없이 reportHoldingDiff 그대로
 assert.match(src, /reportHoldingDiff\(prev\.entry\.holdings,cur\.entry\.holdings,ownerF\)[^\n]*\n  if\(!d\) return \{ym, prevYm, none:true\};\n  return \{ym, prevYm, start:d\.prevTotal, flow:d\.flow, market:d\.market, end:d\.curTotal\};/)

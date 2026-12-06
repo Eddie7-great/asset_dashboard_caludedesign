@@ -1428,6 +1428,8 @@ function chsWatchHtml(){
   const watch = chsWatchList(), hold = chsHoldings(ownerF);
   const tab = _chsWatchTab;
   if (tab==='watch' && watch.length && typeof scrLoad==='function' && _scr===undefined && !_scrBusy) scrLoad().then(()=>{ if (_scr!==undefined) chsWatchRefresh(); });
+  // 국내 코드가 있으면 국내 대형주 300 목록도(2026-12-06 사용자 결정) — 그 안의 종목만 판정이 있다
+  if (tab==='watch' && watch.some(w=>CHS_KR_CODE.test(w.t)) && typeof scrLoad==='function' && _scrKr===undefined && !_scrKrBusy) scrLoad('kr').then(()=>{ if (_scrKr!==undefined) chsWatchRefresh(); });
   chsWatchEnsure(tab==='watch' ? watch.map(w=>w.t) : hold.map(r=>r.tkr));
   const canSave = chsWatchCanSave();
   const tabs = `<div class="sim-view-tabs" role="group" aria-label="지켜보는 종목 종류">${[['watch',`관심 종목 ${watch.length}`],['hold',`내 보유 ${hold.length}`]].map(([k,l])=>`<button type="button" class="cb-btn" data-chs-wtab="${k}" aria-pressed="${tab===k}" onclick="chsWatchTabPick('${k}')">${l}</button>`).join('')}</div>`;
@@ -1435,10 +1437,10 @@ function chsWatchHtml(){
   const open = t => `<button type="button" class="chs-w-open" onclick="chsWatchOpen('${cbEsc(t)}')">차트 ›</button>`;
   let body;
   if (tab==='watch'){
-    const scrRow = t => _scr && Array.isArray(_scr.rows) ? _scr.rows.find(r=>r.t===t.replace('.','-')) || null : null;
+    const scrRow = t => { const D = CHS_KR_CODE.test(t) ? _scrKr : _scr; return D && Array.isArray(D.rows) ? D.rows.find(r=>r.t===t.replace('.','-')) || null : null; };
     const verdict = t => {
-      const r = scrRow(t);
-      if (!r) return CHS_KR_CODE.test(t) ? '<span class="scr-mut">국내 · 판정 없음</span>' : _scr===undefined ? '<span class="scr-mut">…</span>' : '<span class="scr-mut">목록 밖</span>';
+      const r = scrRow(t), D = CHS_KR_CODE.test(t) ? _scrKr : _scr;
+      if (!r) return D===undefined ? '<span class="scr-mut">…</span>' : CHS_KR_CODE.test(t) ? '<span class="scr-mut">국내 상위 300 밖</span>' : '<span class="scr-mut">목록 밖</span>';
       const v = r.trend && TRD_VERDICTS[r.trend.v];
       return v ? chsWChip(v.tone==='acc'?'acc':v.tone, v.word) : '—';
     };

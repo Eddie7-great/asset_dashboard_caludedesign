@@ -42,6 +42,13 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
   - `trend.rvol` = 화면 `trdHeat(A).rvol`(소수 1자리), `trend.tvRank` = 직전 거래일 거래대금(종가 × 거래량) 목록 안 순위(`tvRanks`, 1위가 가장 큼, 거래량 없는 종목은 없음). `loadRules` 는 `chsAtr` 도 싣는다.
 - **섹터 온도(사용자 결정 2026-12-06)** — 종목 찾기 추세추종 탭 맨 위 `scrHeatHtml`: `scrSectorHeat(rows)` 가 배치의 `trend.v` 를 섹터마다 센다(매수·매수 대기 / 관망 / 매도·피하기, 칸 진하기 = 섹터 안 비중), 줄 순서 = 평균 `rsRank`. 줄을 누르면 `_scrSector`(다시 누르면 전체). 새 판정 없음.
 
+## 종목 찾기 국내 목록 — GitHub Actions 배치(사용자 결정 2026-12-06 '국내 대형주 300')
+
+- `.github/workflows/screener-kr.yml` — 평일 UTC 07:40(KST 16:40, 장 마감 15:30 뒤) + 수동 + 스크립트·워크플로를 바꾼 main 푸시. `test_screener_kr.mjs` → 계산 → `data/screener-kr.json` 이 바뀌었을 때만 커밋(최대 3회 rebase). 비밀값 없음. 이 파일만 바뀐 커밋은 배포하지 않는다(`vercel.json` ignoreCommand).
+- `scripts/screener_kr_build.mjs` — **판정은 미국 배치의 `loadRules`·`trendOf(…, 'KRW')`**(지수 키 `R.mnvBenchKey` → kospi), 규칙을 따로 적지 않는다. 순위 `m.stock.naver.com/api/stocks/marketValue/{KOSPI|KOSDAQ}`(코스피 4쪽·코스닥 2쪽 × 100, `stockEndType==='stock'`, 우선주 `KR_PREF_RE`·스팩 `KR_SPAC_RE` 제외) → 합쳐 시가총액(억 원) 순 300(`topUniverse`, 270 미만이면 실패). 업종 `…/industry` 79개 → 업종별 소속 → `KR_SECTOR_GROUPS` 16묶음(`krSectorGroup`, 없는 업종은 '기타'; 앱의 분류). 일봉 `fchart.stock.naver.com/sise.nhn`(EUC-KR, 500봉, 그날 UTC 0시, **오늘 봉은 KST 15:40 전이면 버림** `fchartBars`) + KOSPI(330봉 미만이면 실패), 260봉 미만은 `failures`(최근 상장), 80% 미만이면 쓰지 않는다. 상대강도는 300 안 `rsRanks`, 거래대금 순위 `tvRanks`. 실적 없음(E = null).
+  - 파일: `{asOf, builtAt, universe, cur:'KRW', bench:'kospi', failures, rows:[{t(6자리), name, mkt, sector(묶음), ind(네이버 업종), price, chg, mcap(억 원), trend:{v,rsRank,toPivot,eps:null,from52,rvol,tvRank}}]}`. `value` 없음.
+  - 이 컨테이너(Claude 세션)에서는 node fetch 가 네이버에 막혀 curl 로 받는 확인용 감싸개로만 돌려 봤다 — GitHub 러너에서는 그대로 fetch.
+
 ## 순자산 스냅샷 기록 — GitHub Actions 배치
 
 - `.github/workflows/net-worth-snapshot.yml` — 매일 KST 16:40(`40 7 * * *` UTC) + 수동(dry-run). **이 시각을 늦추지 않는다**(예약 실행 지연이 KST 자정을 넘으면 하루가 빈다). 기록 전에 계산 대조 테스트를 먼저 통과시킨다. 시크릿 KV 두 개. 리포에 커밋하지 않고 운영 KV `ext_data` 를 직접 쓴다(`contents: read`).

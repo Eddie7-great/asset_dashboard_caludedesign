@@ -224,7 +224,7 @@ const near = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg
   assert.equal(sr.savingOut, 2_000_000); assert.equal(sr.kept, 5_430_000 - 1_100_000); near(sr.rate, 4_330_000 / 5_430_000 * 100)
   assert.equal(ctx.cfSavingRate({ tIn: 0, tOut: 5, expByCat: {} }).rate, null, '수입이 없는 달은 저축률을 내지 않는다')
   assert.match(script, /function cfStackRows\(y, ?m\)\{[\s\S]*?cfMonthTotals\(/, '6개월 누적 막대도 같은 합계 함수')
-  assert.match(script, /const \{tIn,tOut,expByCat\}=cfMonthTotals\(cfYear,cfMonth\)/, '화면 요약도 같은 합계 함수')
+  assert.match(script, /const \{tIn,tOut,expByCat,incomeByCat\}=cfMonthTotals\(cfYear,cfMonth\)/, '화면 요약도 같은 합계 함수')
 }
 
 // ── 예산 기능은 없앴다(2026-11-26 사용자 결정) — 저장값도 함께 지운다: 저장 payload·로드·되돌리기 어디에도 남기지 않는다 ──

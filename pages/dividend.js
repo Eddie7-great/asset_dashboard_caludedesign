@@ -96,13 +96,15 @@ function cbDivMonthlyForYear(list, year, netBasis=false){
     coverage:{covered,total:list.length}
   };
 }
-// 소유주별 예상 배당세(2026-11-24 사용자 결정 A) — 금융소득 근접도 카드 안에 넣는다. 새 계산 없이
-// allocateDividendTax 의 소유주 합(o.tax·o.gross·o.net)만 그린다. ISA 몫은 연간 현금흐름 참고값이다.
-function cbDivOwnerTaxHtml(o){
-  const tax=Number(o&&o.tax)||0;
-  const tip=`세전 연간 추정 배당에 계좌별 세율을 적용한 값입니다.${o&&o.isa>0?' ISA 몫은 만기 정산 전 연간 현금흐름 참고입니다.':''}${o&&o.pension>0?' 연금계좌는 과세이연이라 0원입니다.':''}`;
-  return `<div class="cb-fin-income-tax"><span data-tip="${cbEsc(tip)}">예상 배당세</span><b class="cb-num${tax>0?' is-tax':''}">${tax>0?'−'+cbDisp(tax):cbDisp(0)}</b></div>
-            <div class="cb-fin-income-net">세전 ${cbDisp(o.gross||0)} → 세후 ${cbDisp(o.net||0)}</div>`;
+// '누가 얼마 받나' 한 줄(2026-12-06 시안3 — 옛 소유주별 배당세 카드 넷을 한 판으로). 새 계산 없이
+// allocateDividendTax 의 소유주 합(o.gross·o.tax·o.net·o.comprehensivePct)만 그린다. ISA 몫은 연간 현금흐름 참고값이다.
+function cbDivOwnerRowHtml(o, max, k){
+  const tax=Number(o&&o.tax)||0, pct=Number(o&&o.comprehensivePct)||0, over=(o&&o.comprehensiveOver)>0, near=!over&&pct>=80;
+  const mix=`일반 ${cbDisp(o.general||0)}${o.isa>0?` · ISA ${cbDisp(o.isa)}`:''}${o.pension>0?` · 연금 ${cbDisp(o.pension)}`:''}`;
+  const tip=`세전 연간 추정 배당에 계좌별 세율을 적용한 값입니다(${mix}).${o.isa>0?' ISA 몫은 만기 정산 전 연간 현금흐름 참고입니다.':''}${o.pension>0?' 연금계좌는 과세이연이라 0원입니다.':''}`;
+  const warn=over?`<span class="cb-divo-warn">입력 배당만으로 기준 초과 ${cbDisp(o.comprehensiveOver)} — 전체 금융소득 확인 필요</span>`:near?'<span class="cb-divo-warn">기준에 근접 — 전체 금융소득을 확인하세요</span>':'';
+  return `<div class="cb-divo${over?' is-over':near?' is-near':''}"><span>${cbOwnerTag(o.owner)}</span><span class="pro-wbar"><i style="width:${(max>0?(o.gross||0)/max*100:0).toFixed(1)}%;background:${cbOwnerColor(o.owner)};--k:${k||0}"></i></span><b class="cb-num">${cbDisp(o.gross||0)}</b>
+    <small><span><span data-tip="${cbEsc(tip)}">배당세</span> <b class="cb-num${tax>0?' is-tax':''}">${tax>0?'−'+cbDisp(tax):cbDisp(0)}</b></span> <span>세후 <b class="cb-num">${cbDisp(o.net||0)}</b></span> <span>2천만 기준 <b class="cb-num">${pct.toFixed(0)}%</b></span>${warn}</small></div>`;
 }
 function cbUpcomingDividendSchedule(list, days=90, asOf=null){
   const start=asOf?new Date(asOf):new Date();
@@ -225,31 +227,36 @@ function cbDivPrevYear(year, nowY, ownerF, net){
   return total>0?{amt,total,cmp:!!net}:null;
 }
 function cbDivHeroHtml(o){
-  const {divAnnual,divCost,top3Div,top3DivShare,avgG,basisLabel,year,nowY,cal,nowMonth,calTotal,next,ownerF}=o;
-  const fact=(label,value,sub,tip,style='')=>`<div class="cb-divh-fact"><span>${tip?`<span data-tip="${cbEsc(tip)}">${label}</span>`:label}</span><b class="cb-num" style="${style}">${value}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  const topTip='연간 예상 배당 수입 중 큰 3종목의 몫입니다. 낮을수록 배당원이 잘 나뉘어 있습니다. '+top3Div.map((x,k)=>`${k+1}. ${[ownerF?'':x.i.owner,x.title||'종목명 미확인'].filter(Boolean).join(' · ')} ${cbDisp(x.incomeKRW)}`).join(' / ');
-  const growTip='지급 종목들의 주당 배당금 연평균 성장률(CAGR)을 배당수입 비중으로 가중평균한 값. 완결 연도 2개 이상이면 연평균, 모자라면 최근 12개월 vs 직전 12개월로 냅니다. 상장 2년 미만·지급 이력 없는 종목은 빠집니다. '+o.growthHistoryTip;
-  const nextName=next?((next.us?next.ticker:next.title)||next.ticker||next.title):'';
-  const nextTip='과거 지급 패턴 × 현재 보유량 기준 세전 추정입니다. 진한 날짜는 회사가 발표한 지급일(미국 날짜 — 국내 계좌 입금은 하루쯤 늦을 수 있음), ‘경’은 과거 지급일로 잡은 추정입니다.';
+  const {basisLabel,year,nowY,cal,nowMonth,calTotal}=o;
   const calHead=year===nowY
     ? `${year}년 달마다 · ${basisLabel} 예상`
     : `${year}년 달마다 · ${basisLabel} ${cal.actual?`<span data-tip="과거 주당 지급 이력에 현재 보유수량·계좌 세제·현재 환율을 적용한 재구성 값입니다.">지급 이력으로 다시 계산 ${cal.coverage.covered}/${cal.coverage.total}</span>`:'예상'} · 합계 <b class="cb-num">${cbDisp(calTotal)}</b>`;
-  return `<section class="cb-panel cb-div-hero">
-    <div class="cb-divh-top">
-      <div class="cb-divh-total"><span>1년 배당 예상 · ${basisLabel} · 지금 보유 기준</span><b class="cb-num" data-count-up>${cbDisp(divAnnual)}</b></div>
-      <div class="cb-divh-facts">
-        ${fact('한 달 평균',cbDisp(divAnnual/12))}
-        ${fact('내 매입가 대비',(divAnnual/divCost*100).toFixed(2)+'%','','배당 지급 종목 전체의 매입원가 대비 배당수입 비율(YoC)')}
-        ${fact('상위 3종목 몫',top3DivShare.toFixed(0)+'%','',topTip)}
-        ${fact('평균 배당성장률',avgG==null?'—':(avgG>=0?'+':'')+avgG.toFixed(1)+'%',`<span class="cb-div-history-status">${o.growthLine}</span>`,growTip,avgG==null?'color:var(--lab)':cbUpDn(avgG))}
-      </div>
-      ${next?`<div class="cb-divh-next cb-tip-block" data-tip="${cbEsc(nextTip)}"><span>다음 입금</span><b><em class="${next.exact?'':'is-estimated'}">${cbEsc(next.dateLabel)}</em> ${cbEsc(nextName)}</b><strong class="cb-num">+${shortWon(next.amount)}</strong></div>`:''}
-    </div>
-    <div class="cb-divh-cal-head"><span>${calHead}</span><button type="button" class="cb-cal-link" onclick="cbGoCalendar(_cbDivOwner)">날짜별 일정 보기 ›</button></div>
+  // 2026-12-06 시안3: 위쪽 큰 합계·사실 네 줄은 지표 한 줄(cbDivKpis)로 옮기고, 이 판은 12달 막대 '언제 얼마 받나' 하나만.
+  const headTip='점 색은 받는 사람입니다. 막대를 누르면 아래 표가 그 달 종목만 보입니다.';
+  // 지난 달을 받은 금액으로 오해하지 않게 말풍선이 아니라 보이는 글자로 둔다.
+  const headNote=nowMonth>=0?'빗금은 이번 달부터 앞으로 받을 추정(12달 모두 추정)':'막대를 누르면 아래 표가 그 달만';
+  return `<section class="cb-panel pro-p pro-c12 cb-div-hero">
+    ${cbProHead(`${year===nowY?'':year+'년 '}언제 얼마 받나`,`<span>${year===nowY?headNote:calHead}</span><button type="button" class="pro-link" onclick="cbGoCalendar(_cbDivOwner)">날짜별 일정 ›</button>`,headTip)}
     ${o.prevYear?`<div class="cb-divm-legend"><span><i class="cb-divm-sw"></i>${year}년 ${basisLabel} 예상</span><span><i class="cb-divm-sw is-ghost"></i>${year-1}년 실제 입금 <small>(현금 흐름 '배당금' 기록 · 세후 · 적지 않은 달은 0)</small></span>${o.prevYear.cmp?`<span>▲▼ = 작년 같은 달보다</span>${o.prevYear.total>0?`<span class="cb-divm-legend-tot">작년 합계 대비 <b class="cb-num" style="${cbUpDn(calTotal-o.prevYear.total)}">${calTotal>=o.prevYear.total?'+':'−'}${Math.abs(Math.round((calTotal/o.prevYear.total-1)*100))}%</b></span>`:''}`:'<span>▲▼ 비교는 세후 기준에서 보입니다</span>'}</div>`:''}
     ${cbDivMonthsHtml(cal, nowMonth, o.prevYear)}
-    <p class="cb-divh-note">${nowMonth>=0?'빗금은 이번 달부터 앞으로 받을 추정(12달 모두 추정) · ':''}점 색은 받는 사람 · 달을 누르면 아래 표가 그 달 종목만 보입니다</p>
   </section>`;
+}
+// 배당 지표 한 줄(2026-12-06 시안3) — 값은 예전 큰 합계·사실 줄·다음 입금 그대로, 이름은 쉬운 말.
+function cbDivKpis(o){
+  const {divAnnual,divCost,avgG,basisLabel,next,ownerF}=o;
+  // '지금 가격 대비' 분모 = 소유주 필터의 투자자산 평가액(현금 제외, 배당 없는 종목 포함) — 새 계산이 아니라 assetValueKRW 합.
+  const valueAll=cbAllRows().filter(r=>r.i.grp!=='현금'&&(!ownerF||r.i.owner===ownerF)).reduce((s,r)=>s+(r.val||0),0);
+  const growTip='지급 종목들의 주당 배당금 연평균 성장률(CAGR)을 배당수입 비중으로 가중평균한 값. 완결 연도 2개 이상이면 연평균, 모자라면 최근 12개월 vs 직전 12개월로 냅니다. 상장 2년 미만·지급 이력 없는 종목은 빠집니다. '+o.growthHistoryTip;
+  const nextTip='과거 지급 패턴 × 현재 보유량 기준 세전 추정입니다. 진한 날짜는 회사가 발표한 지급일(미국 날짜 — 국내 계좌 입금은 하루쯤 늦을 수 있음), ‘경’은 과거 지급일로 잡은 추정입니다.';
+  const nextName=next?((next.us?next.ticker:next.title)||next.ticker||next.title):'';
+  return cbProKpis([
+    {label:'1년 배당 예상', value:cbDisp(divAnnual), wide:true, countUp:true, left:`${basisLabel} · 지금 보유 기준`},
+    {label:'한 달 평균', value:cbDisp(divAnnual/12), left:'1년 배당 ÷ 12'},
+    {label:'지금 가격 대비', tip:'연간 배당 ÷ 지금 투자자산 평가액(배당 없는 자산 포함)', value:valueAll>0?(divAnnual/valueAll*100).toFixed(2):'—', unit:valueAll>0?'%':'', left:'투자자산 전체에서 나오는 배당률'},
+    {label:'산 값 대비', tip:'배당 지급 종목 전체의 매입원가 대비 배당수입 비율(YoC)', value:divCost>0?(divAnnual/divCost*100).toFixed(2):'—', unit:divCost>0?'%':'', left:'배당 종목을 산 돈에서 나오는 배당률'},
+    {label:'배당이 느는 속도', tip:growTip, value:avgG==null?'—':(avgG>=0?'+':'')+avgG.toFixed(1)+'%', tone:avgG==null?'color:var(--lab)':cbUpDn(avgG), left:'1년에 평균 몇 %씩 늘었나', right:`<span class="cb-div-history-status">${o.growthLine}</span>`},
+    {label:'다음 입금', tip:nextTip, value:next?'+'+shortWon(next.amount):'—', tone:next?'color:var(--up)':'color:var(--lab)', left:next?`<em class="${next.exact?'':'is-estimated'}">${cbEsc(next.dateLabel)}</em> ${cbEsc(nextName)}`:'90일 안에 예정 없음'},
+  ],'is-div is-six is-wrap');
 }
 function cbRenderDiv(){
   cbEnsureDivHist();
@@ -363,13 +370,22 @@ function cbRenderDiv(){
        <select class="cb-input" data-div-year="1" onchange="cbDivYear(this.value)" style="padding:6px 9px">${years.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}년</option>`).join('')}</select>
      </label>`
   );
+  const heroArg = {list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)};
+  const owners = alloc.owners.filter(o=>o.gross>0).sort((a,b)=>OWNERS.indexOf(a.owner)-OWNERS.indexOf(b.owner));
+  const ownerMax = Math.max(1,...owners.map(o=>o.gross||0));
+  const taxSum = alloc.owners.reduce((s,o)=>s+(o.tax||0),0);
+  const topTip='연간 예상 배당 수입 중 큰 3종목의 몫입니다. 낮을수록 배당원이 잘 나뉘어 있습니다. '+top3Div.map((x,k)=>`${k+1}. ${[ownerF?'':x.i.owner,x.title||'종목명 미확인'].filter(Boolean).join(' · ')} ${cbDisp(x.incomeKRW)}`).join(' / ');
+  const ownersTip=`소유주별 세전 연간 배당과 계좌 세제를 적용한 예상 배당세입니다. 소유주 버튼과 무관하게 가족 전체를 보여 줍니다. '2천만 기준'은 입력된 일반계좌 배당 기준 금융소득 근접도입니다 — 실제 기준은 개인별 과세대상 이자·배당 합계 ${cbDisp(CB_FIN_INCOME_THRESHOLD)}인데, 앱에 입력된 일반계좌 배당만 본 부분 집계(예적금 이자 미포함)라 종합과세 판정이 아닙니다.`;
+  el.classList.add('pro','pro-div');
   el.innerHTML = `
-    ${cbDivHeroHtml({list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)})}
-    <div class="cb-panel cb-table-panel cb-div-history-panel" style="padding:14px 16px">
-      <div class="cb-div-table-toolbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="cb-panel-title">배당 종목 내역</span>
-        ${_cbDivMonthFilter!=null?`<button class="cb-btn" onclick="cbDivMonthPick(${_cbDivMonthFilter})" style="margin-left:auto;padding:4px 9px;font-size:var(--fs-cap)">${_cbDivMonthFilter+1}월 ${cal.actual?'지급':'예상'} 종목 · 전체 보기 ×</button>`:''}
-      </div>
+    ${cbDivKpis(heroArg)}
+    ${cbDivHeroHtml(heroArg)}
+    <section class="cb-panel pro-p pro-c12 cb-div-owners">
+      ${cbProHead('누가 얼마 받나 · 세전',`<span><span data-tip="${cbEsc(topTip)}">상위 3종목</span>이 <b class="cb-num">${top3DivShare.toFixed(0)}%</b> · 배당세 합계 <b class="cb-num" style="color:var(--dn)">−${cbDisp(taxSum)}</b></span>`,ownersTip)}
+      <div class="cb-divo-list" style="--n:${Math.max(1,owners.length)}">${owners.map((o,k)=>cbDivOwnerRowHtml(o,ownerMax,k)).join('') || '<div class="pro-empty">배당 지급 종목이 없습니다.</div>'}</div>
+    </section>
+    <div class="cb-panel pro-p pro-c12 cb-table-panel cb-div-history-panel">
+      <div class="cb-div-table-toolbar">${cbProHead('어느 종목에서 받나',`${_cbDivMonthFilter!=null?`<button type="button" class="cb-btn cb-div-month-clear" onclick="cbDivMonthPick(${_cbDivMonthFilter})">${_cbDivMonthFilter+1}월 ${cal.actual?'지급':'예상'} 종목 · 전체 보기 ×</button>`:'<span>줄을 누르면 수량·주당 배당·배당락</span>'}`)}</div>
       <!-- 칸 폭은 .cb-div-head/.cb-div-row 격자(workspace-ui.css)가 정한다 — 한 칸만 flex:1 이고 나머지가 고정 폭이면
            표가 1110px 를 넘어 오른쪽 세 칸(배당성장·주기·배당락)이 화면 밖으로 밀렸다. 머리글 '종목'은 국기 칸부터 두 칸을 덮는다. -->
       <div class="cb-thead cb-div-head">
@@ -396,26 +412,6 @@ function cbRenderDiv(){
           <span class="cb-mobile-secondary r cap mut">${x.d.source==='naver'&&(!x.d.cycle||x.d.cycle==='-')?'<span data-tip="네이버 증권에서 연간 배당금만 확인한 종목입니다. 지급 주기·지급월은 받지 못해 분기 지급으로 가정해 나눴습니다.">추정</span>':cbEsc(x.d.cycle||'—')}<i class="cb-div-caret" aria-hidden="true">${open?'▾':'▸'}</i></span>          ${open?`<div class="cb-div-more">보유 <b>${Number(x.qty||0).toLocaleString(undefined,{maximumFractionDigits:4})}주</b> · 주당 배당 <b>${cbFmtNative(x.d.annualDps, x.d.cur||x.i.cur)}</b>/년 · 배당성장 <b>${x.g!=null?`<span data-tip="${cbEsc(cbDivGrowthTip(x.growth))}" style="${cbUpDn(x.g)}">${x.g>=0?'+':''}${x.g.toFixed(1)}%${x.growth.basis==='ttm'?' (12개월)':''}</span>`:`<span data-tip="${cbEsc(cbDivGrowthTip(x.growth))}">${x.growth.status==='none'?'지급 이력 없음':x.growth.status==='insufficient'?'상장 2년 미만':'자료 없음'}</span>`}</b> · <span data-tip="이 날짜 전까지 매수해야 다음 배당을 받을 수 있는 기준일">배당락</span> <b>${cbEsc(x.d.exDiv||'—')}</b></div>`:''}
         </div>`;}).join('') || '<div style="padding:20px;text-align:center;color:var(--dim);font-size:var(--fs-cap)">배당 지급 종목이 없거나 배당 정보를 아직 불러오지 못했습니다.</div>'}
       ${cbDivFoldBtn(visibleList.length,_cbDivMonthFilter!=null)}
-    </div>
-    <div class="cb-panel cb-fin-income-panel">
-      <div class="fin-section-head">
-        <span>소유주별 예상 배당세 · <span data-tip="실제 기준은 개인별 과세대상 이자·배당 합계입니다. 이 화면은 앱에 입력된 일반계좌 배당만 집계하므로 법적 대상 판정이 아닌 부분 근접도입니다.">입력된 일반계좌 배당 기준 금융소득 근접도</span> <span style="color:var(--dim);font-weight:500">· 부분 집계</span></span>
-        <small>예상 배당세 합계 <b style="color:var(--dn)">−${cbDisp(alloc.owners.reduce((s,o)=>s+(o.tax||0),0))}</b> · 근접도 기준 ${cbDisp(CB_FIN_INCOME_THRESHOLD)} · 예적금 이자 미포함</small>
-      </div>
-      <div class="cb-fin-income-grid">
-        ${alloc.owners.filter(o=>o.gross>0).sort((a,b)=>OWNERS.indexOf(a.owner)-OWNERS.indexOf(b.owner)).map(o=>{
-          const pct=Math.min(100,o.comprehensivePct);
-          const over=o.comprehensiveOver>0;
-          const near=!over&&o.comprehensivePct>=80;
-          return `<div class="cb-fin-income-card${over?' is-over':near?' is-near':''}">
-            <div class="cb-fin-income-head"><b><i style="background:${cbOwnerColor(o.owner)}"></i>${cbEsc(o.owner)}</b><span>${o.comprehensivePct.toFixed(0)}%</span></div>
-            ${cbDivOwnerTaxHtml(o)}
-            <div class="cb-fin-income-track"><i style="width:${pct}%"></i></div>
-            <div class="cb-fin-income-meta">일반 ${cbDisp(o.general)}${o.isa>0?` · ISA ${cbDisp(o.isa)}`:''}${o.pension>0?` · 연금 ${cbDisp(o.pension)}`:''}</div>
-            <div class="cb-fin-income-note">${over?`⚠ 입력 배당만으로 기준 초과 ${cbDisp(o.comprehensiveOver)} — 전체 금융소득 확인 필요`:near?'입력 배당이 기준에 근접했습니다 — 전체 금융소득을 확인하세요.':`입력 배당 기준 잔여 ${cbDisp(Math.max(0,CB_FIN_INCOME_THRESHOLD-o.general))}`}</div>
-          </div>`;
-        }).join('') || '<div class="fin-empty">배당 지급 종목이 없습니다.</div>'}
-      </div>
     </div>
     ${typeof assetTaxRuleDisclosureHtml==='function'?assetTaxRuleDisclosureHtml('dividend',year):''}`;
 }

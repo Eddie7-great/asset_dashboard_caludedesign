@@ -1,0 +1,61 @@
+name: 종목 찾기 국내 목록 계산
+
+# 투자 분석 > 종목 찾기 '국내'의 목록(data/screener-kr.json) — 코스피·코스닥 시가총액 상위 300종목의
+# 네이버 마감 일봉으로 추세추종 판정(scripts/screener_kr_build.mjs). 판정 함수는 화면(pages/minervini.js)의 것 그대로.
+# 키·비밀값이 필요 없다(네이버 공개 주소). 파일만 바뀐 커밋은 Vercel 이 배포하지 않는다(vercel.json ignoreCommand).
+on:
+  schedule:
+    # UTC 07:40 = 한국 16:40(월~금) — 국내 장 마감(15:30)·종가 확정 뒤
+    - cron: '40 7 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/screener_kr_build.mjs'
+      - '.github/workflows/screener-kr.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screener-kr
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: 의존성 설치
+        run: npm ci --ignore-scripts
+
+      - name: 계산 규칙 테스트
+        run: node scripts/tests/test_screener_kr.mjs
+
+      - name: 목록 계산
+        run: node scripts/screener_kr_build.mjs
+
+      - name: 변경분 커밋
+        run: |
+          if [ -z "$(git status --porcelain -- data/screener-kr.json)" ]; then
+            echo "변경 없음 — 커밋하지 않습니다."
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/screener-kr.json
+          git commit -m "chore(data): 종목 찾기 국내 목록 갱신 $(date -u -d '+9 hours' +%Y-%m-%d)"
+          # 다른 배치가 먼저 푸시했으면 그 위에 다시 얹어 최대 세 번
+          for k in 1 2 3; do
+            if git push; then exit 0; fi
+            sleep $((k * 10))
+            git pull --rebase
+          done
+          exit 1

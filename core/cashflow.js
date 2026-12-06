@@ -422,7 +422,10 @@ function cfFlowCardHtml(y, m, W){
   const d=cfSankeyData(ym);
   const mobile=isMobileLayout();
   const btns=mobile?'':`<div class="cf-flow-actions"><button type="button" class="cf-entry-open" onclick="cfEntryOpen('in')">＋ 수입</button><button type="button" class="cf-entry-open" onclick="cfEntryOpen('out')">－ 지출</button><button type="button" class="cf-entry-open cf-import-open" onclick="cfImportOpen('bank')">거래내역 올리기</button></div>`;
-  const head=`<div class="cf-flow-head"><span class="cf-flow-title"><span class="cb-label">${m}월 우리 집 돈의 흐름</span>${mobile?'':cfEarlyBadgeHtml(y,m)}</span>${btns}</div>`;
+  // 2026-12-06 시안3: 질문형 짧은 제목 + 설명은 말풍선. 달 이동 ◀ ▶ 는 예전 월 요약 카드에서 이 머리로 옮겼다(휴대폰도 여기서 넘긴다).
+  const flowTip=`띠 굵기 = 금액입니다. 오른쪽 띠에 마우스를 올리면 항목별 금액이 보입니다. ${CF_XFER_FROM} 지출은 기록이 없어 월급 − 보낸 돈으로 추정하고, 들어온 돈의 2.5% 미만 항목은 '그 밖'으로 묶습니다. 송금은 집 안에서 통장만 옮긴 돈이라 부부 합계에서는 빼고 셉니다.`;
+  const nav=`<span class="tf-btns cf-month-nav"><button type="button" class="tf-btn nav-arrow-btn" onclick="prevCfMonth()" title="이전 달" aria-label="이전 달">◀</button><button type="button" class="tf-btn nav-arrow-btn" onclick="nextCfMonth()" title="다음 달" aria-label="다음 달">▶</button></span>`;
+  const head=`<div class="cf-flow-head"><span class="cf-flow-title"><b class="cf-flow-name" data-tip="${_cfEsc(flowTip)}">${m}월 돈이 어디서 와서 어디로 갔나</b>${nav}${cfEarlyBadgeHtml(y,m,mobile)}</span>${btns}</div>`;
   if(!Object.keys(d.N).length) return head+(typeof cbEmptyHtml==='function'
     ? cbEmptyHtml(`${m}월 기록이 없습니다`,'월급·생활비처럼 들어오고 나간 돈을 적으면 이 달 돈이 어디로 갔는지 그려집니다.',mobile?[]:[{label:'거래내역 올리기',onclick:"cfImportOpen('bank')"},{label:'＋ 수입',onclick:"cfEntryOpen('in')"},{label:'－ 지출',onclick:"cfEntryOpen('out')"}],{compact:true})
     : '<div class="fin-empty">이 달 기록이 없습니다.</div>');
@@ -431,10 +434,9 @@ function cfFlowCardHtml(y, m, W){
   const body=mobile?cfSankeyListHtml(d):`<div class="cf-sankey">${cfSankeySvg(d, Math.max(640, Math.round(W||1150)), H)}</div>`;
   const missing=d.wf.income>0&&!(d.me.xferIn>0)
     ? `<p class="cf-flow-warn">${m}월 송금이 아직 없어 ${CF_XFER_FROM} 월급 전체가 남은 돈으로 잡힙니다 — ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서 적으세요.</p>`:'';
-  const note=mobile
-    ? `${CF_XFER_FROM} 지출은 기록이 없어 월급 − 보낸 돈으로 추정합니다. 송금은 통장만 옮긴 돈이라 부부 합계에서 빼고 셉니다.`
-    : `띠 굵기 = 금액 · 오른쪽 띠에 마우스를 올리면 항목별 금액 · ${CF_XFER_FROM} 지출은 기록이 없어 <b>월급 − 보낸 돈</b>으로 추정 · 들어온 돈의 2.5% 미만 항목은 '그 밖'으로 묶음 · 송금은 집 안에서 통장만 옮긴 돈이라 부부 합계(아래 요약)에서는 빼고 셉니다.`;
-  return head+body+missing+`<p class="cf-flow-note">${note}</p>`;
+  // 설명은 제목 말풍선(flowTip). 휴대폰은 말풍선을 누르기 어려워 한 줄을 남긴다.
+  const note=mobile?`<p class="cf-flow-note">${CF_XFER_FROM} 지출은 기록이 없어 월급 − 보낸 돈으로 추정합니다. 송금은 통장만 옮긴 돈이라 부부 합계에서 빼고 셉니다.</p>`:'';
+  return head+body+missing+note;
 }
 // 생키는 카드의 실제 폭으로 그린다(좌표계 폭 = 표시 폭 → 글자가 줄거나 커지지 않는다). 폭이 바뀌면 다시 그린다.
 function cfFlowRender(){
@@ -1117,9 +1119,7 @@ function cfStackHtml(rows){
     ['xfer',`${CF_XFER_TO}에게 보낸 돈`,ownerColors[CF_XFER_TO]],['sv','저축/투자',cfColors['저축/투자'],true],['left','남은 돈',CF_FLOW_REST_COLOR]];
   const used=segs.filter(([k])=>rows.some(r=>(k==='left'?r.left:r[k])>0));
   const won=v=>'₩'+Math.round(v).toLocaleString();
-  const withIn=rows.filter(r=>r.tIn>0);
-  const sumIn=withIn.reduce((s,r)=>s+r.tIn,0), sumKept=withIn.reduce((s,r)=>s+r.kept,0);
-  const avg=sumIn>0?`<span class="cf-stack-avg">6개월 저축률 <b>${(sumKept/sumIn*100).toFixed(1)}%</b></span>`:'';
+  // 6개월 저축률은 지표 줄(cfMonthKpisHtml) 한 칸에만 — 여기서 다시 쓰지 않는다(같은 숫자 두 번 금지).
   const cols=rows.map((r,i)=>{
     const last=i===rows.length-1, base=Math.max(r.tIn,r.tOut);
     const label=r.rate==null?'—':r.rate<0?'적자':`${Math.round(r.rate)}%`;
@@ -1135,10 +1135,10 @@ function cfStackHtml(rows){
     return `<div class="cf-stack-col${last?' is-on':''}${r.rate!=null&&r.rate<0?' is-neg':''}" title="${tip}"><b>${label}</b><span class="cf-stack-bar">${bars}</span><small>${r.m}월</small><em class="${r.left<0?'c-dn':''}">${net}</em></div>`;
   }).join('');
   const aria=rows.map(r=>`${r.m}월 ${r.rate==null?'수입 없음':r.rate<0?'적자':'저축률 '+Math.round(r.rate)+'%'}`).join(', ');
-  return `<div class="cb-label f-between cf-stack-head"><span data-tip="막대 하나가 그 달 수입 100%입니다(지출이 수입보다 많으면 지출 100%). 위 숫자는 저축률 — 저축/투자는 자산으로 옮겨 간 돈이라 소비에서 빼고 셉니다. 아래 숫자는 그 달 남은 돈(순현금흐름)입니다.">수입이 어떻게 나뉘었나 (6개월)</span>${avg}</div>`
+  return `<div class="cf-stack-head"><b data-tip="막대 하나가 그 달 수입 100%입니다(지출이 수입보다 많으면 지출 100%). 위 숫자는 저축률(저축/투자 + 남은 돈 ÷ 수입) — 저축/투자는 자산으로 옮겨 간 돈이라 소비에서 빼고 셉니다. 아래 숫자는 그 달 남은 돈(순현금흐름)입니다.">달마다 수입을 어떻게 나눴나</b><span>최근 6개월</span></div>`
     +`<div class="cf-stack-chart" role="img" aria-label="최근 6개월 수입 나눔 — ${aria}">${cols}</div>`
     +`<div class="cf-stack-legend">${used.map(([,l,c,hatch])=>`<span><i class="${hatch?'is-saving':''}" style="background:${c}"></i>${_cfEsc(l)}</span>`).join('')}</div>`
-    +`<p class="cf-stack-note">위 = 저축률(저축/투자 + 남은 돈 ÷ 수입) · 아래 = 남은 돈(순현금흐름)</p>`;
+    ;
 }
 
 function renderCashFlow() {
@@ -1151,7 +1151,7 @@ function renderCashFlow() {
   const ym=cfYear+'-'+String(cfMonth).padStart(2,'0');
   const f=cfData.filter(i=>i&&i.owner===listOwner&&_cfRowYm(i)===ym).sort((a,b)=>{if(a.date==='미정')return 1;if(b.date==='미정')return -1;return new Date(b.date)-new Date(a.date);});
   // 합계는 cfMonthTotals 한 곳 — 아래 표 그리기는 줄만 만든다(합계를 따로 더하지 않는다)
-  const {tIn,tOut,expByCat}=cfMonthTotals(cfYear,cfMonth);
+  const {tIn,tOut,expByCat,incomeByCat}=cfMonthTotals(cfYear,cfMonth);
   let html='';
   f.forEach(i=>{
     const realIdx=cfData.findIndex(x=>x===i);
@@ -1201,49 +1201,57 @@ function renderCashFlow() {
   });
   document.getElementById('cf-table-body').innerHTML=html||`<tr class="cf-empty-row"><td colspan="7">${typeof cbEmptyHtml==='function'?cbEmptyHtml(`${cfMonth}월 ${listOwner} 기록이 없습니다`,listOwner===CF_XFER_FROM?`${CF_XFER_FROM} 몫은 ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서 월급과 보낸 돈만 적습니다.`:'월급·생활비처럼 들어오고 나간 돈을 적으면 흐름과 저축률이 계산됩니다. 매달 같은 지출은 자동이체로 한 번만 등록하세요.',listOwner===CF_XFER_FROM?[{label:`${CF_XFER_FROM} 월급·송금 적기`,onclick:"cfEntryOpen('in','wife')"}]:[{label:'＋ 수입',onclick:"cfEntryOpen('in')"},{label:'－ 지출',onclick:"cfEntryOpen('out')"}],{compact:true}):'내역이 없습니다.'}</td></tr>`;
   const listTitle=document.getElementById('cf-detail-title');
-  if(listTitle) listTitle.innerHTML=`상세 내역 · ${_cfEsc(listOwner)}`+(listOwner===CF_XFER_TO?` <small>${CF_XFER_FROM} 몫은 ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서</small>`:'');
-  const sumTitle=document.getElementById('cf-sum-title');
-  if(sumTitle){
-    sumTitle.textContent=`${cfMonth}월 요약 · ${cfScopeLabel()}`;
-    // 휴대폰은 요약 카드가 맨 위라 작은 버튼을 제목 줄 안에 붙인다 — 줄을 늘리지 않게 '12월 보기 ›'만. 넓은 화면은 생키 제목 옆
-    if(isMobileLayout()) sumTitle.insertAdjacentHTML('beforeend',cfEarlyBadgeHtml(cfYear,cfMonth,true));
-  }
+  if(listTitle) listTitle.innerHTML=listOwner===CF_XFER_TO?`<span data-tip="${_cfEsc(`${CF_XFER_FROM} 몫은 ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서 적습니다.`)}">상세 내역 · ${_cfEsc(listOwner)}</span>`:`상세 내역 · ${_cfEsc(listOwner)}`;
+  const stackRows=cfStackRows(cfYear,cfMonth);
+  const kpiEl=document.getElementById('cf-kpis');
+  if(kpiEl)kpiEl.innerHTML=cfMonthKpisHtml(tIn,tOut,expByCat,stackRows,incomeByCat);
   cfFlowRender();
-  const sumEl=document.getElementById('cf-month-summary');
-  if(sumEl)sumEl.innerHTML=cfMonthSummaryHtml(tIn,tOut,expByCat);
+  const extraEl=document.getElementById('cf-month-extra');
+  if(extraEl){ const h=cfMonthExtraHtml(); extraEl.innerHTML=h; extraEl.hidden=!h; }
   const stackEl=document.getElementById('cf-stack');
-  if(stackEl)stackEl.innerHTML=cfStackHtml(cfStackRows(cfYear,cfMonth));
+  if(stackEl)stackEl.innerHTML=cfStackHtml(stackRows);
   if(_cfSection==='fixed')renderFixedCostView();
 }
 
 // 짧은 금액 — 단일 구현 shortWon(core/data.js)의 별칭(배당 막대 위 금액과 같은 모양).
 function cfShortWon(v){ return shortWon(v); }
 
-// 선택한 달의 요약 — 이미 계산된 값만 쓴다(새 계산 없음).
+// 선택한 달의 지표 한 줄(2026-12-06 시안3 — 예전 오른쪽 '월 요약' 카드를 대신한다). 이미 계산된 값만 쓴다(새 계산 없음).
 // 저축률은 '저축/투자' 지출을 소비에서 되돌린다. 그 카테고리는 자산 이동이라 순자산을
 // 줄이지 않고, finMonthlyFixedCost·finNetWorthBridge 도 같은 이유로 제외한다.
-// 그래서 순현금흐름(통장에 남은 돈)과 저축률(소득 중 안 쓴 비율)은 서로 다른 숫자다.
-function cfMonthSummaryHtml(tIn, tOut, expByCat){
-  const {savingOut, rate} = cfSavingRate({tIn,tOut,expByCat});   // 6개월 누적 막대의 저축률과 같은 정의
-  const net = tIn - tOut;
-  const won = v => (v<0?'-₩':'₩') + Math.abs(Math.round(v)).toLocaleString();
+// 그래서 남은 돈(순현금흐름, 통장에 남은 돈)과 저축률(소득 중 안 쓴 비율)은 서로 다른 숫자다.
+// 6개월 저축률 = 아래 6개월 막대(cfStackRows)의 수입 있는 달 합 — 막대 머리에는 다시 쓰지 않는다.
+function cfMonthKpisHtml(tIn, tOut, expByCat, rows, incomeByCat){
+  const {savingOut, kept, rate} = cfSavingRate({tIn,tOut,expByCat});
+  const net = tIn - tOut, m = cfMonth;
+  const won = v => (v<0?'−₩':'₩') + Math.abs(Math.round(v)).toLocaleString();
+  const withIn=(rows||[]).filter(r=>r.tIn>0);
+  const sumIn=withIn.reduce((s,r)=>s+r.tIn,0), sumKept=withIn.reduce((s,r)=>s+r.kept,0);
+  const six=sumIn>0?sumKept/sumIn*100:null;
+  const savingCats=(typeof FIN_SAVING_CATS!=='undefined')?FIN_SAVING_CATS:['저축/투자'];
+  const exp=Object.entries(expByCat||{}).filter(([k,v])=>!savingCats.includes(k)&&v>0).sort((a,b)=>b[1]-a[1]);
+  const inMix=Object.entries(incomeByCat||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${_cfEsc(k)} ${cfShortWon(v)}`).join(' · ');
+  const rateTxt=v=>v==null?'—':v<0?'적자':v.toFixed(1);
+  const cells=[
+    {label:`${m}월 들어온 돈`, value:won(tIn), wide:true, countUp:true, left:inMix||'수입 기록 없음'},
+    {label:'나간 돈', value:won(tOut), left:savingOut>0?`저축/투자 ${cfShortWon(savingOut)} 포함`:'이 달 지출 합계'},
+    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈에 들어 있어 저축률과는 다른 숫자입니다.', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'', left:'들어온 돈 − 나간 돈'},
+    {label:'이번 달 저축률', tip:"소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다. 수입이 없는 달은 내지 않습니다.", value:rateTxt(rate), unit:rate!=null&&rate>=0?'%':'', tone:rate==null?'color:var(--lab)':rate<0?'color:var(--dn)':'color:var(--up)', left:rate==null?'수입이 없는 달':`저축·투자 + 남은 돈 ${cfShortWon(kept)} ÷ 들어온 돈`},
+    {label:'6개월 저축률', value:rateTxt(six), unit:six!=null&&six>=0?'%':'', tone:six==null?'color:var(--lab)':six<0?'color:var(--dn)':'', left:'최근 6개월을 합쳐서'},
+    {label:'가장 큰 지출', value:exp[0]?cfShortWon(exp[0][1]):'—', tone:exp[0]?'':'color:var(--lab)', left:exp[0]?_cfEsc(exp[0][0]):'지출 기록 없음', right:exp[1]?`다음 ${_cfEsc(exp[1][0])}`:null},
+  ];
+  return typeof cbProKpis==='function'?cbProKpis(cells,'is-cf is-six is-wrap'):'';
+}
+// 예전 월 요약 카드 아래에 있던 두 가지 — 고정비로 분류 안 된 자동이체 알림 · 통장별로 맞춰 보기. 없으면 빈 글자(카드 숨김).
+function cfMonthExtraHtml(){
+  const won = v => (v<0?'−₩':'₩') + Math.abs(Math.round(v)).toLocaleString();
   const fx = (typeof finMonthlyFixedCost==='function')
     ? finMonthlyFixedCost(_cfOwner==='전체'?null:_cfOwner) : {pendingCount:0,pendingMonthly:0};
   const pending = fx.pendingCount>0
     ? `<div class="cf-summary-pending"><span><b>자동이체 ${fx.pendingCount}건</b>이 고정비로 분류되지 않았습니다 (월 ${won(fx.pendingMonthly)}). 분류해야 월 필수지출과 현금 안전판이 맞게 나옵니다.</span>`
       + `<button type="button" onclick="switchCashFlowSection('fixed',document.getElementById('cf-section-tab-fixed'))">고정비 관리로</button></div>`
     : '';
-  // 제목('N월 요약 · 부부 합계')과 달 이동 ◀ ▶ 는 카드 머리줄(#cf-sum-title)에 있다 — renderCashFlow 가 채운다
-  return `<div class="cf-summary-row"><span>총 수입</span><b class="c-up">${won(tIn)}</b></div>`
-    + `<div class="cf-summary-row"><span>총 지출</span><b class="c-dn">-${won(tOut).replace('-','')}</b></div>`
-    + (savingOut>0?`<div class="cf-summary-row"><span style="padding-left:9px;color:var(--t3);font-size:var(--fs-cap)">└ 저축/투자 (자산 이동)</span><b style="font-size:var(--fs-body);color:var(--t2)">${won(savingOut)}</b></div>`:'')
-    + `<div class="cf-summary-row is-net"><span>순현금흐름</span><b class="${net>0?'c-up':(net<0?'c-dn':'')}">${net===0?'₩0':(net>0?'+':'')+won(net)}</b></div>`
-    + `<div class="cf-summary-row"><span data-tip="소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다 — 그래서 순현금흐름과 다를 수 있습니다.">저축률</span>`
-    + `<b${rate!=null&&rate<0?` class="c-dn" title="저축률 ${Math.round(rate).toLocaleString()}% — 수입보다 지출이 커 비율 대신 적자로 표시"`:''}>${rate==null?'—':rate<0?'적자':rate.toFixed(1)+'%'}</b></div>`
-    + `<div class="cf-summary-rate-track"><i style="width:${rate==null?0:Math.max(0,Math.min(100,rate)).toFixed(1)}%"></i></div>`
-    + pending
-    + (typeof cfImportReconHtml==='function'?cfImportReconHtml(cfYear+'-'+String(cfMonth).padStart(2,'0')):'')
-    + `<div class="cf-summary-note">이 달에 기록된 내역과 예정된 자동이체를 합산한 값입니다. 수입이 없는 달은 저축률을 내지 않습니다.</div>`;
+  return pending + (typeof cfImportReconHtml==='function'?cfImportReconHtml(cfYear+'-'+String(cfMonth).padStart(2,'0')):'');
 }
 
 // 통장별로 맞춰 보기(2026-11-30 사용자 요청 — '급여 − 보금자리론 − 카드 − 보험 = 남은 돈'을 직접 셈한 값과 화면이 달랐다).

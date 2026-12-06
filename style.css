@@ -116,30 +116,6 @@
 .fin-nw-stats b em{font-style:normal;font-size:var(--fs-micro);font-weight:700;margin-left:3px}
 .fin-nw-stats b.up{color:var(--up)}.fin-nw-stats b.down{color:var(--dn)}
 
-/* 금융소득종합과세 근접도 (배당 관리) */
-.cb-fin-income-panel{margin-top:12px;padding:15px 17px}
-.cb-fin-income-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-.cb-fin-income-card{padding:11px 12px;border-radius:var(--r-md);background:var(--inner);border:1px solid transparent;min-width:0}
-.cb-fin-income-card.is-near{border-color:var(--warn)}
-.cb-fin-income-card.is-over{border-color:var(--dn);background:var(--dnSoft)}
-.cb-fin-income-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.cb-fin-income-head b{display:flex;align-items:center;gap:6px;font-size:var(--fs-cap);color:var(--mut)}
-.cb-fin-income-head b i{width:7px;height:7px;border-radius:50%;flex-shrink:0}
-.cb-fin-income-head span{font:800 var(--fs-card) var(--font-ui)}
-.cb-fin-income-tax{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px;font-size:var(--fs-cap);color:var(--mut)}
-.cb-fin-income-tax>b{font:800 var(--fs-card) var(--font-ui);color:var(--lab)}
-.cb-fin-income-tax>b.is-tax{color:var(--dn)}
-.cb-fin-income-net{font-size:var(--fs-cap);color:var(--mut);padding-bottom:8px;border-bottom:1px solid var(--bd)}
-.cb-fin-income-track{height:var(--bar-h);border-radius:var(--r-sm);background:var(--bd);overflow:hidden;margin:8px 0 7px}
-.cb-fin-income-track i{display:block;height:100%;border-radius:var(--r-sm);background:var(--acc)}
-.cb-fin-income-card.is-near .cb-fin-income-track i{background:var(--warn)}
-.cb-fin-income-card.is-over .cb-fin-income-track i{background:var(--dn)}
-.cb-fin-income-meta{font-size:var(--fs-micro);color:var(--dim);word-break:keep-all}
-.cb-fin-income-note{margin-top:5px;font-size:var(--fs-micro);color:var(--mut);line-height:1.45}
-.cb-fin-income-card.is-over .cb-fin-income-note{color:var(--dn);font-weight:700}
-@media (max-width:1100px){.cb-fin-income-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:768px){.cb-fin-income-grid{grid-template-columns:1fr}}
-
 .fin-section{padding:13px 16px;margin-top:9px;min-width:0}
 .fin-section-head{display:flex;align-items:baseline;justify-content:space-between;}
 .fin-section-head.standalone{margin:12px 1px 7px}
@@ -748,14 +724,7 @@
       gap: 12px;
       min-width: 0;
     }
-    /* 선택 달 요약(#cf-month-summary) — 오른쪽 열 맨 위 카드(.cf-sum-panel). 아래는 6개월 누적 막대(2026-11-26). */
-    .cf-summary-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:var(--fs-cap);color:var(--t2)}
-    .cf-summary-row>b{font-family:var(--font-num);font-size:var(--fs-card);font-weight:800;color:var(--t1);white-space:nowrap}
-    .cf-summary-row.is-net{padding-top:8px;border-top:1px dashed var(--border-dark)}
-    .cf-summary-row.is-net>b{font-size:var(--fs-card)}
-    .cf-summary-rate-track{height:var(--bar-h);border-radius:var(--r-sm);background:var(--inner-bg);overflow:hidden}
-    .cf-summary-rate-track>i{display:block;height:100%;border-radius:var(--r-sm);background:var(--acc)}
-    .cf-summary-note{margin-top:auto;font-size:var(--fs-cap);line-height:1.5;color:var(--t3)}
+    /* 고정비 분류 필요 알림(#cf-month-extra, 2026-12-06 — 예전 월 요약 카드에서 옮김) */
     .cf-summary-pending{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px 10px;border-radius:var(--r-md);background:var(--inner-bg);font-size:var(--fs-micro);line-height:1.5;color:var(--t2)}
     .cf-summary-pending b{color:var(--warn)}
     .cf-summary-pending button{border:1px solid var(--border-dark);background:transparent;color:var(--t2);border-radius:var(--r-md);padding:4px 9px;font:600 var(--fs-cap) var(--font-ui);cursor:pointer;white-space:nowrap}

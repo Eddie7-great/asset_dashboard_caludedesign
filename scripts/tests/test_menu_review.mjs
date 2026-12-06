@@ -86,6 +86,7 @@ assert.doesNotMatch(riskSource, /cbRiskFillSpans|cbRiskFillGrid|cb-risk-card-gri
     cbEsc: v => String(v).replace(/</g, '&lt;'),
     cbRiskMeterHtml: (m, u, c) => m ? `<meter u="${u}" c="${c}">` : '',
     cbFxMixHtml: () => '<fx>',
+    cbProHead: (t, r) => `<h>${t}</h>${r || ''}`,
   })
   for (const n of ['cbRiskPtHtml', 'cbRiskSubHtml', 'cbRiskRowHtml', 'cbRiskOkChipHtml', 'cbRiskReceiptHtml']) vm.runInContext(extractFunction(riskSource, n), ctx)
   const warn = { key: 'warn', label: '주의' }, hold = { key: 'hold', label: '보류' }
@@ -110,18 +111,20 @@ assert.doesNotMatch(riskSource, /cbRiskFillSpans|cbRiskFillGrid|cb-risk-card-gri
     cards: [{ title: '환노출', lvl: 1, msg: '외화 <b>60%</b>' }, { title: '단일 종목', lvl: 2 }, { title: '자산군 분산', lvl: 0 }] })
   assert.match(receipt, /기본 점수<\/span><b class="cb-num">100<\/b>[\s\S]*단일 종목 <small>경고<\/small><\/span><b class="cb-num">−20<\/b>[\s\S]*환노출 <small>주의<\/small><\/span><b class="cb-num">−10<\/b>/, '감점 큰 순서')
   assert.doesNotMatch(receipt, /자산군 분산/, '감점 없는 규칙은 계산서에 없다')
-  assert.match(receipt, /data-count-from="100">70<\/b>/, '지금 점수 = 100 − 30, 100에서 세어 내려간다')
+  assert.doesNotMatch(receipt, /data-count-from/, '지금 점수는 지표 줄 첫 칸에 한 번만(2026-12-06 시안3) — 계산서에 다시 쓰지 않는다')
+  assert.match(riskSource, /\{label:'리스크 점수'[^}]*value:String\(r\.score\)[^}]*countUp:true, from:100/, '지표 칸 점수는 100에서 세어 내려간다')
   assert.match(ctx.cbRiskReceiptHtml({ score: 0, grade: '위험', color: 'red', provisional: true, cards: Array.from({ length: 6 }, (_, k) => ({ title: 'r' + k, lvl: 2 })) }), /잠정 점수[\s\S]*0점에서 멈췄습니다/, '잠정·0점 바닥을 밝힌다')
   const chip = ctx.cbRiskOkChipHtml({ kind: 'primary', verdict: { key: 'ok' }, card: { title: '자산군 분산', valFmt: '5개', msg: '분산 양호' } })
   assert.equal(chip, '<li class="cb-risk-ok-chip" data-tip="분산 양호">자산군 분산 <b class="cb-num">5개</b></li>', '양호는 이름·값 칩, 설명은 말풍선')
 }
 // 맨 위는 점수 계산서 | 먼저 손볼 곳(최대 3개) 두 칸, 그 아래 나머지 점검 항목(2026-12-02 재설계 — 예전 고정 높이 --risk-h 는 없앴다)
+// 2026-12-06 시안3: 두 칸은 12칸 격자(c4 | c8), 그 위에 지표 줄
 {
   const ws = readSource('workspace-ui.css')
-  assert.match(ws, /\.cb-risk-top\{display:grid;grid-template-columns:320px minmax\(0,1fr\);gap:16px;align-items:stretch\}/)
+  assert.match(ws, /#cb-risk2\.pro\{display:grid;grid-template-columns:repeat\(12,minmax\(0,1fr\)\)/)
   assert.doesNotMatch(ws, /--risk-h/, '목록 패널은 내용 높이')
   assert.match(riskSource, /const CB_RISK_FOCUS_MAX=3;/)
-  assert.match(riskSource, /cbRiskReceiptHtml\(r\)\}\$\{cbRiskFocusHtml\(topCards\)\}/, '계산서 → 먼저 손볼 곳')
+  assert.match(riskSource, /\$\{kpis\}\n    \$\{cbRiskReceiptHtml\(r, dist\)\}\$\{cbRiskFocusHtml\(topCards\)\}/, '지표 줄 → 계산서 → 먼저 손볼 곳')
 }
 
 // ───────── ⑤ 연말 절세(연금계좌 세액공제) ─────────
@@ -197,17 +200,18 @@ vm.runInContext(extractFunction(storedSource, '_normalizeTaxSaving'), context)
 
 console.log('test_menu_review: OK')
 
-// 소유주별 예상 배당세(2026-11-24 사용자 결정 A) — 금융소득 카드 안, allocateDividendTax 소유주 합 그대로
+// 소유주별 예상 배당세(2026-11-24 사용자 결정 A → 2026-12-06 시안3 '누가 얼마 받나' 한 줄) — allocateDividendTax 소유주 합 그대로
 {
   const divSrc = readSource('cobalt.js')
-  const ctx = vm.createContext({ cbEsc: v => String(v), cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US') })
-  vm.runInContext(extractFunction(divSrc, 'cbDivOwnerTaxHtml'), ctx)
-  const h = ctx.cbDivOwnerTaxHtml({ owner: '본인', gross: 461388, net: 434326, tax: 27062, isa: 285660, pension: 0 })
-  assert.match(h, /예상 배당세<\/span><b class="cb-num is-tax">−₩27,062<\/b>/)
-  assert.match(h, /세전 ₩461,388 → 세후 ₩434,326/)
+  const ctx = vm.createContext({ cbEsc: v => String(v), cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'), cbOwnerTag: o => `<i>${o}</i>`, cbOwnerColor: () => 'var(--o1)' })
+  vm.runInContext(extractFunction(divSrc, 'cbDivOwnerRowHtml'), ctx)
+  const h = ctx.cbDivOwnerRowHtml({ owner: '본인', gross: 461388, net: 434326, tax: 27062, general: 175728, isa: 285660, pension: 0, comprehensivePct: 9 }, 461388, 0)
+  assert.match(h, /<b class="cb-num">₩461,388<\/b>/, '세전 합')
+  assert.match(h, /배당세<\/span> <b class="cb-num is-tax">−₩27,062<\/b><\/span> <span>세후 <b class="cb-num">₩434,326<\/b><\/span> <span>2천만 기준 <b class="cb-num">9%<\/b>/)
   assert.match(h, /ISA 몫은 만기 정산 전 연간 현금흐름 참고/, 'ISA 는 참고값이라고 밝힌다')
-  assert.match(ctx.cbDivOwnerTaxHtml({ gross: 62100, net: 62100, tax: 0, pension: 62100 }), /<b class="cb-num">₩0<\/b>[\s\S]*/, '세금 0 은 회색')
-  assert.match(divSrc, /\$\{cbDivOwnerTaxHtml\(o\)\}/, '금융소득 카드 안에 넣는다')
+  assert.match(ctx.cbDivOwnerRowHtml({ owner: '아버지', gross: 62100, net: 62100, tax: 0, pension: 62100, comprehensivePct: 0 }, 461388, 1), /배당세<\/span> <b class="cb-num">₩0<\/b>/, '세금 0 은 회색')
+  assert.match(ctx.cbDivOwnerRowHtml({ owner: '본인', gross: 3e7, net: 2.5e7, tax: 5e6, general: 3e7, comprehensivePct: 150, comprehensiveOver: 1e7 }, 3e7, 0), /is-over[\s\S]*기준 초과 ₩10,000,000/, '기준 초과 경고는 남긴다')
+  assert.match(divSrc, /owners\.map\(\(o,k\)=>cbDivOwnerRowHtml\(o,ownerMax,k\)\)/, "'누가 얼마 받나' 판 안에 넣는다")
 }
 
 // 세금 화면 카드(2026-11-24 사용자 결정): 손실 상계 여력 · 소유주별 해외 기본공제(자녀1 = 부양가족 소득 기준)

@@ -213,7 +213,7 @@ function renderPortfolio(owner, opts) {
           const fCurP='₩'+curPKRW.toLocaleString();
           const fAmt=fmtMoney(current);
           const fProfit=(profit<0?'-':'+')+' ₩'+Math.round(Math.abs(profit)).toLocaleString();
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:avgPKRW,curP:curPKRW,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,i.tkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:avgPKRW,curP:curPKRW,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,i.tkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
 
         } else {
           // 주식 (국내/해외)
@@ -234,7 +234,7 @@ function renderPortfolio(owner, opts) {
           const tkrStripped=normTkr(i.tkr);
           const isKR=/^[0-9A-Z]{6}$/.test(tkrStripped)&&i.cur==='KRW';
           const dispTkr=isKR?tkrStripped+(i.market==='KOSDAQ'?'.KQ':'.KS'):i.tkr;
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.avgP*rate,curP:i.curP*rate,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,dispTkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.avgP*rate,curP:i.curP*rate,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,dispTkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
         }
         // 검색·시세 미조회 필터는 행만 숨긴다(합계는 위에서 이미 더했다). 현금은 이 시점에 _priceStale 이 정해진다.
         if(!holdingsRowMatches(i)) rowsHtml=rowsHtml.slice(0,_rowStart);
@@ -288,12 +288,21 @@ function renderPortfolio(owner, opts) {
   const profitAll=knownNonCash-investNonCash;
   const staleCount=items.filter(i=>i._priceStale).length;
   const money=v=>'₩'+Math.round(Math.abs(v)).toLocaleString();
-  const kpis=`<div class="holdings-kpis">`
-    +`<div class="holdings-kpi"><span>평가액</span><b>${money(sumOf('total'))}</b><small>${items.length}개 자산</small></div>`
-    +`<div class="holdings-kpi is-cost"><span>매입금액</span><b>${money(investNonCash)}</b><small>현금 제외 · 평균단가 × 수량</small></div>`
-    +`<div class="holdings-kpi"><span>평가손익</span><b class="${profitAll>0?'c-up':profitAll<0?'c-dn':''}">${profitAll<0?'-':profitAll>0?'+':''}${money(profitAll)}</b><small>${investNonCash>0?(profitAll>=0?'+':'')+(profitAll/investNonCash*100).toFixed(2)+'% · 매입금액 대비':'매입금액 없음'}</small></div>`
-    +`<div class="holdings-kpi is-stale${staleCount?' is-warn':''}"><span>시세 미조회</span><b>${staleCount}개</b><small>${staleCount?'직전 값으로 계산 중':'모두 수신'}</small></div>`
-    +`</div>`;
+  // 지표 한 줄(2026-12-06 시안3) — 위 그룹 합계를 더할 뿐 새 계산은 없다. 현금은 지금 가치에만 들어가고 손익에서 빠진다.
+  // '오늘 변동'은 홈 지표와 같은 식(시세 연동 주식·코인의 dayP × 수량, 시세 미조회 제외).
+  let dayAbs=0, dayBase=0, dayN=0;
+  items.forEach(i=>{ if((i.grp==='주식'||i.grp==='가상화폐')&&i.dayP!=null&&i.prevP>0&&!i._priceStale){ const rt=curRate(i.cur); dayAbs+=(Number(i.qty)||0)*i.dayP*rt; dayBase+=(Number(i.qty)||0)*i.prevP*rt; dayN++; } });
+  const sgn=v=>v>0?'+':v<0?'−':'';
+  const tone=v=>v>0?'color:var(--up)':v<0?'color:var(--dn)':'color:var(--lab)';
+  const pctTxt=(a,b)=>b>0?`${sgn(a)}${Math.abs(a/b*100).toFixed(2)}%`:'—';
+  const kpiCells=[
+    {key:'nw', label:'지금 가치', value:money(sumOf('total')), wide:true, countUp:true, left:`주식·코인·금·현금 ${items.length}종목`},
+    {key:'cost', label:'산 돈', tip:'평균단가 × 수량의 합입니다. 현금과 산 값을 모르는 자산은 뺍니다.', value:money(investNonCash), left:'현금·산 값 모르는 것 빼고'},
+    {key:'gain', label:'번 돈', value:`${sgn(profitAll)}${money(profitAll)}`, tone:tone(profitAll), left:investNonCash>0?`<b style="${tone(profitAll)}">${pctTxt(profitAll,investNonCash)}</b> · 산 돈 대비`:'산 돈 없음'},
+    {key:'day', label:'오늘 변동', tip:'시세를 받는 주식·가상화폐의 전일 종가 대비 변동입니다. 금·현금과 가격을 못 받은 종목은 뺍니다.', value:dayN?`${sgn(dayAbs)}${money(dayAbs)}`:'—', tone:dayN?tone(dayAbs):'color:var(--lab)', left:dayN?`<b style="${tone(dayAbs)}">${pctTxt(dayAbs,dayBase)}</b>`:'시세 받기 전', right:dayN?`${dayN}종목 연동`:null},
+    {key:'stale', label:'가격 못 받은 종목', value:String(staleCount), unit:'종목', tone:staleCount?'color:var(--warn)':'color:var(--lab)', left:staleCount?'직전 가격으로 계산 중':'모두 오늘 가격'},
+  ];
+  const kpis=typeof cbProKpis==='function'?cbProKpis(kpiCells,'holdings-kpis is-wrap'):'';
   if(kpisOnly) return kpis;
   const tabs=`<div class="holdings-tabs" role="tablist" aria-label="자산군">`
     +HOLDINGS_TABS.map(g=>`<button type="button" role="tab" class="holdings-tab" id="holdings-tab-${g}" data-grp="${g}" aria-controls="holdings-panel-${g}" aria-selected="${g===_holdingsTab}" tabindex="${g===_holdingsTab?0:-1}" onclick="setHoldingsTab('${g}')">${g}<span>${grpStats[g]?.count||0}</span></button>`).join('')
@@ -306,7 +315,7 @@ function renderPortfolio(owner, opts) {
     +`</div>`;
   // 휴대폰은 조회 전용 카드 목록이다 — 같은 숫자 카드를 넘겨 그 위에 두고, 탭·목록은 cbAssetMobile 이 그린다
   if(_mobileHoldings&&typeof cbAssetMobile==='function'){cbAssetMobile(kpis);return;}
-  document.getElementById('portfolio-tables').innerHTML=kpis+`<div class="holdings-card"><div class="holdings-head">${tabs}${toolbar}</div>${html}</div>`;
+  document.getElementById('portfolio-tables').innerHTML=kpis+holdingsMixHtml(items,showOwner)+`<div class="holdings-card"><div class="holdings-head">${tabs}${toolbar}</div>${html}</div>`;
   // 머리글 정렬은 다시 그린 표에도 그대로(상태는 화면을 옮길 때만 지운다).
   Object.entries(_sortState).forEach(([g,st])=>applyPortfolioSort(document.getElementById('holdings-panel-'+g)?.querySelector('table'),st));
 }
