@@ -90,6 +90,8 @@ function cbFmtNative(n, cur){
   return meta.symbol + Number(n).toLocaleString(loc,{minimumFractionDigits:0,maximumFractionDigits:meta.cashDecimals});
 }
 function cbEsc(s){ return escHtml(s); }   // 단일 구현은 script.js 의 escHtml
+// 좁은 칸의 긴 이름: 글자를 자르지 않고, 한글↔영문·숫자가 바뀌는 곳에서만 줄을 바꿀 수 있게 한다(예: 미국<wbr>S&P500). 칸 CSS 는 word-break:keep-all.
+function cbEscWrap(s){ return cbEsc(s).replace(/([가-힣])(?=[A-Za-z0-9])|([A-Za-z0-9;])(?=[가-힣])/g,'$1$2<wbr>'); }
 // 0 은 이익도 손실도 아니라 회색이다(2026-11-23) — 예전엔 0 도 초록이라 세금 요약에 '+₩0' 이 초록으로 칠해졌다.
 function cbUpDn(v){ return 'color:' + (v>0 ? 'var(--up)' : v<0 ? 'var(--dn)' : 'var(--lab)'); }
 // 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 '색 점 + 이름', 손익은 이익·손실만 색이고

@@ -8,6 +8,7 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 
 - **글자·굵기·글꼴·모서리·막대·버튼 값은 style.css `:root` 토큰에서만.** 글자 `--fs-title 22 / --fs-kpi 26 / --fs-card 15 / --fs-body 13 / --fs-cap 12 / --fs-micro 12`, 모서리 `--r-sm 4 / --r-md 8 / --r-lg 12`, 막대 `--bar-h 6`·`--bar-h-lg 12`, 버튼 `--btn-h 36`. `550/650/750/850/bold` 굵기·토큰 밖 모서리를 쓰지 않는다. `test_design_tokens.mjs`.
 - **가장 작은 글자는 12px**(rem·12px 미만·SVG `font-size="11"` 이하 금지, `:where(small)` 12px). 예외: 휴대폰 검색 입력 16px, 23×15 가상화폐 배지.
+- **글자는 자르지 않는다(사용자 결정 2026-12-06)** — 말줄임(`text-overflow:ellipsis`·`-webkit-line-clamp`·`overflow:hidden`+`nowrap`)으로 이름·설명을 가리지 않고 줄바꿈한다. 좁은 칸의 긴 이름은 `cbEscWrap`(한글↔영문·숫자 사이에만 줄바꿈 자리, CSS `word-break:keep-all`)이나 비스듬한 열 이름(리스크 상관 표 `.cb-vc-col`). 카드를 줄일 때도 글자 대신 여백·칸 수를 줄인다.
 - **글꼴 한 벌** `--font-ui` = `--font-num` = `'Manrope','Noto Sans KR',sans-serif`. 고정폭 글꼴 없이 `tabular-nums`. 글꼴 이름을 CSS·JS·SVG 속성에 직접 적지 않는다(`svg text{font-family:var(--font-ui)}`; Plotly 만 문자열). 숫자 칸 폭을 줄이면 화면으로 잘림을 확인한다.
 - **버튼은 한 벌, 중립 톤(사용자 결정)** — `.cb-btn`·`.api-btn`·`.btn-submit`·시작 버튼(`.holdings-add-btn`·`.cf-entry-open`·`.fin-goal-add-btn`·`.fin-form-actions button.primary`) 모두 `--inner` 바탕 + `--bd2` 테두리 + `--tx` 글자, 36px. `background:var(--acc)`·`--acc-soft2` 바탕 버튼을 만들지 않는다. 카드·표 안 작은 버튼은 28px. `.btn-submit` 은 `height:36px` 를 글자 그대로(테스트 비교).
 - **다크 보조 글자 `--t2:#c2c8d2`·`--t3:#a9b0bc`, 눈금선 `--grid:#2a2f39`**(어둡게 되돌리지 않는다). 새 버튼 클래스에는 글자색을 꼭 준다(`.btn-action{color:var(--mut)}`·`:where(a){color:var(--acc)}`). 강조색 바탕 위 글자는 `--on-acc`.

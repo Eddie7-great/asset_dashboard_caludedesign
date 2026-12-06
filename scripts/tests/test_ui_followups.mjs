@@ -71,6 +71,7 @@ const dividendContext = {
   cbTaxAxisLab: value => String(value),
   cbKrw: value => `₩${Math.round(value).toLocaleString('ko-KR')}`,
   cbEsc: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+  cbEscWrap: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   cssVar: (_name, fallback) => fallback,
   _cbDivMonthFilter: null,
   cbOwnerColor: () => '#999',

@@ -334,7 +334,7 @@ function cbVolCorrCardHtml(ownerF){
       <div class="cb-vc-corr">
         <div class="cb-vc-corr-title"><b>함께 움직인 정도</b><small>주간 수익률 상관 · 1 = 똑같이 · 0 = 따로 · −1 = 반대로 · 진할수록 같이 움직임</small></div>
         ${ready.length>=2?`<div class="cb-vc-grid" style="grid-template-columns:minmax(64px,auto) repeat(${ready.length},minmax(0,1fr))" role="table" aria-label="종목 간 상관계수">
-          <span></span>${ready.map(r=>`<span class="cb-vc-col" title="${cbEsc(r.name)}">${cbEsc(name(r))}</span>`).join('')}
+          <span></span>${ready.map(r=>`<span class="cb-vc-col" title="${cbEsc(r.name)}"><span>${cbEsc(name(r))}</span></span>`).join('')}
           ${ready.map(a=>`<span class="cb-vc-rowh" title="${cbEsc(a.name)}">${cbEsc(name(a))}</span>${ready.map(b=>{ const v=corrOf(a,b); return a===b?'<span class="cb-vc-cell is-self">—</span>':`<span class="cb-vc-cell cb-tip-block" style="${cbCorrCellStyle(v)}" data-tip="${cbEsc(name(a))} · ${cbEsc(name(b))} 상관 ${v==null?'자료 부족':v.toFixed(2)}">${v==null?'·':(Math.abs(v)<0.05?0:v).toFixed(1)}</span>`; }).join('')}`).join('')}
         </div>
         <div class="cb-vc-notes">${hi?`<p><b>가장 같이 움직임</b> ${cbEsc(name(hi.a))} · ${cbEsc(name(hi.b))} <span class="cb-num">${hi.c.toFixed(2)}</span></p>`:''}${lo?`<p><b>가장 따로 움직임</b> ${cbEsc(name(lo.a))} · ${cbEsc(name(lo.b))} <span class="cb-num">${lo.c.toFixed(2)}</span></p>`:''}${avg!=null?`<p><b>평균</b> <span class="cb-num">${avg.toFixed(2)}</span> — ${avg>=.6?'대부분 같은 방향이라 함께 빠질 때 분산 효과가 작습니다':avg>=.3?'어느 정도 같이 움직입니다':'종목끼리 꽤 따로 움직입니다'}</p>`:''}</div>`
