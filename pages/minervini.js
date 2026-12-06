@@ -24,6 +24,17 @@ const MNV_RS_MIN = 70;         // 상대강도 순위 70 이상, 되도록 80~90
 
 function mnvBenchKey(cur){ return String(cur||'').toUpperCase()==='KRW' ? 'kospi' : 'spy'; }
 function mnvBenchName(k){ return k==='kospi' ? 'KOSPI' : 'S&P 500'; }
+// 상대강도 순위를 매긴 목록(종목 찾기 배치) — 미국 data/screener.json, 국내 data/screener-kr.json(2026-12-06 사용자 결정 '국내 대형주 300')
+function mnvRsUniverse(k){ return k==='kospi' ? '코스피·코스닥 시가총액 상위 300종목' : 'S&P 500 + 나스닥 100 약 520종목'; }
+// 국내 호가 단위(한국거래소 2023-01-25부터 코스피·코스닥 같음) — 피벗·손절선을 실제로 주문할 수 있는 가격으로 맞춘다
+function mnvKrTick(p){ return p<2000 ? 1 : p<5000 ? 5 : p<20000 ? 10 : p<50000 ? 50 : p<200000 ? 100 : p<500000 ? 500 : 1000; }
+// 원화는 호가 단위로 — dir 'up' = 그 값 이상 첫 호가(살 자리), 'down' = 그 값 이하 호가(손절·추격 한도). 달러는 그대로.
+function mnvTickRound(v, cur, dir){
+  if (!Number.isFinite(v) || String(cur).toUpperCase()!=='KRW') return v;
+  const k = mnvKrTick(v), q = v/k;
+  return (dir==='up' ? Math.ceil(q-1e-9) : dir==='down' ? Math.floor(q+1e-9) : Math.round(q))*k;
+}
+function mnvPx(v, cur, dir){ const c = String(cur||'USD').toUpperCase(); return (c==='KRW'?'₩':'$') + chsNum(mnvTickRound(v, c, dir), c); }
 // 지수 종가를 종목 봉 날짜에 맞춘다 — 같은 날(UTC 일) 값, 없으면 직전 값.
 function mnvAlignBench(bars, bench){
   const list = (Array.isArray(bench) ? bench : []).filter(b=>b && Number.isFinite(b.c) && b.c>0).sort((a,b)=>a.t-b.t);
@@ -58,7 +69,7 @@ function mnvMas(bars){
 }
 
 // ① 트렌드 템플릿 8조건 — pass 는 true/false, 자료가 모자라면 null(판정 보류)
-function mnvTemplate(bars, ma, benchCloses, rsRank){
+function mnvTemplate(bars, ma, benchCloses, rsRank, bk='spy'){
   const i = bars.length-1, c = bars[i] ? bars[i].c : null;
   const m50 = ma[50][i], m150 = ma[150][i], m200 = ma[200][i];
   const pct = v => (v>=0?'+':'')+v.toFixed(1)+'%';
@@ -85,9 +96,9 @@ function mnvTemplate(bars, ma, benchCloses, rsRank){
     T(7, '52주 고점과 25% 이내', full52 ? fromHi>=-25 : null, full52 ? `고점 대비 ${pct(fromHi)}` : '1년치 봉 부족', '고점에 가까울수록 좋다'),
     Number.isFinite(rsRank)
       ? T(8, `상대강도 순위 ${MNV_RS_MIN} 이상`, rsRank>=MNV_RS_MIN, `${Math.round(rsRank)}점 · 상위 ${Math.max(1,100-Math.round(rsRank))}%`,
-          `책: 상대강도 순위 ${MNV_RS_MIN} 이상, 되도록 80~90점대. 앱은 S&P 500 + 나스닥 100 약 520종목 안에서 같은 가중 식(최근 분기 40%·앞 세 분기 20%씩)으로 순위를 매긴다(시장 전체가 아니라 큰 회사들 안의 순위)`)
+          `책: 상대강도 순위 ${MNV_RS_MIN} 이상, 되도록 80~90점대. 앱은 ${mnvRsUniverse(bk)} 안에서 같은 가중 식(최근 분기 40%·앞 세 분기 20%씩)으로 순위를 매긴다(시장 전체가 아니라 큰 회사들 안의 순위)`)
       : T(8, '상대강도 — 지수보다 강함(대체)', rsGap==null ? null : rsGap>0, rsGap==null ? '지수 자료 부족' : `지수보다 ${rsGap>=0?'+':''}${rsGap.toFixed(1)}%p`,
-          `책은 상대강도 순위 ${MNV_RS_MIN} 이상을 쓴다. 이 종목은 종목 찾기 목록(S&P 500 + 나스닥 100) 밖이라 순위가 없어 지수와 견준다 — 책보다 쉬운 기준`),
+          `책은 상대강도 순위 ${MNV_RS_MIN} 이상을 쓴다. 이 종목은 종목 찾기 목록(${mnvRsUniverse(bk)}) 밖이라 순위가 없어 지수와 견준다 — 책보다 쉬운 기준`),
   ];
   const known = checks.filter(x=>x.pass!=null).length, score = checks.filter(x=>x.pass===true).length;
   return {checks, score, known, fromLo, fromHi, hi52, lo52, months, rsGap, rsRank: Number.isFinite(rsRank) ? rsRank : null};
@@ -220,7 +231,7 @@ function mnvAnalyze(data, row){
   let vcp = mnvVcp(bars, ma);
   // 책: VCP 는 2단계 상승 추세 안에서만 본다 — 그 밖의 단계에서는 모양이 비슷해도 패턴으로 치지 않는다
   if (vcp.state!=='none' && (!stage || stage.stage!==2)) vcp = {...vcp, state:'none', reason:`되돌림 모양은 있지만 ${stage?stage.stage+'단계':'단계 미상'}라 VCP로 보지 않습니다(책: 2단계에서만)`};
-  return {bars, ma, bk, bench, tpl:mnvTemplate(bars, ma, bench, row && row.rsRank), stage, vcp, mkt:mnvIndexStage(bench)};
+  return {bars, ma, bk, bench, tpl:mnvTemplate(bars, ma, bench, row && row.rsRank, bk), stage, vcp, mkt:mnvIndexStage(bench)};
 }
 
 // ── 그리기 ──
@@ -355,17 +366,19 @@ function trdEarnSrcTip(ern){
     : '출처 FMP — 분기 자료가 5개뿐이라 가속 여부는 판정하지 않는다';
 }
 function trdLights(A, close, E){
-  const t = A.tpl, st = A.stage, v = A.vcp, ern = trdEarnings(E);
+  const t = A.tpl, st = A.stage, v = A.vcp, ern = trdEarnings(E), bn = mnvBenchName(A.bk);
   const L = (key, name, light, text, tip) => ({key, name, light, text, tip});
+  // 국내는 실적 공시(DART)를 아직 받지 않는다 — '받지 못함'이 아니라 '없음'으로 밝힌다(판정을 낮추지 않음)
+  const ernText = A.bk==='kospi' && ern.ok===null ? '국내 실적 자료 없음 · DART 연결 전' : ern.text;
   const chase = v.pivot && (v.state==='breakout' || v.state==='weak') ? (close/v.pivot-1)*100 : null;
   return [
-    L('mkt','시장 흐름', !A.mkt ? 'n' : A.mkt.stage===2 ? 'g' : A.mkt.stage===4 ? 'r' : 'y', A.mkt ? `S&P 500 ${cbEsc(A.mkt.name)}` : '지수 자료 없음', '미너비니: 시장이 하락 단계면 좋은 종목도 실패하기 쉬워 새로 사지 않는다. 금리·달러(매크로)가 아니라 지수의 가격 흐름을 종목과 같은 4단계로 본다'),
+    L('mkt','시장 흐름', !A.mkt ? 'n' : A.mkt.stage===2 ? 'g' : A.mkt.stage===4 ? 'r' : 'y', A.mkt ? `${bn} ${cbEsc(A.mkt.name)}` : '지수 자료 없음', '미너비니: 시장이 하락 단계면 좋은 종목도 실패하기 쉬워 새로 사지 않는다. 금리·달러(매크로)가 아니라 지수의 가격 흐름을 종목과 같은 4단계로 본다'),
     L('trend','추세', t.score===8 ? 'g' : t.score>=6 ? 'y' : 'r', `조건 8개 중 ${t.score}개 통과`, '트렌드 템플릿 — 이동평균 순서·52주 고저·지수 대비 강도. 8개 모두여야 통과'),
     L('stage','큰 흐름', !st ? 'n' : st.stage===2 ? 'g' : st.stage===4 ? 'r' : 'y', st ? st.name : '판정 보류', '1 바닥 · 2 상승 · 3 천장 · 4 하락. 2단계에서만 산다'),
-    L('earn','실적', ern.light, ern.text, `초록 = 전년 같은 분기보다 EPS·매출 ${TRD_EPS_MIN}% 이상 + 3년 연평균 ${TRD_ANNUAL_MIN}% 이상. 3분기 연속 증가율이 빨라지면(Code 33) 미너비니가 가장 반기는 실적. ${trdEarnSrcTip(ern)}`),
+    L('earn','실적', ern.light, ernText, `초록 = 전년 같은 분기보다 EPS·매출 ${TRD_EPS_MIN}% 이상 + 3년 연평균 ${TRD_ANNUAL_MIN}% 이상. 3분기 연속 증가율이 빨라지면(Code 33) 미너비니가 가장 반기는 실적. ${trdEarnSrcTip(ern)}`),
     t.rsRank!=null
-      ? L('rs','시장보다 강한가', t.rsRank>=MNV_RS_MIN ? 'g' : t.rsRank>=50 ? 'y' : 'r', `상대강도 ${Math.round(t.rsRank)}점 · 상위 ${Math.max(1,100-Math.round(t.rsRank))}%`, `S&P 500 + 나스닥 100 약 520종목 안의 순위(최근 석 달에 무게). 책: ${MNV_RS_MIN}점 이상, 되도록 80~90점대`)
-      : L('rs','시장보다 강한가', t.rsGap==null ? 'n' : t.rsGap>0 ? 'g' : t.rsGap>-5 ? 'y' : 'r', t.rsGap==null ? '지수 자료 없음' : `S&P 500보다 ${t.rsGap>=0?'+':''}${t.rsGap.toFixed(1)}%p`, '종목 찾기 목록 밖이라 순위가 없어 S&P 500 과 비교 — 책의 순위 기준보다 쉬움'),
+      ? L('rs','시장보다 강한가', t.rsRank>=MNV_RS_MIN ? 'g' : t.rsRank>=50 ? 'y' : 'r', `상대강도 ${Math.round(t.rsRank)}점 · 상위 ${Math.max(1,100-Math.round(t.rsRank))}%`, `${mnvRsUniverse(A.bk)} 안의 순위(최근 석 달에 무게). 책: ${MNV_RS_MIN}점 이상, 되도록 80~90점대`)
+      : L('rs','시장보다 강한가', t.rsGap==null ? 'n' : t.rsGap>0 ? 'g' : t.rsGap>-5 ? 'y' : 'r', t.rsGap==null ? '지수 자료 없음' : `${bn}보다 ${t.rsGap>=0?'+':''}${t.rsGap.toFixed(1)}%p`, `종목 찾기 목록 밖이라 순위가 없어 ${bn} 과 비교 — 책의 순위 기준보다 쉬움`),
     L('base','매수 자리', v.state==='breakout' ? 'g' : v.state==='forming'||v.state==='weak' ? 'y' : 'n',
       {breakout:'거래량 실린 돌파', weak:'돌파했지만 거래량 부족', forming:`자리 만드는 중 · 피벗까지 ${v.toPivot!=null?v.toPivot.toFixed(1):'—'}%`, none:'아직 없음'}[v.state], 'VCP — 흔들림이 갈수록 줄다가 고점(피벗)을 거래량 실어 넘는 자리'),
     L('chase','추격 위험', chase==null ? 'n' : chase>TRD_CHASE_PCT ? 'r' : 'g', chase==null ? '해당 없음' : chase>TRD_CHASE_PCT ? `피벗보다 ${chase.toFixed(1)}% 위 — 늦음` : `피벗에서 ${chase.toFixed(1)}% — 아직 안쪽`, `피벗보다 ${TRD_CHASE_PCT}% 넘게 오른 뒤에는 쫓아 사지 않는다`),
@@ -374,7 +387,7 @@ function trdLights(A, close, E){
 function trdVerdict(A, close, risk, E){
   const t = A.tpl, st = A.stage, v = A.vcp, lights = trdLights(A, close, E), ern = trdEarnings(E);
   const chased = lights.find(l=>l.key==='chase').light==='r';
-  const s = st && st.stage, n = x => chsNum(x,'USD');
+  const s = st && st.stage, cur = A.bk==='kospi' ? 'KRW' : 'USD', bn = mnvBenchName(A.bk), px = (x, dir) => mnvPx(x, cur, dir);
   let k, why;
   if (s===4 || s===3 || t.score<=3 || (ern.bad && t.score<8)){
     k = 'sell'; why = s===4 ? '하락 단계입니다. 규칙으로는 사지 않고, 갖고 있다면 정리를 검토하는 구간입니다.'
@@ -384,11 +397,11 @@ function trdVerdict(A, close, risk, E){
   } else if (t.score===8 && s===2 && ern.bad){
     k = 'hold'; why = '차트는 좋지만 최근 분기 이익이 줄었습니다. 미너비니는 실적이 받쳐 주는 종목만 사므로 지켜봅니다.';
   } else if (t.score===8 && s===2 && v.state==='breakout' && !chased){
-    k = 'buy'; why = `조건 8개를 모두 통과했고 피벗 $${n(v.pivot)}을 거래량을 싣고 넘었습니다. 손절선은 $${n(risk.stop)}(−${risk.riskPct.toFixed(1)}%)입니다.`;
+    k = 'buy'; why = `조건 8개를 모두 통과했고 피벗 ${px(v.pivot,'up')}을 거래량을 싣고 넘었습니다. 손절선은 ${px(risk.stop,'down')}(−${risk.riskPct.toFixed(1)}%)입니다.`;
   } else if (t.score===8 && s===2 && (v.state==='forming' || v.state==='weak')){
     k = 'wait'; why = v.state==='forming'
-      ? `조건 8개를 모두 통과했습니다. $${n(v.pivot)}(피벗)을 거래량을 싣고 넘는 날이 매수 자리이고, 그 전에는 사지 않습니다.`
-      : `피벗 $${n(v.pivot)}은 넘었지만 거래량이 평소 수준입니다. 거래량이 붙는지 확인한 뒤가 규칙에 맞습니다.`;
+      ? `조건 8개를 모두 통과했습니다. ${px(v.pivot,'up')}(피벗)을 거래량을 싣고 넘는 날이 매수 자리이고, 그 전에는 사지 않습니다.`
+      : `피벗 ${px(v.pivot,'up')}은 넘었지만 거래량이 평소 수준입니다. 거래량이 붙는지 확인한 뒤가 규칙에 맞습니다.`;
   } else {
     k = 'hold';
     const miss = t.checks.filter(x=>x.pass===false).map(x=>x.label);
@@ -398,8 +411,8 @@ function trdVerdict(A, close, risk, E){
   }
   // 시장(지수)이 하락 단계면 사지 않는다 — 미너비니 자신의 시장 판단
   const mk = A.mkt && A.mkt.stage;
-  if ((k==='buy'||k==='wait') && mk===4){ k = 'hold'; why = '종목은 규칙을 통과했지만 S&P 500 이 하락 단계(4단계)입니다. 미너비니는 시장이 나쁘면 좋은 종목도 실패하기 쉽다며 새로 사지 않습니다. 지수가 다시 오를 때까지 지켜봅니다.'; }
-  else if (k==='buy' && mk===3) why += ' 다만 S&P 500 이 천장 단계라 평소보다 작게, 손절은 짧게 잡습니다.';
+  if ((k==='buy'||k==='wait') && mk===4){ k = 'hold'; why = `종목은 규칙을 통과했지만 ${bn} 이 하락 단계(4단계)입니다. 미너비니는 시장이 나쁘면 좋은 종목도 실패하기 쉽다며 새로 사지 않습니다. 지수가 다시 오를 때까지 지켜봅니다.`; }
+  else if (k==='buy' && mk===3) why += ` 다만 ${bn} 이 천장 단계라 평소보다 작게, 손절은 짧게 잡습니다.`;
   if ((k==='buy'||k==='wait') && ern.ok===null) why += ' 실적은 확인하지 못했으니 따로 확인하세요.';
   else if ((k==='buy'||k==='wait') && ern.light==='g' && ern.code33) why += ' 실적도 3분기 연속 빨라지고 있습니다(Code 33).';
   else if ((k==='buy'||k==='wait') && ern.light==='y') why += ' 다만 실적 증가가 기준보다 약합니다 — 미너비니라면 더 강한 종목을 찾습니다.';
@@ -543,6 +556,8 @@ async function trdFetchEarnings(tkr){
   const d = await r.json().catch(()=>null);
   return d && d.success && Array.isArray(d.quarters) ? d : null;
 }
+// 국내 종목 코드(6자리, 숫자로 시작) — 추세추종 상세가 원화·KOSPI·국내 목록으로 그린다
+function trdIsKr(t){ return /^[0-9][0-9A-Z]{5}$/.test(String(t||'')); }
 let _trdTkr = null, _trdQuery = '', _trdErr = null, _trdBusy = false, _trdView = null;
 const _trdRecent = [];
 const TRD_EXAMPLES = ['NVDA','AAPL','MSFT','AMZN','META','TSLA'];
@@ -554,20 +569,24 @@ async function trdSearch(q){
   _trdBusy = true; trdRerender();
   try {
     // 티커 모양이 아니면(회사 이름) 종목 검색으로 티커를 찾는다
-    if (!/^[A-Z][A-Z.\-]{0,5}$/.test(tkr)){
+    // 국내 6자리 코드(목록의 국내 대형주 300 — 2026-12-06 사용자 결정)는 그대로 받는다
+    if (/^[0-9][0-9A-Z]{5}(\.(KS|KQ))?$/.test(tkr)) tkr = tkr.slice(0,6);
+    else if (!/^[A-Z][A-Z.\-]{0,5}$/.test(tkr)){
       const r = await authFetch('/api/get-stock?query=' + encodeURIComponent(q));
       const d = await r.json().catch(()=>null);
       const sym = d && String(d.symbol || d.ticker || d.code || '').toUpperCase();
       if (!sym) throw new Error('종목을 찾지 못했습니다');
       tkr = sym;
     }
-    if (!/^[A-Z][A-Z.\-]{0,5}$/.test(tkr) || /\.(KS|KQ|T)$/.test(tkr)) throw new Error('미국 주식만 볼 수 있습니다');
-    const ep = _trdEarn[tkr] ? null : trdFetchEarnings(tkr).then(e=>{ _trdEarn[tkr] = e; }).catch(()=>{ _trdEarn[tkr] = null; });
-    const fp = _trdFund[tkr] ? null : trdFetchJson('/api/price?type=fundamentals&tkr=' + encodeURIComponent(tkr)).then(f=>{ _trdFund[tkr] = f; }).catch(()=>{ _trdFund[tkr] = null; });
+    const kr = trdIsKr(tkr);
+    if (!kr && (!/^[A-Z][A-Z.\-]{0,5}$/.test(tkr) || /\.(KS|KQ|T)$/.test(tkr))) throw new Error('미국 주식과 국내 대형주만 볼 수 있습니다');
+    // 국내는 실적·재무(DART)를 아직 받지 않는다 — 일봉만
+    const ep = kr || _trdEarn[tkr] ? null : trdFetchEarnings(tkr).then(e=>{ _trdEarn[tkr] = e; }).catch(()=>{ _trdEarn[tkr] = null; });
+    const fp = kr || _trdFund[tkr] ? null : trdFetchJson('/api/price?type=fundamentals&tkr=' + encodeURIComponent(tkr)).then(f=>{ _trdFund[tkr] = f; }).catch(()=>{ _trdFund[tkr] = null; });
     if (!_chsCache[tkr]) _chsCache[tkr] = await chsFetchBars(tkr, 'D');
     if (ep) await ep;
     if (fp) await fp;
-    if (String(_chsCache[tkr].cur||'').toUpperCase()!=='USD') throw new Error('미국 주식(달러 종목)만 볼 수 있습니다');
+    if (String(_chsCache[tkr].cur||'').toUpperCase()!==(kr?'KRW':'USD')) throw new Error(kr ? '국내 주식(원화 종목)이 아닙니다' : '미국 주식(달러 종목)만 볼 수 있습니다');
     _trdTkr = tkr;
     const at = _trdRecent.indexOf(tkr); if (at>=0) _trdRecent.splice(at,1);
     _trdRecent.unshift(tkr); _trdRecent.length = Math.min(_trdRecent.length, 6);
@@ -675,37 +694,51 @@ function cbRenderTrend(){
   const data = _trdTkr && _chsCache[_trdTkr];
   if (!data){
     _trdView = null;
-    el.innerHTML = search + `<div class="cb-panel">${cbEmptyHtml('고른 종목이 없습니다','종목 찾기 표에서 티커를 누르면 이 화면에서 자세히 봅니다.',[])}</div>` + trdNoteHtml();
+    el.innerHTML = search + `<div class="cb-panel">${cbEmptyHtml('고른 종목이 없습니다','종목 찾기 표에서 티커를 누르면 이 화면에서 자세히 봅니다.',[])}</div>` + trdNoteHtml(_scrMkt==='kr');
     return;
   }
-  if (_scr===undefined) scrLoad();   // 같은 업종·거래대금 순위·상대강도 순위가 목록을 읽는다(받으면 다시 그린다)
-  const A = mnvAnalyze(data, {cur:'USD', rsRank: scrRsRank(_trdTkr)}), all = A.bars, last = all[all.length-1], prev = all[all.length-2];
-  const risk = mnvRisk(A.vcp, last.c, 0, null), V = trdVerdict(A, last.c, risk, _trdEarn[_trdTkr]);
+  const kr = trdIsKr(_trdTkr), cur = kr ? 'KRW' : 'USD', mkt = kr ? 'kr' : 'us', doc = scrDoc(mkt);
+  if (kr) cbSetHead('고른 국내 주식(코스피·코스닥 시가총액 상위 300)을 마크 미너비니의 추세추종 규칙으로 신호등과 판단을 보여 줍니다 · 규칙 확인용(투자 권유 아님)');
+  if (doc===undefined) scrLoad(mkt);   // 같은 업종·거래대금 순위·상대강도 순위가 목록을 읽는다(받으면 다시 그린다)
+  const A = mnvAnalyze(data, {cur, rsRank: scrRsRank(_trdTkr)}), all = A.bars, last = all[all.length-1], prev = all[all.length-2];
+  // 원화는 손절선을 호가 단위(내림)로 맞추고 위험 %도 그 값으로 다시 잰다 — 판단 글·숫자 칸·차트 선이 같은 값
+  const risk0 = mnvRisk(A.vcp, last.c, 0, null);
+  // 내림으로 손절 폭이 책의 최대(−10%)를 넘으면 한 호가 올린다
+  const krStop = st => { const dn = mnvTickRound(st, 'KRW', 'down'); return (1-dn/risk0.entry)*100 > MNV_MAX_STOP+1e-9 ? mnvTickRound(st, 'KRW', 'up') : dn; };
+  const risk = kr ? (s0 => ({...risk0, stop:s0, riskPct:(1-s0/risk0.entry)*100}))(krStop(risk0.stop)) : risk0;
+  const V = trdVerdict(A, last.c, risk, _trdEarn[_trdTkr]);
+  // 차트의 피벗 선도 호가 단위(올림) — 판정(A)은 그대로 두고 그리는 쪽만
+  const Av = kr && A.vcp.pivot ? {...A, vcp:{...A.vcp, pivot:mnvTickRound(A.vcp.pivot, 'KRW', 'up')}} : A;
   const keep = Math.min(all.length, MNV_RANGES[_mnvRange][1]), off = all.length-keep;
   const ind = chsIndicators(all); MNV_MA.forEach(m=>{ ind.ma[m.n] = A.ma[m.n]; });
-  _trdView = {bars:all.slice(off), allBars:all, ind, off, cur:'USD', avg:null, frame:'D', A, risk, maList:MNV_MA, pre:'trd', noRs:true};
+  _trdView = {bars:all.slice(off), allBars:all, ind, off, cur, avg:null, frame:'D', A:Av, risk, maList:MNV_MA, pre:'trd', noRs:true};
   const chg = prev ? (last.c/prev.c-1)*100 : 0, d = chsDate(last.t), hasPivot = A.vcp.pivot && A.vcp.state!=='none';
+  // 원화는 호가 단위로 — 살 자리는 그 값 이상 첫 호가, 손절·추격 한도는 그 값 이하(mnvTickRound). 손절 %도 맞춘 값으로 다시 잰다.
+  const px = (v, dir) => mnvPx(v, cur, dir);
+  const pivR = hasPivot ? mnvTickRound(A.vcp.pivot, cur, 'up') : null, stopR = hasPivot ? risk.stop : null, stopPct = hasPivot ? risk.riskPct : null;
+  const row = doc && Array.isArray(doc.rows) ? doc.rows.find(r=>r.t===_trdTkr) : null;
+  const title = kr ? `${cbEsc(row && row.name || _trdTkr)} <small>${cbEsc(_trdTkr)} · ${d.m}월 ${d.d}일 종가 기준</small>` : `${cbEsc(_trdTkr)} <small>${d.m}월 ${d.d}일 종가 기준</small>`;
   const ranges = `<div class="owner-tabs" role="group" aria-label="보이는 기간">${Object.entries(MNV_RANGES).map(([k,[lab]])=>`<button class="owner-btn${k===_mnvRange?' active':''}" data-trd-range="${k}" aria-pressed="${k===_mnvRange}" onclick="trdRangePick('${k}')">${lab}</button>`).join('')}</div>`;
   el.innerHTML = search + `
     <div class="cb-panel trd-hero is-${V.tone}">
       <div class="trd-verdict">
-        <div class="trd-name">${cbEsc(_trdTkr)} <small>${d.m}월 ${d.d}일 종가 기준</small></div>
+        <div class="trd-name">${title}</div>
         <div class="trd-word"><i class="trd-dot"></i>${V.word}</div>
         <p class="trd-why">${cbEsc(V.why)}</p>
-        ${V.order ? `<div class="trd-order"><b>${V.order.kind==='wait'?'오늘 밤 걸어 둘 주문':'다음 장에 산다면'}</b>${V.order.kind==='wait'
-          ? `<span>$${chsNum(V.order.pivot,'USD')}에 닿으면 <em class="is-up">매수</em></span><span>산 뒤 $${chsNum(V.order.stop,'USD')} 아래로 내려가면 <em class="is-dn">매도</em></span>`
-          : `<span>$${chsNum(V.order.maxBuy,'USD')}까지만 <em class="is-up">매수</em>(피벗 +${TRD_CHASE_PCT}%)</span><span>$${chsNum(V.order.stop,'USD')} 아래로 내려가면 <em class="is-dn">매도</em></span>`}<small>증권사의 감시·스톱 주문으로 걸어 두면 장중에 보지 않아도 됩니다 · 거래량 조건은 걸 수 없음</small></div>` : ''}
+        ${V.order ? `<div class="trd-order"><b>${V.order.kind==='wait'?(kr?'다음 장에 걸어 둘 주문':'오늘 밤 걸어 둘 주문'):'다음 장에 산다면'}</b>${V.order.kind==='wait'
+          ? `<span>${px(V.order.pivot,'up')}에 닿으면 <em class="is-up">매수</em></span><span>산 뒤 ${px(V.order.stop,'down')} 아래로 내려가면 <em class="is-dn">매도</em></span>`
+          : `<span>${px(V.order.maxBuy,'down')}까지만 <em class="is-up">매수</em>(피벗 +${TRD_CHASE_PCT}%)</span><span>${px(V.order.stop,'down')} 아래로 내려가면 <em class="is-dn">매도</em></span>`}<small>증권사의 감시·스톱 주문으로 걸어 두면 장중에 보지 않아도 됩니다 · 거래량 조건은 걸 수 없음</small></div>` : ''}
         <small class="trd-who">마크 미너비니의 규칙으로 본 판단 · 앱의 의견이나 투자 권유가 아닙니다</small>
       </div>
       <div class="trd-nums">
-        ${trdNumHtml('지금 가격', `$${chsNum(last.c,'USD')} <em class="${chg>=0?'is-up':'is-dn'}">${chg>=0?'+':''}${chg.toFixed(2)}%</em>`)}
-        ${trdNumHtml('피벗(살 자리)', hasPivot ? '$'+chsNum(A.vcp.pivot,'USD') : '없음', hasPivot?'is-up':'')}
-        ${trdNumHtml('손절선', hasPivot ? `$${chsNum(risk.stop,'USD')} <em>−${risk.riskPct.toFixed(1)}%</em>` : '—', hasPivot?'is-dn':'')}
+        ${trdNumHtml('지금 가격', `${px(last.c)} <em class="${chg>=0?'is-up':'is-dn'}">${chg>=0?'+':''}${chg.toFixed(2)}%</em>`)}
+        ${trdNumHtml('피벗(살 자리)', hasPivot ? px(pivR) : '없음', hasPivot?'is-up':'')}
+        ${trdNumHtml('손절선', hasPivot ? `${px(stopR)} <em>−${stopPct.toFixed(1)}%</em>` : '—', hasPivot?'is-dn':'')}
       </div>
     </div>
     <div class="cb-panel trd-strip">
       <div class="trd-strip-row is-lights"><div class="trd-strip-lab">판단 신호</div><div class="trd-sl-grid">${V.lights.map(trdSignalHtml).join('')}</div></div>
-      ${trdExtraHtml(A, risk, hasPivot, _scr && _scr.rows, _trdTkr, d)}
+      ${trdExtraHtml(A, risk, hasPivot, doc && doc.rows, _trdTkr, d)}
     </div>
     <div class="cb-panel chs-panel">
       <div class="chs-head"><div class="cb-panel-title">차트 <small class="trd-sub">50·150·200일선 · 살 자리(피벗)·손절선</small></div><div class="chs-tools">${ranges}</div></div>
@@ -713,7 +746,7 @@ function cbRenderTrend(){
     </div>
     <details class="cb-panel trd-more"><summary>판단 근거 자세히 — 추세 조건 8개</summary>
       <ol class="mnv-checks">${A.tpl.checks.map(x=>`<li class="${x.pass===true?'is-ok':x.pass===false?'is-no':'is-na'}">${mnvCheckIcon(x.pass)}<span data-tip="${cbEsc(x.tip)}">${x.label}</span><em class="cb-num">${x.value}</em></li>`).join('')}</ol>
-    </details>` + trdNoteHtml();
+    </details>` + trdNoteHtml(kr);
 }
 
 // 가치투자 — 그레이엄·버핏·멍거. 타이밍(차트)은 보지 않는다.
@@ -744,6 +777,10 @@ function cbRenderValue(){
   const data = _trdTkr && _chsCache[_trdTkr];
   if (!data){
     el.innerHTML = search + `<div class="cb-panel">${cbEmptyHtml('고른 종목이 없습니다','종목 찾기 표에서 티커를 누르면 이 화면에서 자세히 봅니다.',[])}</div>` + valNoteHtml();
+    return;
+  }
+  if (trdIsKr(_trdTkr)){
+    el.innerHTML = search + `<div class="cb-panel">${cbEmptyHtml('국내 종목은 가치투자 자료가 아직 없습니다','국내 재무(DART 공시)를 받지 않아 그레이엄·버핏 기준을 잴 수 없습니다. 추세추종 화면에서 보세요.',[])}</div>` + valNoteHtml();
     return;
   }
   const bars = data.bars, last = bars[bars.length-1], d = chsDate(last.t);
@@ -856,8 +893,11 @@ function macBodyHtml(){
 // 종목 찾기 — finviz 처럼 검색 없이 신호가 나온 종목을 표로(2026-11-26 사용자 요청).
 // 수백 종목의 일봉·재무를 화면에서 받으면 너무 느리므로, 매일 아침 GitHub Actions 배치가 계산해 data/screener.json 에 커밋한다(ETF 구성종목과 같은 방식).
 // 판정은 화면 함수와 같은 규칙(trdVerdict·valVerdict)을 배치가 그대로 돌린 결과다. 스타일은 섞지 않고 탭으로 나눈다.
-let _scr, _scrBusy = false, _scrTab = 'trend', _scrSector = '전체', _scrCap = 'all', _scrSig = 'all';
+// _scr = 미국 목록(차트 공부 관심 종목도 읽는다), _scrKr = 국내 대형주 300 목록(2026-12-06 사용자 결정). _scrMkt 가 표에 보일 쪽.
+let _scr, _scrBusy = false, _scrKr, _scrKrBusy = false, _scrMkt = 'us', _scrTab = 'trend', _scrSector = '전체', _scrCap = 'all', _scrSig = 'all';
 // 시가총액 범위(2026-11-26 사용자 요청) — 단위는 screener.json 의 mcap 과 같은 '억 달러'. 경계는 흔히 쓰는 초대형 2,000억·대형 100억·중형 20억 달러.
+// 국내 시가총액 범위 — 단위는 screener-kr.json 의 mcap 과 같은 '억 원'(네이버 순위 값). 300위가 약 1조 원이라 그 위를 넷으로 나눴다.
+const SCR_CAPS_KR = [['all','전체',0,Infinity],['mega','초대형 · ₩50조 이상',500000,Infinity],['large','대형 · ₩10조~50조',100000,500000],['mid','중형 · ₩2조~10조',20000,100000],['small','₩2조 미만',0,20000]];
 const SCR_CAPS = [['all','전체',0,Infinity],['mega','초대형 · $2,000억 이상',2000,Infinity],['large','대형 · $100억~2,000억',100,2000],['mid','중형 · $20억~100억',20,100],['small','소형 · $20억 미만',0,20]];
 const SCR_TABS = [['trend','추세추종 신호'],['value','가치투자 후보'],['both','둘 다 해당'],['macro','매크로 · 시장']];
 // 매일 배치가 커밋하는 파일은 배포를 거치지 않으므로(vercel.json ignoreCommand) GitHub raw 주소를 먼저, 배포 사본을 다음으로 읽는다(ETF 구성종목과 같은 방식).
@@ -865,18 +905,28 @@ const SCR_URLS = [
   'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_caludedesign/main/data/screener.json',
   'data/screener.json',
 ];
-async function scrLoad(){
-  if (_scr!==undefined || _scrBusy) return;
-  _scrBusy = true;
+const SCR_KR_URLS = SCR_URLS.map(u=>u.replace('screener.json','screener-kr.json'));
+function scrDoc(mkt){ return mkt==='kr' ? _scrKr : _scr; }
+function scrCaps(mkt){ return mkt==='kr' ? SCR_CAPS_KR : SCR_CAPS; }
+async function scrLoad(mkt='us'){
+  const kr = mkt==='kr';
+  if ((kr ? _scrKr : _scr)!==undefined || (kr ? _scrKrBusy : _scrBusy)) return;
+  if (kr) _scrKrBusy = true; else _scrBusy = true;
   let doc = null;
   try {
-    for (const url of SCR_URLS){
+    for (const url of kr ? SCR_KR_URLS : SCR_URLS){
       try { const r = await fetch(url, {cache:'no-cache'}); const d = r.ok ? await r.json() : null; if (d && Array.isArray(d.rows)){ doc = d; break; } } catch(e){ /* 다음 주소 */ }
     }
-  } finally { _scr = doc; _scrBusy = false; }
+  } finally { if (kr){ _scrKr = doc; _scrKrBusy = false; } else { _scr = doc; _scrBusy = false; } }
   trdRerender();
 }
-function scrPick(kind, v){ if (kind==='tab'){ _scrTab = v; _scrSig = 'all'; } else if (kind==='sector') _scrSector = v; else if (kind==='cap') _scrCap = SCR_CAPS.some(c=>c[0]===v) ? v : 'all'; else _scrSig = v; cbRenderScreen(); cbRestoreFilterFocus('cb-screen2', 'data-scr', kind+':'+v); }
+// 미국 | 국내 — 바꾸면 섹터·시가총액·신호 고르기는 처음으로(두 목록의 업종 이름·금액 단위가 다르다). 국내는 추세추종만 있어 탭도 그쪽으로.
+function scrMktPick(m){
+  _scrMkt = m==='kr' ? 'kr' : 'us'; _scrSector = '전체'; _scrCap = 'all'; _scrSig = 'all';
+  if (_scrMkt==='kr' && (_scrTab==='value' || _scrTab==='both')) _scrTab = 'trend';
+  cbRenderScreen(); cbRestoreFilterFocus('cb-screen2','data-scr-mkt',_scrMkt);
+}
+function scrPick(kind, v){ if (kind==='tab'){ _scrTab = v; _scrSig = 'all'; } else if (kind==='sector') _scrSector = v; else if (kind==='cap') _scrCap = scrCaps(_scrMkt).some(c=>c[0]===v) ? v : 'all'; else _scrSig = v; cbRenderScreen(); cbRestoreFilterFocus('cb-screen2', 'data-scr', kind+':'+v); }
 async function scrOpen(t, view){ switchView(view); await trdSearch(t); }
 // 줄 누르기는 문서 위임 하나(첫 그리기 때 한 번) — 줄 안의 버튼·입력은 각자 동작한다. 키보드는 티커·'보기 ›' 버튼으로.
 let _scrRowBound = false;
@@ -891,13 +941,13 @@ function scrRowBind(){
 const SCR_TREND_WORD = {buy:['매수','up'], wait:['매수 대기','acc']};
 const SCR_VALUE_WORD = {both:['버핏·그레이엄','up'], buy:['버핏 기준','up'], graham:['그레이엄 기준','acc']};
 // 종목 상세의 상대강도 순위 — 종목 찾기 배치가 약 520종목 안에서 매긴 값. 목록 밖 종목은 null(지수 비교로 대신)
-function scrRsRank(t){ const r = _scr && Array.isArray(_scr.rows) ? _scr.rows.find(x=>x.t===t) : null; return r && r.trend && Number.isFinite(r.trend.rsRank) ? r.trend.rsRank : null; }
+function scrRsRank(t){ const D = scrDoc(trdIsKr(t) ? 'kr' : 'us'), r = D && Array.isArray(D.rows) ? D.rows.find(x=>x.t===t) : null; return r && r.trend && Number.isFinite(r.trend.rsRank) ? r.trend.rsRank : null; }
 function scrRows(){
-  const all = (_scr && Array.isArray(_scr.rows)) ? _scr.rows : [];
+  const D = scrDoc(_scrMkt), all = (D && Array.isArray(D.rows)) ? D.rows : [];
   const tOk = r => r.trend && SCR_TREND_WORD[r.trend.v], vOk = r => r.value && SCR_VALUE_WORD[r.value.v];
   let rows = all.filter(r => _scrTab==='trend' ? tOk(r) : _scrTab==='value' ? vOk(r) : tOk(r) && vOk(r));
   if (_scrSector!=='전체') rows = rows.filter(r => r.sector===_scrSector);
-  const cap = SCR_CAPS.find(c=>c[0]===_scrCap);
+  const cap = scrCaps(_scrMkt).find(c=>c[0]===_scrCap);
   if (cap && cap[0]!=='all') rows = rows.filter(r => Number.isFinite(r.mcap) && r.mcap>=cap[2] && r.mcap<cap[3]);
   if (_scrSig!=='all') rows = rows.filter(r => { const v = _scrTab==='value' ? r.value.v : r.trend.v; return v===_scrSig || (_scrTab==='value' && v==='both'); });
   return {all, rows, tOk, vOk};
@@ -918,7 +968,8 @@ function scrSectorHeat(rows){
     .sort((a,b)=>(b.rs??-1)-(a.rs??-1) || b.n-a.n || String(a.k).localeCompare(String(b.k)));
 }
 function scrSectorPick(k){ _scrSector = _scrSector===k ? '전체' : k; cbRenderScreen(); cbRestoreFilterFocus('cb-screen2','data-scr-heat',_scrSector==='전체'?k:_scrSector); }
-function scrHeatHtml(all, asOf){
+function scrHeatHtml(all, asOf, kr){
+  const W = kr ? '업종' : '섹터';
   const list = scrSectorHeat(all);
   if (!list.length) return '';
   const cols = [['sig','매수 · 매수 대기','up'],['hold','관망','acc'],['sell','매도 · 피하기','dn']];
@@ -926,62 +977,72 @@ function scrHeatHtml(all, asOf){
     return `<span class="scr-heat-cell is-${tone}" style="--p:${Math.round(6+p*70)}%"><b class="cb-num">${v}</b><span class="cb-num">${Math.round(p*100)}%</span></span>`; };
   const rs = o => o.rs==null ? '<span class="scr-mut">—</span>' : `<span class="scr-heat-rs"><span class="scr-heat-rs-bar"><i style="width:${o.rs.toFixed(0)}%"></i></span><b class="cb-num">${o.rs.toFixed(0)}</b></span>`;
   return `<div class="cb-panel scr-heat">
-      <div class="scr-heat-head"><span class="cb-panel-title">섹터 온도</span><small>추세추종 판정을 섹터마다 센 것${asOf?` · ${asOf.m}월 ${asOf.d}일 장 마감`:''} · ${all.length}종목 · 줄을 누르면 아래 표가 그 섹터만 · 진할수록 그 섹터에서 비중이 큼</small></div>
-      <div class="scr-heat-grid" role="group" aria-label="섹터 온도">
-        <span class="scr-heat-th">섹터 (강한 순)</span><span class="scr-heat-th r">종목</span>${cols.map(c=>`<span class="scr-heat-th">${c[1]}</span>`).join('')}<span class="scr-heat-th">평균 상대강도 순위</span>
+      <div class="scr-heat-head"><span class="cb-panel-title">${W} 온도</span><small>추세추종 판정을 ${W}마다 센 것${asOf?` · ${asOf.m}월 ${asOf.d}일 장 마감`:''} · ${all.length}종목 · 줄을 누르면 아래 표가 그 ${W}만 · 진할수록 그 ${W}에서 비중이 큼</small></div>
+      <div class="scr-heat-grid" role="group" aria-label="${W} 온도">
+        <span class="scr-heat-th">${W} (강한 순)</span><span class="scr-heat-th r">종목</span>${cols.map(c=>`<span class="scr-heat-th">${c[1]}</span>`).join('')}<span class="scr-heat-th">평균 상대강도 순위</span>
         ${list.map(o=>`<div class="scr-heat-row${_scrSector===o.k?' is-on':''}${_scrSector!=='전체'&&_scrSector!==o.k?' is-dim':''}" role="button" tabindex="0" data-scr-heat="${cbEsc(o.k)}" aria-pressed="${_scrSector===o.k}" onclick="scrSectorPick('${cbEsc(o.k)}')"><b>${cbEsc(cbSectorName(o.k))}</b><span class="cb-num r scr-mut">${o.n}</span>${cols.map(c=>cell(o,c)).join('')}${rs(o)}</div>`).join('')}
       </div>
     </div>`;
 }
 function cbRenderScreen(){
   const el = trdOnly('screen2'); if (!el) return;
-  cbSetHead('검색하지 않아도 규칙상 매수 신호가 나온 미국 주식을 골라 보여 줍니다 · 스타일마다 따로 · 규칙 확인용(투자 권유 아님)');
-  scrLoad();
-  if (!_scr){
+  const KR = _scrMkt==='kr', D = scrDoc(_scrMkt), CUR = KR ? 'KRW' : 'USD';
+  cbSetHead(KR ? '검색하지 않아도 규칙상 매수 신호가 나온 국내 대형주(코스피·코스닥 시가총액 상위 300)를 골라 보여 줍니다 · 추세추종 규칙 · 규칙 확인용(투자 권유 아님)'
+    : '검색하지 않아도 규칙상 매수 신호가 나온 미국 주식을 골라 보여 줍니다 · 스타일마다 따로 · 규칙 확인용(투자 권유 아님)');
+  scrLoad(_scrMkt);
+  // 미국 | 국내(2026-12-06 사용자 결정 '국내 대형주 300') — 화면 맨 위 한 줄. 국내는 원화·네이버 종가·네이버 업종이고 실적·재무는 아직 없다.
+  const mktBar = `<div class="cb-panel scr-mkt-bar"><div class="owner-tabs" role="group" aria-label="시장">${[['us','미국 · S&P 500 + 나스닥 100'],['kr','국내 · 코스피·코스닥 상위 300']].map(([k,lab])=>`<button class="owner-btn${_scrMkt===k?' active':''}" data-scr-mkt="${k}" aria-pressed="${_scrMkt===k}" onclick="scrMktPick('${k}')">${lab}</button>`).join('')}</div><small class="scr-mut">${KR ? '원화 · 네이버 종가 · 업종은 네이버 업종 79개를 16개로 묶음 · 실적·재무(DART)는 아직 없음' : '달러 · Yahoo 종가 · 섹터는 GICS·ICB · 재무는 SEC 공시'}</small></div>`;
+  // 국내는 재무가 없어 가치투자·둘 다 탭을 누를 수 없다(빈 탭이라는 것을 숨기지 않고 말풍선으로 밝힌다)
+  const tabOff = k => KR && (k==='value' || k==='both');
+  const tabAttr = k => tabOff(k) ? ' disabled data-tip="국내 종목은 재무(DART 공시)를 아직 받지 않아 가치투자 판정이 없습니다"' : '';
+  if (!D){
     // 종목 목록(스크리너 배치)이 아직 없어도 매크로 탭은 자기 자료(/api/macro)로 열린다 — 탭 줄이 없으면 시장 신호등에 갈 길이 없었다.
     const MCe = trdMacro(_trdMacro); trdLoadMacro();
-    const tabsE = `<div class="sim-view-tabs scr-tabs" role="group" aria-label="투자 스타일">${SCR_TABS.map(([k,lab])=>`<button type="button" data-scr="tab:${k}" aria-pressed="${_scrTab===k}" class="cb-btn" onclick="scrPick('tab','${k}')">${lab}${k==='macro' && MCe.light!=='n' ? ` <em><i class="trd-mini is-${MCe.light}"></i></em>` : ''}</button>`).join('')}</div>`;
-    el.innerHTML = `<div class="cb-panel scr-panel scr-panel-tabs"><div class="scr-top">${tabsE}</div></div>` + (_scrTab==='macro' ? macBodyHtml()
-      : `<div class="cb-panel">${cbEmptyHtml(_scr===undefined?'종목 목록을 불러오는 중…':'종목 목록이 아직 없습니다','평일 아침 8시 무렵(한국 시간) 미국 장 마감 자료로 다시 계산합니다.',[])}</div>`);
+    const tabsE = `<div class="sim-view-tabs scr-tabs" role="group" aria-label="투자 스타일">${SCR_TABS.map(([k,lab])=>`<button type="button" data-scr="tab:${k}" aria-pressed="${_scrTab===k}" class="cb-btn"${tabAttr(k)} onclick="scrPick('tab','${k}')">${lab}${k==='macro' && MCe.light!=='n' ? ` <em><i class="trd-mini is-${MCe.light}"></i></em>` : ''}</button>`).join('')}</div>`;
+    el.innerHTML = mktBar + `<div class="cb-panel scr-panel scr-panel-tabs"><div class="scr-top">${tabsE}</div></div>` + (_scrTab==='macro' ? macBodyHtml()
+      : `<div class="cb-panel">${cbEmptyHtml(D===undefined?'종목 목록을 불러오는 중…':'종목 목록이 아직 없습니다', KR ? '평일 오후 4시 40분 무렵(한국 시간) 국내 장 마감 자료로 다시 계산합니다.' : '평일 아침 8시 무렵(한국 시간) 미국 장 마감 자료로 다시 계산합니다.',[])}</div>`);
     return;
   }
   const {all, rows, tOk, vOk} = scrRows();
   const fundN = all.filter(r=>r.value).length;
   const MC0 = trdMacro(_trdMacro);
-  const cnt = {trend: all.filter(tOk).length, value: all.filter(vOk).length, both: all.filter(r=>tOk(r)&&vOk(r)).length, macro: MC0.light==='n' ? '' : `<i class="trd-mini is-${MC0.light}"></i>`};
+  const cnt = {trend: all.filter(tOk).length, value: KR ? '—' : all.filter(vOk).length, both: KR ? '—' : all.filter(r=>tOk(r)&&vOk(r)).length, macro: MC0.light==='n' ? '' : `<i class="trd-mini is-${MC0.light}"></i>`};
   const sectors = ['전체', ...[...new Set(all.map(r=>r.sector).filter(Boolean))].sort((a,b)=>cbSectorName(a).localeCompare(cbSectorName(b),'ko'))];
-  const tabs = `<div class="sim-view-tabs scr-tabs" role="group" aria-label="투자 스타일">${SCR_TABS.map(([k,lab])=>`<button type="button" data-scr="tab:${k}" aria-pressed="${_scrTab===k}" class="cb-btn" onclick="scrPick('tab','${k}')">${lab} <em>${cnt[k]}</em></button>`).join('')}</div>`;
+  const tabs = `<div class="sim-view-tabs scr-tabs" role="group" aria-label="투자 스타일">${SCR_TABS.map(([k,lab])=>`<button type="button" data-scr="tab:${k}" aria-pressed="${_scrTab===k}" class="cb-btn"${tabAttr(k)} onclick="scrPick('tab','${k}')">${lab} <em>${cnt[k]}</em></button>`).join('')}</div>`;
   const sigOpts = _scrTab==='trend' ? [['all','전체'],['buy','매수'],['wait','매수 대기']] : _scrTab==='value' ? [['all','전체'],['buy','버핏 기준'],['graham','그레이엄 기준']] : [];
   const sig = sigOpts.length ? `<div class="owner-tabs" role="group" aria-label="신호">${sigOpts.map(([k,lab])=>`<button class="owner-btn${_scrSig===k?' active':''}" data-scr="sig:${k}" aria-pressed="${_scrSig===k}" onclick="scrPick('sig','${k}')">${lab}</button>`).join('')}</div>` : '';
-  const sec = `<label class="scr-sector"><span>섹터</span><select class="cb-input" onchange="scrPick('sector',this.value)">${sectors.map(s=>`<option value="${cbEsc(s)}"${s===_scrSector?' selected':''}>${s==='전체'?'전체':cbEsc(cbSectorName(s))}</option>`).join('')}</select></label>`;
-  const capSel = `<label class="scr-sector"><span>시가총액</span><select class="cb-input" onchange="scrPick('cap',this.value)">${SCR_CAPS.map(([k,lab])=>`<option value="${k}"${k===_scrCap?' selected':''}>${lab}</option>`).join('')}</select></label>`;
+  const sec = `<label class="scr-sector"><span>${KR?'업종':'섹터'}</span><select class="cb-input" onchange="scrPick('sector',this.value)">${sectors.map(s=>`<option value="${cbEsc(s)}"${s===_scrSector?' selected':''}>${s==='전체'?'전체':cbEsc(cbSectorName(s))}</option>`).join('')}</select></label>`;
+  const capSel = `<label class="scr-sector"><span>시가총액</span><select class="cb-input" onchange="scrPick('cap',this.value)">${scrCaps(_scrMkt).map(([k,lab])=>`<option value="${k}"${k===_scrCap?' selected':''}>${lab}</option>`).join('')}</select></label>`;
   const pct = (v,d=1) => Number.isFinite(v) ? `${v>=0?'+':''}${v.toFixed(d)}%` : '—';
   const chip = (w) => `<span class="scr-sig is-${w[1]}">${w[0]}</span>`;
   const T = _scrTab;
   if (T==='macro'){
-    el.innerHTML = `<div class="cb-panel scr-panel scr-panel-tabs"><div class="scr-top">${tabs}</div></div>` + macBodyHtml();
+    el.innerHTML = mktBar + `<div class="cb-panel scr-panel scr-panel-tabs"><div class="scr-top">${tabs}</div></div>` + macBodyHtml();
     return;
   }
   const cols = T==='value'
     ? [['t','티커','text'],['name','회사','text'],['sector','섹터','text'],['price','가격'],['chg','등락'],['v','신호','text'],['pe','PER'],['peMed','5년 중앙 PER'],['fcfY','현금 수익률'],['roeMin','ROE 최저'],['mcap','시가총액']]
+    : T==='trend' && KR
+    // 국내: 종목 칸에 이름 + 코드(회사 칸 없음), 실적이 없어 EPS 칸 없음
+    ? [['t','종목','text'],['sector','업종','text'],['price','가격'],['chg','등락'],['v','신호','text'],['toPivot','피벗까지'],['rvol','거래량'],['rs','상대강도'],['from52','52주 고점 대비'],['mcap','시가총액']]
     : T==='trend'
     ? [['t','티커','text'],['name','회사','text'],['sector','섹터','text'],['price','가격'],['chg','등락'],['v','신호','text'],['toPivot','피벗까지'],['rvol','거래량'],['rs','상대강도'],['eps','EPS 성장'],['from52','52주 고점 대비'],['mcap','시가총액']]
     : [['t','티커','text'],['name','회사','text'],['sector','섹터','text'],['price','가격'],['chg','등락'],['v','추세추종','text'],['v2','가치투자','text'],['toPivot','피벗까지'],['pe','PER'],['fcfY','현금 수익률'],['mcap','시가총액']];
-  const get = {t:r=>r.t, name:r=>r.name, sector:r=>cbSectorName(r.sector), price:r=>r.price, chg:r=>r.chg, mcap:r=>r.mcap,
+  const get = {t:r=>KR ? r.name : r.t, name:r=>r.name, sector:r=>cbSectorName(r.sector), price:r=>r.price, chg:r=>r.chg, mcap:r=>r.mcap,
     v:r=>T==='value'?r.value.v:r.trend.v, v2:r=>r.value&&r.value.v, toPivot:r=>r.trend&&r.trend.toPivot, rvol:r=>r.trend&&r.trend.rvol, rs:r=>r.trend&&r.trend.rsRank, eps:r=>r.trend&&r.trend.eps, from52:r=>r.trend&&r.trend.from52,
     pe:r=>r.value&&r.value.pe, peMed:r=>r.value&&r.value.peMed, fcfY:r=>r.value&&r.value.fcfY, roeMin:r=>r.value&&r.value.roeMin};
   const sorted = cbSortRows('scr', rows, get);
   // 줄 어디를 눌러도 그 스타일의 종목 화면으로(2026-12-06 — 입구가 티커 글자뿐이라 찾기 어려웠다). 키보드는 티커·'보기 ›' 버튼으로.
   scrRowBind();
   const goView = T==='value' ? 'value2' : 'trend2', goLab = T==='value' ? '가치 보기' : '추세 보기';
-  const mc = v => !Number.isFinite(v) ? '—' : v>=1000 ? `$${(v/1000).toFixed(1)}조` : `$${v.toFixed(0)}억`;
+  const mc = v => !Number.isFinite(v) ? '—' : KR ? (v>=10000 ? `₩${(v/10000).toFixed(1)}조` : `₩${Math.round(v).toLocaleString('ko-KR')}억`) : v>=1000 ? `$${(v/1000).toFixed(1)}조` : `$${v.toFixed(0)}억`;
   const cell = (r,k) => {
     const tv = r.trend||{}, vv = r.value||{};
     switch(k){
-      case 't': return `<button class="scr-tkr" onclick="scrOpen('${cbEsc(r.t)}','${goView}')">${cbEsc(r.t)}</button>`;
+      case 't': return KR ? `<button class="scr-tkr" onclick="scrOpen('${cbEsc(r.t)}','${goView}')">${cbEsc(r.name)}</button> <small class="scr-code">${cbEsc(r.t)}</small>` : `<button class="scr-tkr" onclick="scrOpen('${cbEsc(r.t)}','${goView}')">${cbEsc(r.t)}</button>`;
       case 'name': return `<span class="scr-name" title="${cbEsc(r.name)}">${cbEsc(r.name)}</span>`;
-      case 'sector': return `<span class="scr-sec">${cbEsc(cbSectorName(r.sector))}</span>`;
-      case 'price': return `$${chsNum(r.price,'USD')}`;
+      case 'sector': return `<span class="scr-sec"${r.ind ? ` data-tip="네이버 업종: ${cbEsc(r.ind)}"` : ''}>${cbEsc(cbSectorName(r.sector))}</span>`;
+      case 'price': return mnvPx(r.price, CUR);
       case 'chg': return `<span style="${cbGainStyle(r.chg)}">${pct(r.chg,2)}</span>`;
       case 'v': return T==='value' ? chip(SCR_VALUE_WORD[vv.v]) : chip(SCR_TREND_WORD[tv.v]);
       case 'v2': return chip(SCR_VALUE_WORD[vv.v]);
@@ -999,13 +1060,13 @@ function cbRenderScreen(){
       case 'mcap': return mc(r.mcap);
     }
   };
-  const asOf = _scr.asOf ? chsDate(Date.parse(_scr.asOf+'T00:00:00Z')/1000) : null;
+  const asOf = D.asOf ? chsDate(Date.parse(D.asOf+'T00:00:00Z')/1000) : null;
   const MC = trdMacro(_trdMacro); trdLoadMacro();
-  el.innerHTML = `${T==='trend' ? scrHeatHtml(all, asOf) : ''}
+  el.innerHTML = mktBar + `${T==='trend' ? scrHeatHtml(all, asOf, KR) : ''}
     <div class="cb-panel scr-panel">
       <div class="scr-top">
         ${tabs}
-        <div class="scr-meta">${asOf?`${asOf.m}월 ${asOf.d}일 장 마감 기준 · `:''}${cbEsc(_scr.universe||'')} ${all.length}종목 중 <b>${rows.length}</b>개${T!=='trend' && fundN < all.length ? ` <span class="scr-mut" data-tip="재무 자료는 SEC 공시에서 매일 150종목씩 차례로 계산합니다(SEC 접속 규칙을 지키려고 나눠 받음). 아직 받지 못했거나 공시로 계산할 수 없는 종목은 가치투자 판정에서 빠집니다.">· 재무 받은 종목 ${fundN}개</span>` : ''}</div>
+        <div class="scr-meta">${asOf?`${asOf.m}월 ${asOf.d}일 장 마감 기준 · `:''}${cbEsc(D.universe||'')} ${all.length}종목 중 <b>${rows.length}</b>개${!KR && T!=='trend' && fundN < all.length ? ` <span class="scr-mut" data-tip="재무 자료는 SEC 공시에서 매일 150종목씩 차례로 계산합니다(SEC 접속 규칙을 지키려고 나눠 받음). 아직 받지 못했거나 공시로 계산할 수 없는 종목은 가치투자 판정에서 빠집니다.">· 재무 받은 종목 ${fundN}개</span>` : ''}</div>
       </div>
       <div class="scr-filters">${sig}${sec}${capSel}
         ${MC.light!=='n' ? `<button class="scr-mac is-${MC.light}" data-scr="tab:macro" onclick="scrPick('tab','macro')" title="매크로 탭에서 자세히"><i class="trd-mini is-${MC.light}"></i>시장(매크로): ${MC.word} ›</button>` : ''}
@@ -1015,12 +1076,14 @@ function cbRenderScreen(){
         <tbody>${sorted.length ? sorted.map(r=>`<tr class="scr-row" data-scr-go="${cbEsc(r.t)}" data-scr-view="${goView}">${cols.map(([k,,ty])=>`<td${ty==='text'?'':' class="is-num cb-num"'}>${cell(r,k)}</td>`).join('')}<td class="scr-go-cell"><button type="button" class="scr-go" onclick="scrOpen('${cbEsc(r.t)}','${goView}')">${goLab} ›</button></td></tr>`).join('')
           : `<tr><td colspan="${cols.length+1}">${cbEmptyHtml('조건에 맞는 종목이 없습니다','섹터나 신호를 바꿔 보세요.',[],{compact:true})}</td></tr>`}</tbody>
       </table></div>
-      <small class="scr-foot">줄을 누르면 ${T==='value'?'가치투자 화면(품질·가격·그레이엄 기준)':'추세추종 화면(판단·살 자리·손절선·과열 정도·거래량)'}으로 갑니다 · ${T==='trend'?`거래량 = 직전 거래일 거래량 ÷ 50일 평균(${MNV_BREAKOUT_VOL}배 이상 진하게) · `:''}${T==='both'?'두 스타일이 각자 규칙으로 같은 종목을 골랐다는 뜻일 뿐, 둘을 섞은 점수가 아닙니다 · ':''}스타일 판정은 각 화면과 같은 규칙입니다</small>
+      <small class="scr-foot">${KR?'국내는 가격·시가총액이 원화, 업종은 네이버 업종을 큰 묶음으로 모은 것입니다(업종 칸에 마우스를 올리면 네이버 업종) · ':''}줄을 누르면 ${T==='value'?'가치투자 화면(품질·가격·그레이엄 기준)':'추세추종 화면(판단·살 자리·손절선·과열 정도·거래량)'}으로 갑니다 · ${T==='trend'?`거래량 = 직전 거래일 거래량 ÷ 50일 평균(${MNV_BREAKOUT_VOL}배 이상 진하게) · `:''}${T==='both'?'두 스타일이 각자 규칙으로 같은 종목을 골랐다는 뜻일 뿐, 둘을 섞은 점수가 아닙니다 · ':''}스타일 판정은 각 화면과 같은 규칙입니다</small>
     </div>
     <div class="cb-panel trd-note">
       <div class="cb-panel-title">이 목록은 어떻게 만드나</div>
       <ul>
-        <li>대상: ${cbEsc(_scr.universe||'S&P 500 + 나스닥 100')}. 평일 아침 8시 무렵(한국 시간) 미국 장 마감 일봉으로 다시 계산합니다. 재무는 SEC 공시(10-K·10-Q)로 직접 계산하며 매일 150종목씩 돌아가며 새로 계산합니다(종목마다 일주일에 한 번). 공시로 계산할 수 없는 칸은 빈칸으로 둡니다.</li>
+        ${KR ? `<li>대상: 코스피·코스닥 보통주 중 시가총액 상위 300(우선주·스팩·ETF 제외, 네이버 순위). 평일 오후 4시 40분 무렵(한국 시간) 네이버 마감 일봉으로 다시 계산합니다. 상대강도 순위는 이 300종목 안의 순위, 시장 흐름은 KOSPI 지수입니다.</li>
+        <li>국내 실적·재무(DART 공시)는 아직 받지 않습니다 — 실적 신호는 '자료 없음'이라 판정을 낮추지 않으니 실적은 따로 확인하세요. 가치투자 탭도 그래서 비어 있습니다.</li>`
+        : `<li>대상: ${cbEsc(D.universe||'S&P 500 + 나스닥 100')}. 평일 아침 8시 무렵(한국 시간) 미국 장 마감 일봉으로 다시 계산합니다. 재무는 SEC 공시(10-K·10-Q)로 직접 계산하며 매일 150종목씩 돌아가며 새로 계산합니다(종목마다 일주일에 한 번). 공시로 계산할 수 없는 칸은 빈칸으로 둡니다.</li>`}
         <li><b>추세추종 신호</b> = 추세추종 화면의 '매수'·'매수 대기'. <b>가치투자 후보</b> = 가치투자 화면의 '버핏 기준'(훌륭한 회사를 적당한 값에)·'그레이엄 기준'(방어적 투자자 7가지)·'둘 다'. 관망·피하기 종목은 목록에 넣지 않습니다.</li>
         <li>전 종목을 매일 볼 수 있는 대신, 장중 움직임과 당일 거래량은 반영하지 않습니다. 목록은 출발점일 뿐 — 종목 화면에서 근거를 확인하세요.</li>
       </ul>
@@ -1033,15 +1096,16 @@ function trdValueCardHtml(title, R){
     ${R.checks.length ? `<ul class="trd-vchecks">${R.checks.map(c=>`<li data-tip="${cbEsc(c.tip)}">${mnvCheckIcon(c.pass)}<span>${c.label}</span><em class="cb-num">${cbEsc(c.value)}</em></li>`).join('')}</ul>` : `<div class="trd-light-text">ETF·적자 회사는 이 기준으로 보지 않습니다</div>`}
   </div>`;
 }
-function trdNoteHtml(){
+function trdNoteHtml(kr){
   return `<div class="cb-panel trd-note">
     <div class="cb-panel-title">판단 방법과 한계</div>
     <ul>
       <li>생각하는 순서: <b>시장(지수)이 상승 단계인가 → 종목이 상승 추세인가 → 실적이 받쳐 주나 → 시장보다 강한가 → 살 자리가 왔나 → 늦지 않았나</b>.</li>
       <li><b>매수</b> = 추세 8개 통과 + 2단계 + 피벗을 거래량 실어 돌파 + 피벗에서 ${TRD_CHASE_PCT}% 안쪽. <b>매수 대기</b> = 8개 통과 + 2단계 + 자리 만드는 중. 지수가 4단계면 둘 다 <b>관망</b>. <b>매도·피하기</b> = 3·4단계, 조건 3개 이하, 또는 이익 감소 + 조건 미달.</li>
       <li>그대로 옮긴 것: 50·150·200일선과 52주 고저 조건, 상대강도 순위 ${MNV_RS_MIN}점, 2단계에서만 사기, 실적(분기 EPS·매출 +${TRD_EPS_MIN}%·3년 연 +${TRD_ANNUAL_MIN}%·Code 33), 손절 최대 −10%.</li>
-      <li>대신한 것: 상대강도 순위는 시장 전체가 아니라 S&amp;P 500 + 나스닥 100 안의 순위 · 단계와 VCP 는 사람이 눈으로 보는 것을 규칙으로 근사 · 시장 판단은 지수의 단계만(주도주 수는 못 봄).</li>
-      <li>못 하는 것: 실적 서프라이즈·전망 상향 · 장중 거래량 판단. 마감된 일봉(Yahoo)만 씁니다.</li>
+      <li>대신한 것: 상대강도 순위는 시장 전체가 아니라 ${kr ? '코스피·코스닥 시가총액 상위 300' : 'S&amp;P 500 + 나스닥 100'} 안의 순위 · 단계와 VCP 는 사람이 눈으로 보는 것을 규칙으로 근사 · 시장 판단은 지수(${kr ? 'KOSPI' : 'S&amp;P 500'})의 단계만(주도주 수는 못 봄).</li>
+      ${kr ? `<li>국내: 실적·재무(DART 공시)를 아직 받지 않아 실적 신호는 '자료 없음'이고 판정을 낮추지 않습니다 — 실적은 따로 확인하세요. 피벗·손절선은 한국거래소 호가 단위로 맞춘 값입니다(살 자리는 올림, 손절은 내림 — 내림으로 −10%를 넘으면 올림). 이 화면의 차트 일봉은 Yahoo, 종목 찾기 목록은 네이버 일봉이라 거래량 배수가 조금 다를 수 있습니다.</li>` : ''}
+      <li>못 하는 것: 실적 서프라이즈·전망 상향 · 장중 거래량 판단. 마감된 일봉만 씁니다.</li>
     </ul>
     <small class="fin-callout">출처: Mark Minervini, 《Trade Like a Stock Market Wizard》(2013), 《Think &amp; Trade Like a Champion》(2017). 지난 가격으로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
   </div>`;

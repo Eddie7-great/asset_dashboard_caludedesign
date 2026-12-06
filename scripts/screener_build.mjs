@@ -169,8 +169,9 @@ const r2 = (v, d = 2) => (Number.isFinite(v) ? +v.toFixed(d) : null)
 export function needsEarnings(A) { return A.tpl.score === 8 && A.stage && A.stage.stage === 2 }
 
 // 한 종목의 추세추종 줄 — 화면(cbRenderTrend)과 같은 순서로 같은 함수를 부른다
-export function trendOf(R, bars, bench, rsRank, E) {
-  const A = R.mnvAnalyze({ bars, cur: 'USD', bench: { spy: bench } }, { cur: 'USD', rsRank })
+// cur 'KRW' 이면 지수는 KOSPI(mnvBenchKey) — 국내 대형주 배치(screener_kr_build.mjs)가 같은 함수를 쓴다
+export function trendOf(R, bars, bench, rsRank, E, cur = 'USD') {
+  const A = R.mnvAnalyze({ bars, cur, bench: { [R.mnvBenchKey(cur)]: bench } }, { cur, rsRank })
   const last = bars[bars.length - 1]
   const risk = R.mnvRisk(A.vcp, last.c, 0, null)
   const V = R.trdVerdict(A, last.c, risk, E)

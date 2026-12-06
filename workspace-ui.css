@@ -2205,6 +2205,11 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .scr-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .scr-top .scr-tabs{justify-content:flex-start;margin:0;flex:1}
 .scr-panel-tabs{padding-bottom:0}
+/* 미국 | 국내 고르기(2026-12-06 사용자 결정 '국내 대형주 300') — 화면 맨 위 한 줄, 오른쪽에 그 목록의 출처 한 줄 */
+.scr-mkt-bar{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:10px 14px}
+.scr-mkt-bar small{font-size:var(--fs-cap)}
+.scr-tabs .cb-btn:disabled{opacity:.45;cursor:not-allowed}
+.scr-code{margin-left:4px;font-size:var(--fs-cap);color:var(--mut);font-variant-numeric:tabular-nums}
 /* 종목 찾기·종목 상세: 카드 사이 세로 간격은 한 값(12px) — 카드마다 margin-top 을 따로 주지 않는다(2026-11-26 사용자 지적: 신호등 줄과 차트 카드가 붙어 보였다) */
 #cb-trend2,#cb-value2,#cb-macro2,#cb-screen2{display:flex;flex-direction:column;gap:12px}
 #cb-trend2>*,#cb-value2>*,#cb-macro2>*,#cb-screen2>*{margin-top:0!important;margin-bottom:0!important}
