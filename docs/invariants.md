@@ -969,3 +969,4 @@ GitHub 의 예약 실행(`schedule`)은 공용 스케줄러라 **몇 시간씩 �
 - 표를 스크롤할 때 머리줄 뒤로 아래 줄 글자가 겹쳐 보이면: 그 표를 품은 유리판이 판 자체에 뒤 흐림(backdrop-filter)을 걸고 있는지 본다. 크롬은 그 안쪽 머리줄의 흐림을 그리지 않는다 — 흐림을 `::before` 로 옮기는 목록(workspace-ui.css '위에 붙는 표 머리줄이 있는 유리판')에 그 판을 더한다(2026-11-30).
 - (2026-12-06) 매일 기록의 `cost`·`costByOwner` 는 앱(`assetCostKRW`)과 배치(`report_cost_krw`)가 같은 값 — `test_net_worth_snapshot.py` 대조. `_normalizeNetWorthRows` 가 두 필드를 버리면 배치 값이 다음 앱 저장에 지워진다(`test_viz_extras.mjs`).
 - (2026-12-06) 이름·설명이 '…' 로 잘려 보이면: 그 칸 CSS 의 `text-overflow:ellipsis`·`line-clamp`·`nowrap`+`overflow:hidden` 을 줄바꿈(`word-break:keep-all`)으로 바꾼다. 좁은 칸은 `cbEscWrap`. 말줄임은 쓰지 않는다(사용자 결정).
+- (2026-12-06) 제목 아래 빈 띠가 생기면: 화면 위 탭 줄이 `#page-head` 바깥에 있는지 본다. 보기 전환(`#view-mode-bar`)·세부 메뉴는 머리줄 `.page-control-line` 안에 둔다(`test_view_modes.mjs`).

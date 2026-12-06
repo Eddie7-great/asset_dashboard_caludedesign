@@ -115,7 +115,7 @@
 @media(max-width:768px){#main-title-sub{display:block!important;max-width:100%;grid-column:2;grid-row:1;font-size:var(--fs-micro)!important;align-self:end;transform:translateY(12px)}#page-head #main-title{font-size:var(--fs-title)!important;align-self:start}#cf-header-tabs{grid-column:1/-1;flex-wrap:wrap;margin-left:0}#main-title-sub{white-space:normal;transform:none;grid-row:2;text-align:center}#cb-head-widgets,#owner-tabs-container,#cf-owner-bar,#bubble-owner-bar{grid-row:3!important}}
 .page-heading-line{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1 1 240px}
 .page-control-line{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;flex:0 1 auto;min-width:0}
-#page-head .page-heading-line #main-title-sub{flex:1 1 auto;max-width:none;order:0;white-space:nowrap}
+#page-head .page-heading-line #main-title-sub{flex:1 1 auto;max-width:none;order:0;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;line-height:1.45}
 #page-head .page-control-line #page-sections{margin:0;flex:0 1 auto}
 #cf-header-tabs{margin:0}
 @media(max-width:768px){.page-heading-line{grid-column:2;grid-row:1;align-items:center;gap:5px}.page-control-line{grid-column:1/-1;grid-row:2;flex-wrap:wrap;width:100%;justify-content:flex-end}.page-heading-line #main-title{font-size:var(--fs-title)!important}.page-heading-line #main-title-sub{font-size:var(--fs-micro)!important;text-align:left;overflow:hidden;text-overflow:ellipsis}.page-control-line #page-sections{width:auto;max-width:100%;flex-basis:auto;order:0}.page-control-line #cf-header-tabs{max-width:100%}#page-sub-toggle{display:none!important}}
@@ -1695,7 +1695,11 @@ button,input,select,textarea{font-family:var(--font-ui)}
    모양은 시뮬레이터 세 탭(.sim-view-tabs)과 같은 규칙을 공유하고(공통 블록), 여기서는 자리만 준다 — 스크롤 영역 밖이라 긴 표를 내려도 보인다. */
 .view-mode-bar{display:flex;flex-shrink:0;align-items:flex-end;margin-top:2px;padding-right:8px}
 .view-mode-bar[hidden]{display:none}
-@media(max-width:768px){.view-mode-bar{margin:6px 12px 10px;padding-right:0;overflow-x:auto}.view-mode-bar>button.cb-btn{flex:0 0 auto}}
+/* 2026-12-06 머리줄 안으로(제목 아래 빈 띠를 없앰) — 세부 메뉴(#page-sections)와 같은 밑줄 글자 탭. 둘 다 있으면 세로 선으로 나눈다. */
+#page-head .view-mode-bar{align-items:center;gap:0;margin:0;padding:0;border:0}
+#page-head .view-mode-bar>button.cb-btn{min-height:36px;padding:6px 8px;font:600 var(--fs-body)/1.4 var(--font-ui)}
+#page-head .view-mode-bar>button.cb-btn[aria-pressed=true]{font-weight:700}
+#page-head #page-sections:not([hidden])+.view-mode-bar:not([hidden]){margin-left:4px;padding-left:10px;border-left:1px solid var(--bd)}
 /* 일정(cal2)도 현금 흐름 탭 줄을 쓴다 — 현금 흐름과 같은 자리(소유주 버튼 앞)에 오게 한다 */
 .content-area:has(#view-cal2.active) #cf-header-tabs{order:-1}
 

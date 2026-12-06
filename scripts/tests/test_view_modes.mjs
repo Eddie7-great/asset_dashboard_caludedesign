@@ -94,7 +94,7 @@ assert.match(sv, /document\.getElementById\('cf-owner-'\+_cfOwner\)/, '이어 �
 // ── 마크업·CSS: 머리줄 바로 아래(스크롤 영역 밖), 시뮬레이터 탭과 같은 밑줄형 한 벌 ──
 assert.match(html, /<nav id="view-mode-bar" class="view-mode-bar" aria-label="보기 전환" hidden><\/nav>/);
 const head = html.indexOf('id="page-head"'), barAt = html.indexOf('id="view-mode-bar"');
-assert.ok(head < barAt && barAt < html.indexOf('id="view-cdash"'), '머리줄 뒤·화면들 앞(스크롤 영역 밖)');
+assert.ok(html.indexOf('class="page-control-line"') < barAt && barAt < html.indexOf('id="view-cdash"') && html.indexOf('id="page-sections"') < barAt, '머리줄 안(세부 메뉴 옆, 2026-12-06 — 제목 아래 빈 띠 없앰)');
 assert.match(ws, /\.sim-view-tabs,\.view-mode-bar\{gap:4px;justify-content:flex-end;border-bottom:1px solid var\(--bd\);margin-bottom:12px\}/, '오른쪽 정렬 — 시뮬레이터 탭과 같은 규칙');
 assert.match(ws, /\.sim-view-tabs>button\.cb-btn\[aria-pressed=true\],\.view-mode-bar>button\.cb-btn\[aria-pressed=true\]\{[^}]*box-shadow:inset 0 -2px 0 var\(--acc\)/, '선택은 밑줄');
 assert.match(ws, /\.view-mode-bar\{display:flex;flex-shrink:0;/);
