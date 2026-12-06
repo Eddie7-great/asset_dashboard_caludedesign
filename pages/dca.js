@@ -184,16 +184,13 @@ function cbRenderDca(){
   cbSetHead('적립식 매수 일정 · 조회 전용이며 규칙 등록·수정은 보유 목록의 적립식 칸에서 합니다 · 실제 체결은 증권사에서 확인하세요',
     cbOwnerBtns(_cbDcaOwner,'cbDcaOwner'));
   el.innerHTML = `
-    <div class="cb-dca-summary-grid">
-      <div class="cb-panel cb-dca-summary-card"><div class="cb-dca-summary-label">진행 중 규칙</div><div class="cb-dca-summary-value">${active.length}<span>개</span></div>${incomplete?`<div class="cb-dca-summary-sub">금액 미입력 ${incomplete}개는 빼고 셉니다</div>`:''}</div>
-      <div class="cb-panel cb-dca-summary-card"><div class="cb-dca-summary-label"><span data-tip="활성 규칙의 월 적립식 매수 합계를 월평균 영업일(21.7일)로 나눈 하루 평균 매수 금액">일평균 적립식 매수 합계</span></div><div class="cb-dca-summary-value">${cbDisp(daily)}</div></div>
-      <div class="cb-panel cb-dca-summary-card"><div class="cb-dca-summary-label"><span data-tip="켜 둔(활성) 규칙만 월 기준으로 환산해 더한 금액">월 적립식 매수 합계</span></div><div class="cb-dca-summary-value">${cbDisp(monthly)}</div></div>
-      <div class="cb-panel cb-dca-summary-card"><div class="cb-dca-summary-label">연간 적립 예상</div><div class="cb-dca-summary-value">${cbDisp(monthly*12)}</div></div>
-      <div class="cb-panel cb-dca-summary-card cb-dca-remaining-card">
-        <div class="cb-dca-summary-label"><span data-tip="오늘 이후 이번 달에 남아 있는 활성 DCA 예정일을 시장 휴장일 기준으로 계산합니다. 실제 체결 여부는 증권사 앱에서 확인해야 합니다.">이번 달 남은 매수</span></div>
-        <div class="cb-dca-summary-value">${remainingCount}<span>회</span><em class="cb-dca-summary-amt">${remainingCount?cbDisp(remainingAmount)+' 예정':'이번 달 일정 완료'}</em></div>
-      </div>
-    </div>
+    ${cbProKpis([
+      // 지표 한 줄(2026-12-06 Eddie '카드 압축' — 홈과 같은 틀). '진행 중 규칙 N개'는 아래 표 제목과 같은 숫자라 뺐다.
+      {label:'<span data-tip="켜 둔(활성) 규칙만 월 기준으로 환산해 더한 금액">월 적립식 매수 합계</span>', value:cbDisp(monthly), left:incomplete?`금액 미입력 ${incomplete}개는 빼고 셉니다`:null},
+      {label:'연간 적립 예상', value:cbDisp(monthly*12)},
+      {label:'<span data-tip="활성 규칙의 월 적립식 매수 합계를 월평균 영업일(21.7일)로 나눈 하루 평균 매수 금액">일평균 적립식 매수 합계</span>', value:cbDisp(daily)},
+      {label:'<span data-tip="오늘 이후 이번 달에 남아 있는 활성 DCA 예정일을 시장 휴장일 기준으로 계산합니다. 실제 체결 여부는 증권사 앱에서 확인해야 합니다.">이번 달 남은 매수</span>', value:String(remainingCount), unit:'회 · '+(remainingCount?cbDisp(remainingAmount)+' 예정':'이번 달 일정 완료')},
+    ],'cb-dca-kpis')}
     ${(()=>{
       const up=cbDcaUpcoming(active);
       if(!active.length) return '';
@@ -249,7 +246,6 @@ function cbRenderDca(){
     </div>
     <div class="cb-panel cb-dca-allocation-card">
       <div class="cb-insight-title">월 환산 매수 배분${dcaAlloc.length?` <span class="cb-dca-allocation-count">${dcaAlloc.length}종목</span>`:''}</div>
-      <div class="cb-dca-allocation-total"><span>활성 규칙 월 합계</span><b>${cbDisp(monthly)}</b></div>
       <div class="cb-dca-allocation-list">
         ${dcaAlloc.map((x,rank)=>{
           const share=monthly>0?x.amount/monthly*100:0;

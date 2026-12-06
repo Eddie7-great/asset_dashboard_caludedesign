@@ -1026,17 +1026,9 @@
     /* 표 옆 카드의 제목 줄을 표 제목 줄(36px − 아래 여백 9px)과 같은 높이로 맞춰 두 제목이 한 줄에 선다. */
     .cb-family-mix-card>.cb-insight-title,.cb-dca-allocation-card>.cb-insight-title{display:flex;align-items:center;min-height:34px}
     .cb-family-mix-card,.cb-dca-allocation-card{padding:14px 15px;min-width:0}
-    /* 다섯 카드 — 짧은 '진행 중 규칙'은 좁게, 회수·금액이 한 줄인 '이번 달 남은 매수'는 넓게(2026-11-23). */
-    .cb-dca-summary-grid{display:grid;grid-template-columns:minmax(0,.7fr) repeat(3,minmax(0,1fr)) minmax(0,1.25fr);gap:12px}
-    /* 라벨·값이 옆 카드와 같은 높이에서 시작하도록 위쪽 정렬(center 면 보조 줄이 있는 카드만 라벨이 올라간다). */
-    /* 이번 달 남은 매수 — 회수와 예정 금액을 한 줄에 나란히(사용자 결정 2026-11-23). */
-    .cb-dca-summary-amt{margin-left:10px;font-style:normal;font-size:var(--fs-card);font-weight:700;letter-spacing:0;color:var(--mut)}
-    @media(min-width:769px) and (max-width:1439px){.cb-dca-summary-value{font-size:var(--fs-title)}}
     .cb-dca-timing-cell{display:flex;flex-direction:column;justify-content:center;gap:1px;box-sizing:border-box;padding-left:8px;color:var(--mut);white-space:nowrap;line-height:1.2}
     .cb-dca-timing-cell b{font-size:var(--fs-micro);color:var(--txt);font-weight:700}
     .cb-dca-timing-cell small{font-size:var(--fs-micro);color:var(--dim);font-weight:600}
-    /* 강조는 테두리 두께 대신 안쪽 그림자로 — 두꺼운 윗테두리가 내용을 2px 밀어 옆 카드와 줄이 어긋났다. */
-.cb-dca-remaining-card{box-shadow:inset 0 3px 0 var(--acc)}
     .cb-family-mix-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
     .cb-family-mix-owner{appearance:none;border:1px solid transparent;background:transparent;color:var(--tx);border-radius:var(--r-md);padding:7px 8px;cursor:pointer;text-align:left;font-family:inherit;transition:background .15s,border-color .15s}
     .cb-family-mix-owner:hover{background:var(--hover)}
@@ -1056,7 +1048,7 @@
     .cb-dca-allocation-row{min-width:0}
     .cb-dca-allocation-head{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:5px;font-size:var(--fs-micro)}
     .cb-dca-allocation-rank{color:var(--dim);font-family:var(--font-num);font-size:var(--fs-micro)}
-    .cb-dca-allocation-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+    .cb-dca-allocation-name{min-width:0;word-break:keep-all;font-weight:700}
     .cb-dca-allocation-head>b{color:var(--mut);font-family:var(--font-num);font-size:var(--fs-micro)}
     .cb-dca-allocation-meta{padding-left:19px;margin-top:2px;color:var(--dim);font-size:var(--fs-micro)}
     .cb-dca-allocation-track{height:var(--bar-h);margin:5px 0 0 19px;border-radius:var(--r-sm);background:var(--inner);overflow:hidden}
@@ -1135,7 +1127,6 @@
       .cb-table-panel{overflow-x:auto!important}
 
       .cb-tax-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-      .cb-dca-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
     }
 
     /* 패널 헤더 라벨 — 레거시 뷰(현금 흐름 등)에서도 동일 사용 */
@@ -1221,10 +1212,6 @@
       .cb-perf-detail-head,.cb-perf-detail-row{min-width:430px}
       .cb-tax-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       .cb-tax-summary-card{padding:10px 11px}
-      .cb-dca-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-      .cb-dca-summary-card{min-height:74px;padding:10px 11px}
-      .cb-dca-summary-value{font-size:var(--fs-title)}
-      .cb-dca-remaining-card{grid-column:1/-1}
       .cb-dca-head,.cb-dca-row{min-width:520px!important}
       .cb-dca-head .cb-mobile-secondary,.cb-dca-row .cb-mobile-secondary{display:none!important}
       .cb-div-head,.cb-div-row{min-width:620px!important}

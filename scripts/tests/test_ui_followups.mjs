@@ -303,7 +303,7 @@ assert.match(cobaltSource, /growthLine:avgG==null&&rawHistoryList\.length===0\?'
 assert.match(cobaltSource, /<span class="cb-div-history-status">\$\{o\.growthLine\}<\/span>/)
 assert.match(scriptSource, /const DIV_HIST_CACHE_VERSION = 3[\s\S]*const missingExpected = expectedDividendKeys\.filter[\s\S]*const missingRetryDue = missingExpected\.length>0 && age>=86400000[\s\S]*obj\.version===DIV_HIST_CACHE_VERSION[\s\S]*version:DIV_HIST_CACHE_VERSION/, '누락 이력은 하루 뒤 재검증하고 정상 이력 캐시는 버전·7일 기준으로 재사용')
 assert.match(priceApiSource, /const symbols = krMatch[\s\S]*`\$\{krMatch\[1\]\}\.KS`,`\$\{krMatch\[1\]\}\.KQ`[\s\S]*for \(const sym of symbols\)/, '국내 배당 이력은 코스피 조회 실패 시 코스닥 심볼로 재조회')
-assert.match(cobaltSource, /cbTaxChartSvg\(1120,420,list,year\)/, '양도소득세 차트는 화면 폭에 가까운 좌표계로 그려 글자가 12px 아래로 줄지 않는다')
+assert.match(cobaltSource, /cbTaxChartSvg\(1120,320,list,year\)/, '양도소득세 차트는 화면 폭에 가까운 좌표계로 그려 글자가 12px 아래로 줄지 않는다')
 assert.match(cobaltSource, /const padL=70, padR=24, gapMid=34;/, '양도소득세 차트 여백 — 두 줄 모두 왼쪽 눈금 하나라 오른쪽은 좁게')
 const divGrowthContext = {
   window: {
@@ -556,7 +556,7 @@ assert.equal(dcaScheduleContext.cbDcaPerMonthKRW({
 assert.match(cobaltSource, /이번 달 남은 매수[\s\S]*remainingCount[\s\S]*remainingAmount[\s\S]*다음 매수[\s\S]*예상 수량/, 'DCA 상단 잔여 일정 위젯과 내역 신규 칼럼 추가')
 assert.match(cobaltSource, /예상 처리[\s\S]*cb-dca-timing-cell[\s\S]*x\.timing\.label[\s\S]*x\.timing\.note/, 'DCA 내역에 증권사별 예상 처리 시점 표시')
 assert.doesNotMatch(scriptSource, /i\.dcaLastExec\s*=|i\.qty\s*=\s*newTotalQty/, '페이지 로드시 DCA 체결일·보유수량을 임의 변경하지 않음')
-assert.match(styleSource, /\.cb-dca-summary-grid\{display:grid;grid-template-columns:minmax\(0,\.7fr\) repeat\(3,minmax\(0,1fr\)\) minmax\(0,1\.25fr\)/, 'DCA 상단 다섯 요약 위젯을 균등 배치')
+assert.doesNotMatch(styleSource, /\.cb-dca-summary-grid/, 'DCA 상단은 카드 다섯 장이 아니라 지표 한 줄(.pro-kpis)')
 
 const riskInsightRows = [
   {

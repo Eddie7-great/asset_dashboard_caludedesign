@@ -258,7 +258,7 @@ function cbTaxChartSvg(w,h,list,when){
   // 눈금 하나로 한 줄을 그린다 — 양수 바닥(minPos)은 기록이 없을 때 같은 라벨이 반복되지 않게 한다.
   const panel=(vs,minPos,yTop,yBot)=>{
     const pos=Math.max(minPos,...vs.filter(v=>v>0)), neg=Math.max(0,...vs.filter(v=>v<0).map(v=>-v));
-    const step=cbNiceStep(Math.max(pos,neg)/4);
+    const step=cbNiceStep(Math.max(pos,neg)/Math.max(2,Math.min(4,Math.floor((yBot-yTop)/30))));   // 칸이 낮으면 눈금 수를 줄여 글자가 붙지 않게
     const nUp=Math.max(1,Math.ceil(pos/step)), nDown=Math.ceil(neg/step);
     const unitH=(yBot-yTop)/(nUp+nDown), y0=yTop+nUp*unitH;
     for(let k=-nDown;k<=nUp;k++){
@@ -513,7 +513,7 @@ function cbRenderTax(){
         <span style="display:flex;align-items:center;gap:5px"><span style="width:14px;height:3px;border-radius:2px;background:${CB_CLS.us.color}"></span>해외 누적손익</span>
         <span style="display:flex;align-items:center;gap:5px"><span style="width:14px;height:0;border-top:2px dashed var(--warn)"></span>해외 기본공제</span>
       </div>
-      <div class="cb-chart-scroll">${cbTaxChartSvg(1120,420,list,year)}</div>
+      <div class="cb-chart-scroll">${cbTaxChartSvg(1120,320,list,year)}</div>
     </div>
     <!-- 하단: 실현손익 내역 + [손실 상계 후보 | 소유주별 해외 기본공제] -->
     <div class="cb-tax-bottom-grid">
@@ -571,7 +571,8 @@ function cbRenderTax(){
             </details>`).join('') || '<div style="padding:16px;text-align:center;color:var(--dim);font-size:var(--fs-cap)">기록된 실현손익이 없습니다.</div>'}
         </div></div>
       </div>
-      <div class="cb-tax-saving-row">
+      <!-- 손실 상계 후보가 없으면 한 줄 카드로 기본공제 아래에, 기본공제는 넓게 4명 가로(2026-12-06 Eddie '카드 압축' — 빈 카드가 옆 카드 높이만큼 늘어났다) -->
+      <div class="cb-tax-saving-row${harvestRows.length?'':' is-empty'}">
       <div class="cb-panel cb-tax-saving-panel cb-tax-harvest">
         <div class="cb-panel-title"><span data-tip="해외 일반계좌 종목 중 지금 평가손실인 것입니다. 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다. 합계는 위 '해외 기본공제' 카드에 있습니다.">손실 상계 후보</span>${ownerSuffix}</div>
         <div class="cb-tax-od-sub">해외 일반계좌 · 팔면 줄일 수 있는 세금(종목별 최대) · 같은 사람끼리만 상계</div>

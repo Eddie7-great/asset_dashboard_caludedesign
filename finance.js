@@ -846,7 +846,13 @@ function finGoalContext(ownerF){
       + `<input id="fin-cash-target" type="number" min="1" max="36" step="1" value="${cash.targetMonths}" aria-label="현금 안전판 목표 개월수">`
       + `<button onclick="finSaveCashTarget()">저장</button></div>`;
   const cashSub=cash.runway==null?'자동이체에서 고정비를 표시하면 계산합니다':(cash.shortage>0?`<span class="warn">목표까지 ${cbDisp(cash.shortage)} 부족</span>`:`목표 ${cash.targetMonths}개월 충족`);
-  return `<div class="fin-goal-context"><div class="cb-panel"><div class="fin-goal-ctx-head"><small>목표에 연결할 투자자산 · ${cbEsc(ownerF||'가구 전체')}</small></div><b>${cbDisp(a.total)}</b><em>주식·가상화폐·금·현금 평가액</em></div><div class="cb-panel"><div class="fin-goal-ctx-head"><small>현재 월 적립식 매수액</small></div><b>${cbDisp(a.monthlyDca)}</b><em>활성 적립식 규칙의 월 환산 합계</em></div><div class="cb-panel"><div class="fin-goal-ctx-head"><small>현금 안전판 · 월 필수지출 기준</small>${ctl}</div><b>${cash.runway==null?'고정비 등록 필요':cash.runway.toFixed(1)+'개월'}</b><em>${cashSub}</em>${ro&&typeof finMobileNote==='function'?finMobileNote('현금 안전판 목표'):''}</div></div>`;
+  // 지표 한 줄(2026-12-06 Eddie '카드 압축' — 홈과 같은 .pro-kpis 틀). 목표 개월 입력은 셋째 칸 오른쪽 위(칸 높이를 늘리지 않게).
+  const note=ro&&typeof finMobileNote==='function'?finMobileNote('현금 안전판 목표'):'';
+  return cbProKpis([
+    {label:`목표에 연결할 투자자산 · ${cbEsc(ownerF||'가구 전체')}`, value:cbDisp(a.total), left:'주식·가상화폐·금·현금 평가액'},
+    {label:'현재 월 적립식 매수액', value:cbDisp(a.monthlyDca), left:'활성 적립식 규칙의 월 환산 합계'},
+    {label:'현금 안전판 · 월 필수지출 기준', value:cash.runway==null?'고정비 등록 필요':cash.runway.toFixed(1)+'개월', left:cashSub+note},
+  ],'fin-goal-kpis').replace(/<\/div><\/section>$/,ctl+'</div></section>');
 }
 // 리밸런싱 '현재 vs 목표' 막대 — 자산군마다 한 줄: 현재 비중 막대(자산군 색), 목표 위치 눈금,
 // 허용 편차 구간(연한 띠). 값은 finTargetAnalysis 가 이미 계산한 current/target/threshold 그대로다.

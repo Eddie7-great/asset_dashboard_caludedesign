@@ -15,9 +15,8 @@ assert.match(script, /<span class="bubble-weight-title">종목별 비중 <small>
 // 휴대폰 규칙은 공통 블록보다 앞, 한 미디어쿼리 안에 있다
 const block = ws.slice(ws.indexOf('/* ===== 휴대폰 화면 다듬기 (2026-11-02)'), ws.indexOf('/* ===== 공통 디자인 규칙 (2026-10-30)'));
 assert.ok(block.length > 0, '휴대폰 다듬기 블록은 공통 블록 앞');
-// 적립식 남은 매수: 강조색 윗선 없음, 휴대폰은 한 줄 요약
-assert.match(block, /\.cb-dca-remaining-card\{box-shadow:none\}/);
-assert.match(block, /@media\(max-width:768px\)\{[\s\S]*\.cb-dca-remaining-card\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/);
+// 적립식 지표는 한 줄(.cb-dca-kpis) — 휴대폰은 두 칸씩
+assert.match(ws, /@media\(max-width:768px\)\{\.cb-dca-kpis,\.fin-goal-kpis\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
 // ETF 요약은 2026-11-25 숫자 카드(.etf-top)로 나눴다 — 예전 한 줄 머리(.etf-toolbar)의 휴대폰 규칙은 남기지 않는다
 assert.doesNotMatch(ws, /etf-toolbar|etf-fund-value|etf-fund-stats/);
 const etfCss = fs.readFileSync(new URL('../../etf-explorer.css', import.meta.url), 'utf8');
