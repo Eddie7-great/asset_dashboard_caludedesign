@@ -96,7 +96,7 @@ const CB_EMPTY_ADD={label:'＋ 종목 등록하기',onclick:"cbEmptyAdd('주식'
 function cbRenderAccounts(){
   const el=document.getElementById('cb-acct2'); if(!el) return;
   const ownerF=finOwnerF(_acctOwner), data=acctGroups(ownerF);
-  cbSetHead('계좌 종류별 평가액·손익·예상 배당 · 조회 전용이며 수정은 보유 목록에서 합니다',cbOwnerBtns(_acctOwner,'acctOwner'));
+  cbSetHead('조회 전용 · 수정은 보유 목록에서',cbOwnerBtns(_acctOwner,'acctOwner'));
   if(!data.groups.length){
     el.innerHTML=`<div class="cb-panel">${cbEmptyHtml(`${ownerF?cbEsc(ownerF)+' 소유의 ':''}보유 자산이 없습니다`,'종목을 등록하면 증권사·계좌별로 묶어 평가액·손익·연 배당을 보여 드립니다.',[CB_EMPTY_ADD])}</div>`;
     return;
@@ -242,7 +242,7 @@ function calPickDay(day){
 function cbRenderCalendar(){
   const el=document.getElementById('cb-cal2'); if(!el) return;
   const ym=calYm(), ownerF=finOwnerF(_calOwner), data=calEvents(ym.y,ym.m,ownerF);
-  cbSetHead('배당 예상·적립 매수·자동이체를 한 달력에 모아 봅니다 · 각 화면의 일정을 그대로 가져온 조회 전용 화면',cbOwnerBtns(_calOwner,'calOwner'));
+  cbSetHead('조회 전용 · 각 화면의 일정 그대로',cbOwnerBtns(_calOwner,'calOwner'));
   const today=new Date(), isThisMonth=today.getFullYear()===ym.y&&today.getMonth()===ym.m;
   const first=new Date(ym.y,ym.m,1).getDay();
   const chip=ev=>`<span class="cal-chip ${CAL_KINDS[ev.kind].cls}" data-tip="${cbEsc(CAL_KINDS[ev.kind].label+' · '+ev.owner+' · '+ev.title+' · '+cbDisp(ev.amount))}"><i></i><span>${cbEsc(ev.title)}</span></span>`;
@@ -760,7 +760,7 @@ function cbRenderReport(){
   const idx=tl.findIndex(m=>m.ym===ym), cur=idx>=0?tl[idx]:null, prev=idx>0?tl[idx-1]:null;
   // 달 선택 목록에서 보유 변화가 있었던 달에 점을 찍는다.
   const changed=new Set(); tl.forEach((m,i)=>{ const p=tl[i-1]; if(!p||!m.entry||!p.entry) return; const d=reportHoldingDiff(p.entry.holdings,m.entry.holdings,ownerF); if(d&&d.trades) changed.add(m.ym); });
-  cbSetHead('한 달을 장으로 나눠 돌아봅니다 · 조회 전용 · 지난 달은 월말 종가 기준 기록입니다',
+  cbSetHead('조회 전용 · 지난 달은 월말 종가 기록',
     cbOwnerBtns(_reportOwner,'reportOwner')+reportHeadPick('rep-month','결산 달',tl.slice().reverse().map(m=>({value:m.ym,label:reportYmLabel(m.ym)+(m.ym===curYm?' (진행 중)':'')+(changed.has(m.ym)?' ●':'')})),ym,'reportMonth')+(cur?REPORT_PRINT_BTN:''));
   if(!cur){
     el.classList.remove('rep-scroll');
@@ -809,7 +809,7 @@ function cbRenderReportYear(){
   // 기본 해: 올해(진행 중). 1월에는 아직 볼 것이 없으므로 지난해.
   const prefer=todayKey.slice(5,7)==='01'?String(Number(curY)-1):curY;
   const year=years.includes(_reportYear)?_reportYear:(years.includes(prefer)?prefer:(years[years.length-1]||null));
-  cbSetHead('한 해를 장으로 나눠 돌아봅니다 · 조회 전용 · 지난 달은 월말 종가 기준 기록입니다',
+  cbSetHead('조회 전용 · 지난 달은 월말 종가 기록',
     cbOwnerBtns(_reportOwner,'reportOwner')+reportHeadPick('rep-year','결산 해',years.slice().reverse().map(y=>({value:y,label:y+'년'+(y===curY?' (진행 중)':'')})),year,'reportYear')+(year?REPORT_PRINT_BTN:''));
   if(!year){
     el.classList.remove('rep-scroll');

@@ -119,12 +119,12 @@ assert.deepEqual([scope('본인').child, scope('본인').spouse], [true, true], 
 assert.deepEqual([scope('아내').child, scope('아내').spouse], [false, true], '아내는 부부 증여만')
 assert.deepEqual([scope('자녀1').child, scope('자녀1').spouse], [true, false], '자녀1은 자녀 증여만')
 assert.deepEqual([scope('아버지').child, scope('아버지').spouse], [false, false], '아버지는 등록된 증여의 당사자가 아님')
-assert.match(cobaltSource, /cbSetHead\('자녀 정기증여와 부부 증여 계획[^']*',\s*\n?\s*cbOwnerBtns\(_cbTaxOwner,'cbTaxOwner'\)\)/,
+assert.match(cobaltSource, /cbSetHead\('금액은 가구 공통[^']*',\s*\n?\s*cbOwnerBtns\(_cbTaxOwner,'cbTaxOwner'\)\)/,
   '가족 증여도 소유주 탭을 렌더하고 세금 화면과 같은 상태를 공유한다')
 assert.match(cobaltSource, /function cbTaxOwner\(o\)\{[\s\S]*view-gift2[\s\S]*cbRenderGift\(\)[\s\S]*else cbRenderTax\(\)/,
   '소유주를 바꾸면 지금 열린 화면을 다시 그린다')
 assert.match(cobaltSource, /giftScope\.child\|\|giftScope\.spouse\?'':/, '당사자가 아닌 소유주에게는 이유를 밝힌다')
-assert.doesNotMatch(cobaltSource, /cbSetHead\('자녀 정기증여와 부부 증여 계획'\);/, '위젯 없이 헤더를 비우지 않는다')
+assert.doesNotMatch(cobaltSource, /cbSetHead\('금액은 가구 공통[^']*'\);/, '위젯 없이 헤더를 비우지 않는다')
 assert.match(styleSource, /\.cb-gift-empty\{/, '빈 상태 문구 폭은 인라인이 아니라 클래스로 준다')
 
 // ── 데이터 상태: ext_data와 독립된 키에 저장·최신 타임스탬프 병합 ──

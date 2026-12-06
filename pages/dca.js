@@ -181,7 +181,7 @@ function cbRenderDca(){
   // 월 환산 배분은 켜 둔 규칙 전부를 보인다(2026-11-24 사용자 요청 — 예전 TOP 5 는 나머지를 숨겼다).
   const dcaAlloc=Array.from(dcaAllocMap.values()).sort((a,b)=>b.amount-a.amount);
   // 계획만 저장하며 실제 주문이나 보유수량은 변경하지 않는다.
-  cbSetHead('적립식 매수 일정 · 조회 전용이며 규칙 등록·수정은 보유 목록의 적립식 칸에서 합니다 · 실제 체결은 증권사에서 확인하세요',
+  cbSetHead('조회 전용 · 수정은 보유 목록 적립식 칸 · 실제 체결은 증권사 기준',
     cbOwnerBtns(_cbDcaOwner,'cbDcaOwner'));
   el.innerHTML = `
     ${cbProKpis([

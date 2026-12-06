@@ -719,17 +719,19 @@ function finGoalCardHtml(r, n=0, now=new Date()){
   const g=r.g, st=r.st, safeId=cbEsc(String(g.id||''));
   const linkLabel=g.linkClass==='manual'?'직접 입력':(g.linkClass==='net'?'전체 순자산':((typeof CB_CLS!=='undefined'&&CB_CLS[g.linkClass]&&CB_CLS[g.linkClass].label)||'가족 투자자산'));
   const fact=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  // 2026-12-06 'AI 티' 점검 — 다 모은 목표에 '달성'·'100%'·'남은 금액 목표 달성'을 세 번 쓰지 않는다. 판정은 이름 옆 색 점 + 글자 한 번,
+  // 사실 줄은 값이 있는 것만, 수정·삭제는 마우스를 올리거나 포커스가 들어올 때만 보인다(CSS).
   const facts=st.key==='done'
-    ? fact('남은 금액','목표 달성')
-    : fact('필요 월 적립',st.need==null?'—':`${cbDisp(st.need)} · ${st.months}개월`)
-      +fact('연결 자산 월 적립',st.dca==null?'해당 없음':cbDisp(st.dca))
-      +fact('이 속도면 도달',st.arrive||'—');
+    ? ''
+    : fact('매달 필요',st.need==null?'—':`${cbDisp(st.need)} · ${st.months}개월`)
+      +(st.dca==null?'':fact('지금 매달 적립',cbDisp(st.dca)))
+      +(st.arrive?fact('이 속도면',st.arrive):'');
   const when=r.due&&typeof r.due.getFullYear==='function'?`${r.due.getFullYear()}년 ${r.due.getMonth()+1}월`:'기한 미정';
   return `<div class="fin-goal-card" style="--c:${finGoalTone(st)}"><div class="fin-goal-card-head"><strong>${n?`<i class="fin-goal-n">${n}</i>`:''}${cbEsc(g.name)}</strong>${finGoalChip(st)}</div>
-    <small>${when}${r.due?` · ${finGoalDday(r,now)}`:''} · 연결 ${cbEsc(linkLabel)}</small>
-    <div class="fin-goal-card-pct"><b>${r.pct.toFixed(1)}%</b><span>${cbDisp(r.cur)} / ${cbDisp(r.target)}</span></div>
+    <small>${when}${r.due?` · ${finGoalDday(r,now)}`:''} · ${cbEsc(linkLabel)}</small>
+    <div class="fin-goal-card-pct"><b>${r.pct.toFixed(0)}%</b><span>${cbDisp(r.cur)} / ${cbDisp(r.target)}</span></div>
     <div class="fin-meter"><i class="is-${st.key}" style="width:${r.pct}%"></i></div>
-    <dl class="fin-goal-facts">${facts}</dl>
+    ${facts?`<dl class="fin-goal-facts">${facts}</dl>`:'<p class="fin-goal-done">다 모았어요 — 남은 금액 없음</p>'}
     <div class="fin-row-actions"><button data-id="${safeId}" onclick="finGoalEdit(this.dataset.id)">수정</button><button data-id="${safeId}" onclick="finGoalDelete(this.dataset.id)">삭제</button></div></div>`;
 }
 // ── 목표 달성 확률(2026-11-25 시안) — 몬테카를로 모의실험 ──
@@ -961,7 +963,7 @@ function cbRenderPlan(){
   const ownerF=finOwnerF(_finPlanOwner);
   const scope=ownerF?cbEsc(ownerF):'가구 전체';
   const ta=finTargetAnalysis(ownerF),accounts=finAccountDiagnostics(ownerF);
-  cbSetHead(rebalance?'목표 비중 편차 · 적립식 보정 · 계좌 배치 점검':'가구 공통 재무 목표와 진행률을 관리합니다',
+  cbSetHead(rebalance?'목표 비중 대비 · 허용 편차 안은 그대로':'가구 공통 · 수익률 0% 가정',
     cbOwnerBtns(_finPlanOwner,'finPlanOwner'));
   const geIdx=_finGoalEdit!=null?finGoalFind(_finGoalEdit):-1;
   const ge=geIdx>=0?goalData[geIdx]:null;
@@ -1136,7 +1138,7 @@ function cbRenderDataStatus(){
   const warn=rows.filter(x=>x.state==='warn').length;
   const pending=rows.filter(x=>x.state==='pending').length;
   const STATE={ok:{cls:'ok',label:'정상'},warn:{cls:'warn',label:'확인 필요'},pending:{cls:'pending',label:'확인 전'}};
-  cbSetHead('출처 · 최근 확인 시각 · 오류·지연 상태를 한곳에서 확인');
+  cbSetHead('출처 · 최근 확인 시각 · 오류·지연');
   const heroNote=warn?`${warn}건은 확인이 필요합니다.`:(pending?`${pending}건은 아직 확인하지 않았습니다.`:'모든 데이터가 최근 요청에 성공했습니다.');
   el.innerHTML=`<div class="fin-data-hero cb-panel"><div><small>데이터 신뢰 점검</small><strong>${ok}/${rows.length} 정상</strong><span>${cbEsc(heroNote)} 값이 비어 있거나 오래된 경우 먼저 이 화면에서 상태를 확인하세요.</span></div><button onclick="manualRefresh('all')">전체 데이터 새로고침</button></div><div class="fin-data-grid">${rows.map(x=>{
     const st=STATE[x.state]||STATE.pending;

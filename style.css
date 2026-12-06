@@ -215,7 +215,7 @@
        밑줄이 화면마다 수십 개 겹쳐 강조처럼 읽혔다. 표식은 글자형(span·small·em)에만 붙인다 —
        막대·타일·버튼 같은 덩어리 요소는 말풍선만 둔다. */
     [data-tip]{position:relative;cursor:help}
-    :is(span,small,em)[data-tip]:not(.cb-tip-block):not([data-overflow-tip]):not(.cb-tax-treatment):not(.cal-chip):not(.fin-ice-seg):not(.cb-risk-pt)::after{content:"ⓘ";display:inline-block;margin-left:3px;font-size:var(--fs-cap);line-height:1;color:var(--dim);vertical-align:.08em;font-weight:400;text-decoration:none}
+    :is(span,small,em)[data-tip]:not(.cb-tip-block):not([data-overflow-tip]):not(.cb-tax-treatment):not(.cal-chip):not(.fin-ice-seg):not(.cb-risk-pt):not(.tip-plain)::after{content:"ⓘ";display:inline-block;margin-left:3px;font-size:var(--fs-cap);line-height:1;color:var(--dim);vertical-align:.08em;font-weight:400;text-decoration:none}
     /* 말풍선은 전 페이지 공통 body 포털(.table-float-tip)에서 표시한다.
        pseudo-element를 병행하면 스크롤 패널에 잘리고 hover 순간 레이아웃이 흔들린다. */
     /* 블록형 툴팁 대상(progress bar 세그먼트 등) — 점선 밑줄 제거 */

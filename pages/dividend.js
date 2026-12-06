@@ -360,7 +360,7 @@ function cbRenderDiv(){
   const isaRuleExempt=_taxRuleValue('isa.generalExemptionKrw',2_000_000,year);
   const divTaxTip=`${year}년 규칙 기준입니다. 일반계좌 원천징수 ${(divRuleRate*100).toFixed(1)}%, ISA는 유지기간 전체 순소득에서 ${Math.round(isaRuleExempt).toLocaleString()}원 공제 후 초과분 ${(isaRuleRate*100).toFixed(1)}%를 정산합니다. 화면 ISA 세액은 연간 현금흐름 참고치이며, 연금·IRP는 계좌 안에서 과세이연으로 계산합니다.`;
   cbSetHead(
-    `<span data-tip="Yield on Cost(YoC) — 내 평단가 대비 연간 배당금 비율. 배당성장 + 장기보유의 효과를 보여줍니다.">내 매입가 대비 배당률</span>은 평단가(가중평균) 기준 · 현재 <b>${basisLabel}</b> 표시`,
+    `지금 보유 기준 · <span data-tip="Yield on Cost(YoC) — 내 평단가 대비 연간 배당금 비율. 배당성장 + 장기보유의 효과를 보여줍니다. 평단가는 가중평균입니다.">내 매입가는 평단가</span>`,
     `<div class="owner-tabs cb-div-basis" style="display:inline-flex;gap:3px">
        <button class="owner-btn${netBasis?'':' active'}" data-div-basis="gross" onclick="cbDivBasis('gross')" aria-pressed="${!netBasis}">세전</button>
        <button class="owner-btn${netBasis?' active':''}" data-div-basis="net" onclick="cbDivBasis('net')" aria-pressed="${netBasis}">세후</button>

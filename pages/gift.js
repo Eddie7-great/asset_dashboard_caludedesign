@@ -520,7 +520,7 @@ function cbRenderGift(){
   // 같은 메뉴 가족(실현손익·세금 ↔ 가족 증여)은 소유주 선택을 공유한다 —
   // 탭을 옮길 때 소유주 탭이 사라지지도, 선택이 풀리지도 않는다.
   const giftScope = cbGiftOwnerScope(_cbTaxOwner);
-  cbSetHead('자녀 정기증여와 부부 증여 계획 · 금액은 가구 공통이며 소유주 탭은 당사자인 계획만 추립니다',
+  cbSetHead('금액은 가구 공통 · 신고 판정 아님',
     cbOwnerBtns(_cbTaxOwner,'cbTaxOwner'));
 
   // 입력 필드 (라벨 + 인풋)

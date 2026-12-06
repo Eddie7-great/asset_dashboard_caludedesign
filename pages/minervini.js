@@ -689,7 +689,7 @@ function trdExtraHtml(A, risk, hasPivot, rows, tkr, d){
 // 추세추종 — 마크 미너비니 규칙만
 function cbRenderTrend(){
   const el = trdOnly('trend2'); if (!el) return;
-  cbSetHead('고른 미국 주식을 마크 미너비니의 추세추종 규칙으로 신호등과 판단을 보여 줍니다 · 규칙 확인용(투자 권유 아님)');
+  cbSetHead('미국 주식 · 미너비니 추세추종 규칙 · 투자 권유 아님');
   const search = trdSearchHtml();
   const data = _trdTkr && _chsCache[_trdTkr];
   if (!data){
@@ -698,7 +698,7 @@ function cbRenderTrend(){
     return;
   }
   const kr = trdIsKr(_trdTkr), cur = kr ? 'KRW' : 'USD', mkt = kr ? 'kr' : 'us', doc = scrDoc(mkt);
-  if (kr) cbSetHead('고른 국내 주식(코스피·코스닥 시가총액 상위 300)을 마크 미너비니의 추세추종 규칙으로 신호등과 판단을 보여 줍니다 · 규칙 확인용(투자 권유 아님)');
+  if (kr) cbSetHead('국내 대형주 300 · 미너비니 추세추종 규칙 · 투자 권유 아님');
   if (doc===undefined) scrLoad(mkt);   // 같은 업종·거래대금 순위·상대강도 순위가 목록을 읽는다(받으면 다시 그린다)
   const A = mnvAnalyze(data, {cur, rsRank: scrRsRank(_trdTkr)}), all = A.bars, last = all[all.length-1], prev = all[all.length-2];
   // 원화는 손절선을 호가 단위(내림)로 맞추고 위험 %도 그 값으로 다시 잰다 — 판단 글·숫자 칸·차트 선이 같은 값
@@ -771,7 +771,7 @@ function valVerdict(Q, P, G){
 }
 function cbRenderValue(){
   const el = trdOnly('value2'); if (!el) return;
-  cbSetHead('고른 미국 주식이 그레이엄·버핏·멍거의 기준으로 좋은 회사인지, 값이 적당한지 봅니다 · 차트·타이밍은 보지 않음 · 규칙 확인용(투자 권유 아님)');
+  cbSetHead('미국 주식 · 그레이엄·버핏·멍거 기준 · 차트는 보지 않음 · 투자 권유 아님');
   trdLoadMacro();   // 10년 국채금리(현금 수익률과 비교)만 쓴다 — 시장 판단은 매크로 화면
   const search = trdSearchHtml();
   const data = _trdTkr && _chsCache[_trdTkr];
@@ -848,7 +848,7 @@ function macSrcHtml(s){
 }
 function cbRenderMacro(){
   const el = trdOnly('macro2'); if (!el) return;
-  cbSetHead('유동성·경제·시장 값으로 지금 시장이 공격해도 되는 환경인지 봅니다 · 드러켄밀러 방식의 근사 · 규칙 확인용(투자 권유 아님)');
+  cbSetHead('FRED 지표 · 드러켄밀러 방식 근사 · 투자 권유 아님');
   el.innerHTML = macBodyHtml();
 }
 function macBodyHtml(){
@@ -987,8 +987,7 @@ function scrHeatHtml(all, asOf, kr){
 function cbRenderScreen(){
   const el = trdOnly('screen2'); if (!el) return;
   const KR = _scrMkt==='kr', D = scrDoc(_scrMkt), CUR = KR ? 'KRW' : 'USD';
-  cbSetHead(KR ? '검색하지 않아도 규칙상 매수 신호가 나온 국내 대형주(코스피·코스닥 시가총액 상위 300)를 골라 보여 줍니다 · 추세추종 규칙 · 규칙 확인용(투자 권유 아님)'
-    : '검색하지 않아도 규칙상 매수 신호가 나온 미국 주식을 골라 보여 줍니다 · 스타일마다 따로 · 규칙 확인용(투자 권유 아님)');
+  cbSetHead('규칙상 매수 신호 · 투자 권유 아님');
   scrLoad(_scrMkt);
   // 미국 | 국내(2026-12-06 사용자 결정 '국내 대형주 300') — 화면 맨 위 한 줄. 국내는 원화·네이버 종가·네이버 업종이고 실적·재무는 아직 없다.
   const mktBar = `<div class="cb-panel scr-mkt-bar"><div class="owner-tabs" role="group" aria-label="시장">${[['us','미국 · S&P 500 + 나스닥 100'],['kr','국내 · 코스피·코스닥 상위 300']].map(([k,lab])=>`<button class="owner-btn${_scrMkt===k?' active':''}" data-scr-mkt="${k}" aria-pressed="${_scrMkt===k}" onclick="scrMktPick('${k}')">${lab}</button>`).join('')}</div><small class="scr-mut">${KR ? '원화 · 네이버 종가 · 업종은 네이버 업종 79개를 16개로 묶음 · 실적·재무(DART)는 아직 없음' : '달러 · Yahoo 종가 · 섹터는 GICS·ICB · 재무는 SEC 공시'}</small></div>`;
