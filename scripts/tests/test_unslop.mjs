@@ -37,4 +37,23 @@ const heads = [...pageSrc.matchAll(/cbSetHead\('([^']*)'/g)].map(m => m[1]).conc
 for (const h of heads) assert.doesNotMatch(h, /니다|봅니다|하세요|보여 줍니다/, `머리줄 설명에 안내 문장 금지: ${h}`);
 assert.doesNotMatch(finance, /재무 목표와 진행률을 관리합니다/, '목표 머리줄 상투 문구 없음');
 
-console.log('PASS: AI 티 점검 — ⓘ 는 용어에만·목표 카드 한 번 말하기·머리줄 설명은 기준만');
+// ── 세금 요약: 기록 없는 계좌 카드는 접힌 한 줄 ──
+const tax = fs.readFileSync('pages/tax.js', 'utf8');
+assert.match(tax, /\{quiet:isaNet===0, html:cbTaxCardHtml/, 'ISA 순소득 0 이면 접힌 줄로');
+assert.match(tax, /\{quiet:penNet===0, html:cbTaxCardHtml/, '연금저축 순이익 0 이면 접힌 줄로');
+assert.match(tax, /\{quiet:false, html:cbTaxCardHtml\(\{tone:'var\(--dn\)', title:`\$\{year\}년 세액 참고 합계`/, '합계 카드는 늘 위에');
+assert.match(tax, /cb-tax-summary-grid is-n\$\{taxLive\.length\}/, '열 수는 카드 수에 맞춘다');
+assert.match(tax, /<details class="cb-tax-quiet">/, '펴면 같은 카드(세율·공제 규칙값)를 그대로 본다');
+
+// ── 증여 그래프: 한 색 + 한도 넘는 구간만 경고색 ──
+const gift = fs.readFileSync('pages/gift.js', 'utf8');
+assert.doesNotMatch(gift, /CB_GIFT_SEG_COLORS|#5b9bff|#4ecdc4|#c084fc/, '구간마다 다른 색(무지개) 없음');
+assert.match(gift, /color:\(g\.limit>0&&pv>=g\.limit\)\?'var\(--warn\)':'var\(--acc\)'/, '공제 한도 이상 구간만 경고색');
+assert.doesNotMatch(gift, /<rect[^>]*fill="\$\{/, 'CSS 변수 색은 fill 속성이 아니라 style 로');
+
+// ── 리밸런싱 '범위 밖'은 표 배지 한 곳 ──
+assert.doesNotMatch(finance, /fin-bullet-note/, '막대 옆 범위 안/밖 글자 없음');
+assert.match(ws, /\.fin-rebal-table>div\.warn\{background:none\}/, '범위 밖 줄 색칠 없음');
+assert.match(finance, /fin-rebal-out">범위 밖</, '배지는 남긴다');
+
+console.log('PASS: AI 티 점검 — ⓘ 는 용어에만·목표 카드 한 번 말하기·머리줄 설명은 기준만·세금 카드 접기·증여 한 색·범위 밖 한 번');
