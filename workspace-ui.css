@@ -699,7 +699,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .is-entering .cb-scroll>*:nth-child(4),.is-entering #portfolio-tables>*:nth-child(4){animation-delay:calc(var(--stagger-page)*3)}
 .is-entering .cb-scroll>*:nth-child(n+5),.is-entering #portfolio-tables>*:nth-child(n+5){animation-delay:calc(var(--stagger-page)*4)}
 /* 숫자 카드 줄 안의 카드도 한 칸씩 */
-.is-entering :is(.holdings-kpis,.cb-dca-summary-grid)>*{animation:cbRise var(--dur) var(--ease-out) both}
+#view-holdings.is-entering .pt-table th,.is-entering .cb-thead,.is-entering #cf-fixed-table thead,.is-entering #cf-detail-table thead,.is-entering .cf-fixed-table-toolbar,.is-entering .cb-family-table-toolbar,.is-entering .cb-div-table-toolbar,.is-entering .cb-dca-table-toolbar,.is-entering .cb-family-head,.is-entering .cb-div-head{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .is-entering :is(.holdings-kpis,.cb-dca-summary-grid)>*:nth-child(2){animation-delay:calc(var(--stagger)*1)}
 .is-entering :is(.holdings-kpis,.cb-dca-summary-grid)>*:nth-child(3){animation-delay:calc(var(--stagger)*2)}
 .is-entering :is(.holdings-kpis,.cb-dca-summary-grid)>*:nth-child(4){animation-delay:calc(var(--stagger)*3)}
@@ -2485,6 +2485,9 @@ input:disabled::placeholder{opacity:.5}
 #view-holdings .pt-table th,.cb-thead,#cf-fixed-table thead,#cf-detail-table thead,.cf-fixed-table-toolbar,.cb-family-table-toolbar,.cb-div-table-toolbar,.cb-dca-table-toolbar{
   background:transparent;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .cb-family-table-panel .cb-family-head,.cb-div-history-panel .cb-div-head{background:transparent!important;box-shadow:0 1px 0 var(--bd)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+/* 화면 들어갈 때(카드가 반투명에서 떠오르는 동안)는 머리줄 흐림을 끈다 — 반투명한 부모 안의 backdrop-filter 는 뒤를 다르게 읽어
+   머리줄에 옅은 띠가 생겼다가 애니메이션이 끝나면 사라졌다(2026-12-06 Eddie). 들어가는 순간엔 스크롤 전이라 흐림이 필요 없다. */
+.is-entering :is(#view-holdings .pt-table th,.cb-thead,#cf-fixed-table thead,#cf-detail-table thead,.cf-fixed-table-toolbar,.cb-family-table-toolbar,.cb-div-table-toolbar,.cb-dca-table-toolbar,.cb-family-head,.cb-div-head){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* ⑤ 보유 목록: 카드(.holdings-card) 안의 자산군 표 묶음은 투명 — 유리는 바깥 카드 한 장 */
 #view-holdings .holdings-card .pt-group{background:transparent;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* ⑥ 화살표 버튼 */
