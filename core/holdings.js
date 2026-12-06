@@ -625,6 +625,14 @@ function tradeApplyPlan(item, t){
   return {ok:true,side,next:{qty:remove?0:nextQty,avgP:avg},remove,pl};
 }
 let _tradeItem=null,_tradeSide='buy',_tradePlTouched=false;
+// 매수·매도 한 건을 내 매매 기록 한 줄로(순수 함수) — 날짜·수량이 없으면 null
+function tradeLogEntry(item,t){
+  if(!item||!t||!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date||''))||!(Number(t.qty)>0)) return null;
+  const price=Number(t.price);
+  return {id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:t.date,side:t.side==='sell'?'sell':'buy',
+    owner:item.owner,tkr:String(item.tkr||'').trim(),name:item.name||'',acc:item.acc||'',qty:Number(t.qty),
+    price:Number.isFinite(price)&&price>0?price:null,cur:item.cur||'KRW',grp:item.grp||'',reason:String(t.reason||'').trim().slice(0,200)};
+}
 function _tradeNum(id){const raw=String(document.getElementById(id)?.value||'').replace(/,/g,'').trim();return raw===''?NaN:Number(raw);}
 function _tradeInput(){
   const plRaw=String(document.getElementById('trade-pl')?.value||'').replace(/,/g,'').trim();
@@ -647,7 +655,7 @@ function openTradeModal(idx){
   _tradeItem=item;_tradePlTouched=false;
   const today=_cfLocalDateKey(new Date());
   const d=document.getElementById('trade-date');d.value=today;d.max=today;
-  ['trade-qty','trade-price','trade-pl'].forEach(id=>{document.getElementById(id).value='';});
+  ['trade-qty','trade-price','trade-pl','trade-reason'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   const skip=document.getElementById('trade-pl-skip'); if(skip) skip.checked=false;
   const unit=item.unit||(item.grp==='가상화폐'?'개':'주');
   document.getElementById('trade-title').textContent=`${item.name||item.tkr} 매수·매도`;
@@ -733,7 +741,11 @@ function submitTrade(){
     pfolioData[idx]={...item,qty:plan.next.qty,avgP:plan.next.avgP,splitCheckedAt:_cfLocalDateKey(new Date())};
     if('avgFx' in plan.next){ if(plan.next.avgFx>0) pfolioData[idx].avgFx=plan.next.avgFx; else delete pfolioData[idx].avgFx; }
   }
+  // 내 매매 기록 — 차트 공부의 산 날·판 날 표시와 복기 표가 읽는다(가상화폐·금 포함, 실현손익 기록과는 별개)
+  const t=_tradeInput(), logRow=tradeLogEntry(item,{...t,reason:document.getElementById('trade-reason')?.value||''});
+  if(logRow) window._tradeLog=[...(window._tradeLog||[]),logRow];
   if(plan.pl){monthlyPLData.push(plan.pl);saveMonthlyPL();}
+  else if(logRow) saveExtDataToKV();
   closeTradeModal();
   syncDivHistory();changeOwner(currentOwner,null);saveAssetsToKV();
 }

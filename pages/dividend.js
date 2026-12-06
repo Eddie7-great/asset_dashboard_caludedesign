@@ -199,16 +199,30 @@ function cbDivFoldBtn(n, filtered){
 function cbDivMoreToggle(){ _cbDivShowAll=!_cbDivShowAll; cbRenderDiv(); cbRestoreFilterFocus('cb-divm','data-div-more','1'); }
 // 달 이름표의 종목 이름 — 미국은 티커, 한국·일본은 이름(90일 목록과 같은 규칙)
 function cbDivMonthName(d){ return d.ticker&&/^[A-Z]/.test(d.ticker)?d.ticker:(d.title||d.ticker||'—'); }
-function cbDivMonthsHtml(cal, nowMonth){
-  const amt=cal.monthAmt, det=cal.monthDetails, mx=Math.max(1,...amt), sel=_cbDivMonthFilter;
-  const who=(d,n)=>d.slice(0,n).map(x=>`<span class="cb-divm-who"><i style="background:${cbOwnerColor(x.owner)}"></i>${cbEsc(cbDivMonthName(x))}</span>`).join('')+(d.length>n?`<span class="cb-divm-who is-more">그 밖 ${d.length-n}</span>`:'');
+// 작년 실제(2026-12-06 사용자 결정) — 현금 흐름 '배당금' 기록(reportDividendYear 그대로, 세후 입금액)을 같은 달 막대 뒤에 점선 테두리로.
+// prev = {amt:[12], cmp:bool} — cmp 가 참(세후 기준)일 때만 '작년 같은 달보다 ▲▼%'를 적는다(세전 예상과 세후 입금을 견주지 않는다).
+function cbDivMonthsHtml(cal, nowMonth, prev){
+  const amt=cal.monthAmt, det=cal.monthDetails, pa=prev&&Array.isArray(prev.amt)?prev.amt:null;
+  const mx=Math.max(1,...amt,...(pa||[])), sel=_cbDivMonthFilter;
+  const ghost=m=>pa&&pa[m]>0?`<span class="cb-divm-ghost" style="height:${Math.round(pa[m]/mx*96)}px" aria-hidden="true"></span>`:'';
+  // 작년 막대가 더 높으면 금액 글자를 그 위로 올린다(점선과 겹치지 않게)
+  const lift=m=>{ if(!pa||!(pa[m]>0)) return ''; const d=Math.round(pa[m]/mx*96)-Math.round(amt[m]/mx*96); return d>0?` style="margin-bottom:${d+6}px"`:''; };
+  const yoy=m=>pa&&prev.cmp&&pa[m]>0&&amt[m]>0?(()=>{ const r=(amt[m]/pa[m]-1)*100; return `<small class="cb-divm-yoy ${r>=0?'is-up':'is-dn'}">${r>=0?'▲':'▼'}${Math.abs(Math.round(r))}%</small>`; })():'';
+  const who=(d,n)=>d.slice(0,n).map(x=>`<span class="cb-divm-who"><i style="background:${cbOwnerColor(x.owner)}"></i>${cbEscWrap(cbDivMonthName(x))}</span>`).join('')+(d.length>n?`<span class="cb-divm-who is-more">그 밖 ${d.length-n}</span>`:'');
   const cls=m=>`${nowMonth>=0&&m>=nowMonth?' is-future':''}${m===nowMonth?' is-now':''}${sel===m?' is-sel':sel!=null?' is-dim':''}`;
-  const lab=m=>`${m+1}월 ${amt[m]>0?'배당 '+cbKrw(amt[m]):'배당 없음'}${sel===m?', 선택됨':''}. 누르면 아래 표가 그 달 종목만 보입니다.`;
+  const lab=m=>`${m+1}월 ${amt[m]>0?'배당 '+cbKrw(amt[m]):'배당 없음'}${pa?`, 작년 실제 ${pa[m]>0?cbKrw(pa[m]):'없음'}`:''}${sel===m?', 선택됨':''}. 누르면 아래 표가 그 달 종목만 보입니다.`;
   const desk=`<div class="cb-divm-cal" role="group" aria-label="월별 배당 달력 — 막대는 그 달 받는 배당, 이름은 받는 종목. 달을 누르면 아래 표가 그 달 종목만 보입니다.">${amt.map((v,m)=>`<button type="button" class="cb-divm-m${cls(m)}" style="--k:${m}" data-div-month="${m}" aria-pressed="${sel===m}" aria-label="${cbEsc(lab(m))}"${v>0?` onclick="cbDivMonthPick(${m})" onmousemove="cbDivBarHover(event,${m})" onmouseleave="cbDivBarHide()"`:' disabled'}>
-      <span class="cb-divm-bar"><em class="cb-num">${v>0?cbDivShortWon(v):''}</em><i style="height:${Math.round(v/mx*96)}px"></i></span>
-      <b>${m+1}월</b><span class="cb-divm-whos">${who(det[m]||[],3)}</span></button>`).join('')}</div>`;
+      <span class="cb-divm-bar"><em class="cb-num"${lift(m)}>${v>0?cbDivShortWon(v):''}</em><i style="height:${Math.round(v/mx*96)}px"></i>${ghost(m)}</span>
+      <b>${m+1}월</b>${yoy(m)}<span class="cb-divm-whos">${who(det[m]||[],3)}</span></button>`).join('')}</div>`;
   const mob=`<div class="cb-divm-list">${amt.map((v,m)=>`<div class="cb-divm-li${cls(m)}"><b>${m+1}월</b><span class="cb-divm-tr" aria-hidden="true"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span><em class="cb-num">${v>0?cbDivShortWon(v):'—'}</em>${(det[m]||[]).length?`<small>${who(det[m],2)}</small>`:''}</div>`).join('')}</div>`;
   return desk+mob;
+}
+function cbDivPrevYear(year, nowY, ownerF, net){
+  if(year!==nowY||typeof reportDividendYear!=='function') return null;
+  const d=reportDividendYear(year-1, ownerF, finLocalDateKey(new Date()));
+  if(!d||!d.recorded) return null;
+  const amt=d.months.map(m=>Number(m.v)||0), total=amt.reduce((a,b)=>a+b,0);
+  return total>0?{amt,total,cmp:!!net}:null;
 }
 function cbDivHeroHtml(o){
   const {divAnnual,divCost,top3Div,top3DivShare,avgG,basisLabel,year,nowY,cal,nowMonth,calTotal,next,ownerF}=o;
@@ -232,7 +246,8 @@ function cbDivHeroHtml(o){
       ${next?`<div class="cb-divh-next cb-tip-block" data-tip="${cbEsc(nextTip)}"><span>다음 입금</span><b><em class="${next.exact?'':'is-estimated'}">${cbEsc(next.dateLabel)}</em> ${cbEsc(nextName)}</b><strong class="cb-num">+${shortWon(next.amount)}</strong></div>`:''}
     </div>
     <div class="cb-divh-cal-head"><span>${calHead}</span><button type="button" class="cb-cal-link" onclick="cbGoCalendar(_cbDivOwner)">날짜별 일정 보기 ›</button></div>
-    ${cbDivMonthsHtml(cal, nowMonth)}
+    ${o.prevYear?`<div class="cb-divm-legend"><span><i class="cb-divm-sw"></i>${year}년 ${basisLabel} 예상</span><span><i class="cb-divm-sw is-ghost"></i>${year-1}년 실제 입금 <small>(현금 흐름 '배당금' 기록 · 세후 · 적지 않은 달은 0)</small></span>${o.prevYear.cmp?`<span>▲▼ = 작년 같은 달보다</span>${o.prevYear.total>0?`<span class="cb-divm-legend-tot">작년 합계 대비 <b class="cb-num" style="${cbUpDn(calTotal-o.prevYear.total)}">${calTotal>=o.prevYear.total?'+':'−'}${Math.abs(Math.round((calTotal/o.prevYear.total-1)*100))}%</b></span>`:''}`:'<span>▲▼ 비교는 세후 기준에서 보입니다</span>'}</div>`:''}
+    ${cbDivMonthsHtml(cal, nowMonth, o.prevYear)}
     <p class="cb-divh-note">${nowMonth>=0?'빗금은 이번 달부터 앞으로 받을 추정(12달 모두 추정) · ':''}점 색은 받는 사람 · 달을 누르면 아래 표가 그 달 종목만 보입니다</p>
   </section>`;
 }
@@ -349,7 +364,7 @@ function cbRenderDiv(){
      </label>`
   );
   el.innerHTML = `
-    ${cbDivHeroHtml({list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, ownerF})}
+    ${cbDivHeroHtml({list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)})}
     <div class="cb-panel cb-table-panel cb-div-history-panel" style="padding:14px 16px">
       <div class="cb-div-table-toolbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="cb-panel-title">배당 종목 내역</span>

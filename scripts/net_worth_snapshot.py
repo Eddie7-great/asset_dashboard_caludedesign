@@ -20,7 +20,7 @@
 시세 조회는 `api/dashboard.py`의 함수를 그대로 import해서 쓴다(중복 구현 금지).
 다만 종목의 시장 판정은 `get_prices()`의 `isdigit()` 규칙 대신 자산에 저장된
 `grp`/`cur`를 따른다 — KRX 단축코드에는 `0117V0` 같은 영숫자 코드가 있어서
-숫자 여부로 판정하면 미국 주식으로 오인한다(CLAUDE.md의 'KR ticker shape' 규칙).
+숫자 여부로 판정하면 미국 주식으로 오인한다(docs/rules/domain.md 의 'KR 티커 모양' 규칙).
 
 KV 쓰기는 `api/kv.ts`와 같은 낙관적 동시성(CAS) 프로토콜을 쓴다. 개정번호가 어긋나면
 다시 읽어 재시도하며, 사용자가 앱에서 저장 중이어도 그 저장을 덮어쓰지 않는다.
@@ -310,10 +310,13 @@ def build_entry(assets, balance_sheet, rates, date_str):
     liabilities = sum_amounts(bs.get('liabilities'))
 
     portfolio_by_owner = {}
+    cost_by_owner = {}
     net_by_owner = {}
+    # 매입원가(현금 포함) — 앱 updateNetWorthSnapshot 의 cost/costByOwner 와 같은 값(JS Math.round 와 같게 _round).
     for owner in OWNERS:
         owned = sum(asset_value_krw(a, rates) for a in assets if owner_of(a) == owner)
         portfolio_by_owner[owner] = round(owned)
+        cost_by_owner[owner] = _round(sum(report_cost_krw(a, rates) for a in assets if owner_of(a) == owner))
         net_by_owner[owner] = round(
             portfolio_by_owner[owner]
             + sum_amounts(bs.get('assets'), owner)
@@ -328,6 +331,8 @@ def build_entry(assets, balance_sheet, rates, date_str):
         'liabilities': round(liabilities),
         'portfolioByOwner': portfolio_by_owner,
         'netByOwner': net_by_owner,
+        'cost': _round(sum(report_cost_krw(a, rates) for a in assets)),
+        'costByOwner': cost_by_owner,
     }
 
 

@@ -35,10 +35,10 @@ vm.runInContext(nav, ctx);
 const groups = JSON.parse(vm.runInContext('JSON.stringify(APP_NAV)', ctx));
 assert.equal(groups.length, 8, '상위 메뉴 8개 그대로');
 const sections = groups.flatMap(g => g.views.map(v => v[0]));
-assert.deepEqual(sections, ['cdash', 'holdings', 'perf2', 'risk2', 'bubble', 'chart2', 'screen2', 'divm', 'plan2', 'rebal2', 'sim2', 'cashflow', 'tax2', 'gift2', 'report2']);
+assert.deepEqual(sections, ['cdash', 'holdings', 'perf2', 'risk2', 'bubble', 'chart2', 'screen2', 'divm', 'plan2', 'rebal2', 'cashflow', 'tax2', 'gift2', 'report2']);
 const hosted = JSON.parse(vm.runInContext('JSON.stringify(NAV_HOST)', ctx));
 const modes = JSON.parse(vm.runInContext('JSON.stringify(NAV_MODES)', ctx));
-assert.equal(sections.length + Object.keys(hosted).length, 24, '화면 24개(데이터 상태 제외) — 세부 메뉴 15(차트 공부 2026-11-25·종목 찾기 2026-11-26 추가) + 보기·탭·종목 상세로 오가는 9');
+assert.equal(sections.length + Object.keys(hosted).length, 23, '화면 23개(데이터 상태 제외) — 세부 메뉴 14(차트 공부 2026-11-25·종목 찾기 2026-11-26 추가, 투자 시뮬레이터 2026-12-05 합침) + 보기·탭·종목 상세로 오가는 9');
 for (const [view, host] of Object.entries(hosted)) {
   assert.ok(html.includes(`id="view-${view}"`), `${view} 화면은 그대로 있다(옛 #view= 주소)`);
   assert.ok(sections.includes(host), `${view} 의 자리 ${host} 는 세부 메뉴`);
@@ -94,7 +94,7 @@ assert.match(sv, /document\.getElementById\('cf-owner-'\+_cfOwner\)/, '이어 �
 // ── 마크업·CSS: 머리줄 바로 아래(스크롤 영역 밖), 시뮬레이터 탭과 같은 밑줄형 한 벌 ──
 assert.match(html, /<nav id="view-mode-bar" class="view-mode-bar" aria-label="보기 전환" hidden><\/nav>/);
 const head = html.indexOf('id="page-head"'), barAt = html.indexOf('id="view-mode-bar"');
-assert.ok(head < barAt && barAt < html.indexOf('id="view-cdash"'), '머리줄 뒤·화면들 앞(스크롤 영역 밖)');
+assert.ok(html.indexOf('class="page-control-line"') < barAt && barAt < html.indexOf('id="view-cdash"') && html.indexOf('id="page-sections"') < barAt, '머리줄 안(세부 메뉴 옆, 2026-12-06 — 제목 아래 빈 띠 없앰)');
 assert.match(ws, /\.sim-view-tabs,\.view-mode-bar\{gap:4px;justify-content:flex-end;border-bottom:1px solid var\(--bd\);margin-bottom:12px\}/, '오른쪽 정렬 — 시뮬레이터 탭과 같은 규칙');
 assert.match(ws, /\.sim-view-tabs>button\.cb-btn\[aria-pressed=true\],\.view-mode-bar>button\.cb-btn\[aria-pressed=true\]\{[^}]*box-shadow:inset 0 -2px 0 var\(--acc\)/, '선택은 밑줄');
 assert.match(ws, /\.view-mode-bar\{display:flex;flex-shrink:0;/);
@@ -111,13 +111,9 @@ assert.ok(early > 0 && early < rp.indexOf('cbAssetMobile(kpis)') && early < rp.i
 const pages = read('workspace-pages.js');
 assert.match(pages, /const holdingsKpis=typeof renderPortfolio==='function'\?\(renderPortfolio\(_acctOwner,\{kpisOnly:true\}\)\|\|''\):'';\n\s*el\.innerHTML=`\$\{holdingsKpis\}<div class="acct-kind-grid">/, '숫자 카드 줄 → 계좌 종류 카드 줄(두 줄)');
 
-// ── 홈 자산군 장부(2026-12-02 재설계 — 예전 '처음 10줄 + 전체 보기' 표를 대신한다): 자산군마다 큰 5종목, 나머지는 그 자리에서 펼친다 ──
+// ── 홈(2026-12-06 프로 틀) — 예전 장부 펼치기·보유 표 펼치기는 없앴다 ──
 const cobalt = read('cobalt.js');
-assert.match(cobalt, /const shown=open\?g\.rows:g\.rows\.slice\(0,HOME_LEDGER_FOLD\);/, '펼치지 않으면 자산군마다 큰 5종목');
-assert.match(cobalt, /rest\.length\?`<button type="button" class="cb-home-more"[^`]*\$\{open\?'접기 ▴':`그 밖 \$\{rest\.length\}종목 <b class="cb-num">\$\{cbDisp\(rest\.reduce\(\(s,r\)=>s\+r\.val,0\)\)\}<\/b> 펼치기 ▾`\}/, '숨긴 종목 수와 합계를 밝히고 제자리에서 펼친다');
-assert.match(cobalt, /function cbResetViewState\(\)\{[\s\S]*?_cdashOpenCls=new Set\(\);/, '다른 화면으로 가면 접는다');
-assert.doesNotMatch(cobalt, /HOME_HOLDINGS_LIMIT|_cdashShowAll|cbDashToggleAll/, '예전 보유 표 펼치기는 없앴다');
-assert.match(ws, /\.cb-home-more\{[^}]*color:var\(--acc\)/, '새 버튼에는 글자색을 준다');
+assert.doesNotMatch(cobalt, /HOME_HOLDINGS_LIMIT|_cdashShowAll|cbDashToggleAll|_cdashOpenCls|cb-home-more/, '예전 펼치기는 없앴다');
 
 assert.doesNotMatch(script, /mt\.textContent = '자산 관리';/, '구성(비중 지도)에서 소유주를 골라도 제목은 투자 분석');
 assert.match(script, /mt\.textContent = \(typeof navGroup==='function'&&navGroup\('bubble'\)\?\.title\)\|\|'투자 분석';/);

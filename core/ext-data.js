@@ -26,6 +26,9 @@ function updateNetWorthSnapshot() {
   const todayStr = _cfLocalDateKey(new Date());
   // 평가액은 화면과 같은 assetValueKRW(core/data.js) — 배치 asset_value_krw 와 test_net_worth_snapshot.py 가 대조한다.
   const sumAssets = (arr) => arr.reduce((s, a) => s + assetValueKRW(a), 0);
+  // 매입원가(현금 포함, 2026-12-06) — 이틀 기록의 원가 차이 = 그날 넣거나 뺀 돈. 성과의 일별 수익률이 입금일을 '오른 날'로 세지 않게 한다.
+  // 월말 보관 reportHoldingDiff 의 flow 와 같은 정의(assetCostKRW). 배치 build_entry 가 report_cost_krw 로 같은 값을 남긴다.
+  const sumCost = (arr) => arr.reduce((s, a) => s + assetCostKRW(a), 0);
   const portfolio = sumAssets(getFilteredAssets('전체'));
   const bs = window._balanceSheet || {};
   const nonInvestmentAssets = (bs.assets||[]).reduce((s,x)=>s+(Number(x.amount)||0),0);
@@ -34,15 +37,17 @@ function updateNetWorthSnapshot() {
   // 소유주별 포트폴리오 스냅샷 — 순자산 추이 차트의 소유주 필터링에 사용
   const owners = OWNERS;
   const portfolioByOwner = {};
+  const costByOwner = {};
   const netByOwner = {};
   const ownerSum = (list, o) => (list||[]).filter(x=>x && x.owner===o).reduce((s,x)=>s+(Number(x.amount)||0),0);
   owners.forEach(o => {
     portfolioByOwner[o] = Math.round(sumAssets(getFilteredAssets(o)));
+    costByOwner[o] = Math.round(sumCost(getFilteredAssets(o)));
     netByOwner[o] = Math.round(portfolioByOwner[o] + ownerSum(bs.assets, o) - ownerSum(bs.liabilities, o));
   });
   // schemaV 1 = total 이 투자자산만 담던 시절. 2 = 기타자산·부채까지 포함.
   // 정의가 섞이면 순자산 변화 분석의 잔차가 왜곡되므로 버전을 함께 기록한다.
-  const entry = { date: todayStr, schemaV: 2, total: Math.round(total), portfolio: Math.round(portfolio), nonInvestmentAssets:Math.round(nonInvestmentAssets), liabilities:Math.round(liabilities), portfolioByOwner, netByOwner };
+  const entry = { date: todayStr, schemaV: 2, total: Math.round(total), portfolio: Math.round(portfolio), nonInvestmentAssets:Math.round(nonInvestmentAssets), liabilities:Math.round(liabilities), portfolioByOwner, netByOwner, cost: Math.round(sumCost(getFilteredAssets('전체'))), costByOwner };
   const hist = window._netWorthHistory;
   const idx = hist.findIndex(h => h.date === todayStr);
   if (idx > -1) hist[idx] = entry;
@@ -75,12 +80,12 @@ let _extLastGood=null,_assetsLastGood=null;
 const KV_REVERT_MSG='⚠️ 저장하지 못해 방금 변경을 되돌렸습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.';
 function _extSnapshot(){
   return JSON.stringify({goalData,monthlyPLData,cfData,autoTransferData,cfDeletedKeys,
-    targetAlloc:window._targetAlloc||null,balanceSheet:window._balanceSheet||null,giftActual:window._giftActual||null,taxSaving:window._taxSaving||null,cfImport:window._cfImport||null});
+    targetAlloc:window._targetAlloc||null,balanceSheet:window._balanceSheet||null,giftActual:window._giftActual||null,taxSaving:window._taxSaving||null,cfImport:window._cfImport||null,tradeLog:window._tradeLog||[],watchlist:window._watchlist||[]});
 }
 function _extRestore(snapshot){
   const d=JSON.parse(snapshot);
   goalData=d.goalData;monthlyPLData=d.monthlyPLData;cfData=d.cfData;autoTransferData=d.autoTransferData;cfDeletedKeys=d.cfDeletedKeys;
-  window._targetAlloc=d.targetAlloc;window._balanceSheet=d.balanceSheet;window._giftActual=d.giftActual;window._taxSaving=d.taxSaving||null;window._cfImport=d.cfImport||null;
+  window._targetAlloc=d.targetAlloc;window._balanceSheet=d.balanceSheet;window._giftActual=d.giftActual;window._taxSaving=d.taxSaving||null;window._cfImport=d.cfImport||null;window._tradeLog=d.tradeLog||[];window._watchlist=d.watchlist||[];
   try{
     localStorage.setItem('monthlyPLData',JSON.stringify(monthlyPLData));
     localStorage.setItem('cfData',JSON.stringify(cfData));
@@ -120,7 +125,7 @@ async function saveExtDataToKV() {
     if(typeof finMarkFresh==='function') finMarkFresh('ext','재무계획·현금흐름','Vercel KV',false,'원격 데이터 재로드 전 저장 차단');
     return {ok:false,blocked:true,status:null};
   }
-  const ext = { assetHistory: assetHistory, goalData: goalData, netWorthHistory: window._netWorthHistory || [], monthlyPLData: monthlyPLData, cfData: cfData, autoTransferData: autoTransferData, cfDeletedKeys: cfDeletedKeys, targetAlloc: window._targetAlloc || null, balanceSheet:window._balanceSheet || {assets:[],liabilities:[],cashTargetMonths:6}, giftActual: window._giftActual || null, taxSaving: window._taxSaving || null, cfImport: window._cfImport || null,
+  const ext = { assetHistory: assetHistory, goalData: goalData, netWorthHistory: window._netWorthHistory || [], monthlyPLData: monthlyPLData, cfData: cfData, autoTransferData: autoTransferData, cfDeletedKeys: cfDeletedKeys, targetAlloc: window._targetAlloc || null, balanceSheet:window._balanceSheet || {assets:[],liabilities:[],cashTargetMonths:6}, giftActual: window._giftActual || null, taxSaving: window._taxSaving || null, cfImport: window._cfImport || null, tradeLog: window._tradeLog || [], watchlist: window._watchlist || [],
     // 배치가 쓴 월간 결산 보관을 그대로 다시 싣는다 — 빼면 앱 저장이 지난 결산을 지운다. 사용자 입력이 아니라 되돌리기 대상은 아니다.
     reportArchive: window._reportArchive || {} };
   const sent=_extSnapshot();
@@ -152,7 +157,7 @@ async function loadExtDataFromKV() {
     return {ok:true,empty:true,detail:'저장된 확장 데이터 없음'};
   }
   if (data && typeof data === 'object' && !Array.isArray(data)) {
-    const arrayFields=['assetHistory','goalData','netWorthHistory','monthlyPLData','cfData','autoTransferData','cfDeletedKeys'];
+    const arrayFields=['assetHistory','goalData','netWorthHistory','monthlyPLData','cfData','autoTransferData','cfDeletedKeys','tradeLog','watchlist'];
     const objectFields=['targetAlloc','balanceSheet','giftActual','taxSaving','cfImport'];
     const knownFields=[...arrayFields,...objectFields];
     const owns=key=>Object.prototype.hasOwnProperty.call(data,key);
@@ -190,6 +195,8 @@ async function loadExtDataFromKV() {
     window._giftActual=_normalizeGiftActual(normalized.giftActual);
     window._taxSaving=_normalizeTaxSaving(normalized.taxSaving);
     window._cfImport=_normalizeCfImport(normalized.cfImport);
+    window._tradeLog=_normalizeTradeLog(normalized.tradeLog);
+    window._watchlist=_normalizeWatchlist(normalized.watchlist);
     try {
       if(window._giftActual) localStorage.setItem('giftActual',JSON.stringify(window._giftActual));
       else localStorage.removeItem?.('giftActual');

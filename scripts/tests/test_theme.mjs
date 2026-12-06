@@ -99,7 +99,9 @@ for (const t of [':root', '[data-theme="dark"],[data-theme="navy"]', '[data-them
   const block = style.slice(style.indexOf(t + ' {'));
   assert.match(block.slice(0, block.indexOf('}')), /--sticky-bg:rgba\(/, t + ' --sticky-bg');
 }
-assert.match(ws, /#view-holdings \.pt-table th,[^{]*\.cb-thead,[^{]*\{\s*background:var\(--sticky-bg\);[^}]*backdrop-filter:blur/);
+assert.match(ws, /#view-holdings \.pt-table th,[^{]*\.cb-thead,[^{]*\{\s*background:transparent;[^}]*backdrop-filter:blur/);
+// 머리줄에 바탕색을 다시 칠하지 않는다(2026-12-06 — 네이비·다크에서 진한 띠로 보였다)
+assert.doesNotMatch(ws, /\.cb-family-table-panel \.cb-family-head,\.cb-div-history-panel \.cb-div-head\{background:var\(--sticky-bg\)/);
 // 보유 목록 표 묶음은 바깥 카드 안에서 유리를 한 번 더 겹치지 않는다
 assert.match(ws, /#view-holdings \.holdings-card \.pt-group\{background:transparent;[^}]*backdrop-filter:none\}/);
 // 숫자 칸 화살표는 테마 글자색(마스크) — 브라우저 기본 흑백 금지, 리밸런싱 칸은 58px

@@ -289,6 +289,9 @@ function _normalizeNetWorthRows(rows){
     if(owns('liabilities'))row.liabilities=_safeStoredNumber(item.liabilities,{min:0,max:1_000_000_000_000_000});
     if(owns('portfolioByOwner'))row.portfolioByOwner=_normalizeOwnerAmountMap(item.portfolioByOwner);
     if(owns('netByOwner'))row.netByOwner=_normalizeOwnerAmountMap(item.netByOwner);
+    // 매입원가(2026-12-06) — 이틀의 차이 = 그날 넣거나 뺀 돈. 빠뜨리면 다음 저장 때 배치가 남긴 값까지 지워진다.
+    if(owns('cost'))row.cost=_safeStoredNumber(item.cost,{min:0,max:1_000_000_000_000_000});
+    if(owns('costByOwner'))row.costByOwner=_normalizeOwnerAmountMap(item.costByOwner);
     return row;
   }).filter(Boolean);
 }
@@ -341,6 +344,41 @@ function _normalizeTaxSaving(value){
     if(Object.keys(out).length) years[y]=out;
   });
   return Object.keys(years).length?{years}:null;
+}
+// 내 매매 기록(2026-12-05, 사용자 결정 '매수·매도 내역과 연동') — 매수·매도 창이 저장할 때 한 줄씩 남긴다.
+// [{id,date,side,owner,tkr,name,acc,qty,price,cur,grp,reason}] — 차트 공부의 '내 매매' 표시·복기 표가 읽는다. 최근 2000줄.
+const TRADE_LOG_MAX=2000;
+function _normalizeTradeLog(value){
+  if(!Array.isArray(value)) return [];
+  const owners=typeof OWNERS!=='undefined'?OWNERS:['본인','아내','자녀1','아버지'];
+  const seen=new Set();
+  return value.map(r=>{
+    if(!r||typeof r!=='object'||Array.isArray(r)) return null;
+    const date=String(r.date||''); if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    const side=r.side==='sell'?'sell':r.side==='buy'?'buy':''; if(!side) return null;
+    const owner=owners.includes(r.owner)?r.owner:''; if(!owner) return null;
+    const tkr=_boundedStoredText(r.tkr,24); if(!tkr) return null;
+    const qty=_safeStoredNumber(r.qty,{min:0,max:1e12,fallback:0}); if(!(qty>0)) return null;
+    const price=r.price==null||r.price===''?null:_safeStoredNumber(r.price,{min:0,max:1e12,fallback:NaN});
+    const id=_boundedStoredText(r.id,40)||('t'+date.replace(/-/g,'')+'_'+tkr);
+    if(seen.has(id)) return null; seen.add(id);
+    return {id,date,side,owner,tkr,name:_boundedStoredText(r.name,80),acc:_boundedStoredText(r.acc,60),qty,
+      price:Number.isFinite(price)?price:null,cur:_boundedStoredText(r.cur,6)||'KRW',grp:_boundedStoredText(r.grp,12),reason:_boundedStoredText(r.reason,200)};
+  }).filter(Boolean).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).slice(-TRADE_LOG_MAX);
+}
+// 지켜보는 종목(2026-12-05, 사용자 결정 '관심 종목') — [{t,name,at,memo}], 같은 티커는 하나, 최대 50개.
+const WATCHLIST_MAX=50;
+function _normalizeWatchlist(value){
+  if(!Array.isArray(value)) return [];
+  const seen=new Set(), out=[];
+  value.forEach(r=>{
+    if(!r||typeof r!=='object'||Array.isArray(r)) return;
+    const t=_boundedStoredText(r.t,40).toUpperCase(); if(!t||!/^[0-9A-Z.^=\-\/]+$/.test(t)||seen.has(t)) return;
+    seen.add(t);
+    const at=/^\d{4}-\d{2}-\d{2}$/.test(String(r.at||''))?String(r.at):'';
+    out.push({t,name:_boundedStoredText(r.name,80),at,memo:_boundedStoredText(r.memo,80)});
+  });
+  return out.slice(0,WATCHLIST_MAX);
 }
 // 거래내역 올리기(2026-11-30) — {map:{'out|적요 열쇠':{cat,name}}, months:{'YYYY-MM':'반영한 날'}}. 파일 내용은 담지 않는다.
 function _normalizeCfImport(value){
