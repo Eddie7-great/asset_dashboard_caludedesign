@@ -188,6 +188,8 @@
     <!-- CASHFLOW -->
     <div id="view-cashflow" class="view-section">
       <div id="cf-monthly-section" class="cf-grid" role="tabpanel" aria-labelledby="cf-section-tab-monthly">
+        <!-- 지표 한 줄(2026-12-06 시안3) — 예전 오른쪽 '월 요약' 카드를 대신한다. renderCashFlow 가 cbProKpis 로 채운다 -->
+        <div id="cf-kpis" class="cf-kpis-slot" aria-live="polite"></div>
         <!-- 이 달 돈의 흐름(생키, 2026-11-26 사용자 결정): 가로 전체. 오른쪽 위 ＋ 수입 / － 지출 이 기록 창(#cf-entry-modal)을 연다.
              예전 입력 칸(수입·지출 기록)과 송금 기록 상자는 이 창으로 옮겼다. -->
         <div id="cf-couple-flow" class="glass-panel cf-flow-panel" aria-live="polite"></div>
@@ -217,15 +219,10 @@
             </div>
         </div>
         <div class="f-col cf-chart-column">
-          <div class="glass-panel f-col cf-sum-panel">
-            <div class="cb-label f-between cf-sum-head">
-              <span id="cf-sum-title">요약</span>
-              <div class="tf-btns"><button type="button" class="tf-btn nav-arrow-btn" onclick="prevCfMonth()" title="이전 달" aria-label="이전 달">◀</button><button type="button" class="tf-btn nav-arrow-btn" onclick="nextCfMonth()" title="다음 달" aria-label="다음 달">▶</button></div>
-            </div>
-            <div id="cf-month-summary" class="cf-chart-summary" aria-live="polite"></div>
-          </div>
           <!-- 수입이 어떻게 나뉘었나(6개월 누적 막대) — 예전 순현금흐름 추이·저축률 추이 두 카드를 대신한다 -->
           <div class="glass-panel f-col cf-stack-panel" id="cf-stack" aria-live="polite"></div>
+          <!-- 예전 월 요약 카드에 있던 '고정비 분류 필요'·'통장별로 맞춰 보기' — 내용이 있는 달에만 보인다 -->
+          <div class="glass-panel f-col cf-month-extra" id="cf-month-extra" aria-live="polite" hidden></div>
           <div class="glass-panel" id="cf-div-panel" style="flex-shrink:0;display:none"></div>
         </div>
       </div>

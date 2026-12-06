@@ -157,8 +157,8 @@ ctx.cfData.splice(-2, 2)
   assert.equal(r.spend + r.est + r.xfer + r.sv + r.left, r.tIn, '막대 조각의 합 = 그 달 수입')
   assert.equal(r.xfer, 0, '부부 합계에서는 송금을 빼고 센다')
   const html = ctx.cfStackHtml(rows)
-  assert.match(html, /수입이 어떻게 나뉘었나 \(6개월\)/)
-  assert.match(html, /6개월 저축률 <b>/)
+  assert.match(html, /달마다 수입을 어떻게 나눴나/)
+  assert.doesNotMatch(html, /6개월 저축률/, '6개월 저축률은 지표 줄에만(2026-12-06 시안3)')
   assert.doesNotMatch(html, /NaN|Infinity/)
 }
 

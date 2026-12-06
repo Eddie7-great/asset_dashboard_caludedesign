@@ -71,14 +71,8 @@ function cbLookThroughPanel(ownerFilter){
   if(lt.etfUncertain?.length)notes.push('일부·지연 자료 포함: '+lt.etfUncertain.map(cbEsc).join(', ')+' · 표시 노출은 확인된 자료만 반영');
 
   return `
-    <div class="cb-panel cb-risk-lt-panel" style="margin-top:12px;padding:15px 17px">
-      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-        <span class="cb-panel-title"><span class="cb-risk-tip-wide" data-tip="보유 ETF의 구성종목 비중을 풀어서(룩스루) ETF 평가액 × 편입 비중으로 간접 보유분을 계산하고, 직접 보유분과 합산한 실질 종목 비중입니다. 개별 주식으로 직접 보유한 종목만 계산합니다.">종목 집중도 · ETF 룩스루</span> <span style="color:var(--dim)">· ${ownerFilter?cbEsc(ownerFilter)+' 투자자산 대비':'전체 투자자산 대비'}</span></span>
-        <div style="display:flex;gap:12px;font-size:var(--fs-cap);color:var(--mut);margin-left:auto;flex-wrap:wrap">
-          <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:${C_DIR}"></span>직접 보유</span>
-          <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:${C_VIA}"></span>ETF 간접 보유</span>
-        </div>
-      </div>
+    <div class="cb-panel pro-p pro-c12 cb-risk-lt-panel">
+      ${cbProHead('ETF 속까지 합친 회사별 비중',`<span>${ownerFilter?cbEsc(ownerFilter)+' 투자자산 대비':'전체 투자자산 대비'}</span><span class="cb-risk-lt-key"><i style="background:${C_DIR}"></i>직접 보유</span><span class="cb-risk-lt-key"><i style="background:${C_VIA}"></i>ETF 간접 보유</span>`,'보유 ETF의 구성종목 비중을 풀어서(룩스루) ETF 평가액 × 편입 비중으로 간접 보유분을 계산하고, 직접 보유분과 합산한 실질 종목 비중입니다. 개별 주식으로 직접 보유한 종목만 계산합니다.')}
       ${body}
       ${notes.length?`<div style="font-size:var(--fs-cap);color:var(--dim);margin-top:8px;line-height:1.6">${notes.map(t=>'※ '+t).join('<br>')}</div>`:''}
     </div>`;
@@ -169,16 +163,17 @@ function cbRiskPtHtml(entry){
   const c=entry&&entry.card;
   return entry&&entry.kind==='primary'&&c&&c.lvl>0?`<em class="cb-risk-pt" data-tip="리스크 점수에서 ${c.lvl*10}점을 깎은 항목입니다.">점수 −${c.lvl*10}</em>`:'';
 }
-function cbRiskReceiptHtml(r){
+function cbRiskReceiptHtml(r, dist){
   const ded=r.cards.filter(c=>c.lvl>0).slice().sort((a,b)=>b.lvl-a.lvl);
-  const sum=ded.reduce((s,c)=>s+c.lvl*10,0), col=r.provisional?'var(--lab)':r.color;
-  return `<section class="cb-panel cb-risk-receipt" aria-label="리스크 점수 계산">
-    <p class="cb-risk-lead">리스크 점수 계산</p>
+  const sum=ded.reduce((s,c)=>s+c.lvl*10,0);
+  // 2026-12-06 시안3: 큰 점수는 지표 줄 첫 칸으로 옮기고(한 번만), 이 판은 감점 계산 + 판정 분포만.
+  return `<section class="cb-panel pro-p pro-c4 cb-risk-receipt" aria-label="리스크 점수 계산">
+    ${cbProHead('점수는 이렇게','<span>기본 100점에서 감점</span>')}
     <div class="cb-risk-lines">
       <div class="cb-risk-ln"><span>기본 점수</span><b class="cb-num">100</b></div>
       ${ded.map(c=>`<div class="cb-risk-ln is-minus"><span${c.msg?` data-tip="${cbEsc(String(c.msg).replace(/<[^>]*>/g,''))}"`:''}>${cbEsc(c.title)} <small>${c.lvl===2?'경고':'주의'}</small></span><b class="cb-num">−${c.lvl*10}</b></div>`).join('')}
     </div>
-    <div class="cb-risk-total"><span>지금 점수<small style="color:${col}">${cbEsc(r.grade)}</small></span><b class="cb-num" style="color:${col}" data-count-up data-count-from="100">${r.score}</b></div>
+    ${dist||''}
     <p class="cb-risk-note">${r.provisional?'ETF 구성 자료를 다 받기 전이라 잠정 점수입니다. ':''}${sum>100?'감점 합계가 100점을 넘어 0점에서 멈췄습니다. ':''}규칙 ${r.cards.length}개만 점수에 들어갑니다(경고 −20 · 주의 −10). 아래 참고 진단은 점수에 넣지 않습니다. <span data-tip="0~100점 척도이며 점수가 높을수록 안정적입니다. 손실 확률 예측이 아니라 규칙 기반 자동 점검입니다.">점수 읽는 법</span></p>
   </section>`;
 }
@@ -195,9 +190,8 @@ function cbRiskFocusHtml(top){
       <span class="cb-risk-focus-desc">${cbEsc([entry.hostLabel,msg].filter(Boolean).join(' · '))}${subs?`<small>${subs}</small>`:''}</span>
       <div class="cb-risk-focus-meter">${meter}</div></div>`;
   };
-  return `<section class="cb-panel cb-risk-focus" aria-label="먼저 손볼 곳">
-    <p class="cb-risk-lead">먼저 손볼 곳</p>
-    <p class="cb-risk-say">${top.length?`${top.length}가지를 먼저 보세요`:'먼저 손볼 곳이 없어요'}</p>
+  return `<section class="cb-panel pro-p pro-c8 cb-risk-focus" aria-label="먼저 손볼 곳">
+    ${cbProHead('먼저 손볼 곳',top.length?`<span>경고·주의 중 큰 ${top.length}가지</span>`:'<span>먼저 손볼 곳이 없어요</span>')}
     ${top.length?top.map(item).join(''):'<p class="cb-risk-note">경고·주의로 나온 항목이 없습니다. 아래 점검 항목과 참고 진단만 가끔 살펴보세요.</p>'}
   </section>`;
 }
@@ -228,15 +222,35 @@ function cbRenderRisk(){
     const n=[...restCards,...okCards].filter(e=>e.verdict.key===k).length, lab={bad:'경고',warn:'주의',hold:'보류',ok:'양호'}[k];
     return n?`<span class="is-${k}">${lab} ${n}</span>`:'';
   }).filter(Boolean).join('');
+  // 판정 분포(시안3 '점검 항목 N개') — 위 목록과 같은 판정(cbRiskVerdict)을 센 것뿐, 새 기준 없음.
+  const nOf=k=>mergedCards.filter(e=>e.verdict.key===k).length;
+  const distParts=[['bad','경고','var(--dn)'],['warn','주의','var(--warn)'],['hold','보류','var(--lab)'],['ok','양호','var(--up)']].map(([k,l,c])=>({k,l,c,n:nOf(k)})).filter(x=>x.n>0);
+  const dist=mergedCards.length?`<div class="cb-risk-dist">
+      <p class="cb-risk-dist-t">점검 항목 <b class="cb-num">${mergedCards.length}</b>개</p>
+      <div class="pro-stack" role="img" aria-label="${distParts.map(x=>x.l+' '+x.n).join(', ')}">${distParts.map((x,k)=>`<i style="flex:${x.n} 1 0;background:${x.c};--k:${k}"></i>`).join('')}</div>
+      <div class="pro-stack-leg">${distParts.map(x=>`<span><i style="background:${x.c}"></i>${x.l} <b class="cb-num">${x.n}</b></span>`).join('')}</div>
+    </div>`:'';
+  // 낙폭 숫자는 지표 줄에 한 번만(아래 그래프 판에는 숫자 줄을 두지 않는다). 성과 화면과 같은 1년 가정 시리즈.
+  const ddSt=cbDrawdownStats(cbDrawdownSeries(((typeof benchData!=='undefined'&&benchData['1Y'])||{data:{}}).data[ownerF||'전체']));
+  const checkN=nOf('bad')+nOf('warn'), col=r.provisional?'var(--lab)':r.color;
+  const kpis=cbProKpis([
+    {label:'리스크 점수', tip:'0~100점 척도이며 점수가 높을수록 안정적입니다. 손실 확률 예측이 아니라 규칙 기반 자동 점검입니다.', value:String(r.score), unit:'/ 100', wide:true, countUp:true, from:100, tone:`color:${col}`, left:`${cbEsc(r.grade)} · 높을수록 안전`},
+    {label:'확인할 것', value:String(checkN), unit:'건', tone:checkN?'color:var(--warn)':'color:var(--lab)', left:`경고 ${nOf('bad')} · 주의 ${nOf('warn')}`},
+    {label:'1년 최대 낙폭', tip:'지금 보유를 지난 1년 그대로 들고 있었다고 가정했을 때, 가장 높았던 때에서 가장 많이 빠진 폭입니다(실제 계좌 기록 아님).', value:ddSt?ddSt.max.toFixed(1):'—', unit:ddSt?'%':'', tone:ddSt?'color:var(--dn)':'color:var(--lab)', left:ddSt?'가장 높았던 때 대비':'성과 자료(1년)를 받은 뒤'},
+    {label:'다시 회복까지', value:ddSt&&ddSt.recoverDays!=null?String(ddSt.recoverDays):(ddSt?'회복 전':'—'), unit:ddSt&&ddSt.recoverDays!=null?'거래일':'', tone:ddSt&&ddSt.recoverDays==null?'color:var(--lab)':'', left:ddSt&&ddSt.recoverDays!=null?'바닥에서 전 최고점까지':'바닥 뒤 최고점을 아직 못 넘음'},
+    {label:'최고점보다 지금', value:ddSt?(ddSt.now<-0.05?ddSt.now.toFixed(1):'0.0'):'—', unit:ddSt?'%':'', tone:ddSt&&ddSt.now<-0.05?'color:var(--dn)':'color:var(--lab)', left:'0%면 지금이 1년 중 최고'},
+  ],'is-risk is-wrap');
+  el.classList.add('pro','pro-risk');
   el.innerHTML = `
-    <div class="cb-risk-top">${cbRiskReceiptHtml(r)}${cbRiskFocusHtml(topCards)}</div>
-    <section class="cb-panel cb-risk-list-panel" aria-label="그 밖의 점검 항목">
-      <div class="cb-risk-list-title"><b>그 밖의 점검 항목</b><span class="cb-risk-counts">${counts}</span></div>
+    ${kpis}
+    ${cbRiskReceiptHtml(r, dist)}${cbRiskFocusHtml(topCards)}
+    <section class="cb-panel pro-p pro-c12 cb-risk-list-panel" aria-label="그 밖의 점검 항목">
+      ${cbProHead('나머지 점검 항목',`<span class="cb-risk-counts">${counts}</span>`)}
       ${restCards.length?`<div class="cb-risk-list-head" aria-hidden="true"><span></span><span>항목</span><span class="c">판정</span><span class="r">값</span><span>위치 <small>(눈금 = 주의·위험)</small></span><span>설명</span></div>
       <div class="cb-risk-list" role="list">${restCards.map(cbRiskRowHtml).join('')}</div>`:`<p class="cb-risk-all-ok">${topCards.length?'위 항목 말고 더 확인할 것은 없습니다.':'확인할 항목이 없습니다. 모든 점검 항목이 양호합니다.'}</p>`}
       ${okCards.length?`<div class="cb-risk-ok-line"><b>양호 ${okCards.length}</b><ul>${okCards.map(cbRiskOkChipHtml).join('')}</ul></div>`:''}
     </section>
-    <div class="cb-risk-extra">${cbDrawdownCardHtml(ownerF)}${cbStressCardHtml()}</div>
+    ${cbDrawdownCardHtml(ownerF)}${cbStressCardHtml()}
     ${cbVolCorrCardHtml(ownerF)}
     ${cbLookThroughPanel(ownerF)}`;
 }
@@ -301,8 +315,8 @@ function cbCorrCellStyle(v){
 }
 function cbVolCorrCardHtml(ownerF){
   const list=(typeof chsHoldings==='function'?chsHoldings(ownerF):[]).slice(0,CB_CORR_TOP);
-  const head=`<div class="cb-vc-head"><div class="cb-panel-title"><span data-tip="리스크 점수의 '추정 연 변동성'은 자산군 평균값입니다. 이 카드는 실제 일봉으로 지난 1년 동안 얼마나 오르내렸는지, 종목끼리 얼마나 함께 움직였는지를 잽니다.">실제 가격으로 본 흔들림</span> <small>· 지난 1년 · 주식·ETF 상위 ${CB_CORR_TOP}종목</small></div></div>`;
-  if(list.length<2) return `<div class="cb-panel cb-vc-card" id="cb-volcorr">${head}<p class="cb-dd-empty">주식·ETF가 두 종목 이상일 때 그립니다.</p></div>`;
+  const head=cbProHead('종목마다 얼마나 흔들렸나',`<span>지난 1년 · 주식·ETF 상위 ${CB_CORR_TOP}종목</span>`,"리스크 점수의 '추정 연 변동성'은 자산군 평균값입니다. 이 카드는 실제 일봉으로 지난 1년 동안 얼마나 오르내렸는지, 종목끼리 얼마나 함께 움직였는지를 잽니다.");
+  if(list.length<2) return `<div class="cb-panel pro-p pro-c12 cb-vc-card" id="cb-volcorr">${head}<p class="cb-dd-empty">주식·ETF가 두 종목 이상일 때 그립니다.</p></div>`;
   cbCorrEnsure(list.map(r=>r.tkr));
   const ready=list.filter(r=>_chsCache[r.tkr]);
   const pending=list.filter(r=>!_chsCache[r.tkr]&&!_chsErr[r.tkr]).length, failed=list.filter(r=>_chsErr[r.tkr]);
@@ -320,7 +334,7 @@ function cbVolCorrCardHtml(ownerF){
   const avg=pairs.length?pairs.reduce((s,p)=>s+p.c,0)/pairs.length:null;
   const corrOf=(a,b)=>a===b?1:(pairs.find(p=>(p.a===a&&p.b===b)||(p.a===b&&p.b===a))||{}).c;
   const pctTxt=v=>v==null?'—':v.toFixed(0)+'%';
-  return `<div class="cb-panel cb-vc-card" id="cb-volcorr">${head}
+  return `<div class="cb-panel pro-p pro-c12 cb-vc-card" id="cb-volcorr">${head}
     <div class="cb-vc-body">
       <div class="cb-vc-vol">
         <div class="cb-vc-sum">
@@ -372,8 +386,8 @@ function cbDrawdownCardHtml(ownerF){
   const key=ownerF||'전체', sel=benchData['1Y']||{labels:[],data:{}};
   const own=cbDrawdownSeries(sel.data[key]);
   const st=cbDrawdownStats(own);
-  const head=`<div class="cb-dd-head"><div class="cb-panel-title"><span data-tip="성과 화면의 1년 그래프와 같은 가정입니다 — 지금 보유 종목·비중을 1년 내내 들고 있었다고 보고, 고점에서 몇 % 아래였는지를 날마다 그렸습니다. 넣고 뺀 돈은 섞이지 않습니다.">고점 대비 하락</span> <small>· 지금 보유 그대로 지난 1년</small></div></div>`;
-  if(!st) return `<div class="cb-panel cb-dd-card">${head}<p class="cb-dd-empty">성과 자료(1년)를 받은 뒤에 그립니다. 사이드바의 새로고침을 눌러 보세요.</p></div>`;
+  const head=cbProHead('가장 높았던 때보다 얼마나 빠졌나','<span>지금 보유 그대로 지난 1년</span>','성과 화면의 1년 그래프와 같은 가정입니다 — 지금 보유 종목·비중을 1년 내내 들고 있었다고 보고, 가장 높았던 때에서 몇 % 아래였는지를 날마다 그렸습니다. 넣고 뺀 돈은 섞이지 않습니다(실제 계좌 기록 아님). 1년 안의 고점 기준입니다.');
+  if(!st) return `<div class="cb-panel pro-p pro-c7 cb-dd-card">${head}<p class="cb-dd-empty">성과 자료(1년)를 받은 뒤에 그립니다. 사이드바의 새로고침을 눌러 보세요.</p></div>`;
   const bench=[['S&P 500',false],['KOSPI',true]].map(([k,dash])=>({k,dash,dd:cbDrawdownSeries(sel.data[k])})).filter(b=>b.dd.some(v=>v!=null));
   const W=560,H=200,pl=44,pr=12,pt=10,pb=24, n=own.length;
   const lo=Math.min(-5,...own.filter(v=>v!=null),...bench.flatMap(b=>b.dd.filter(v=>v!=null)));
@@ -386,13 +400,7 @@ function cbDrawdownCardHtml(ownerF){
   const area=`M${X(0)},${Y(0)} `+own.map((v,i)=>v==null?'':`L${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('')+` L${X(n-1)},${Y(0)} Z`;
   const bst=bench.map(b=>({k:b.k,dash:b.dash,st:cbDrawdownStats(b.dd)}));
   const fmt=v=>v==null?'—':`${v.toFixed(1)}%`;
-  const dateOf=i=>{ const l=String(labels[i]||''); return l?`${Number(l.slice(0,2))}월 ${Number(l.slice(3,5))}일`:''; };
-  return `<div class="cb-panel cb-dd-card">${head}
-    <div class="cb-dd-stats">
-      <div><small>가장 깊었던 하락</small><b class="cb-num" style="color:var(--dn)">${fmt(st.max)}</b><em>${dateOf(st.at)} · 고점에서 ${st.fallDays}거래일 만에</em></div>
-      <div><small>회복까지</small><b class="cb-num">${st.recoverDays==null?'아직 회복 전':st.recoverDays+'거래일'}</b><em>${st.recoverDays==null?'바닥 이후 고점을 다시 넘지 못함':'바닥에서 고점을 다시 넘을 때까지'}</em></div>
-      <div><small>지금 고점 대비</small><b class="cb-num" style="${st.now<-0.05?'color:var(--dn)':'color:var(--up)'}">${st.now<-0.05?fmt(st.now):'고점'}</b><em>${bst.map(b=>`${b.k} 최대 ${fmt(b.st&&b.st.max)}`).join(' · ')}</em></div>
-    </div>
+  return `<div class="cb-panel pro-p pro-c7 cb-dd-card">${head}
     <div class="cb-dd-legend"><span><i style="background:${color}"></i>${cbEsc(key==='전체'?'가구 전체':key)}</span>${bench.map(b=>`<span>${cbPerfSwatch({key:b.k,label:b.k,color:CB_PERF_BENCH_COLOR[b.k],isBench:true,dash:b.dash},16)}${b.k}</span>`).join('')}</div>
     <svg viewBox="0 0 ${W} ${H}" class="cb-dd-svg" role="img" aria-label="고점 대비 하락 그래프 — 가장 깊은 하락 ${fmt(st.max)}">
       ${ticks.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--grid)"/><text x="${pl-6}" y="${(Y(v)+4).toFixed(1)}" class="cb-dd-ax" text-anchor="end">${v}%</text>`).join('')}
@@ -403,7 +411,7 @@ function cbDrawdownCardHtml(ownerF){
       <circle cx="${X(st.at).toFixed(1)}" cy="${Y(st.max).toFixed(1)}" r="4" fill="${color}" stroke="var(--modal-bg)" stroke-width="2"/>
       <text x="${Math.min(W-pr-4,X(st.at)+8).toFixed(1)}" y="${(Y(st.max)+4).toFixed(1)}" class="cb-dd-lab"${X(st.at)>W-120?' text-anchor="end"':''}>${fmt(st.max)}</text>
     </svg>
-    <small class="cb-dd-note">지금 보유를 과거에 그대로 들고 있었다고 가정한 값입니다(실제 계좌 기록 아님) · 1년 안의 고점 기준</small>
+    ${bst.some(b=>b.st)?`<table class="pro-t cb-dd-table"><thead><tr><th>같은 기간 지수</th><th>최대 낙폭</th><th>회복</th><th>고점 대비 지금</th><th>${cbEsc(key==='전체'?'우리 집':key)}과 비교</th></tr></thead><tbody>${bst.filter(b=>b.st).map(b=>{ const gap=st.max-b.st.max; return `<tr><td>${b.k}</td><td style="color:var(--dn)">${fmt(b.st.max)}</td><td>${b.st.recoverDays==null?'회복 전':b.st.recoverDays+'거래일'}</td><td>${b.st.now<-0.05?fmt(b.st.now):'고점'}</td><td>${Math.abs(gap)<0.05?'비슷하게 빠짐':gap>0?`지수가 ${Math.abs(gap).toFixed(1)}%p 더 빠짐`:`${cbEsc(key==='전체'?'우리 집':key)}이 ${Math.abs(gap).toFixed(1)}%p 더 빠짐`}</td></tr>`; }).join('')}</tbody></table>`:''}
   </div>`;
 }
 
@@ -448,11 +456,11 @@ function cbStressResultHtml(){
     ${!ownerF&&r.byOwner.length>1?`<div class="cb-stress-owners">${r.byOwner.map(o=>{const d=o.after-o.before;return `<span>${cbOwnerTag(o.owner)} <b class="cb-num" style="${d<0?'color:var(--dn)':d>0?'color:var(--up)':''}">${d>0?'+':''}${shortWon(d)}</b> <small>${o.before>0?((o.after/o.before-1)*100).toFixed(1):'0.0'}%</small></span>`;}).join('')}</div>`:''}`;
 }
 function cbStressCardHtml(){
-  return `<div class="cb-panel cb-stress-card">
-    <div class="cb-dd-head"><div class="cb-panel-title"><span data-tip="자산군마다 가정한 변화율을 지금 평가액에 곱한 결과입니다. 레버리지·인버스는 배수만큼 키우고, 환율 가정은 외화 자산·가상화폐·금에 함께 곱합니다. 예측이 아닙니다.">스트레스 테스트</span> <small>· 이런 일이 생기면</small></div></div>
+  return `<div class="cb-panel pro-p pro-c5 cb-stress-card">
+    ${cbProHead('이런 일이 생기면','<span>예측이 아니라 가정의 산수</span>','자산군마다 가정한 변화율을 지금 평가액에 곱한 결과입니다. 레버리지·인버스는 배수만큼 키우고, 환율 가정은 외화 자산·가상화폐·금에 함께 곱합니다. 예측이 아닙니다.')}
     <div class="owner-tabs cb-stress-presets" role="group" aria-label="가정 고르기">${CB_STRESS_PRESETS.map(p=>`<button class="owner-btn${_cbStress.id===p.id?' active':''}" data-stress-preset="${p.id}" aria-pressed="${_cbStress.id===p.id}" onclick="cbStressPreset('${p.id}')">${p.label}</button>`).join('')}</div>
     <div class="cb-stress-inputs">${CB_STRESS_KEYS.map(([k,l])=>`<label><span>${l}</span><span class="cb-stress-in"><input class="cb-input" inputmode="decimal" data-neg="1" data-no-comma="1" value="${_cbStress.s[k]}" oninput="cbStressSet('${k}',this.value)"><em>%</em></span></label>`).join('')}</div>
     <div id="cb-stress-result" aria-live="polite">${cbStressResultHtml()}</div>
-    <small class="cb-dd-note">환율 +10% = 원화 약세(1달러가 10% 더 비싸짐) — 외화 자산의 원화 값이 오릅니다 · 위기 때 원화가 약해지는 일이 많아 해외 자산이 손실을 일부 메웁니다</small>
+    <small class="cb-dd-note">환율 +10% = 원화 약세(1달러가 10% 더 비싸짐) — 외화 자산의 원화 값이 오릅니다</small>
   </div>`;
 }

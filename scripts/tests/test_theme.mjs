@@ -109,8 +109,9 @@ assert.match(ws, /input\[type=number\]::-webkit-inner-spin-button\{-webkit-appea
 assert.match(ws, /\.fin-target-inputs input\{flex-basis:58px;width:58px/);
 // 화살표 버튼은 테두리 없음
 assert.match(ws, /\.nav-arrow-btn,[^{]*\{[^}]*border:0!important;background:transparent!important/);
-const idx = fs.readFileSync(new URL('index.html', root), 'utf8');
-assert.equal((idx.match(/class="tf-btn nav-arrow-btn"/g) || []).length, 2, '현금 흐름 달 이동 ◀ ▶');
+// 현금 흐름 달 이동 ◀ ▶ 는 2026-12-06 월 요약 카드를 없애며 생키 머리(core/cashflow.js cfFlowCardHtml)로 옮겼다
+const cfSrc = fs.readFileSync(new URL('core/cashflow.js', root), 'utf8');
+assert.equal((cfSrc.match(/class="tf-btn nav-arrow-btn"/g) || []).length, 2, '현금 흐름 달 이동 ◀ ▶');
 const wp = fs.readFileSync(new URL('workspace-pages.js', root), 'utf8');
 assert.equal((wp.match(/class="cb-btn nav-arrow-btn" data-cal-move/g) || []).length, 2, '일정 달 이동 ‹ ›');
 // 결산 리포트 장은 유리판, 다크·네이비의 먹색 장은 고정 남색을 쓰지 않는다

@@ -118,8 +118,9 @@ const plain = v => JSON.parse(JSON.stringify(v))
   assert.match(html, /cf-stack-col is-neg/)
   // 막대 높이는 그 달 수입(지출이 더 크면 지출) 대비 — 적자 달 쓴 돈 조각이 100%
   assert.match(html, /height:100\.00%;background:#94a3c8" title="8월 쓴 돈 ₩1,220,000/)
-  // 카드가 내용만큼 늘어난다(오른쪽 열은 스크롤하지 않는다)
-  assert.match(ws, /\.cf-stack-panel\{flex:none;/)
+  // 카드가 오른쪽 열 남은 높이를 채운다(오른쪽 열은 스크롤하지 않는다 — 2026-12-06 월 요약 카드가 빠져 막대 카드가 열을 채움)
+  assert.match(ws, /\.cf-stack-panel\{flex:1 1 auto;/)
+  assert.doesNotMatch(ws, /\.cf-chart-column\{[^}]*overflow:(auto|scroll)/)
 }
 
 // ── 실현손익 접힌 달 줄: 월 합계만, 화살표는 관리 칸 ──
