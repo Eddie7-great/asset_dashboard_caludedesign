@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {
   parseSp500, parseNdx, mergeUniverse, normTicker, yahooBars, rsRanks, fundQueue, quarterFrames,
-  loadRules, loadApi, trendOf, valueOf, needsEarnings, SECTOR_MAP,
+  loadRules, loadApi, trendOf, valueOf, needsEarnings, tvRanks, SECTOR_MAP,
 } from '../screener_build.mjs'
 
 // ── 위키백과 표 ──
@@ -72,6 +72,41 @@ assert.equal(needsEarnings(td.A), false, '실적은 8개 통과 + 2단계 후보
 // 실적이 줄면 후보도 '관망' — 같은 trdVerdict 를 쓰므로 화면과 같은 결과
 const bad = { success: true, source: 'SEC', quarters: [{ eps: 1, epsGrowth: -20, revGrowth: 5 }, { eps: 1.2, epsGrowth: 10 }] }
 if (needsEarnings(tu.A)) assert.equal(trendOf(R, up, bench, 90, bad).trend.v, 'hold')
+
+// ── 사고팔 때 함께 볼 숫자(2026-12-06) — 배치와 화면이 같은 trdHeat ──
+assert.equal(typeof R.trdHeat, 'function', 'trdHeat 를 pages/minervini.js 에서 읽는다(chsAtr 포함)')
+// 마지막 날 거래량 2배·고가/저가 폭 2% — 거래량 배수는 돌파 판정과 같은 50일 평균(오늘 포함)으로
+const hv = up.map((b, i) => ({ ...b, h: b.c * 1.01, l: b.c / 1.01, v: i === up.length - 1 ? 2e6 : 1e6 }))
+const th = trendOf(R, hv, bench, 90, null)
+assert.equal(th.trend.rvol, +(2e6 / ((49e6 + 2e6) / 50)).toFixed(1), '거래량 배수 = 오늘 ÷ 50일 평균(A.ma.vol50)')
+assert.equal(th.tv, hv.at(-1).c * 2e6, '거래대금 = 종가 × 거래량')
+const H = R.trdHeat(th.A)
+assert.ok(Math.abs(H.adr - (1.01 * 1.01 - 1) * 100) < 1e-9, 'ADR = 최근 20봉 (고가÷저가 − 1) 평균')
+assert.ok(Number.isFinite(H.atrX), 'ATR 배수 = (종가 − 50일선) ÷ ATR')
+assert.equal(R.trdHeat({ bars: up.slice(0, 40), ma: {} }), null, '봉이 51개보다 적으면 계산하지 않는다')
+const noVol = trendOf(R, up.map(b => ({ ...b, v: 0 })), bench, 90, null)
+assert.equal(noVol.trend.rvol, null, '거래량이 없으면 빈칸(0배로 만들지 않는다)')
+assert.equal(noVol.tv, null)
+assert.deepEqual(tvRanks({ A: 5, B: 9, C: null, D: 0, E: 7 }), { B: 1, E: 2, A: 3 }, '거래대금 큰 순서 1위부터, 값 없는 종목은 순위 없음')
+// 판정 단어 — 기준값 경계(vm 쪽 배열이라 이쪽 배열로 옮겨 비교)
+const hw = (k, v) => [...R.trdHeatWord(k, v)]
+assert.deepEqual(hw('atr', 7.9), ['아직 여유', 'ok'])
+assert.deepEqual(hw('atr', 8), ['일부 익절 고려', 'warn'])
+assert.deepEqual(hw('atr', 10), ['과열', 'bad'])
+assert.deepEqual(hw('atr', -1), ['50일선 아래', 'mid'])
+assert.deepEqual(hw('vol', 1.4), ['힘이 실림', 'ok'], '거래량은 돌파 기준(MNV_BREAKOUT_VOL)과 같은 1.4배')
+assert.deepEqual(hw('adr', 1.4), ['손절이 너무 좁음', 'warn'])
+assert.deepEqual(hw('adr', 2.3), ['손절 폭 적당', 'ok'])
+assert.deepEqual(hw('adr', 4.2), ['손절이 넓음', 'warn'])
+assert.deepEqual(hw('peer', 0.6), ['업종이 함께 오름', 'ok'])
+assert.deepEqual(hw('peer', 0.4), ['혼자 오름', 'warn'])
+assert.equal(R.trdHeatWord('atr', null), null)
+// 같은 업종 — 자기 자신과 등락 없는 종목은 빼고 센다
+const prow = [{ t: 'X', sector: 'Tech', chg: 1 }, { t: 'A', sector: 'Tech', chg: 2 }, { t: 'B', sector: 'Tech', chg: -1 }, { t: 'C', sector: 'Tech', chg: 0 }, { t: 'D', sector: 'Tech', chg: null }, { t: 'E', sector: 'Health', chg: 5 }, { t: 'F', sector: 'Tech', chg: 3 }]
+const pr = R.trdPeers(prow, 'X')
+assert.deepEqual([pr.n, pr.up, pr.dn, pr.flat], [4, 2, 1, 1])
+assert.deepEqual([...pr.top].map(x => x.t), ['F', 'A'], '많이 오른 순, 오른 종목만')
+assert.equal(R.trdPeers(prow, 'ZZZ'), null, '목록에 없는 종목은 셀 수 없다')
 
 // 가치 — 훌륭한 회사가 싼 값이면 '버핏 기준', 숫자는 오늘 종가로 다시 잰다
 const F = {

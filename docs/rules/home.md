@@ -1,0 +1,15 @@
+# 홈 화면 규칙
+
+언제 읽나: 홈(cdash)·프로 대시보드 틀(cbPro*).
+
+CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 이 파일의 해당 절을 고치고, 바뀐 이유는 `docs/claude-history.md` 맨 위에 적는다. 'cobalt.js 의 `cbXxx`' 라고 적힌 화면 함수는 해당 `pages/*.js` 에 있다. '사용자 결정'이라고 적힌 것은 임의로 되돌리지 않는다.
+
+## 홈
+
+- **프로 대시보드 틀(사용자 결정 2026-12-06 '전 화면에 같은 규칙으로' — 화면마다 시안 먼저)** — 머리줄 소유주 버튼 하나(`cbSetHead(sub, cbOwnerBtns(...))`, 카드마다 소유주 버튼 없음) → 지표 한 줄 `cbProKpis`(카드 여러 장이 아니라 한 판을 세로선으로 나눈 칸, `go` 가 있으면 진짜 `<button>`, 값은 `<b>` 안 글자 하나 + 단위는 밖 `<i>` — 카운트업·금액 가리기) → 큰 그래프 → 표, 12칸 격자(`.pro-card.c4/c5/c7/c8/c12`). 카드 머리 `cbProHead(제목, 오른쪽, 말풍선)`(짧은 제목, 설명은 말풍선), 기간·보기 버튼 `cbProSeg`, 스파크 `cbProSpark`. 그래프 십자선 = `window._cbProCharts[key]`(viewBox 좌표·점·`tip(k)`) + `cbProHover`·`cbProNearest`·`cbProXhHtml`(`.pro-chart [hidden]{display:none}` 필수). 격자는 ID 로 건다 `#cb-cdash.pro,#cb-perf2.pro`(다른 ID 규칙이 `display` 를 덮는다), `grid-auto-rows:max-content` 필수(창 높이가 내용보다 낮으면 `overflow:hidden` 인 지표 줄이 2px 로 접힌다) — 새 화면을 옮기면 그 ID 를 더한다. 옛 화면은 아직 옛 모양(보유·배당·리스크·현금 흐름은 시안 뒤). `test_pro_dashboard.mjs`.
+- **홈 = 지표 6칸 → 투자자산 추이 | 자산 배분 vs 목표 → 보유 상위 8 | 확인할 것·앞으로 2주(사용자 결정 2026-12-06 프로 대시보드).** 지표: 투자자산(넓은 칸, 30일 스파크 `cbInvestTrend`, `data-count-up`) · 오늘(시세 연동 주식·코인 `dayP`, stale 제외) · 평가손익(% 분모 = 현금·취득가 미상을 뺀 매입금액, 보유 목록과 같음) · 올해 수익률 `cbHomeYtd`(성과의 `reportTwrSeries` 를 1월~이번 달로, 넣은 돈 뺀 값, vs S&P 500 — `perf2` 버튼) · 12개월 배당(`cbSnapDivCoverage` pending 이면 '확인 중', `divm` 버튼) · 리스크(`cbRisk` 점수 '/ 100', `risk2` 버튼). 새 계산 없음. 소유주는 머리줄 `cbDashOwner`(같은 사람 다시 = 전체, 포커스 복귀 `cbRestoreFilterFocus('page-head','data-owner',…)`). 옛 가족 띠(`cbHomeBandHtml`)·자산군 장부(`cbHomeLedger*`, `_cdashOpenCls`)·목표 눈금 막대(`cbHomeTargetOf`)·30일 카드(`cbTrendChartHtml`)와 그 전 숫자 카드 5개·도넛·섹터 타일·입체 도넛을 다시 넣지 않는다.
+- **투자자산 추이 `cbDashTrendSvg(pts)`** — `cbInvestTrend(history, ownerF, today, 일수)` 금액 면 그래프(기간 `CB_DASH_TF` 1M·3M·6M·1Y·전체, `_cdashTf`, `cbDashTf`), 눈금 `cbAmtGridSvg`·`cbAmtAxisPad`, 십자선 key `home`(날짜·금액·전날보다). 변화를 수익률이라 쓰지 않는다('입금 포함 금액'). 낙폭은 입금이 섞여 홈에 그리지 않는다(성과에).
+- **자산 배분 vs 목표 `cbDashAllocHtml(finTargetAnalysis(ownerF))`** — 자산군마다 비중 막대(`CB_CLS` 색) + 목표 세로선 + 편차 칩(`|편차| > 허용` 이면 `is-warn`). **보유 상위 `cbDashTopHtml`** — 현금 제외 평가액 큰 `HOME_TOP_N`(8)종목(`cbMergeRows` — 같은 사람·종목은 계좌 합침), 소유주 칸은 '전체'일 때만, 오늘 % = `dayP/prevP`, 평가액 칸 `data-live-key=liveKeyOf(r.i,true)`, 아래 합계 줄.
+- **'확인할 것 N'(`cbDashChecks`)은 오른쪽 열(보유 상위 옆) 맨 위 카드, 0 이면 카드 없음** — 다른 화면이 계산한 경고 개수: `cbRowPriceStale`(현금 제외), `finTargetAnalysis` 범위 밖(`|편차| > 허용`), `finMonthlyFixedCost().pendingCount`, 데이터 상태 `warn`(시세 행 제외). 줄마다 '보기 ›'(`cbDashCheckGo`). 새 기준을 만들지 않는다. `test_home_checks.mjs`.
+- **'앞으로 2주' `cbHomeSoon(rows, asOf, 14)` → `cbHomeSoonHtml`** — 일정 화면과 같은 판정만(적립 `cbDcaUpcoming`·`cbDcaPerOrderKRW`, 배당 `cbUpcomingDividendSchedule`, `boundary` 제외). 매일 적립은 규칙마다 한 줄('2주 N회 · 회당')이고 **둘 이상이면 한 줄로 합친다(사용자 결정 2026-12-03)** — '매일 적립 N종목 · 하루 약 · 2주 합계', 누르면 펼침(`cbDashDailyToggle`·`_cdashDailyOpen`, `aria-expanded`, 화면 이동 때 접힘), 접힌 채 마우스를 올리면 같은 내역을 설명 상자로(`--tip*`). 같은 날·사람·종목 배당은 한 줄로 더한다(미국 티커, 한국·일본 이름, 추정은 '(추정)'). 최대 `HOME_SOON_MAX`(6)줄 + '그 밖 N건', '일정 보기 ›' = `cbGoCalendar`. 배당 세전 추정 문구 유지.
+- 홈에는 중복 순자산 합계·월간 할 일·하단 바로가기를 두지 않는다. 세부 화면 링크는 버튼 글자 모양, 오른쪽 정렬.

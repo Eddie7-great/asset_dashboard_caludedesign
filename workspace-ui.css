@@ -2205,6 +2205,50 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .scr-sig{display:inline-block;padding:2px 8px;border-radius:20px;font-size:var(--fs-cap);font-weight:800;border:1px solid currentColor}
 .scr-sig.is-up{color:var(--up)}.scr-sig.is-acc{color:var(--acc)}
 .scr-foot{display:block;margin-top:8px;font-size:var(--fs-cap);color:var(--lab)}
+.scr-row{cursor:pointer}
+.scr-vol-hi{color:var(--up);font-weight:800}
+.scr-go{border:0;background:none;padding:0;color:var(--acc);font:inherit;font-size:var(--fs-cap);font-weight:700;cursor:pointer;white-space:nowrap}
+.scr-go:hover{text-decoration:underline}
+.scr-table td.scr-go-cell{text-align:right}
+/* 거래량·'보기 ›' 칸이 늘어 1440px 미만에서는 회사 이름·칸 여백을 줄인다(1280px 에서 시가총액이 잘렸다) */
+@media (max-width:1439px){.scr-name{max-width:150px}.scr-table th,.scr-table td{padding-left:7px;padding-right:7px}}
+/* 추세추종 '사고팔 때 함께 볼 숫자'(2026-12-06 사용자 결정) — 한 판을 세로선으로 나눈 네 칸: 질문 → 숫자·판정 → 게이지 → 한 줄 풀이 */
+.trd-extra{margin-top:12px;padding:16px 18px 14px}
+.trd-x-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.trd-x-head small{color:var(--lab);font-size:var(--fs-cap)}
+.trd-x-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.trd-x-cell{display:flex;flex-direction:column;gap:8px;min-width:0;padding:2px 18px 2px;border-left:1px solid var(--bd)}
+.trd-x-cell:first-child{border-left:0;padding-left:0}
+.trd-x-q{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:700;color:var(--mut)}
+.trd-x-q em{font-style:normal;font-size:var(--fs-cap);font-weight:500;color:var(--lab);white-space:nowrap}
+.trd-x-v{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.trd-x-v b{font-size:var(--fs-title);font-weight:800;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
+.trd-x-chip{font-size:var(--fs-cap);font-weight:700;padding:2px 8px;border-radius:var(--r-lg);white-space:nowrap}
+.trd-x-chip.is-ok{color:var(--up);background:color-mix(in srgb,var(--up) 14%,transparent)}
+.trd-x-chip.is-mid{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.trd-x-chip.is-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.trd-x-chip.is-bad{color:var(--dn);background:color-mix(in srgb,var(--dn) 14%,transparent)}
+.trd-x-gauge{position:relative;height:var(--bar-h);border-radius:var(--r-sm);background:var(--grid);margin:10px 0 22px}
+.trd-x-zone{position:absolute;top:0;bottom:0;border-radius:var(--r-sm)}
+.trd-x-zone.is-ok{background:color-mix(in srgb,var(--up) 38%,transparent)}
+.trd-x-zone.is-warn{background:color-mix(in srgb,var(--warn) 50%,transparent)}
+.trd-x-zone.is-bad{background:color-mix(in srgb,var(--dn) 45%,transparent)}
+.trd-x-tick{position:absolute;top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--lab);opacity:.75}
+.trd-x-tick span{position:absolute;top:19px;left:50%;transform:translateX(-50%);font-style:normal;font-size:var(--fs-micro);color:var(--lab);white-space:nowrap}
+.trd-x-mark{position:absolute;z-index:1;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--tx);border:3px solid var(--panelSolid)}
+.trd-x-split{display:flex;gap:2px;height:var(--bar-h-lg);border-radius:var(--r-sm);overflow:hidden;margin-top:6px}
+.trd-x-split i.is-up{background:var(--up)}.trd-x-split i.is-dn{background:var(--dn)}.trd-x-split i.is-flat{background:var(--grid)}
+.trd-x-split-lab{display:flex;justify-content:space-between;font-size:var(--fs-cap);color:var(--lab)}
+.trd-x-split-lab b.is-up{color:var(--up)}.trd-x-split-lab b.is-dn{color:var(--dn)}
+.trd-x-peers{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:var(--fs-cap);color:var(--mut)}
+.trd-x-peers b{color:var(--up);font-weight:700}
+.trd-x-note{margin:0;font-size:var(--fs-cap);color:var(--mut);line-height:1.55}
+.trd-x-note b{color:var(--tx);font-weight:700}
+.is-entering .trd-x-mark{animation:cbFade var(--dur-page) var(--ease-page) both;animation-delay:.3s}
+.is-entering .trd-x-split i{animation:cbGrow var(--dur-page) var(--ease-page) both;transform-origin:left}
+@media (max-width:1279px){.trd-x-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:18px}.trd-x-cell:nth-child(3){border-left:0;padding-left:0}}
+@media (max-width:768px){.trd-x-grid{grid-template-columns:1fr}.trd-x-cell{border-left:0;padding-left:0}}
+@media (prefers-reduced-motion:reduce){.trd-x-mark,.trd-x-split i{animation:none!important}}
 @media (max-width:1100px){.mac-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.trd-value-one .trd-vchecks{grid-template-columns:1fr}}
 @media (max-width:768px){.mac-cards{grid-template-columns:1fr}.scr-mac{margin-left:0}}
 .trd-sub{font-size:var(--fs-cap);color:var(--lab);font-weight:500;margin-left:6px}
