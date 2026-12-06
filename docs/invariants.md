@@ -972,3 +972,4 @@ GitHub 의 예약 실행(`schedule`)은 공용 스케줄러라 **몇 시간씩 �
 - (2026-12-06) 매일 기록의 `cost`·`costByOwner` 는 앱(`assetCostKRW`)과 배치(`report_cost_krw`)가 같은 값 — `test_net_worth_snapshot.py` 대조. `_normalizeNetWorthRows` 가 두 필드를 버리면 배치 값이 다음 앱 저장에 지워진다(`test_viz_extras.mjs`).
 - (2026-12-06) 이름·설명이 '…' 로 잘려 보이면: 그 칸 CSS 의 `text-overflow:ellipsis`·`line-clamp`·`nowrap`+`overflow:hidden` 을 줄바꿈(`word-break:keep-all`)으로 바꾼다. 좁은 칸은 `cbEscWrap`. 말줄임은 쓰지 않는다(사용자 결정).
 - (2026-12-06) 제목 아래 빈 띠가 생기면: 화면 위 탭 줄이 `#page-head` 바깥에 있는지 본다. 보기 전환(`#view-mode-bar`)·세부 메뉴는 머리줄 `.page-control-line` 안에 둔다(`test_view_modes.mjs`).
+- (2026-12-06) 결산 리포트를 스크롤할 때 장마다 바탕 색이 바뀌거나 큰 사각형 판이 보이면: `.rep-page` 에 배경·흐림이 다시 붙었는지(`is-ink`·`is-soft` 같은 장 색 포함) 본다 — 장은 투명, 판은 '올해의 장면' 칸·요약 카드만. 시세 갱신 뒤 본 장의 글·막대가 다시 떠오르면 `_reportSeen` 이 재렌더에 비워졌는지 본다(메뉴 진입·달/해 바꿈에만 비운다). `test_report_page.mjs`·`test_theme.mjs`.

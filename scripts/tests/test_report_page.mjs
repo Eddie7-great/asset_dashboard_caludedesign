@@ -38,8 +38,7 @@ assert.match(css, /\.rep-page\{[^}]*min-height:var\(--rep-h[^}]*scroll-snap-alig
 assert.match(css, /@media\(max-width:860px\),\(max-height:620px\)\{\s*\.rep-scroll\{scroll-snap-type:none\}/, '좁거나 낮은 화면은 스냅을 끈다');
 assert.match(css, /prefers-reduced-motion:reduce\)\{\.rep-scroll\{scroll-behavior:auto\}/);
 assert.doesNotMatch(css, /animation-timeline/, '스냅과 겹치는 등장 효과는 뺐다');
-const hex = (css.match(/#[0-9a-fA-F]{3,8}\b/g) || []).filter((c) => !['#6fdca4', '#ff9db0'].includes(c));
-assert.deepEqual(hex, [], '토큰 밖 색을 쓰지 않는다(남색 장의 손익 대비색 두 개만 예외)');
+assert.deepEqual(css.match(/#[0-9a-fA-F]{3,8}\b/g) || [], [], '토큰 밖 색을 쓰지 않는다');
 assert.doesNotMatch(css, /font-family:\s*'|font:[^;}]*'[A-Z]/, '글꼴은 --font-ui / --font-num');
 assert.match(section, /<nav class="rep-dots" aria-label="장 이동">[\s\S]*<button type="button" data-rep-dot=/, '장 표시는 진짜 버튼');
 assert.match(section, /addEventListener\('wheel'[\s\S]*passive:false/, '휠 한 칸에 한 장');
@@ -159,6 +158,50 @@ assert.match(section, /확정된 지급이 아닙니다/);
   assert.deepEqual(out['2026-09'].holdings.map((h) => h.t), ['A']);
   assert.deepEqual(out['2026-09'].goals.map((g) => g.name), ['g']);
   assert.deepEqual(JSON.parse(JSON.stringify(nctx._normalizeReportArchive(null))), {});
+}
+
+// ── 올해 돌아보기(2026-12-06 시안 '굿') — 판 없는 장·장 이름 목차·장 들어오기·올해의 장면·한 장 요약 ──
+{
+  // 장 들어오기는 처음 본 장만: 본 장 기록(_reportSeen)은 메뉴로 다시 들어오거나(is-entering) 달·해를 바꿀 때(keep=0)만 비운다
+  const mount = grab('reportMount');
+  assert.match(mount, /if\(keep===0\|\|!_reportSeen\[viewId\]\|\|document\.getElementById\('view-'\+viewId\)\?\.classList\.contains\('is-entering'\)\) _reportSeen\[viewId\]=new Set\(\);/);
+  assert.match(mount, /if\(!still&&!seen\.has\(i\)\) p\.classList\.add\('rep-wait'\);/, '본 장은 시세 갱신 재렌더에 다시 돌지 않는다');
+  assert.match(mount, /<i class="rep-rail" aria-hidden="true"><i><\/i><\/i>/, '진행 선은 장식');
+  assert.match(mount, /nav\.style\.setProperty\('--prog'/);
+  assert.match(grab('reportStill'), /prefers-reduced-motion: reduce[\s\S]*_amountPrivacyEnabled/, '움직임 줄이기·금액 가리기는 처음부터 다 보인다');
+  assert.match(grab('reportPrint'), /querySelectorAll\('\.rep-page\.rep-wait'\)/, '인쇄는 안 본 장도 다 찍는다');
+  assert.match(grab('reportChapter'), /\$\{reportWm\(String\(no\)\.padStart\(2,'0'\)\)\}/, '장 번호 바탕 글자');
+  assert.match(grab('reportWm'), /aria-hidden="true"/);
+  // CSS: 들어오기는 transition 만(애니메이션 아님), 토큰 시간만, 판 없음
+  const story = css.slice(css.indexOf('/* 장 들어오기'), css.indexOf('/* 올해의 장면'));
+  assert.ok(story.length > 200);
+  assert.doesNotMatch(story, /animation/, '장 들어오기는 transition — is-entering 밖 애니메이션을 만들지 않는다');
+  assert.doesNotMatch(story.replace(/var\(--[^)]*\)/g, ''), /\d+ms/, '시간은 토큰만');
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.rep-scroll\{scroll-behavior:auto\}[^@]*\.rep-in \*\{transition:none!important\}\}/, '움직임 줄이기는 다 끈다');
+
+  // 올해의 장면·한 장 요약 — 앞 장 값만 다시 모은다
+  const sctx = vm.createContext({ cbEsc: (x) => String(x), cbDisp: (v) => '₩' + Math.round(v).toLocaleString('en-US'), cbSignDisp: (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + '₩' + Math.abs(Math.round(v)).toLocaleString('en-US') });
+  for (const n of ['reportSign', 'reportWm', 'reportYearStory']) vm.runInContext(grab(n), sctx);
+  const full = sctx.reportYearStory({ year: '2026', who: '가족 전체', grew: 3e7, flowFull: true, flow: 1e7, market: 2e7, top: { n: 'NVIDIA', pct: 0.92 },
+    goals: [{ name: '자녀 대학 자금', p: 100 }, { name: '은퇴', p: 30 }], goalNo: 7, div: { v: 1440000, label: '올해 배당' }, rz: { count: 2, sum: 1500000 } });
+  assert.match(full.hi, /data-rep-page="올해의 장면"[\s\S]*2026년을 세 장면으로/);
+  assert.equal((full.hi.match(/class="rep-tile"/g) || []).length, 3);
+  assert.match(full.hi, /수익률이 가장 높은 종목<\/span><b>NVIDIA<\/b><em class="rep-up">산 값보다 \+92%/);
+  assert.match(full.hi, /자녀 대학 자금<\/b><em>2개 중 1개 · 자세히는 7장/);
+  assert.match(full.hi, /새로 넣은 돈 \+₩10,000,000 · 값이 오른 몫 \+₩20,000,000/);
+  assert.match(full.sum, /data-rep-page="한 장 요약"[\s\S]*<span data-rep-count>₩30,000,000<\/span>[\s\S]*늘었습니다/);
+  assert.equal((full.sum.match(/<b class="cb-num [^"]*" data-rep-count>/g) || []).length, 4, '넣은 돈·오른 몫·배당·실현손익');
+  assert.match(full.sum, /onclick="reportPrint\(\)">인쇄·PDF로 남기기/);
+  // 모르는 값은 그리지 않는다
+  const thin = sctx.reportYearStory({ year: '2026', who: '본인', grew: -5e6, flowFull: false, flow: 0, market: 0, top: null, goals: [], goalNo: null, div: null, rz: { count: 0, sum: 0 } });
+  assert.match(thin.hi, /2026년을 한 장면으로[\s\S]*한 해 동안 줄어든 투자자산[\s\S]*rep-dn[\s\S]*달마다 나눈 값은 2장에 있습니다/);
+  assert.doesNotMatch(thin.sum, /rep-card-grid/, '나눌 수 없고 배당·실현손익 기록도 없으면 칸 없이 큰 숫자만');
+  assert.match(thin.sum, /줄었습니다/);
+  assert.deepEqual(JSON.parse(JSON.stringify(sctx.reportYearStory({ year: '2026', grew: null }))), { hi: '', sum: '' }, '기록이 한 달뿐이면 두 장 모두 없음');
+  // 연간 화면이 표지 바로 뒤·맨 끝에 끼우고, 첫째 종목은 손익 장과 같은 목록(reportPlRank)
+  assert.match(section, /if\(story\.hi\) pages\.splice\(1,0,story\.hi\);\n\s*if\(story\.sum\) pages\.push\(story\.sum\);/);
+  assert.match(grab('reportPlChapter'), /const hs=reportPlRank\(entry,ownerF\);/);
+  assert.match(section, /market:grew-flowTot\.flow/, '값이 오른 몫 = 표지 막대와 같은 식(변화 − 넣은 돈)');
 }
 
 console.log('PASS 결산 리포트');

@@ -904,7 +904,7 @@ assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0
     reportDividendYear: () => ({ months: Array.from({ length: 12 }, (_, i) => ({ v: i < 10 ? 1000 : 2000, kind: i < 10 ? 'rec' : 'est' })) }),
     reportRealizedYear: () => ({ count: 2, sum: 300000 }),
   })
-  vm.runInContext(extractFunction(ws, 'reportYearCoverStats'), ctx)
+  vm.runInContext(extractFunction(ws, 'reportYearDivCell'), ctx); vm.runInContext(extractFunction(ws, 'reportYearCoverStats'), ctx)
   const start = { ym: '2025-12', v: 1000000 }, last = { ym: '2026-11', v: 1500000 }
   const html = ctx.reportYearCoverStats('2026', start, last, start, true, null, '2026-11-23')
   assert.match(html, /오늘 투자자산[\s\S]*₩1,500,000/)
@@ -924,13 +924,13 @@ assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0
   })
   vm.runInContext(extractFunction(ws, 'reportCoverSplitHtml'), ctx)
   const up = ctx.reportCoverSplitHtml('지난달보다', 1000000, 600000, '')
-  assert.match(up, /지난달보다 ₩1,000,000 늘었습니다/)
-  assert.match(up, /새로 넣은 돈<b class="cb-num">\+600000/)
-  assert.match(up, /값이 오른 몫<b class="cb-num" style="color:var\(--up\)">\+400000/, '시장 몫 = 변화 − 넣은 돈')
+  assert.match(up, /지난달보다 <span data-rep-count>₩1,000,000<\/span> 늘었습니다/, '금액만 따로 — 장이 들어올 때 0 에서 올라간다')
+  assert.match(up, /새로 넣은 돈<b class="cb-num" data-rep-count>\+600000/)
+  assert.match(up, /값이 오른 몫<b class="cb-num" data-rep-count style="color:var\(--up\)">\+400000/, '시장 몫 = 변화 − 넣은 돈')
   assert.match(up, /flex:0\.6000[\s\S]*flex:0\.4000/, '막대 조각은 두 몫의 비율')
   const dn = ctx.reportCoverSplitHtml('지난달보다', -200000, 300000, '')
-  assert.match(dn, /₩200,000 줄었습니다/)
-  assert.match(dn, /값이 내린 몫<b class="cb-num" style="color:var\(--dn\)">−500000/, '넣었는데 줄었으면 내린 몫이 더 크다')
+  assert.match(dn, /₩200,000<\/span> 줄었습니다/)
+  assert.match(dn, /값이 내린 몫<b class="cb-num" data-rep-count style="color:var\(--dn\)">−500000/, '넣었는데 줄었으면 내린 몫이 더 크다')
   assert.match(dn, /class="is-dn"/)
   const only = ctx.reportCoverSplitHtml('지난달보다', 500000, null, '기록이 없는 달이 있어 나누지 않았습니다.')
   assert.doesNotMatch(only, /rep-cover-split|rep-cover-legend/, '넣은 돈을 모르면 문장만')
