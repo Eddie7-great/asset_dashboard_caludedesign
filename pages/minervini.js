@@ -576,13 +576,6 @@ async function trdSearch(q){
   trdRerender();
 }
 function trdRangePick(r){ _mnvRange = MNV_RANGES[r] ? r : '1Y'; trdRerender(); cbRestoreFilterFocus('cb-trend2','data-trd-range',_mnvRange); }
-function trdLightHtml(l){
-  const on = c => `<i class="trd-lamp is-${c}${l.light===c?' is-on':''}"></i>`;
-  const word = {g:'좋음', y:'보통', r:'나쁨', n:'해당 없음'}[l.light];
-  return `<div class="trd-light is-${l.light}" data-tip="${cbEsc(l.tip)}">
-    <span class="trd-lamps" aria-label="${word}">${on('g')}${on('y')}${on('r')}</span>
-    <div class="trd-light-name">${cbEsc(l.name)}</div><div class="trd-light-text">${cbEsc(l.text)}</div></div>`;
-}
 // 같은 검색 상자·같은 종목을 추세추종·가치투자가 함께 쓴다. 숨은 화면의 내용은 비워 같은 id(trd-q·trd-tip)가 겹치지 않게 한다.
 const TRD_PAGES = ['trend2','value2','macro2','screen2'];
 function trdOnly(id){ TRD_PAGES.forEach(v=>{ if (v!==id){ const o = document.getElementById('cb-'+v); if (o) o.innerHTML = ''; } }); return document.getElementById('cb-'+id); }
@@ -623,8 +616,10 @@ function trdPeers(rows, tkr){
   if (!peers.length) return null;
   const up = peers.filter(r=>r.chg>0).length, dn = peers.filter(r=>r.chg<0).length;
   return {sector:me.sector, n:peers.length, up, dn, flat:peers.length-up-dn, share:up/peers.length,
-    top: peers.filter(r=>r.chg>0).sort((a,b)=>b.chg-a.chg).slice(0,3).map(r=>({t:r.t, chg:r.chg}))};
+    top: peers.filter(r=>r.chg>0).sort((a,b)=>b.chg-a.chg).slice(0,3).map(r=>({t:r.t, name:r.name, chg:r.chg}))};
 }
+// 같은 업종 종목 이름 — 미국은 티커(회사 이름이 길다), 국내(숫자 코드)는 회사 이름
+function trdPeerName(x){ return /^[0-9]/.test(String(x.t)) && x.name ? x.name : x.t; }
 // 판정 단어 — [글자, 색]. 숫자가 없으면 null(칸은 '—')
 function trdHeatWord(kind, v){
   if (!Number.isFinite(v)) return null;
@@ -634,9 +629,15 @@ function trdHeatWord(kind, v){
   if (kind==='peer') return v>=TRD_PEER_SHARE[1] ? ['업종이 함께 오름','ok'] : v<=TRD_PEER_SHARE[0] ? ['혼자 오름','warn'] : ['섞임','mid'];
   return null;
 }
+// 얇은 게이지 — 기준 눈금(글자는 말풍선·풀이 줄에), 칸마다 같은 높이
 function trdGaugeHtml(v, max, zones, ticks){
   const p = x => Math.max(0, Math.min(100, x/max*100)).toFixed(1);
-  return `<div class="trd-x-gauge" aria-hidden="true">${zones.map(([a,b,t])=>`<i class="trd-x-zone is-${t}" style="left:${p(a)}%;width:${(p(b)-p(a)).toFixed(1)}%"></i>`).join('')}${ticks.map(([x,lab])=>`<i class="trd-x-tick" style="left:${p(x)}%"><span>${lab}</span></i>`).join('')}${Number.isFinite(v) ? `<i class="trd-x-mark" style="left:${p(v)}%"></i>` : ''}</div>`;
+  return `<div class="trd-x-gauge" aria-hidden="true">${zones.map(([a,b,t])=>`<i class="trd-x-zone is-${t}" style="left:${p(a)}%;width:${(p(b)-p(a)).toFixed(1)}%"></i>`).join('')}${ticks.map(x=>`<i class="trd-x-tick" style="left:${p(x)}%"></i>`).join('')}${Number.isFinite(v) ? `<i class="trd-x-mark" style="left:${p(v)}%"></i>` : ''}</div>`;
+}
+// 신호등 한 칸(추세추종 화면의 한 줄 띠) — 점 + 이름 + 한 줄 글(긴 글은 말풍선·title)
+function trdSignalHtml(l){
+  const word = {g:'좋음', y:'보통', r:'나쁨', n:'해당 없음'}[l.light];
+  return `<div class="trd-sl is-${l.light}" data-tip="${cbEsc(l.tip)}"><div class="trd-sl-name"><i class="trd-sl-dot" role="img" aria-label="${word}"></i>${cbEsc(l.name)}</div><div class="trd-sl-text" title="${cbEsc(l.text)}">${cbEsc(l.text)}</div></div>`;
 }
 function trdExtraHtml(A, risk, hasPivot, rows, tkr, d){
   const H = trdHeat(A); if (!H) return '';
@@ -644,31 +645,27 @@ function trdExtraHtml(A, risk, hasPivot, rows, tkr, d){
   const P = trdPeers(rows, tkr), total = rows ? rows.length : 0;
   const f1 = v => Number.isFinite(v) ? v.toFixed(1) : '—';
   const chip = w => w ? `<span class="trd-x-chip is-${w[1]}">${w[0]}</span>` : '';
-  const head = (q, tip, tag) => `<div class="trd-x-q"><span data-tip="${cbEsc(tip)}">${q}</span><em>${tag}</em></div>`;
-  const atrV = Number.isFinite(H.atrX) ? Math.max(H.atrX, 0) : null, aw = trdHeatWord('atr', H.atrX);
-  const atrNote = !aw ? '자료가 모자랍니다' : H.atrX<0 ? '50일선 아래에 있습니다' : `50일선보다 <b>평소 하루 움직임의 ${f1(atrV)}배</b> 위 · ${aw[1]==='ok'?'아직 많이 달리지 않았습니다':aw[1]==='warn'?'많이 달렸습니다 · 일부를 팔아 이익을 지키는 구간':'팔 차례를 생각할 만큼 벌어졌습니다'}`;
-  const c1 = `<div class="trd-x-cell">${head('얼마나 달아올랐나', `(지금 가격 − 50일선) ÷ ATR(최근 14일 평균 하루 움직임). 추세추종 트레이더가 '너무 달렸나'를 보는 값입니다. ${TRD_HEAT.hot}배·${TRD_HEAT.over}배는 흔히 쓰는 기준을 앱이 정한 근사이며 책의 숫자가 아닙니다.`, 'ATR 배수')}
-    <div class="trd-x-v"><b>${atrV==null?'—':f1(atrV)+'배'}</b>${chip(aw)}</div>
-    ${trdGaugeHtml(atrV, TRD_HEAT.max, [[TRD_HEAT.hot,TRD_HEAT.over,'warn'],[TRD_HEAT.over,TRD_HEAT.max,'bad']], [[TRD_HEAT.hot,TRD_HEAT.hot+'배'],[TRD_HEAT.over,TRD_HEAT.over+'배']])}
-    <p class="trd-x-note">${atrNote}</p></div>`;
-  const vw = trdHeatWord('vol', H.rvol);
-  const c2 = `<div class="trd-x-cell">${head('오늘 힘이 실렸나', `오늘 거래량 ÷ 최근 50일 평균 거래량(RVOL). 미너비니 규칙은 돌파하는 날 ${MNV_BREAKOUT_VOL}배 이상을 '거래량 실린 돌파'로 봅니다. 순위는 종목 찾기 목록 안에서 직전 거래일 거래대금(종가 × 거래량) 순서입니다.`, '거래량 배수')}
-    <div class="trd-x-v"><b>${Number.isFinite(H.rvol)?`평소의 ${f1(H.rvol)}배`:'—'}</b>${chip(vw)}</div>
-    ${trdGaugeHtml(H.rvol, TRD_RVOL_MAX, [[MNV_BREAKOUT_VOL,TRD_RVOL_MAX,'ok']], [[MNV_BREAKOUT_VOL,MNV_BREAKOUT_VOL+'배']])}
-    <p class="trd-x-note">${tvRank ? `거래대금 <b>${total}종목 중 ${tvRank}위</b> · ` : ''}${Number.isFinite(H.rvol) ? `50일 평균보다 ${Math.abs(Math.round((H.rvol-1)*100))}% ${H.rvol>=1?'많이':'적게'} 거래` : '거래량 자료가 없습니다'}</p></div>`;
-  const stopPct = hasPivot && risk ? risk.riskPct : MNV_DEF_STOP, stopX = Number.isFinite(H.adr) && H.adr>0 ? stopPct/H.adr : null, dw = trdHeatWord('adr', stopX);
-  const c3 = `<div class="trd-x-cell">${head('하루에 얼마나 움직이나', `최근 20일 (고가 ÷ 저가 − 1)의 평균(ADR). 손절 폭이 하루 움직임의 ${TRD_ADR_FIT[0]}번보다 좁으면 평범한 흔들림에도 걸리고, ${TRD_ADR_FIT[1]}번보다 넓으면 틀렸을 때 잃는 폭이 큽니다 — ${TRD_ADR_FIT[0]}·${TRD_ADR_FIT[1]}은 앱의 가정입니다.`, 'ADR')}
-    <div class="trd-x-v"><b>${Number.isFinite(H.adr)?f1(H.adr)+'%':'—'}</b>${chip(dw)}</div>
-    ${trdGaugeHtml(stopX, 6, [[TRD_ADR_FIT[0],TRD_ADR_FIT[1],'ok']], [[TRD_ADR_FIT[0],TRD_ADR_FIT[0]+'번'],[TRD_ADR_FIT[1],TRD_ADR_FIT[1]+'번']])}
-    <p class="trd-x-note">${stopX==null ? '자료가 모자랍니다' : `${hasPivot?'손절선':'일반 손절 폭'} <b>−${f1(stopPct)}%</b>는 하루 움직임의 <b>${f1(stopX)}번</b> · ${dw[1]==='ok'?'하루 흔들림으로는 잘 걸리지 않는 폭입니다':stopX<TRD_ADR_FIT[0]?'하루 흔들림에도 걸리기 쉽습니다':'틀렸을 때 잃는 폭이 큽니다'}`}</p></div>`;
-  const pw = P ? trdHeatWord('peer', P.share) : null;
-  const c4 = `<div class="trd-x-cell">${head('혼자 오르나, 같이 오르나', '종목 찾기 목록에서 같은 업종 종목 중 직전 거래일에 오른 것과 내린 것의 수. 업종이 함께 오르면 돈이 그 업종으로 들어오는 중이라는 뜻이고, 혼자 오르면 그 회사만의 소식일 수 있습니다.', '같은 업종')}
-    ${P ? `<div class="trd-x-v"><b>${P.up} / ${P.n}</b>${chip(pw)}</div>
-    <div class="trd-x-split" aria-hidden="true"><i class="is-up" style="flex:${P.up}"></i><i class="is-flat" style="flex:${P.flat}"></i><i class="is-dn" style="flex:${P.dn}"></i></div>
-    <div class="trd-x-split-lab"><span>${cbEsc(cbSectorName(P.sector))} 오름 <b class="is-up">${P.up}</b></span><span>내림 <b class="is-dn">${P.dn}</b></span></div>
-    ${P.top.length ? `<div class="trd-x-peers">${P.top.map(x=>`<span>${cbEsc(x.t)} <b>+${x.chg.toFixed(1)}%</b></span>`).join('')}</div>` : ''}`
-    : `<div class="trd-x-v"><b>—</b></div><p class="trd-x-note">종목 찾기 목록에 없는 종목이라 같은 업종을 셀 수 없습니다</p>`}</div>`;
-  return `<div class="cb-panel trd-extra"><div class="trd-x-head"><div class="cb-panel-title">사고팔 때 함께 볼 숫자</div><small>${d.m}월 ${d.d}일 종가 기준 · 판단을 바꾸지 않는 참고값</small></div><div class="trd-x-grid">${c1}${c2}${c3}${c4}</div></div>`;
+  const cell = (q, tag, tip, val, w, mid, note) => `<div class="trd-x-cell"><div class="trd-x-q"><span data-tip="${cbEsc(tip)}">${q}</span><em>${tag}</em></div><div class="trd-x-v"><b>${val}</b>${chip(w)}</div>${mid}<p class="trd-x-note" title="${cbEsc(note.replace(/<[^>]+>/g,''))}">${note}</p></div>`;
+  const atrV = Number.isFinite(H.atrX) ? Math.max(H.atrX, 0) : null;
+  const c1 = cell('얼마나 달아올랐나', 'ATR 배수', `(지금 가격 − 50일선) ÷ ATR(최근 14일 평균 하루 움직임). 추세추종 트레이더가 '너무 달렸나'를 보는 값입니다. ${TRD_HEAT.hot}배부터 일부 익절 고려, ${TRD_HEAT.over}배부터 과열 — 흔히 쓰는 기준을 앱이 정한 근사이며 책의 숫자가 아닙니다.`,
+    atrV==null ? '—' : f1(atrV)+'배', trdHeatWord('atr', H.atrX),
+    trdGaugeHtml(atrV, TRD_HEAT.max, [[TRD_HEAT.hot,TRD_HEAT.over,'warn'],[TRD_HEAT.over,TRD_HEAT.max,'bad']], [TRD_HEAT.hot, TRD_HEAT.over]),
+    atrV==null ? '자료가 모자랍니다' : H.atrX<0 ? '50일선 아래' : `50일선 위 하루 움직임의 ${f1(atrV)}배 · ${TRD_HEAT.hot}배부터 익절`);
+  const c2 = cell('오늘 힘이 실렸나', '거래량 배수', `오늘 거래량 ÷ 최근 50일 평균 거래량(RVOL). 미너비니 규칙은 돌파하는 날 ${MNV_BREAKOUT_VOL}배 이상을 '거래량 실린 돌파'로 봅니다. 순위는 목록 안에서 직전 거래일 거래대금(종가 × 거래량) 순서입니다.`,
+    Number.isFinite(H.rvol) ? `평소의 ${f1(H.rvol)}배` : '—', trdHeatWord('vol', H.rvol),
+    trdGaugeHtml(H.rvol, TRD_RVOL_MAX, [[MNV_BREAKOUT_VOL,TRD_RVOL_MAX,'ok']], [MNV_BREAKOUT_VOL]),
+    (tvRank ? `거래대금 <b>${total}종목 중 ${tvRank}위</b> · ` : '') + `돌파 기준 ${MNV_BREAKOUT_VOL}배`);
+  const stopPct = hasPivot && risk ? risk.riskPct : MNV_DEF_STOP, stopX = Number.isFinite(H.adr) && H.adr>0 ? stopPct/H.adr : null;
+  const c3 = cell('하루에 얼마나 움직이나', 'ADR', `최근 20일 (고가 ÷ 저가 − 1)의 평균(ADR). 손절 폭이 하루 움직임의 ${TRD_ADR_FIT[0]}번보다 좁으면 평범한 흔들림에도 걸리고, ${TRD_ADR_FIT[1]}번보다 넓으면 틀렸을 때 잃는 폭이 큽니다 — ${TRD_ADR_FIT[0]}·${TRD_ADR_FIT[1]}은 앱의 가정입니다.`,
+    Number.isFinite(H.adr) ? f1(H.adr)+'%' : '—', trdHeatWord('adr', stopX),
+    trdGaugeHtml(stopX, 6, [[TRD_ADR_FIT[0],TRD_ADR_FIT[1],'ok']], TRD_ADR_FIT),
+    stopX==null ? '자료가 모자랍니다' : `${hasPivot?'손절':'일반 손절'} −${f1(stopPct)}% = 하루 움직임 <b>${f1(stopX)}번</b>`);
+  const c4 = P ? cell('혼자 오르나, 같이 오르나', '같은 업종', `목록에서 같은 업종(${cbSectorName(P.sector)}) 종목 중 직전 거래일에 오른 것과 내린 것의 수. 업종이 함께 오르면 돈이 그 업종으로 들어오는 중이라는 뜻이고, 혼자 오르면 그 회사만의 소식일 수 있습니다.${P.top.length ? ' 많이 오른 종목: '+P.top.map(x=>`${trdPeerName(x)} +${x.chg.toFixed(1)}%`).join(', ') : ''}`,
+    `${P.up} / ${P.n}`, trdHeatWord('peer', P.share),
+    `<div class="trd-x-split" aria-hidden="true"><i class="is-up" style="flex:${P.up}"></i><i class="is-flat" style="flex:${P.flat}"></i><i class="is-dn" style="flex:${P.dn}"></i></div>`,
+    `${cbEsc(cbSectorName(P.sector))} 오름 <b class="is-up">${P.up}</b> · 내림 <b class="is-dn">${P.dn}</b>${P.top.length ? ` · ${cbEsc(trdPeerName(P.top[0]))} +${P.top[0].chg.toFixed(1)}%` : ''}`)
+    : cell('혼자 오르나, 같이 오르나', '같은 업종', '종목 찾기 목록 안의 같은 업종만 셉니다.', '—', null, '<div class="trd-x-gauge" aria-hidden="true"></div>', '목록 밖 종목이라 셀 수 없습니다');
+  return `<div class="trd-strip-row is-extra"><div class="trd-strip-lab">사고팔 때 함께 볼 숫자 <small>${d.m}월 ${d.d}일 종가 · 판단을 바꾸지 않는 참고값</small></div><div class="trd-x-grid">${c1}${c2}${c3}${c4}</div></div>`;
 }
 // 추세추종 — 마크 미너비니 규칙만
 function cbRenderTrend(){
@@ -706,8 +703,10 @@ function cbRenderTrend(){
         ${trdNumHtml('손절선', hasPivot ? `$${chsNum(risk.stop,'USD')} <em>−${risk.riskPct.toFixed(1)}%</em>` : '—', hasPivot?'is-dn':'')}
       </div>
     </div>
-    <div class="trd-lights">${V.lights.map(trdLightHtml).join('')}</div>
-    ${trdExtraHtml(A, risk, hasPivot, _scr && _scr.rows, _trdTkr, d)}
+    <div class="cb-panel trd-strip">
+      <div class="trd-strip-row is-lights"><div class="trd-strip-lab">판단 신호</div><div class="trd-sl-grid">${V.lights.map(trdSignalHtml).join('')}</div></div>
+      ${trdExtraHtml(A, risk, hasPivot, _scr && _scr.rows, _trdTkr, d)}
+    </div>
     <div class="cb-panel chs-panel">
       <div class="chs-head"><div class="cb-panel-title">차트 <small class="trd-sub">50·150·200일선 · 살 자리(피벗)·손절선</small></div><div class="chs-tools">${ranges}</div></div>
       <div class="chs-plot cb-chart-scroll"><div class="chs-plot-inner">${mnvChartSvg(_trdView)}<div id="trd-tip" class="chs-tip" hidden></div></div></div>
