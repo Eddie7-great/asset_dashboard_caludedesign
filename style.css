@@ -60,6 +60,8 @@
 :where(a,button,input,select,textarea,[tabindex]):focus-visible{
   outline:3px solid var(--acc)!important;outline-offset:2px!important
 }
+/* 마우스를 쓰는 동안(body.using-mouse, core/startup.js)에는 포커스 테두리를 그리지 않는다 — 키보드를 누르면 다시 나온다 */
+body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:none!important}
 .menu-btn[aria-current="page"]{background:var(--acc-soft);color:var(--t1);font-weight:700}
 
 #sidebar-backdrop{

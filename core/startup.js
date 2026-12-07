@@ -3,6 +3,17 @@
 // =============================================
 // window.onload - 차트 초기화
 // =============================================
+// 마우스를 쓰는 동안은 포커스 테두리를 그리지 않는다(2026-12-07 Eddie '마우스 옮기다 보면 카드 바깥에 아웃라인이 계속 생긴다').
+// 마우스·터치가 마지막 입력이면 body.using-mouse, 키보드(Tab·방향키·Enter·Space)를 누르면 다시 뗀다 — 키보드 사용자의 테두리는 그대로.
+(function(){
+  const on=()=>{ if(document.body&&!document.body.classList.contains('using-mouse')) document.body.classList.add('using-mouse'); };
+  document.addEventListener('mousemove',on,{passive:true});
+  document.addEventListener('mousedown',on,{passive:true});
+  document.addEventListener('touchstart',on,{passive:true});
+  document.addEventListener('keydown',e=>{
+    if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' '].includes(e.key)&&document.body) document.body.classList.remove('using-mouse');
+  },true);
+})();
 // [4] ESC 키로 모달 닫기
 document.addEventListener('keydown', function(e) {
   const addModal=document.getElementById('add-modal');
