@@ -49,7 +49,7 @@ assert.equal(run({ ta: { total: 0, threshold: 3, result: [{ drift: -10 }] } }).l
 assert.match(cobalt, /\(checks\.length\?`<section class="cb-panel cb-home-card cb-home-checks" data-k="checks" role="status">[\s\S]*cbEsc\(c\.label\)[\s\S]*onclick="cbDashCheckGo\(\$\{n\}\)"[\s\S]*`:''\)/);
 // 지표 줄의 배당·리스크·올해 수익률 칸은 해당 화면으로 가는 진짜 button(cbProKpi) — 예전 숫자와 같은 값
 assert.match(cobalt, /const tag=k\.go\?'button':'div';/, '이동 칸은 진짜 button');
-assert.match(cobalt, /\{key:'div',label:'12개월 배당'[^\n]*value:divPending\?'확인 중':cbDisp\(divAnnual\)[^\n]*go:"switchView\('divm'\)"/, '배당 칸은 배당 화면으로');
+assert.match(cobalt, /\{key:'div',label:'12개월 배당'[^\n]*value:divPending\?'확인 중…':cbDisp\(divAnnual\)[^\n]*go:"switchView\('divm'\)"/, '배당 칸은 배당 화면으로');
 assert.match(cobalt, /\{key:'risk',label:'리스크 점수'[^\n]*value:String\(risk\.score\)[^\n]*go:"switchView\('risk2'\)"/, '리스크 칸은 리스크 화면으로');
 // 평가손익 % 분모는 보유 목록과 같다 — 현금·취득가 미상을 뺀 매입금액
 assert.match(cobalt, /const costTot = rows\.reduce\(\(s,r\)=>s\+\(r\.i\.grp==='현금'\|\|r\.i\.costUnknown\?0:r\.cost\),0\) \|\| 1;[\s\S]*cbPct\(gainAbs\/costTot\)/);

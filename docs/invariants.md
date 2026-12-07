@@ -1,5 +1,6 @@
 # 건드리면 안 되는 것
 
+- 2026-12-07 웹 점검표: 작은 누름 글자(`.cb-sort-btn`·`.table-sort-btn`·`.pro-link`·`.cb-home-link`·`.scr-tkr`·`.editable-val-button`·`.btn-action` 등)의 `::before` 는 누름 범위 확장용이다 — 다른 장식으로 덮어쓰면 18px 짜리 칸을 다시 정확히 눌러야 한다. 세그먼트 안 선택 버튼 모서리를 바깥과 같은 `--r-md` 로 되돌리지 않는다.
 - 2026-12-07 글 설명 상자: `positionTableFloatTip`·`cbDivBarHover` 의 `tipBounds` 가둠을 빼지 않는다 — 왼쪽 항목의 ⓘ 설명이 사이드바 위로 번진다.
 - 2026-12-07 포커스 테두리: 마우스 쓰는 동안 `body.using-mouse :focus-visible{outline:none}` 을 풀거나 `core/startup.js` 의 입력 구분을 빼지 않는다 — 사이드바·카드에 하늘색 선이 마우스 이동에도 남는다(키보드 사용자는 Tab 으로 다시 나온다).
 - 2026-12-07 1629: 파이썬 폴백 시세의 `cur` 를 'USD' 로 되돌리지 않는다 — 화면이 종목 통화(JPY)로 바꾸며 160배로 부풀린다(`_quoteCurrencyOf`·`foreign_quote_currency` 둘 다 접미사 기준). 일봉 튀는 값 걸러내기(`drop_bad_ticks`·`dropBadTicks`)를 지우면 1629 분할 직후 0.55엔 이틀이 성과 그래프를 −70% 로, 변동성을 886% 로 만든다. 짧은 이름은 한글이 없는 저장 이름만 바꾼다(사용자가 붙인 한글 이름을 덮지 않는다).

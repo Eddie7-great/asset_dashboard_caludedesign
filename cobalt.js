@@ -899,7 +899,7 @@ function cbRiskInsights(ownerFilter, baseRisk){
   return [
     {
       id:'etf-overlap', title:'ETF 중복 노출률', value:overlapUnknown?'—':overlapPct.toFixed(1)+'%',
-      detail:overlapUnknown?(overlapPending?'구성종목 확인 중':'구성종목을 받지 못함 · 확인 필요'):(overlapPct>0?`간접 중복 ${cbDisp(overlapVal)}`:'직접·간접 중복 없음'),
+      detail:overlapUnknown?(overlapPending?'구성종목 확인 중…':'구성종목을 받지 못함 · 확인 필요'):(overlapPct>0?`간접 중복 ${cbDisp(overlapVal)}`:'직접·간접 중복 없음'),
       tone:overlapUnknown?(overlapPending?'var(--lab)':warn):toneHigh(overlapPct,5,15),
       meter:overlapUnknown?null:{value:overlapPct,warnAt:5,badAt:15,max:30},
       tip:'직접 보유한 개별 회사와 보유 ETF 구성종목이 겹쳐 추가된 간접 보유분을 투자자산으로 나눈 비중입니다. 직접 보유가 없는 회사는 여기에 잡히지 않으므로 ETF 간 중복도를 함께 보세요.',
@@ -1342,8 +1342,8 @@ function cbRenderDash(){
       value:ytd?cbPct(ytd.cum):'—',tone:ytd?cbGainStyle(ytd.cum,false):'color:var(--lab)',countUp:!!ytd,go:"switchView('perf2')",
       left:ytd?`S&amp;P <b class="cb-num">${ytd.sp!=null?cbPct(ytd.sp):'—'}</b>`:'월말 기록 2달부터',
       right:ytd?`${Number(ytd.from.slice(5))}월부터`:''},
-    {key:'div',label:'12개월 배당',tip:'지금 보유를 1년 들고 있으면 받을 세전 배당 추정입니다(배당 화면과 같은 값).',value:divPending?'확인 중':cbDisp(divAnnual),countUp:!divPending,go:"switchView('divm')",
-      left:divPending?'조회 중':`월 ${shortWon(divAnnual/12)}`,right:!divPending&&nw>0?`수익률 ${(divAnnual/nw*100).toFixed(2)}%`:''},
+    {key:'div',label:'12개월 배당',tip:'지금 보유를 1년 들고 있으면 받을 세전 배당 추정입니다(배당 화면과 같은 값).',value:divPending?'확인 중…':cbDisp(divAnnual),countUp:!divPending,go:"switchView('divm')",
+      left:divPending?'':`월 ${shortWon(divAnnual/12)}`,right:!divPending&&nw>0?`수익률 ${(divAnnual/nw*100).toFixed(2)}%`:''},
     {key:'risk',label:'리스크 점수',tip:'기본 100점에서 경고 −20 · 주의 −10을 뺀 점수입니다(리스크 화면과 같은 값).',value:String(risk.score),unit:'/ 100',countUp:true,from:100,go:"switchView('risk2')",
       tone:risk.provisional?'color:var(--lab)':`color:${risk.color||'var(--tx)'}`,
       left:risk.provisional?'잠정 점수':`경고 ${warnN} · 주의 ${cautN}`,right:'보기 ›'},

@@ -355,7 +355,7 @@ function cbVolCorrCardHtml(ownerF){
         :`<p class="cb-dd-empty" role="status">${pending?`일봉을 받는 중… (${ready.length}/${list.length})`:'일봉을 받지 못해 그릴 수 없습니다.'}</p>`}
       </div>
     </div>
-    <p class="cb-vc-foot">각 종목의 거래 통화 기준(환율 효과 제외) · 한국·미국은 장 시간이 달라 주 단위로 맞댐${failed.length?` · 일봉 못 받음: ${failed.map(r=>cbEsc(name(r))).join(', ')}`:''}${pending&&ready.length>=2?` · ${pending}종목 받는 중`:''}</p>
+    <p class="cb-vc-foot">각 종목의 거래 통화 기준(환율 효과 제외) · 한국·미국은 장 시간이 달라 주 단위로 맞댐${failed.length?` · 일봉 못 받음: ${failed.map(r=>cbEsc(name(r))).join(', ')}`:''}${pending&&ready.length>=2?` · ${pending}종목 받는 중…`:''}</p>
   </div>`;
 }
 
