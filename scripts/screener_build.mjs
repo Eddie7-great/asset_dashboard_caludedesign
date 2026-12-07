@@ -197,8 +197,8 @@ export function tvRanks(tvs) {
   return out
 }
 // 한 종목의 가치투자 줄 — 화면(cbRenderValue)과 같은 함수, 가격은 오늘 종가로 다시 잰다(trdLive)
-export function valueOf(R, F, M, close) {
-  const Q = R.trdQuality(F), P = R.trdPrice(F, M, close), G = R.trdGraham(F, close), W = R.valVerdict(Q, P, G)
+export function valueOf(R, F, M, close, kr = false) {
+  const Q = R.trdQuality(F), P = R.trdPrice(F, M, close, kr), G = R.trdGraham(F, close, kr), W = R.valVerdict(Q, P, G)
   const L = R.trdLive(F, close) || {}
   const roe = Array.isArray(F.years) ? F.years.slice(-5).map(y => y.roe).filter(Number.isFinite) : []
   return {

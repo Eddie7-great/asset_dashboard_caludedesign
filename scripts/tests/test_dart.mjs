@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
-import { amt, pickRow, reportFacts, dartQuarters, dartEarnings, unzipFirst, parseCorpCodes, acntAllUrl, DART_STOP } from '../dart.mjs'
-import { compactEarnings, refreshEarnings } from '../screener_kr_build.mjs'
+import { amt, pickRow, reportFacts, dartQuarters, dartEarnings, unzipFirst, parseCorpCodes, acntAllUrl, DART_STOP, fundFacts, alotDps, dartFundamentals, compactFund, dartFundCompany } from '../dart.mjs'
+import { compactEarnings, refreshEarnings, lastFredValue, monthCloses } from '../screener_kr_build.mjs'
 import { loadRules } from '../screener_build.mjs'
 
 const read = (rel) => fs.readFileSync(new URL('../../' + rel, import.meta.url), 'utf8')
@@ -119,25 +119,100 @@ assert.ok(DART_STOP.has('020') && DART_STOP.has('010') && !DART_STOP.has('013'),
 // ── 배치: 키가 없으면 보관한 것만, 차례인 종목만 받고, 멈추면 나머지는 보관값 ──
 const log = () => {}
 const now = Date.UTC(2026, 11, 7, 8, 0)
-const prev = { '005930': { at: '2026-12-06', E: C, err: null }, '000660': { at: '2026-11-20', E: C, err: null }, '035420': { at: '2026-12-06', E: null, err: 'dart_no_quarters' } }
+const FX = { success: true, years: [] }
+const prev = { '005930': { at: '2026-12-06', E: C, F: FX, err: null }, '000660': { at: '2026-11-20', E: C, F: FX, err: null }, '035420': { at: '2026-12-06', E: null, F: null, err: 'dart_no_quarters' }, '051910': { at: '2026-12-06', E: C, err: null } }
 delete process.env.DART_API_KEY
 let out = await refreshEarnings(['005930', '000660', '035420'], prev, now, log)
 assert.equal(out.rows['005930'].E.source, 'DART'); assert.equal(out.stat.fetched, 0, '키가 없으면 받지 않는다')
 process.env.DART_API_KEY = 'test-key'
 const asked = []
-out = await refreshEarnings(['005930', '000660', '035420', '999999'], prev, now, log, {
-  corpMap: async () => new Map([['005930', '1'], ['000660', '2'], ['035420', '3']]),
+out = await refreshEarnings(['005930', '000660', '035420', '051910', '999999'], prev, now, log, {
+  corpMap: async () => new Map([['005930', '1'], ['000660', '2'], ['035420', '3'], ['051910', '5']]),
   company: async (key, cc) => { asked.push(cc); return { E, fs: 'CFS', calls: 8 } },
+  fundCompany: async (key, cc, today, o) => ({ F: { success: true, years: [], fin: o.fin }, calls: 9 }),
+  finOf: (t) => t === '000660',
 })
-assert.deepEqual(asked.sort(), ['2'], '7일 지난 종목만 다시(실패는 3일 뒤라 아직), 처음 보는 999999 는 DART 회사 목록에 없음')
+assert.deepEqual(asked.sort(), ['2', '5'], '7일 지난 종목 + 재무 칸이 생기기 전에 받은 종목(051910)만 다시(실패는 3일 뒤라 아직), 처음 보는 999999 는 DART 회사 목록에 없음')
 assert.equal(out.rows['999999'].err, 'dart_no_corp')
 assert.equal(out.rows['000660'].at, '2026-12-07')
+assert.equal(out.rows['000660'].F.fin, true, '같은 차례에 재무도 받고, 금융회사 표시를 넘긴다')
+assert.equal(out.stat.calls, 34, '두 회사 × (실적 8 + 재무 9)')
+// 재무가 실패해도 실적은 남고, 키·한도 문제면 멈춘다
+out = await refreshEarnings(['000660'], {}, now, log, {
+  corpMap: async () => new Map([['000660', '2']]),
+  company: async () => ({ E, fs: 'CFS', calls: 8 }),
+  fundCompany: async () => { throw new Error('dart_fetch_failed') },
+})
+assert.equal(out.rows['000660'].E.source, 'DART'); assert.equal(out.rows['000660'].F, null); assert.equal(out.rows['000660'].ferr, 'dart_fetch_failed')
 out = await refreshEarnings(['000660', '123456'], {}, now, log, {
   corpMap: async () => new Map([['000660', '2'], ['123456', '4']]),
   company: async () => { throw new Error('dart_status_020') },
 })
 assert.equal(out.stat.stopped, 'dart_status_020', '하루 한도면 이 실행의 DART 를 멈춘다')
 delete process.env.DART_API_KEY
+
+// ── 가치투자 재무(사업보고서 두 해 걸러, 액면분할, 최근 분기, 배당) ──
+// 사업보고서 한 장: 당기·전기·전전기
+const fyRep = (v) => {
+  const r3 = (sj, id, nm, a, ord) => ({ sj_div: sj, account_id: id, account_nm: nm, ord: String(ord), thstrm_amount: a[0] == null ? '' : String(a[0]), frmtrm_amount: a[1] == null ? '' : String(a[1]), bfefrmtrm_amount: a[2] == null ? '' : String(a[2]) })
+  return [
+    r3('BS', 'ifrs-full_CurrentAssets', '유동자산', v.ca, 1), r3('BS', 'ifrs-full_CashAndCashEquivalents', '현금및현금성자산', v.cash, 2),
+    r3('BS', 'ifrs-full_CurrentLiabilities', '유동부채', v.cl, 10), r3('BS', '-표준계정코드 미사용-', '단기차입금', v.st, 11),
+    r3('BS', 'ifrs-full_CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings', '차입금', v.cb || [0, 0, 0], 12),
+    r3('BS', 'ifrs-full_LongtermBorrowings', '차입금', v.lt, 20), r3('BS', 'ifrs-full_LeaseLiabilities', '리스부채', [999, 999, 999], 21),
+    r3('BS', 'ifrs-full_EquityAttributableToOwnersOfParent', '지배기업 소유주지분', v.eq, 30),
+    r3('IS', 'ifrs-full_Revenue', '매출액', v.rev, 1), r3('IS', 'dart_OperatingIncomeLoss', '영업이익', v.op, 2),
+    r3('IS', 'ifrs-full_ProfitLossAttributableToOwnersOfParent', '지배기업의 소유주', v.ni, 3), r3('IS', 'ifrs-full_BasicEarningsLossPerShare', '기본주당이익', v.eps, 4),
+    r3('CF', 'ifrs-full_CashFlowsFromUsedInOperatingActivities', '영업활동현금흐름', v.ocf, 1), r3('CF', 'ifrs-full_PurchaseOfPropertyPlantAndEquipment', '유형자산의 취득', v.cap, 2),
+  ]
+}
+const E8 = 1e8
+const base = (k) => ({ ca: [300 * E8, 280 * E8, 260 * E8], cash: [50 * E8, 40 * E8, 30 * E8], cl: [100 * E8, 100 * E8, 100 * E8], st: [10 * E8, 10 * E8, 10 * E8], lt: [40 * E8, 40 * E8, 40 * E8],
+  eq: [1000 * E8, 900 * E8, 800 * E8], rev: [500 * E8, 450 * E8, 400 * E8], op: [100 * E8, 90 * E8, 80 * E8], ni: [150 * E8, 135 * E8, 120 * E8], eps: [1500 * k, 1350 * k, 1200 * k], ocf: [200 * E8, 180 * E8, 160 * E8], cap: [80 * E8, 70 * E8, 60 * E8] })
+const ff = fundFacts(fyRep(base(1)))
+assert.deepEqual(ff.debtCur, [10 * E8, 10 * E8, 10 * E8], '표준 계정을 안 쓴 단기차입금은 이름으로')
+assert.deepEqual(ff.debtLt, [40 * E8, 40 * E8, 40 * E8], "이름이 같은 '차입금' 두 줄은 끝 이름으로 가르고, 리스부채는 넣지 않는다")
+// 2025·2023 은 지금 주식 수, 2021 사업보고서는 분할 전(EPS 50배) → 겹치는 2021 년으로 맞춘다
+const fyIn = { 2025: fundFacts(fyRep(base(1))), 2023: fundFacts(fyRep({ ...base(1), eps: [1200, 1100, 1000] })), 2021: fundFacts(fyRep({ ...base(1), eps: [50000, 45000, 40000] })) }
+const closes = [['2021-12', 20000], ['2022-12', 22000], ['2023-12', 24000], ['2024-12', 27000], ['2025-12', 30000], ['2026-11', 33000]].map(([m, c]) => ({ m, c }))
+const FD = dartFundamentals({ fy: fyIn, E: { success: true, quarters: [{ eps: 500 }, { eps: 400 }, { eps: 400 }, { eps: 300 }] }, dps: { 2025: 500, 2024: 450, 2023: 400, 2022: 0, 2021: 300 }, closes })
+assert.equal(FD.success, true); assert.equal(FD.source, 'DART')
+assert.deepEqual(FD.years.map(y => y.fy), ['2019', '2020', '2021', '2022', '2023', '2024', '2025'])
+assert.deepEqual(FD.years.map(y => y.eps), [800, 900, 1000, 1100, 1200, 1350, 1500], '분할 전 해는 겹치는 해의 비율(1/50)로 맞춘다')
+assert.equal(FD.eps, 1600, 'EPS 최근 12개월 = 최근 4분기 합')
+assert.ok(Math.abs(FD.years[6].roe - 15) < 1e-9 && Math.abs(FD.years[6].opMargin - 20) < 1e-9 && FD.years[6].fcf === 120, 'ROE·영업이익률·잉여현금흐름(억)')
+assert.equal(FD.divYears, 3, '배당이 끊긴 해(0원) 앞에서 멈춘다'); assert.equal(FD.divFrom, 2023); assert.equal(FD.divCapped, false)
+assert.ok(Math.abs(FD.currentRatio - 3) < 1e-9); assert.equal(FD.workingCapital, 200); assert.equal(FD.ltDebt, 40); assert.equal(FD.netDebt, 0, '빚 50억 − 현금 50억')
+assert.equal(FD.price, 33000); assert.ok(Math.abs(FD.bvps - 1000 * E8 / (150 * E8 / 1500)) < 1e-6, '주식 수 = 순이익 ÷ EPS')
+assert.ok(FD.peMed5y > 0, '12월 종가 ÷ 그해 EPS 의 중앙')
+assert.equal(dartFundamentals({ fy: {} }).success, false)
+// 최근 분기: 재무상태표는 분기 말, 현금흐름은 연간 + 올해 누계 − 작년 같은 기간 누계
+const qf = fundFacts(fyRep({ ...base(1), ca: [400 * E8, 300 * E8, null], cl: [100 * E8, 100 * E8, null], ocf: [150 * E8, 100 * E8, null], cap: [60 * E8, 50 * E8, null] }))
+const FQ = dartFundamentals({ fy: fyIn, q: qf, qYear: 2026, asOfQ: '2026-09-30', closes })
+assert.equal(FQ.asOf, '2026-09-30'); assert.ok(Math.abs(FQ.currentRatio - 4) < 1e-9); assert.equal(FQ.fcfTtm, (200 + 150 - 100) - (80 + 60 - 50))
+// 배당 공시 — 보통주 줄, 옛 공시는 종류 칸이 '-'
+assert.deepEqual(alotDps([{ se: '주당 현금배당금(원)', stock_knd: '보통주', thstrm: '1,444', frmtrm: '1,444', lwfr: '2,994' }, { se: '주당 현금배당금(원)', stock_knd: '우선주', thstrm: '1,445' }], 2022), { 2022: 1444, 2021: 1444, 2020: 2994 })
+assert.deepEqual(alotDps([{ se: '주당 현금배당금(원)', stock_knd: '-', thstrm: '600', frmtrm: '500', lwfr: '-' }], 2016), { 2016: 600, 2015: 500, 2014: null })
+const CF = compactFund({ ...FD, fin: true })
+assert.equal(CF.fin, true); assert.equal(CF.years.length, 7); assert.equal(compactFund({ success: false }), null)
+// 받기: 실적이 받은 보고서(cache)는 다시 받지 않는다 · 금융회사 표시
+{
+  const urls = []
+  const fakeFetch = async (url) => { urls.push(url); const u = new URL(url); const y = Number(u.searchParams.get('bsns_year'))
+    const body = u.pathname.endsWith('alotMatter.json') ? { status: '000', list: [{ se: '주당 현금배당금(원)', stock_knd: '보통주', thstrm: '100', frmtrm: '100', lwfr: '100' }] }
+      : y >= 2019 ? { status: '000', list: fyRep(base(1)) } : { status: '013' }
+    return { ok: true, json: async () => body } }
+  const cache = new Map([['2025:FY:CFS', { status: '000', list: fyRep(base(1)) }]])
+  const r = await dartFundCompany('K', '00126380', '2026-12-07', { fetchImpl: fakeFetch, wait: 0, E: null, closes, fin: true, cache })
+  assert.equal(r.F.success, true); assert.equal(r.F.fin, true)
+  assert.ok(!urls.some(u => /fnlttSinglAcntAll.*bsns_year=2025&reprt_code=11011/.test(u)), '실적이 받은 2025 사업보고서는 다시 받지 않는다')
+  assert.ok(urls.some(u => /bsns_year=2023&reprt_code=11011/.test(u)) && urls.some(u => /bsns_year=2017&reprt_code=11011/.test(u)), '두 해 걸러 받다가 없으면 멈춘다')
+  assert.equal(urls.filter(u => /alotMatter/.test(u)).length, 4, '배당 공시 네 번(세 해씩)')
+}
+// 국고채 10년 CSV · 월봉
+assert.deepEqual(lastFredValue('observation_date,IRLTLT01KRM156N\n2026-09-01,4.454\n2026-10-01,4.210\n2026-11-01,\n'), { date: '2026-10-01', value: 4.21 })
+assert.equal(lastFredValue('<html>'), null)
+assert.deepEqual(monthCloses('<item data="20251230|1|2|1|120000|5" />\n<item data="20260130|1|2|1|130000|5" />', Date.UTC(2026, 11, 7)), [{ m: '2025-12', c: 120000 }, { m: '2026-01', c: 130000 }])
 
 // ── 화면·워크플로 ──
 const mnv = read('pages/minervini.js')
