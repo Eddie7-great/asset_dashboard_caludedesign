@@ -10,14 +10,18 @@
 //    앱이 정한 큰 묶음 16개(KR_SECTOR_GROUPS)로 모은다 — row.sector = 묶음, row.ind = 네이버 업종 이름 그대로(화면 말풍선).
 //  - 일봉: fchart.stock.naver.com/sise.nhn(EUC-KR XML, 'YYYYMMDD|시|고|저|종|거래량') 500봉 + KOSPI 지수. 장중 봉은 버린다.
 //  - 상대강도 순위: 300종목 안에서 같은 가중 식으로 1~99점(미국은 약 520종목 안).
-//  - 실적: 국내 공시(DART) 키가 없어 받지 않는다 → 실적 신호는 '자료 없음'(판정을 낮추지 않고 화면이 '따로 확인' 문구).
-//  - 가치투자: 하지 않는다(재무 자료 없음). 화면의 국내 모드는 추세추종 탭만.
+//  - 실적(2026-12-07 사용자 결정 'DART 키'): 금감원 OpenDART 분기 보고서(scripts/dart.mjs) — 저장소 비밀값 DART_API_KEY 가 있을 때만.
+//    한 종목 8~12번 요청이라 종목마다 7일에 한 번(실패는 3일 뒤) 돌아가며 받고, 받은 실적은 data/screener-kr-earn.json 에 두어
+//    다음 실행이 이어 쓴다(KV 없이 — 공시 숫자라 비밀이 아니다). 상세 화면도 이 파일을 읽는다. 키가 없으면 실적은 '자료 없음'.
+//  - 가치투자: 아직 하지 않는다(재무 자료 없음). 화면의 국내 모드는 추세추종 탭만.
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { loadRules, rsRanks, trendOf, tvRanks } from './screener_build.mjs'
+import { loadRules, rsRanks, trendOf, tvRanks, fundQueue } from './screener_build.mjs'
+import { dartCorpMap, dartCompany } from './dart.mjs'
 
 const ROOT = new URL('../', import.meta.url)
 export const KR_OUT_PATH = fileURLToPath(new URL('data/screener-kr.json', ROOT))
+export const KR_EARN_PATH = fileURLToPath(new URL('data/screener-kr-earn.json', ROOT))
 export const KR_UNIVERSE_NAME = '코스피·코스닥 시가총액 상위 300'
 export const KR_TOP = 300
 const UA = 'asset-dashboard-screener/1.0 (GitHub Actions; personal dashboard)'
@@ -139,6 +143,72 @@ async function fetchIndustries(codes) {
   return { map: out, groups: groups.length }
 }
 
+// 파일에 둘 실적 — 증가율·이익률은 소수 1자리(파일 크기), EPS 는 원 단위 그대로
+const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null)
+export function compactEarnings(E) {
+  if (!E || !E.success) return null
+  return {
+    success: true, source: 'DART', fs: E.fs,
+    quarters: E.quarters.map(q => ({ date: q.date, period: q.period, eps: q.eps, epsGrowth: r1(q.epsGrowth), revGrowth: r1(q.revGrowth), margin: r1(q.margin), derived: !!q.derived })),
+    annual: { eps3y: r1(E.annual && E.annual.eps3y), rev3y: r1(E.annual && E.annual.rev3y) },
+  }
+}
+const envNum = (k, d) => { const n = Number(process.env[k]); return Number.isFinite(n) && n >= 0 ? n : d }
+// 한국 날짜(공시·보고서 해는 한국 기준)
+const kstDate = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10)
+
+// 실적 보관 파일을 읽고 오늘 차례인 종목만 DART 에서 새로 받는다. 키가 없거나 막히면 보관한 것만 쓴다.
+// DART 응답이 GitHub 러너에서 요청당 8초 남짓이라(2026-12-07 시험) 몇 회사를 동시에(SCREENER_KR_EARN_POOL, 기본 5) 받고,
+// 한 실행은 SCREENER_KR_EARN_PER_RUN(기본 60)종목까지 — 300종목은 처음 닷새에 채워지고 그 뒤로는 하루 40여 종목(7일 주기).
+// 회사 고유번호(cc)는 보관 파일에 남겨, 새 종목이 없으면 회사 목록(zip, 러너에서 4분 걸림)을 받지 않는다.
+export async function refreshEarnings(codes, prev, nowMs, log, deps = {}) {
+  const key = String(process.env.DART_API_KEY || '').trim()
+  const today = kstDate(nowMs)
+  const rows = {}
+  for (const t of codes) if (prev && prev[t]) rows[t] = prev[t]
+  const stat = { fetched: 0, ok: 0, calls: 0, stopped: null, errs: {}, found: {} }
+  if (!key) { log('DART_API_KEY 없음 — 실적은 보관한 것만'); return { rows, stat } }
+  // fundQueue 는 '재무(F)가 없으면 실패'로 본다 — 실적(E)을 그 자리에 넣어 넘긴다
+  const seen = Object.fromEntries(Object.entries(rows).map(([t, v]) => [t, { at: v.at, F: v.E }]))
+  const queue = fundQueue(codes, seen, today, envNum('SCREENER_KR_EARN_REFRESH_DAYS', 7), envNum('SCREENER_KR_EARN_PER_RUN', 60), envNum('SCREENER_KR_EARN_RETRY_DAYS', 3))
+  // 확인용: SCREENER_KR_EARN_FIRST='005930,000660' 이면 그 종목을 줄 맨 앞에(시험 실행에서 표본을 먼저 본다)
+  const first = String(process.env.SCREENER_KR_EARN_FIRST || '').split(',').filter(t => codes.includes(t))
+  if (first.length) { const rest = queue.filter(t => !first.includes(t)); queue.splice(0, queue.length, ...first, ...rest.slice(0, Math.max(0, queue.length - first.length))) }
+  const ccOf = (t) => (rows[t] && /^\d{8}$/.test(String(rows[t].cc || '')) ? rows[t].cc : null)
+  let corp = null
+  if (queue.some(t => !ccOf(t))) {
+    try { corp = await (deps.corpMap || dartCorpMap)(key); log(`DART 상장회사 ${corp.size}곳`) } catch (e) {
+      stat.stopped = String(e.message || 'dart_failed'); log('DART 회사 목록 실패 →', stat.stopped, '(키를 확인하세요)')
+      if (/dart_status_/.test(stat.stopped)) return { rows, stat }
+    }
+  }
+  const company = deps.company || dartCompany
+  const note = (t, err) => { (stat.errs[err] = stat.errs[err] || []).push(t) }
+  let i = 0, failRun = 0
+  const work = async () => {
+    while (i < queue.length && !stat.stopped) {
+      const t = queue[i++]
+      const cc = ccOf(t) || (corp && corp.get(t)) || null
+      if (!cc) { if (corp) { rows[t] = { at: today, E: null, err: 'dart_no_corp' }; note(t, 'dart_no_corp') } continue }
+      try {
+        const r = await company(key, cc, today, { fsHint: rows[t] && rows[t].E ? rows[t].E.fs : null })
+        stat.calls += r.calls; stat.fetched++; failRun = 0
+        const E = compactEarnings(r.E)
+        // 새로 받지 못했으면(분기 보고서가 아직 없는 등) 직전 실적을 남기지 않는다 — 오래된 실적으로 판정하지 않는다
+        rows[t] = { at: today, cc, E, err: E ? null : String((r.E && r.E.error) || 'dart_failed') }
+        if (E) stat.ok++; else { note(t, rows[t].err); if (r.found != null) stat.found[t] = r.found }
+      } catch (e) {
+        const m = String((e && e.message) || 'dart_failed')
+        // 키·하루 한도·점검이면 이 실행의 DART 를 멈춘다. 끊김이 여러 회사 이어지면 서버 문제로 보고 멈춘다.
+        if (/dart_status_/.test(m) || ++failRun >= 8) { stat.stopped = m; log('DART 멈춤 →', m, `(이번 실행 ${stat.fetched}종목까지)`); break }
+        rows[t] = { ...(rows[t] || {}), at: today, cc, E: null, err: m }; note(t, m)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(envNum('SCREENER_KR_EARN_POOL', 5), queue.length)) }, work))
+  return { rows, stat }
+}
+
 export async function build(nowMs = Date.now()) {
   const R = loadRules()
   const log = (...a) => console.log('[screener-kr]', ...a)
@@ -168,7 +238,20 @@ export async function build(nowMs = Date.now()) {
   log(`일봉 ${Object.keys(barsOf).length}/${universe.length} (짧거나 실패 ${failed.length})`)
   if (Object.keys(barsOf).length < universe.length * 0.8) throw new Error(`일봉을 ${failed.length}종목 못 받음 — 이번 실행은 쓰지 않는다`)
 
-  // 4) 상대강도 순위(300 안) → 판정
+  // 4) 실적(DART) — 보관 파일 + 오늘 차례인 종목
+  const prevEarn = (() => { try { return JSON.parse(fs.readFileSync(KR_EARN_PATH, 'utf8')).rows || {} } catch { return {} } })()
+  const earn = await refreshEarnings(Object.keys(barsOf).sort(), prevEarn, nowMs, log)
+  const es = earn.stat
+  log(`실적 새로 받음 ${es.fetched}(성공 ${es.ok}) · 요청 ${es.calls}번 · 보관 ${Object.values(earn.rows).filter(v => v.E).length}${es.stopped ? ' · 멈춤 ' + es.stopped : ''}`)
+  if (Object.keys(es.errs).length) log('실적 실패 이유 →', JSON.stringify(Object.fromEntries(Object.entries(es.errs).map(([k, v]) => [k, `${v.length} (${v.slice(0, 10).join(' ')})`]))))
+  for (const [t, f] of Object.entries(es.found).slice(0, 8)) log('실패 종목이 받은 보고서', t, f || '없음')
+  // 눈으로 맞춰 볼 표본(공시 숫자 — 비밀값 없음)
+  for (const t of ['005930', '000660', '005380', '105560']) {
+    const E = earn.rows[t] && earn.rows[t].E
+    if (E) log('표본', t, JSON.stringify({ fs: E.fs, q: E.quarters.slice(0, 5).map(q => [q.date.slice(0, 7), q.eps, q.epsGrowth, q.revGrowth, q.margin]), annual: E.annual }))
+  }
+
+  // 5) 상대강도 순위(300 안) → 판정
   const perfs = {}
   for (const [t, bars] of Object.entries(barsOf)) { const c = bars.map(b => b.c); perfs[t] = R.mnvWeightedPerf(c, c.length - 1) }
   const ranks = rsRanks(perfs)
@@ -177,19 +260,27 @@ export async function build(nowMs = Date.now()) {
   for (const u of universe) {
     const bars = barsOf[u.t]; if (!bars) continue
     const last = bars[bars.length - 1], prevBar = bars[bars.length - 2]
-    const res = trendOf(R, bars, bench, ranks[u.t] ?? null, null, 'KRW')
+    const er = earn.rows[u.t]
+    const res = trendOf(R, bars, bench, ranks[u.t] ?? null, er && er.E ? er.E : null, 'KRW')
     tvs[u.t] = res.tv
     rows.push({ t: u.t, name: u.name, mkt: u.mkt, sector: krSectorGroup(ind.map[u.t]), ind: ind.map[u.t] || null, price: last.c, chg: prevBar ? r2((last.c / prevBar.c - 1) * 100) : null, mcap: u.mcap, trend: res.trend })
   }
   const tvr = tvRanks(tvs)
   for (const row of rows) if (tvr[row.t]) row.trend.tvRank = tvr[row.t]
   const asOf = new Date(kospi[kospi.length - 1].t * 1000).toISOString().slice(0, 10)
-  return { asOf, builtAt: new Date(nowMs).toISOString(), universe: KR_UNIVERSE_NAME, cur: 'KRW', bench: 'kospi', failures: failed.sort(), rows }
+  const doc = { asOf, builtAt: new Date(nowMs).toISOString(), universe: KR_UNIVERSE_NAME, cur: 'KRW', bench: 'kospi', earnCount: rows.filter(r => earn.rows[r.t] && earn.rows[r.t].E).length, failures: failed.sort(), rows }
+  // 실적 보관 파일(상세 화면도 읽는다) — 목록과 섞이지 않게 열거되지 않는 속성으로 넘긴다
+  Object.defineProperty(doc, 'earn', { value: { builtAt: doc.builtAt, source: 'DART', rows: earn.rows }, enumerable: false })
+  return doc
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
   const doc = await build()
-  fs.writeFileSync(KR_OUT_PATH, JSON.stringify(doc) + '\n')
+  // 확인용 실행(SCREENER_KR_DRY=1)은 파일을 쓰지 않는다 — 브랜치에서 DART 응답을 맞춰 볼 때
+  if (process.env.SCREENER_KR_DRY !== '1') {
+    fs.writeFileSync(KR_OUT_PATH, JSON.stringify(doc) + '\n')
+    if (doc.earn && Object.keys(doc.earn.rows).length) fs.writeFileSync(KR_EARN_PATH, JSON.stringify(doc.earn) + '\n')
+  }
   const n = (vs) => doc.rows.filter(r => vs.includes(r.trend.v)).length
-  console.log(JSON.stringify({ asOf: doc.asOf, rows: doc.rows.length, buy: n(['buy']), wait: n(['wait']), failures: doc.failures.length }))
+  console.log(JSON.stringify({ asOf: doc.asOf, rows: doc.rows.length, buy: n(['buy']), wait: n(['wait']), earn: doc.earnCount, failures: doc.failures.length }))
 }

@@ -858,7 +858,8 @@ function finGoalContext(ownerF){
 }
 // 리밸런싱 '현재 vs 목표' 막대 — 자산군마다 한 줄: 현재 비중 막대(자산군 색), 목표 위치 눈금,
 // 허용 편차 구간(연한 띠). 값은 finTargetAnalysis 가 이미 계산한 current/target/threshold 그대로다.
-// 막대 색은 자산군 식별용이고, 허용 범위를 벗어난 줄은 색이 아니라 '범위 밖' 글자로도 알린다.
+// 막대 색은 자산군 식별용. '범위 밖'은 바로 아래 표의 배지 한 곳에서만 알린다(2026-12-06 'AI 티' 점검 — 예전엔 막대 옆 글자·표 줄 색칠·배지로 세 번).
+// 막대가 허용 띠를 벗어난 것 자체가 그림으로 보이고, 줄의 aria-label·말풍선에는 '범위 밖'을 남긴다.
 function finRebalBulletHtml(ta){
   const rows=(ta&&ta.result)||[];
   if(!rows.length||!(ta.total>0)) return '';
@@ -876,7 +877,7 @@ function finRebalBulletHtml(ta){
       +`<span class="fin-bullet-track"><span class="fin-bullet-band" style="left:${at(lo)}%;width:${(at(hi)-at(lo)).toFixed(2)}%"></span>`
       +`<span class="fin-bullet-bar" style="width:${at(x.currentPct)}%;background:${x.color}"></span>`
       +`<span class="fin-bullet-target" style="left:${at(x.targetPct)}%"></span></span>`
-      +`<span class="fin-bullet-note">${out?'범위 밖':'범위 안'}</span></div>`;
+      +`</div>`;
   };
   return `<div class="fin-bullet" aria-label="자산군별 현재 비중과 목표 비중">`
     +`<div class="fin-bullet-head"><span>현재 비중 vs 목표</span><small><i class="fin-bullet-key bar"></i>현재 <i class="fin-bullet-key target"></i>목표 <i class="fin-bullet-key band"></i>허용 ±${th}%p · 눈금 0–${max}%</small></div>`
