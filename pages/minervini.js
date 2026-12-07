@@ -470,7 +470,10 @@ function trdMacro(M){
   const text = {g:'평소 크기로 삽니다', y:'새 매수는 절반 크기, 손절은 짧게', r:'새 매수를 멈추고 가진 종목은 손절 규칙만 지킵니다'}[light];
   return {light, word, items, size, reds, judged:items.filter(x=>x.light!=='n').length, liqRed, text, asOf:M.asOf};
 }
+// 금융회사(은행·보험·증권)는 유동자산·매출·설비투자로 재는 기준이 맞지 않는다 — 국내 배치가 F.fin 을 적는다(종목 찾기 '금융' 묶음).
+const TRD_FIN_TEXT = '금융회사라 보지 않음';
 function trdQuality(F){
+  if (F && F.fin) return {light:'n', checks:[], text:TRD_FIN_TEXT, pass:0, empty:'은행·보험·증권은 예금·보험금이 부채라 ROE·빚·현금흐름 기준이 맞지 않습니다'};
   const ys = F && Array.isArray(F.years) ? F.years.slice(-5) : [];
   if (ys.length < 3) return {light:'n', checks:[], text:'재무 자료를 받지 못함', pass:0};
   const C = (label, pass, value, tip) => ({label, pass, value, tip});
@@ -499,23 +502,29 @@ function trdLive(F, close){
   return {px, mcap, pe, eps3avg, fy: Number.isFinite(F.fcfTtm) && mcap>0 ? F.fcfTtm/mcap*100 : null,
     gn: eps3avg>0 && F.bvps>0 ? Math.sqrt(GRH.pepb*eps3avg*F.bvps) : null};
 }
-function trdPrice(F, M, close){
+// 국내 종목은 미국 국채 대신 한국 국고채 10년(FRED · OECD 장기금리, 월평균)과 비교한다.
+function trdRate(M, kr){ const v = M && (kr ? M.kr10 : M.t10); return Number.isFinite(v) ? v : null; }
+function trdPrice(F, M, close, kr){
   const L = trdLive(F, close);
   if (!L || !Number.isFinite(L.px)) return {light:'n', checks:[], text:'가격 자료를 받지 못함', pass:0};
   const C = (label, pass, value, tip) => ({label, pass, value, tip});
-  const t10 = M && Number.isFinite(M.t10) ? M.t10 : null;
+  const t10 = trdRate(M, kr), bond = kr ? '국고채' : '국채';
   const checks = [
     C('자기 과거보다 싼가', L.pe!=null && Number.isFinite(F.peMed5y) ? L.pe <= F.peMed5y*TRD_PE_BAND : null, L.pe!=null ? `PER ${L.pe.toFixed(0)}배 (5년 중앙 ${Number.isFinite(F.peMed5y)?F.peMed5y.toFixed(0):'—'}배)` : '—', `지금 주가 ÷ 최근 12개월 EPS 가 자기 5년 중앙 PER 의 ${Math.round(TRD_PE_BAND*100)}% 이하(앱 기준). 주가가 바뀌면 바로 다시 계산`),
-    C('국채보다 나은가', L.fy==null || t10==null ? null : L.fy > t10, L.fy==null ? '—' : `주주 이익 ${L.fy.toFixed(1)}% · 국채 ${t10==null?'—':t10.toFixed(1)+'%'}`, '버핏의 주주 이익(이익 + 감가상각 − 경쟁력 유지 설비투자)을 잉여현금흐름으로 근사해 시가총액으로 나눈 값이 10년 국채금리보다 높은가. 성장 투자가 큰 회사는 실제보다 비싸 보인다'),
+    C(`${bond}보다 나은가`, L.fy==null || t10==null ? null : L.fy > t10, L.fy==null ? '—' : `주주 이익 ${L.fy.toFixed(1)}% · ${bond} ${t10==null?'—':t10.toFixed(1)+'%'}`, `버핏의 주주 이익(이익 + 감가상각 − 경쟁력 유지 설비투자)을 잉여현금흐름으로 근사해 시가총액으로 나눈 값이 ${kr ? '한국 국고채 10년 금리(월평균)' : '10년 국채금리'}보다 높은가. 성장 투자가 큰 회사는 실제보다 비싸 보인다`),
   ];
+  if (F.fin){ checks.pop(); const ok = checks[0].pass; const light = ok==null ? 'n' : ok ? 'g' : 'r'; return {light, checks, pass:ok?1:0, text:{g:'자기 과거보다 쌈', r:'자기 과거보다 비쌈', n:'모름'}[light]}; }
   const pass = checks.filter(c=>c.pass===true).length;
   const light = pass===2 ? 'g' : pass===1 ? 'y' : 'r';
   return {light, checks, pass, text:{g:'싼 편', y:'적당한 값', r:'비싼 편'}[light]};
 }
 // 그레이엄 — 버핏과 다른 질문: 틀려도 잃지 않을 만큼 싸고 튼튼한가. 자료가 10년이 안 되면 있는 만큼으로 재고 그렇게 적는다.
-function trdGraham(F, close){
+function trdGraham(F, close, kr){
+  if (F && F.fin) return {light:'n', checks:[], text:TRD_FIN_TEXT, pass:0, years:0, empty:'은행·보험·증권은 유동자산·유동부채를 나누지 않아 유동비율·운전자본을 잴 수 없습니다'};
   const L = trdLive(F, close);
   if (!L || !Array.isArray(F.years) || F.years.length < 3) return {light:'n', checks:[], text:'재무 자료를 받지 못함', pass:0, years:0};
+  // 원화는 1조(1만 억) 넘으면 조 단위 한 자리 — '2,806,792억원'처럼 긴 숫자를 읽지 않게
+  const eok = v => !kr ? `$${v.toFixed(0)}억` : Math.abs(v)>=1e4 ? `${(v/1e4).toLocaleString('ko-KR',{maximumFractionDigits:1})}조원` : `${Math.round(v).toLocaleString('ko-KR')}억원`;
   const C = (label, pass, value, tip) => ({label, pass, value, tip});
   const eps = F.years.map(y=>y.eps).filter(Number.isFinite), n = eps.length;
   const short = n < GRH.years ? ` (${GRH.years}년 중 ${n}년치)` : '';
@@ -525,9 +534,9 @@ function trdGraham(F, close){
   const pe3 = L.eps3avg>0 ? L.px/L.eps3avg : null, pb = F.bvps>0 ? L.px/F.bvps : null;
   const checks = [
     C('유동비율 2 이상', Number.isFinite(F.currentRatio) ? F.currentRatio>=GRH.curRatio : null, Number.isFinite(F.currentRatio) ? `${F.currentRatio.toFixed(1)}` : '—', '유동자산 ÷ 유동부채. 1년 안에 갚을 빚의 두 배 넘게 현금화할 자산이 있나'),
-    C('장기부채 < 운전자본', Number.isFinite(F.ltDebt) && Number.isFinite(F.workingCapital) ? F.ltDebt < F.workingCapital : null, Number.isFinite(F.ltDebt) && Number.isFinite(F.workingCapital) ? `부채 $${F.ltDebt.toFixed(0)}억 · 운전자본 $${F.workingCapital.toFixed(0)}억` : '—', '장기부채가 운전자본(유동자산 − 유동부채)보다 작아야 한다'),
-    C('적자가 없었나', n ? eps.every(v=>v>0) : null, `${eps.filter(v=>v>0).length}년 흑자${short}`, `원문: ${GRH.years}년 모두 흑자. 자료가 ${GRH.years}년보다 짧으면 있는 만큼만 본다`),
-    C('배당을 꾸준히 줬나', Number.isFinite(F.divYears) ? F.divYears>=GRH.divYears : null, Number.isFinite(F.divYears) ? (F.divYears ? (F.divCapped ? `${F.divYears}년 이상 연속` : `${F.divYears}년 연속${Number.isFinite(F.divFrom)?` (${F.divFrom}년부터)`:''}`) : '배당 없음') : '—', `원문: ${GRH.divYears}년 끊기지 않은 배당. 해마다 한 번 이상 배당했나 — Yahoo 배당 이력 최근 31년으로 센다(올해 아직 안 줬으면 작년까지, 그 기간 내내 이어졌으면 'N년 이상')`),
+    C('장기부채 < 운전자본', Number.isFinite(F.ltDebt) && Number.isFinite(F.workingCapital) ? F.ltDebt < F.workingCapital : null, Number.isFinite(F.ltDebt) && Number.isFinite(F.workingCapital) ? `부채 ${eok(F.ltDebt)} · 운전자본 ${eok(F.workingCapital)}` : '—', '장기부채가 운전자본(유동자산 − 유동부채)보다 작아야 한다'),
+    C('적자가 없었나', n ? eps.every(v=>v>0) : null, `${eps.filter(v=>v>0).length}년 흑자${short}`, `원문: ${GRH.years}년 모두 흑자. 자료가 ${GRH.years}년보다 짧으면 있는 만큼만 본다${kr ? ' — DART 전체 재무제표는 2015년 사업보고서부터' : ''}`),
+    C('배당을 꾸준히 줬나', Number.isFinite(F.divYears) ? F.divYears>=GRH.divYears : null, Number.isFinite(F.divYears) ? (F.divYears ? (F.divCapped ? `${F.divYears}년 이상 연속` : `${F.divYears}년 연속${Number.isFinite(F.divFrom)?` (${F.divFrom}년부터)`:''}`) : '배당 없음') : '—', kr ? `원문: ${GRH.divYears}년 끊기지 않은 배당. 해마다 보통주 현금배당을 했나 — DART 배당 공시로 최근 ${F.divYears||12}년까지만 센다(그 기간 내내 이어졌으면 'N년 이상'이고 기준에는 아직 모자람)` : `원문: ${GRH.divYears}년 끊기지 않은 배당. 해마다 한 번 이상 배당했나 — Yahoo 배당 이력 최근 31년으로 센다(올해 아직 안 줬으면 작년까지, 그 기간 내내 이어졌으면 'N년 이상')`),
     C('이익이 자랐나', growth==null ? null : growth>=GRH.growth, growth==null ? '—' : `처음 ${k}년 → 최근 ${k}년 평균 ${growth>=0?'+':''}${growth.toFixed(0)}%${short}`, `원문: ${GRH.years}년 동안 3년 평균 이익이 3분의 1 이상 늘었나`),
     C(`PER ${GRH.pe}배 이하 (3년 평균 이익)`, pe3==null ? null : pe3<=GRH.pe, pe3==null ? '—' : `${pe3.toFixed(1)}배`, '한 해 이익이 아니라 최근 3년 평균 이익으로 잰 PER'),
     C(`PER × PBR ${GRH.pepb} 이하`, pe3==null || pb==null ? null : pe3*pb<=GRH.pepb, pe3==null || pb==null ? '—' : `${pe3.toFixed(1)} × ${pb.toFixed(1)} = ${(pe3*pb).toFixed(0)}`, `원문: PBR 1.5배 이하, 또는 PER × PBR 이 ${GRH.pepb} 이하`),
@@ -581,8 +590,8 @@ async function trdSearch(q){
     }
     const kr = trdIsKr(tkr);
     if (!kr && (!/^[A-Z][A-Z.\-]{0,5}$/.test(tkr) || /\.(KS|KQ|T)$/.test(tkr))) throw new Error('미국 주식과 국내 대형주만 볼 수 있습니다');
-    // 국내 실적은 배치가 받아 둔 DART 파일(data/screener-kr-earn.json), 재무(가치투자)는 아직 없다
-    const ep = _trdEarn[tkr] ? null : kr ? trdLoadKrEarn().then(m=>{ _trdEarn[tkr] = m && m[tkr] && m[tkr].E || null; })
+    // 국내 실적·재무(가치투자)는 배치가 받아 둔 DART 파일(data/screener-kr-earn.json) 한 곳
+    const ep = _trdEarn[tkr] && (!kr || _trdFund[tkr]!==undefined) ? null : kr ? trdLoadKrEarn().then(m=>{ const x = m && m[tkr]; _trdEarn[tkr] = x && x.E || null; _trdFund[tkr] = x && x.F && x.F.success!==false ? x.F : null; })
       : trdFetchEarnings(tkr).then(e=>{ _trdEarn[tkr] = e; }).catch(()=>{ _trdEarn[tkr] = null; });
     const fp = kr || _trdFund[tkr] ? null : trdFetchJson('/api/price?type=fundamentals&tkr=' + encodeURIComponent(tkr)).then(f=>{ _trdFund[tkr] = f; }).catch(()=>{ _trdFund[tkr] = null; });
     if (!_chsCache[tkr]) _chsCache[tkr] = await chsFetchBars(tkr, 'D');
@@ -761,7 +770,7 @@ function valVerdict(Q, P, G){
   G = G || {light:'n'};
   const buffett = Q.light==='g' && (P.light==='g' || P.light==='y'), graham = G.light==='g';
   let k, why;
-  if (Q.light==='n' && G.light==='n'){ k='none'; why='재무 자료를 받지 못했거나 ETF·적자 회사라 이 기준으로 보지 않습니다.'; }
+  if (Q.light==='n' && G.light==='n'){ k='none'; why = Q.empty && G.empty ? '은행·보험·증권은 버는 방식이 달라(예금·보험금이 부채) 버핏·그레이엄의 숫자 기준으로 보지 않습니다. PBR·배당으로 따로 판단하세요.' : '재무 자료를 받지 못했거나 ETF·적자 회사라 이 기준으로 보지 않습니다.'; }
   else if (buffett && graham){ k='both'; why='훌륭한 회사이고(버핏), 틀려도 잃지 않을 만큼 싸고 튼튼합니다(그레이엄). 두 사람 모두 반길 드문 경우입니다.'; }
   else if (buffett){ k='buy'; why = P.light==='g' ? '훌륭한 회사가 싼 편입니다. 버핏·멍거가 가장 반기는 경우입니다.' : '훌륭한 회사가 적당한 값입니다. 버핏: "훌륭한 회사를 적당한 값에 사는 것이 적당한 회사를 훌륭한 값에 사는 것보다 훨씬 낫다".'; }
   else if (graham){ k='graham'; why='버핏 기준의 훌륭한 회사는 아니지만, 그레이엄의 안전마진 기준을 모두 통과했습니다. 그레이엄은 이런 종목을 여러 개 나눠 삽니다.'; }
@@ -773,34 +782,34 @@ function valVerdict(Q, P, G){
 }
 function cbRenderValue(){
   const el = trdOnly('value2'); if (!el) return;
-  cbSetHead('미국 주식 · 그레이엄·버핏·멍거 기준 · 차트는 보지 않음 · 투자 권유 아님');
-  trdLoadMacro();   // 10년 국채금리(현금 수익률과 비교)만 쓴다 — 시장 판단은 매크로 화면
+  const kr = trdIsKr(_trdTkr), cur = kr ? 'KRW' : 'USD', sym = kr ? '₩' : '$', bond = kr ? '국고채' : '국채';
+  cbSetHead(`${kr ? '국내' : '미국'} 주식 · 그레이엄·버핏·멍거 기준 · 차트는 보지 않음 · 투자 권유 아님`);
+  trdLoadMacro();   // 10년 국채금리(미국 DGS10 · 국내 국고채 10년)만 쓴다 — 시장 판단은 매크로 화면
   const search = trdSearchHtml();
   const data = _trdTkr && _chsCache[_trdTkr];
   if (!data){
     el.innerHTML = search + `<div class="cb-panel">${cbEmptyHtml('고른 종목이 없습니다','종목 찾기 표에서 티커를 누르면 이 화면에서 자세히 봅니다.',[])}</div>` + valNoteHtml();
     return;
   }
-  if (trdIsKr(_trdTkr)){
-    el.innerHTML = search + `<div class="cb-panel">${cbEmptyHtml('국내 종목은 가치투자 자료가 아직 없습니다','국내 재무(DART 공시)를 받지 않아 그레이엄·버핏 기준을 잴 수 없습니다. 추세추종 화면에서 보세요.',[])}</div>` + valNoteHtml();
-    return;
-  }
   const bars = data.bars, last = bars[bars.length-1], d = chsDate(last.t);
-  const F = _trdFund[_trdTkr], Q = trdQuality(F), P = trdPrice(F, _trdMacro, last.c), G = trdGraham(F, last.c), W = valVerdict(Q, P, G);
-  const t10 = _trdMacro && Number.isFinite(_trdMacro.t10) ? _trdMacro.t10 : null;
+  const F = _trdFund[_trdTkr], Q = trdQuality(F), P = trdPrice(F, _trdMacro, last.c, kr), G = trdGraham(F, last.c, kr), W = valVerdict(Q, P, G);
+  const t10 = trdRate(_trdMacro, kr);
+  const doc = kr ? scrDoc('kr') : null; if (kr && doc===undefined) scrLoad('kr');   // 국내 종목 이름(목록을 받으면 다시 그린다)
+  const row = doc && Array.isArray(doc.rows) ? doc.rows.find(r=>r.t===_trdTkr) : null;
   const LV = trdLive(F, last.c) || {}, fy = LV.fy, gn = LV.gn;
   el.innerHTML = search + `
     <div class="cb-panel trd-hero is-${W.tone}">
       <div class="trd-verdict">
-        <div class="trd-name">${cbEsc(_trdTkr)} <small>${d.m}월 ${d.d}일 종가 · 최근 재무 기준</small></div>
+        <div class="trd-name">${kr ? cbEsc(row && row.name || _trdTkr) : cbEsc(_trdTkr)} <small>${kr ? cbEsc(_trdTkr)+' · ' : ''}${d.m}월 ${d.d}일 종가 · ${F && F.asOf ? `${cbEsc(F.asOf.slice(0,4))}년 ${Number(F.asOf.slice(5,7))}월 말 재무` : '최근 재무'} 기준</small></div>
         <div class="trd-word"><i class="trd-dot"></i>${W.word}</div>
         <p class="trd-why">${cbEsc(W.why)}</p>
         <small class="trd-who">버핏·멍거와 그레이엄의 기준을 따로 숫자로 옮긴 판단 · PER·수익률은 ${d.m}월 ${d.d}일 종가로 다시 계산 · 해자·경영진은 직접 판단하세요 · 투자 권유가 아닙니다</small>
       </div>
       <div class="trd-nums">
         ${trdNumHtml('PER', LV.pe!=null ? `${LV.pe.toFixed(0)}배 <em>5년 중앙 ${F && Number.isFinite(F.peMed5y)?F.peMed5y.toFixed(0)+'배':'—'}</em>` : '—')}
-        ${trdNumHtml('주주 이익 수익률', fy==null ? '—' : `${fy.toFixed(1)}% <em>국채 ${t10==null?'—':t10.toFixed(1)+'%'}</em>`, fy!=null && t10!=null ? (fy>t10?'is-up':'is-dn') : '')}
-        ${trdNumHtml('그레이엄 적정가', gn==null ? '—' : `$${chsNum(gn,'USD')} <em>지금 $${chsNum(last.c,'USD')}</em>`, gn==null ? '' : last.c<gn ? 'is-up' : '')}
+        ${F && F.fin ? `${trdNumHtml('PBR', F.bvps>0 ? `${(last.c/F.bvps).toFixed(2)}배 <em>주당순자산 ${sym}${chsNum(F.bvps,cur)}</em>` : '—')}
+        ${trdNumHtml('배당', Number.isFinite(F.divYears) ? (F.divYears ? `${F.divYears}년${F.divCapped?' 이상':''} 연속` : '배당 없음') : '—')}` : `${trdNumHtml('주주 이익 수익률', fy==null ? '—' : `${fy.toFixed(1)}% <em>${bond} ${t10==null?'—':t10.toFixed(1)+'%'}</em>`, fy!=null && t10!=null ? (fy>t10?'is-up':'is-dn') : '')}
+        ${trdNumHtml('그레이엄 적정가', gn==null ? '—' : `${sym}${chsNum(gn,cur)} <em>지금 ${sym}${chsNum(last.c,cur)}</em>`, gn==null ? '' : last.c<gn ? 'is-up' : '')}`}
       </div>
     </div>
     <div class="trd-group-title"><b>버핏 · 멍거</b> <span>훌륭한 회사를 적당한 값에 — 회사가 먼저, 값은 그다음</span></div>
@@ -810,9 +819,9 @@ function cbRenderValue(){
     <div class="cb-panel trd-direct">
       <div class="cb-panel-title">숫자로 못 보는 것 — 직접 판단</div>
       <ul><li><b>해자</b> 경쟁사가 따라오기 어려운 이유가 있나(브랜드·네트워크·비용·전환 비용)</li><li><b>경영진</b> 주주 돈을 아껴 쓰고 솔직한가(주주서한·자사주·인수 기록)</li><li><b>이해</b> 10년 뒤에도 이 사업이 어떻게 돈을 벌지 설명할 수 있나(멍거: 이해 못 하면 '너무 어려움' 상자에)</li></ul>
-    </div>` + valNoteHtml();
+    </div>` + valNoteHtml(kr);
 }
-function valNoteHtml(){
+function valNoteHtml(kr){
   return `<div class="cb-panel trd-note">
     <div class="cb-panel-title">판단 방법과 한계</div>
     <ul>
@@ -822,8 +831,9 @@ function valNoteHtml(){
       <li>PER·수익률·적정가는 화면을 열 때의 종가로 다시 계산합니다. 이익(EPS)은 분기 실적이 나올 때 바뀝니다.</li>
       <li>차트·타이밍은 보지 않습니다 — 가치투자자는 언제 오를지보다 무엇을 얼마에 사는지를 봅니다. 사고 나서 더 떨어질 수 있습니다.</li>
       <li>자사주를 많이 사는 회사(애플 등)는 자본이 작아져 ROE 가 크게 나옵니다.</li>
+      ${kr ? `<li>국내: 재무는 금감원 전자공시(DART) 사업보고서·최근 분기 보고서로 직접 계산합니다(연결, 연결이 없으면 별도 · 지배주주 몫). 전체 재무제표가 2015년부터라 '10년 흑자'·'20년 배당'은 있는 만큼만 봅니다. 값 비교는 한국 국고채 10년 금리(월평균, 한 달 늦게 나옴). 은행·보험·증권은 판정하지 않습니다. 금융 자회사가 큰 회사(현대차·기아 등)는 할부·대출이 연결에 들어가 빚·현금흐름이 실제 사업보다 나쁘게 보입니다.</li>` : ''}
     </ul>
-    <small class="fin-callout">출처: Benjamin Graham, 《The Intelligent Investor》 14장 · 버크셔 해서웨이 인수 기준(2001)·주주서한(1986 주주 이익, 1989) · 재무 SEC 공시(10-K·10-Q 로 직접 계산, 안 되면 FMP) · 해마다 EPS 최대 10년(액면분할은 지금 주식 수로 맞춤) · PER 은 Yahoo 월봉 종가 · 배당 연속 연수 Yahoo 배당 이력. 못 받은 칸은 있는 만큼만 보거나 판정 보류. 지난 재무로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
+    <small class="fin-callout">출처: Benjamin Graham, 《The Intelligent Investor》 14장 · 버크셔 해서웨이 인수 기준(2001)·주주서한(1986 주주 이익, 1989) · ${kr ? '재무 금감원 DART 사업보고서·분기 보고서(직접 계산) · 해마다 EPS 최대 10년(액면분할은 겹치는 해로 맞춤) · PER 은 네이버 월봉 종가 · 배당 연속 연수 DART 배당 공시 · 국고채 10년 FRED(OECD 장기금리 한국)' : '재무 SEC 공시(10-K·10-Q 로 직접 계산, 안 되면 FMP) · 해마다 EPS 최대 10년(액면분할은 지금 주식 수로 맞춤) · PER 은 Yahoo 월봉 종가 · 배당 연속 연수 Yahoo 배당 이력'}. 못 받은 칸은 있는 만큼만 보거나 판정 보류. 지난 재무로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
   </div>`;
 }
 
@@ -1106,7 +1116,7 @@ function trdValueCardHtml(title, R){
   const word = {g:'좋음', y:'보통', r:'나쁨', n:'모름'}[R.light];
   return `<div class="trd-light trd-vcard is-${R.light}">
     <div class="trd-vhead"><span class="trd-lamps" aria-label="${word}">${['g','y','r'].map(c=>`<i class="trd-lamp is-${c}${R.light===c?' is-on':''}"></i>`).join('')}</span><div class="trd-light-name">${title}</div><span class="trd-vsum">${cbEsc(R.text)}</span></div>
-    ${R.checks.length ? `<ul class="trd-vchecks">${R.checks.map(c=>`<li data-tip="${cbEsc(c.tip)}">${mnvCheckIcon(c.pass)}<span>${c.label}</span><em class="cb-num">${cbEsc(c.value)}</em></li>`).join('')}</ul>` : `<div class="trd-light-text">ETF·적자 회사는 이 기준으로 보지 않습니다</div>`}
+    ${R.checks.length ? `<ul class="trd-vchecks">${R.checks.map(c=>`<li data-tip="${cbEsc(c.tip)}">${mnvCheckIcon(c.pass)}<span>${c.label}</span><em class="cb-num">${cbEsc(c.value)}</em></li>`).join('')}</ul>` : `<div class="trd-light-text">${cbEsc(R.empty || 'ETF·적자 회사는 이 기준으로 보지 않습니다')}</div>`}
   </div>`;
 }
 function trdNoteHtml(kr){

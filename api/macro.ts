@@ -9,10 +9,11 @@ const { authenticateRequest, sendAuthFailure, safeEqual } = require('./_auth.js'
 //  - 받은 최신 관측일이 저장된 날짜와 같으면 KV 를 다시 쓰지 않는다. 받기에 실패하면 마지막 정상 값을 그대로 둔다.
 // 처음 네 개(2026-11-26 사용자 지정) + 빈칸 채우기 다섯 카드용 여섯 개(같은 날 사용자 선택): 2년물·기준금리(앞으로의 금리),
 // 연준 총자산(주 1회), S&P 500(200일선), 삼의 법칙(월 1회), VIX.
+// 한국 국고채 10년(IRLTLT01KRM156N, 월 1회·한 달 늦음)은 2026-12-07 국내 가치투자 화면의 값 비교에만 쓴다(신호등 아님).
 // 신용은 2026-12-02 사용자 결정으로 Baa 회사채(BAA10Y) → 하이일드 회사채 가산금리(BAMLH0A0HYM2, ICE BofA) — 신호등 기준(3개월 +1%p·5%)이 원래 하이일드용이다.
-export const FRED_SERIES = ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS'] as const;
+export const FRED_SERIES = ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS', 'IRLTLT01KRM156N'] as const;
 // 자료가 '오래됐다'고 볼 날 수 — 공표 주기가 다르다(달러 지수·연준 자산은 주 1회, 삼의 법칙은 다음 달 초에 지난달 값).
-export const STALE_DAYS: Record<string, number> = { DTWEXBGS: 14, WALCL: 14, SAHMREALTIME: 75 };
+export const STALE_DAYS: Record<string, number> = { DTWEXBGS: 14, WALCL: 14, SAHMREALTIME: 75, IRLTLT01KRM156N: 75 };
 export const FRED_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv';
 export const CACHE_KEY = 'macro_fred';
 export const CHECK_KEY = 'macro_fred_checked';
@@ -224,6 +225,7 @@ export function macroPayload(cache: MacroCache | null) {
   return {
     success: true, source: 'FRED', asOf: ids.map(id => series[id].date).sort().pop(), updatedAt: cache!.updatedAt, series,
     t10: series.DGS10 ? series.DGS10.value : null,
+    kr10: series.IRLTLT01KRM156N ? series.IRLTLT01KRM156N.value : null,   // 한국 국고채 10년(OECD 장기금리, 월평균) — 국내 가치투자 '국고채보다 나은가'
     curve: series.T10Y2Y ? { now: series.T10Y2Y.value, min12m: min12m('T10Y2Y') } : null,
     credit: series.BAMLH0A0HYM2 ? { now: series.BAMLH0A0HYM2.value, ago3m: ago3m('BAMLH0A0HYM2') } : null,
     dxy: series.DTWEXBGS ? { now: series.DTWEXBGS.value, ago3m: ago3m('DTWEXBGS') } : null,
