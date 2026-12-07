@@ -82,7 +82,7 @@ assert.match(page, /type=earnings/)
 const pick = name => { const i = page.indexOf(`function ${name}(`); assert.ok(i >= 0, name); let d = 0, j = page.indexOf('{', i); for (let k = j; k < page.length; k += 1) { if (page[k] === '{') d += 1; else if (page[k] === '}') { d -= 1; if (!d) return page.slice(i, k + 1) } } }
 const constLine = name => page.split('\n').find(l => l.startsWith(`const ${name} =`))
 const ctx = vm.createContext({ Number, Math, String, Object, Array })
-vm.runInContext(['TRD_EPS_MIN', 'TRD_Q', 'TRD_PE_BAND', 'GRH'].map(constLine).join('\n') + '\n' + ['trdAccel3', 'trdEarnings', 'trdQuality', 'trdLive', 'trdPrice', 'trdGraham'].map(pick).join('\n')
+vm.runInContext(['TRD_EPS_MIN', 'TRD_Q', 'TRD_PE_BAND', 'GRH', 'TRD_FIN_TEXT'].map(constLine).join('\n') + '\n' + ['trdAccel3', 'trdEarnings', 'trdQuality', 'trdLive', 'trdRate', 'trdPrice', 'trdGraham'].map(pick).join('\n')
   + '\nthis.T={trdEarnings,trdQuality,trdPrice,trdGraham};', ctx)
 const T = ctx.T
 const q = T.trdQuality(fu)

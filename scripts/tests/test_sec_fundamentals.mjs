@@ -137,7 +137,7 @@ const F = J(S.secFundamentals(makeFacts(), yahoo, TODAY))
   const pick = name => { const i = page.indexOf(`function ${name}(`); assert.ok(i >= 0, name); let d = 0, j = page.indexOf('{', i); for (let k = j; k < page.length; k += 1) { if (page[k] === '{') d += 1; else if (page[k] === '}') { d -= 1; if (!d) return page.slice(i, k + 1) } } }
   const constLine = name => page.split('\n').find(l => l.startsWith(`const ${name} =`))
   const ctx = vm.createContext({ Number, Math, String, Object, Array, Infinity })
-  vm.runInContext(['TRD_Q', 'TRD_PE_BAND', 'GRH'].map(constLine).join('\n') + '\n' + ['trdLive', 'trdQuality', 'trdPrice', 'trdGraham'].map(pick).join('\n')
+  vm.runInContext(['TRD_Q', 'TRD_PE_BAND', 'GRH', 'TRD_FIN_TEXT'].map(constLine).join('\n') + '\n' + ['trdLive', 'trdRate', 'trdQuality', 'trdPrice', 'trdGraham'].map(pick).join('\n')
     + '\nthis.T={trdQuality,trdPrice,trdGraham};', ctx)
   const full = J(S.withLongHistory(null, { earnings: null, years: null, divYears: 25, divFrom: 2001, fund: F }))
   const q = ctx.T.trdQuality(full), p = ctx.T.trdPrice(full, { t10: 4.2 }, 177), g = ctx.T.trdGraham(full, 177)
@@ -145,7 +145,7 @@ const F = J(S.secFundamentals(makeFacts(), yahoo, TODAY))
   assert.notEqual(p.light, 'n', '가격 판정이 열린다')
   assert.notEqual(g.light, 'n', '그레이엄 판정이 열린다')
   assert.ok(p.checks[0].pass != null, '5년 중앙 PER 비교가 된다')
-  assert.match(page, /재무 SEC 공시/, '출처를 화면에 밝힌다')
+  assert.match(page, /SEC 공시\(안 되면 FMP\)/, '출처를 화면에 밝힌다')
 }
 
 // ── 받는 쪽: SEC 로 되면 FMP 를 부르지 않는다 ──
