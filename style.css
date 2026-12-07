@@ -243,6 +243,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-div-tip-owner{display:inline-flex;align-items:center;gap:6px;min-width:54px;color:color-mix(in srgb,var(--tiptx) 84%,transparent);font-weight:700;white-space:nowrap}
     .cb-div-tip-owner i{width:7px;height:7px;border-radius:50%;flex-shrink:0}
     .cb-chart-tip{
+      padding:7px 10px;
       --tx:var(--tiptx);
       --mut:color-mix(in srgb,var(--tiptx) 82%,transparent);
       --lab:color-mix(in srgb,var(--tiptx) 68%,transparent);

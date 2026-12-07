@@ -9,6 +9,10 @@
 - 새 작업을 마치면 `docs/rules/` 의 해당 주제 절을 고치고, 바뀐 이유와 예전 모습은 이 파일 맨 위에 새 절로 적는다.
 
 
+## 2026-12-07 차트 설명 상자
+
+Eddie '차트에 마우스 올리면 드러나는 텍스트 상자가 카드 모양보다 더 큰 사이즈로 컬러도 튀게 드러난다'. 성과 차트 `cb-perf-tip` 이 마우스를 따라가며 카드 아래로 삐져나왔고 `--tipbg`(거의 불투명) 라 네이비·다크에서 카드보다 어둡게 튀었다. `cbPerfHover` 가 상자를 차트 카드(`.cb-panel`) 안쪽으로 가두고, workspace-ui.css 맨 끝에서 차트 설명 상자 5종(`.cb-chart-tip`·`.pro-xh-tip`·`.cb-trend-tip`·`.cf-sk-tip`·`.chs-tip`)에 `--tipbg` 66% 투명 + 뒤 흐림 + 옅은 그림자 + 작은 안쪽 여백을 줬다. 글 설명 상자(`.table-float-tip`)·Plotly 는 그대로.
+
 ## 2026-12-07 마우스 포커스 테두리 없앰
 
 Eddie '마우스 옮기다 보면 카드 바깥쪽에 아웃라인이 계속 생긴다'(첨부: 사이드바 '투자 분석' 하늘색 선). 원인은 전역 `:focus-visible{outline:3px solid var(--acc)}`(style.css) — 키보드로 한 번 눌렀거나 스크립트가 포커스를 옮긴 뒤에는 마우스를 움직여도 테두리가 남는다. `core/startup.js` 가 마우스·터치 입력이면 `body.using-mouse` 를 달고(Tab·방향키·Enter·Space 를 누르면 뗀다), style.css 가 그동안 `:focus-visible` outline 을 없앤다. 카드 hover 테두리는 원래 없다(검사로 확인).

@@ -404,7 +404,7 @@ function _cbPerfTipEl(){
   let t = document.getElementById('cb-perf-tip');
   if(!t){
     t = document.createElement('div'); t.id = 'cb-perf-tip'; t.className = 'cb-chart-tip';
-    t.style.cssText = 'position:fixed;z-index:9999;display:none;pointer-events:none;background:var(--tipbg);color:var(--tiptx);border:1px solid var(--tipbd);border-radius:var(--r-md);padding:9px 11px;box-shadow:var(--tipshadow);font-size:var(--fs-cap);min-width:158px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;letter-spacing:0';
+    t.style.cssText = 'position:fixed;z-index:9999;display:none;pointer-events:none;color:var(--tiptx);border:1px solid var(--tipbd);border-radius:var(--r-md);font-size:var(--fs-cap);min-width:150px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;letter-spacing:0';
     document.body.appendChild(t);
   }
   return t;
@@ -431,6 +431,13 @@ function cbPerfHover(ev, idx){
   let x = ev.clientX + pad, y = ev.clientY + pad;
   if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - pad;
   if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - pad;
+  // 설명 상자가 차트 카드 밖으로 삐져나오지 않게 카드 안쪽에 가둔다(2026-12-07 Eddie '카드 모양보다 더 크게 튀어나온다').
+  const card = (document.getElementById('cb-perf-guide')||{}).closest ? document.getElementById('cb-perf-guide').closest('.cb-panel') : null;
+  if (card) {
+    const c = card.getBoundingClientRect(), m = 8;
+    x = Math.min(x, c.right - m - r.width);  x = Math.max(x, c.left + m);
+    y = Math.min(y, c.bottom - m - r.height); y = Math.max(y, c.top + m);
+  }
   t.style.left = Math.max(8, x) + 'px';
   t.style.top = Math.max(8, y) + 'px';
   const g = document.getElementById('cb-perf-guide');

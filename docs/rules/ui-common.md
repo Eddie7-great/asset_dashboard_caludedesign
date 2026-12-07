@@ -47,6 +47,8 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 
 - **포커스 테두리는 키보드로 다닐 때만(사용자 결정 2026-12-07)** — 전역 `:focus-visible` 3px `--acc` 테두리는 그대로 두되 `body.using-mouse`(`core/startup.js`: mousemove·mousedown·touchstart 로 달고 Tab·방향키·Enter·Space 로 뗀다) 동안에는 `outline:none!important`(style.css). 사이드바 선택 메뉴·카드 바깥에 하늘색 선이 남지 않게. 새 포커스 스타일을 만들 때도 마우스 중에는 안 보이게.
 
+- **차트 설명 상자는 카드 유리판 톤(사용자 결정 2026-12-07)** — `.cb-chart-tip`·`.pro-xh-tip`·`.cb-trend-tip`·`.cf-sk-tip`·`.chs-tip` 은 `--tipbg` 66% 투명 + `backdrop-filter` 흐림(workspace-ui.css 맨 끝), 안쪽 여백 7px 10px. 마우스를 따라다니는 상자(`cbPerfHover`)는 차트 카드 안쪽으로 가둔다 — 카드 밖으로 나오지 않는다. 새 차트 설명 상자도 같은 틀로.
+
 ## 공통 표·입력
 
 - **표의 한 칸에 `flex:1`, 나머지 고정 폭으로 두지 않는다** — 클래스 격자, 모든 칸 `minmax(최소,fr)`(`.cb-dca-*`, `.cb-tax-hist-*`, `.cb-div-*`, `.cb-family-*`). 칸 수를 바꾸면 격자 틀도(테스트 대조).
