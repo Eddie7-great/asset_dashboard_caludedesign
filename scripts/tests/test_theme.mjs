@@ -85,7 +85,8 @@ assert.match(ws, /\.cf-section-tabs \.cf-section-tab\.active\{background:transpa
 
 // 테마 맞춤 다듬기(2026-11-25 사용자 요청)
 // 지금 화면 표시(세부 메뉴·보기 전환·현금 흐름·자산군 탭)는 --nav-on — 라이트 파랑·네이비 청록·다크 회백색
-assert.match(style, /:root \{[^}]*--nav-on:var\(--acc\);/);
+// 라이트는 --acc 보다 한 단계 진한 파랑 — 유리판 뒤 파란 빛 위에서도 글자 대비 4.5:1(2026-12-07 검사기 점검)
+assert.match(style, /:root \{[^}]*--nav-on:#1a52ad;/);
 assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--nav-on:#f2f4f7;/);
 assert.match(style, /\[data-theme="navy"\] \{[^}]*--acc:#5cceea;[^}]*--nav-on:var\(--acc\);/);
 assert.match(ws, /#page-sections a\[aria-current\]\{color:var\(--nav-on\);box-shadow:inset 0 -2px 0 var\(--nav-on\)\}/);

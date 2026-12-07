@@ -1073,6 +1073,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .fin-goal-card-pct{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:4px}
 .fin-goal-card-pct>b{font:800 var(--fs-kpi)/1.1 var(--font-num);letter-spacing:-.02em;color:var(--tx)}
 .fin-goal-card-pct>span{font-size:var(--fs-cap);color:var(--mut);font-family:var(--font-num);font-variant-numeric:tabular-nums;text-align:right}
+.fin-goal-card-pct>span>i{font-style:normal;white-space:nowrap}
 .fin-goal-card .fin-meter{height:var(--bar-h-lg);margin-top:0}
 .fin-goal-facts{margin:4px 0 0;display:flex;flex-direction:column;gap:5px}
 .fin-goal-facts>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:var(--fs-cap)}
@@ -2228,7 +2229,7 @@ body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
 .trd-chip{height:28px;padding:0 10px;border-radius:var(--r-md);border:1px solid var(--bd2);background:var(--inner-bg);color:var(--tx);font-size:var(--fs-cap);font-weight:700;cursor:pointer}
 .trd-chip:hover{border-color:var(--acc);color:var(--acc)}
 .trd-err{margin:8px 0 0;color:var(--dn);font-size:var(--fs-cap)}
-.trd-hero{margin-top:12px;padding:20px 22px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:center;border-left:4px solid var(--hero-tone,var(--lab))}
+.trd-hero{margin-top:12px;padding:20px 22px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:center}
 .trd-hero.is-up{--hero-tone:var(--up)}.trd-hero.is-dn{--hero-tone:var(--dn)}.trd-hero.is-acc{--hero-tone:var(--acc)}.trd-hero.is-mid{--hero-tone:var(--warn)}
 .trd-name{font-size:var(--fs-card);font-weight:800}
 .trd-name small{font-size:var(--fs-cap);color:var(--lab);font-weight:500;margin-left:6px}
