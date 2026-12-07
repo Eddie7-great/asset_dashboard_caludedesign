@@ -161,7 +161,7 @@ export async function dartCorpMap(key, fetchImpl = fetch) {
 export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 120, fsHint = null } = {}) {
   const Y0 = Number(today.slice(0, 4))
   const sleep = (ms) => new Promise(r => setTimeout(r, ms))
-  let fs = fsHint || 'CFS', calls = 0
+  let fs = fsHint || 'CFS', calls = 0, miss = null
   const reports = {}
   const one = async (y, p) => {
     let d
@@ -175,7 +175,11 @@ export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 
     }
     if (DART_STOP.has(d.status)) throw new Error(`dart_status_${d.status}`)
     await sleep(wait)
-    return d.status === '000' && d.list.length ? reportFacts(d.list) : null
+    if (!(d.status === '000' && d.list.length)) return null
+    const f = reportFacts(d.list)
+    // EPS 줄을 못 찾은 보고서 — '주당'이 든 계정 이름·끝 이름을 남긴다(실패 이유를 맞춰 볼 때, 숫자 없음)
+    if (!f.eps && !miss) miss = [...new Set(d.list.filter(r => /주당/.test(String(r.account_nm || ''))).map(r => `${r.sj_div}:${String(r.account_nm).replace(/\s/g, '')}:${String(r.account_id || '').split('_').pop()}`))].slice(0, 6).join(' | ') || '주당 계정 없음'
+    return f
   }
   const year = async (y) => {
     const R = {}
@@ -199,5 +203,5 @@ export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 
   }
   // 받은 보고서 요약(실패 이유를 맞춰 볼 때 — 숫자·비밀값 없음): '2026:Q3,H1,Q1 2025:FY,Q3,H1,Q1'
   const found = Object.keys(reports).sort().reverse().map(y => `${y}:${Object.keys(reports[y]).join(',')}`).join(' ')
-  return { E: dartEarnings(reports, today, fs), fs, calls, found }
+  return { E: dartEarnings(reports, today, fs), fs, calls, found: miss ? `${found} · EPS 줄 없음 → ${miss}` : found }
 }
