@@ -299,7 +299,7 @@ assert.doesNotMatch(scriptSource, /_drawBubbleExternalLabels|_repositionBubbleCe
 assert.match(cobaltSource, /const top3Div = \[\.\.\.list\]\.sort\(\(a,b\)=>b\.incomeKRW-a\.incomeKRW\)\.slice\(0,3\);/, '상위 3종목 = 배당 수입 큰 순')
 assert.match(cobaltSource, /<span data-tip="\$\{cbEsc\(topTip\)\}">상위 3종목<\/span>이 <b class="cb-num">\$\{top3DivShare\.toFixed\(0\)\}%<\/b>/, "상위 3종목 몫은 '누가 얼마 받나' 머리 오른쪽 한 번(2026-12-06 시안3)")
 assert.match(cobaltSource, /const topTip=[^;]*top3Div\.map\(\(x,k\)=>`\$\{k\+1\}\. \$\{\[ownerF\?'':x\.i\.owner,x\.title\|\|'종목명 미확인'\]\.filter\(Boolean\)\.join\(' · '\)\} \$\{cbDisp\(x\.incomeKRW\)\}`\)/, '말풍선에 소유주·종목명·금액(티커 없이)')
-assert.match(cobaltSource, /growthLine:avgG==null&&rawHistoryList\.length===0\?'이력 조회 중':`산출 \$\{gList\.length\}\/\$\{list\.length\} · 원본 \$\{rawHistoryList\.length\}\/\$\{list\.length\}`/, '배당성장률 산출 수와 원본 이력 확보 수를 분리해 표시')
+assert.match(cobaltSource, /growthLine:avgG==null&&rawHistoryList\.length===0\?'이력 조회 중…':`산출 \$\{gList\.length\}\/\$\{list\.length\} · 원본 \$\{rawHistoryList\.length\}\/\$\{list\.length\}`/, '배당성장률 산출 수와 원본 이력 확보 수를 분리해 표시')
 assert.match(cobaltSource, /<span class="cb-div-history-status">\$\{o\.growthLine\}<\/span>/)
 assert.match(scriptSource, /const DIV_HIST_CACHE_VERSION = 3[\s\S]*const missingExpected = expectedDividendKeys\.filter[\s\S]*const missingRetryDue = missingExpected\.length>0 && age>=86400000[\s\S]*obj\.version===DIV_HIST_CACHE_VERSION[\s\S]*version:DIV_HIST_CACHE_VERSION/, '누락 이력은 하루 뒤 재검증하고 정상 이력 캐시는 버전·7일 기준으로 재사용')
 assert.match(priceApiSource, /const symbols = krMatch[\s\S]*`\$\{krMatch\[1\]\}\.KS`,`\$\{krMatch\[1\]\}\.KQ`[\s\S]*for \(const sym of symbols\)/, '국내 배당 이력은 코스피 조회 실패 시 코스닥 심볼로 재조회')

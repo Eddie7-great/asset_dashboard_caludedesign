@@ -135,7 +135,7 @@ async function attemptLogin() {
   errEl.textContent = '';
   const btn = document.querySelector('.login-btn');
   btn.disabled = true;
-  btn.textContent = '확인 중...';
+  btn.textContent = '확인 중…';
   btn.setAttribute('aria-busy','true');
   document.getElementById('login-form')?.setAttribute('aria-busy','true');
   try {

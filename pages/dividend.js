@@ -376,7 +376,7 @@ function cbRenderDiv(){
        <select class="cb-input" data-div-year="1" onchange="cbDivYear(this.value)" style="padding:6px 9px">${years.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}년</option>`).join('')}</select>
      </label>`
   );
-  const heroArg = {list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)};
+  const heroArg = {list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중…':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)};
   const owners = alloc.owners.filter(o=>o.gross>0).sort((a,b)=>OWNERS.indexOf(a.owner)-OWNERS.indexOf(b.owner));
   const ownerMax = Math.max(1,...owners.map(o=>o.gross||0));
   const taxSum = alloc.owners.reduce((s,o)=>s+(o.tax||0),0);

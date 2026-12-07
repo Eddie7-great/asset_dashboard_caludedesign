@@ -49,10 +49,10 @@ function cbRenderFam(){
     <div class="cb-panel cb-table-panel cb-family-table-panel" style="padding:14px 16px">
       <div class="cb-family-table-toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <div class="cb-panel-title">${_famKey==='all'?'전체 투자자산':cbEsc(_famKey)+' 투자자산'} · ${held.length}종목</div>
-        <div style="display:flex;align-items:center;gap:7px;background:var(--inner);border:1px solid var(--bd2);border-radius:9px;padding:6px 11px;width:220px">
-          <span style="color:var(--dim);font-size:var(--fs-cap)">⌕</span>
-          <input value="${cbEsc(_famQ)}" oninput="cbFamSearch(this.value)" placeholder="티커·종목명 검색…" style="background:transparent;border:none;color:var(--tx);font-family:var(--font-ui);font-size:var(--fs-cap);width:100%;outline:none" />
-        </div>
+        <label class="cb-fam-search">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" aria-label="보유 종목 검색" autocomplete="off" data-no-comma="1" value="${cbEsc(_famQ)}" oninput="cbFamSearch(this.value)" placeholder="티커·종목명 검색…" />
+        </label>
       </div>
       <!-- 칸 폭은 .cb-family-head/.cb-family-row 격자(workspace-ui.css). 소유주 · 계좌 · 종목 순서는 보유 목록과 같다. -->
       <div class="cb-tblwrap"><div class="cb-family-table">

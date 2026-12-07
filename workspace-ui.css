@@ -574,7 +574,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
    같은 #add-modal DOM·같은 저장 함수를 쓰고 모양만 바꾼다. 좁은 화면은 기존 팝업 그대로다. */
 @media(min-width:1101px){
   #add-modal.modal-overlay{left:auto;right:0;width:440px;background:transparent;justify-content:flex-end;align-items:stretch;pointer-events:none}
-  #add-modal .modal-content{pointer-events:auto;width:440px;max-width:none!important;height:100%;max-height:none;box-sizing:border-box;border-radius:0;border-width:0 0 0 1px;box-shadow:-12px 0 32px -18px rgba(15,23,42,.35);overflow:auto!important}
+  #add-modal .modal-content{pointer-events:auto;width:440px;max-width:none!important;height:100%;max-height:none;box-sizing:border-box;border-radius:0;border-width:0 0 0 1px;box-shadow:-12px 0 32px -18px rgba(15,23,42,.35);overflow:auto!important;overscroll-behavior:contain}
   body:has(#add-modal.active) .content-area{padding-right:440px;box-sizing:border-box}
   /* 패널이 열려 본문이 좁아지면 숫자 카드는 2열, 표는 줄이지 않고 옆으로 밀어 본다(금액이 잘리거나 두 줄로 꺾이지 않게) */
   body:has(#add-modal.active) .pro-kpis.holdings-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -808,7 +808,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 #page-sections a:hover{background:transparent;color:var(--tx)}
 #page-sections a[aria-current]{background:transparent;color:var(--acc);font-weight:700;box-shadow:inset 0 -2px 0 var(--acc)}
 /* 소유주·기간 탭 — 회색 세그먼트 안의 버튼. 예전 공용 테두리 버튼 규칙을 여기서 끊는다 */
-#owner-tabs-container .owner-btn,#cb-head-widgets .owner-tabs .owner-btn{min-height:32px;padding:5px 12px;border:0;border-radius:var(--r-md);background:transparent;color:var(--mut);font:500 var(--fs-body)/1.4 var(--font-ui)}
+#owner-tabs-container .owner-btn,#cb-head-widgets .owner-tabs .owner-btn{min-height:32px;padding:5px 12px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--mut);font:500 var(--fs-body)/1.4 var(--font-ui)}
 #owner-tabs-container .owner-btn.active,#cb-head-widgets .owner-tabs .owner-btn.active{background:var(--seg-on);color:var(--tx);font-weight:700}
 /* 카드 제목 — 15px 굵게. 제목 옆 회색 보조 설명은 12px 보통 굵기로 낮춘다 */
 .cb-panel-title,.cb-insight-title{font-size:var(--fs-card);letter-spacing:0;color:var(--tx);font-weight:700}
@@ -1892,6 +1892,18 @@ button,input,select,textarea{font-family:var(--font-ui)}
    한국어는 낱말 중간('자 / 녀1', '아 / 닙니다')에서 끊지 않고(keep-all), 그래도 넘치는 긴 글자만 끊는다(break-word —
    anywhere 와 달리 칸의 최소 폭을 줄이지 않는다). 마지막 줄에 한두 글자만 남지 않게 text-wrap:pretty. */
 body{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty}
+/* ===== 웹 점검표(2026-12-07, Vercel Web Interface Guidelines · Make Interfaces Feel Better) =====
+   ① 숫자는 어디서나 같은 폭(tabular-nums) — 시세가 바뀔 때 금액 글자가 옆으로 흔들리지 않고, 세로로 자릿수가 맞는다.
+   ② 18~22px 짜리 작은 누름 글자(표 머리글 정렬·'보기 ›'·티커·고칠 값)는 보이는 크기 그대로 두고 누르는 범위만 투명하게 24px 이상. */
+body{font-variant-numeric:tabular-nums}
+/* 구성원별 검색 칸 — 인라인 스타일(토큰 밖 모서리 9px·고정 폭)을 클래스로, 이름표(aria-label)도. */
+.cb-fam-search{display:flex;align-items:center;gap:7px;width:220px;max-width:100%;padding:6px 11px;background:var(--inner);border:1px solid var(--bd2);border-radius:var(--r-md);cursor:text}
+.cb-fam-search>span{color:var(--dim);font-size:var(--fs-cap)}
+.cb-fam-search>input{flex:1;min-width:0;width:100%;padding:0;background:transparent;border:0;color:var(--tx);font:inherit;font-size:var(--fs-cap)}
+.cb-fam-search>input::-webkit-search-cancel-button{display:none}
+.table-sort-btn,.pro-link,.cb-home-link,.scr-tkr,.scr-go,.editable-val-button,.acct-gift-link,.btn-action{position:relative}
+.cb-sort-btn::before,.table-sort-btn::before,.pro-link::before,.cb-home-link::before,.scr-go::before,.editable-val-button::before,.acct-gift-link::before,.btn-action::before{content:'';position:absolute;inset:-4px 0}
+.scr-tkr::before{content:'';position:absolute;inset:-4px -8px}
 /* 데이터 상태 '상태 해석' 5칸 — 2열 격자에서 마지막 하나가 반쪽만 차지해 옆이 비었다. */
 .fin-guidance>p:last-child:nth-child(odd){grid-column:1/-1}
 /* 목표 카드 — 3열 격자에 2개면 셋째 칸이, 4개면 둘째 줄 두 칸이 빈다. 2·4개는 2열로. */

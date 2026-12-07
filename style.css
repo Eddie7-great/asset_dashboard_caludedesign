@@ -277,7 +277,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     #gold-unit-select{background:transparent;border:none;color:var(--lab);font-size:var(--fs-micro);font-family:var(--font-num);cursor:pointer;padding:0;outline:none}
     .cf-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.55);z-index:9999;align-items:center;justify-content:center}
     .cf-modal.active{display:flex;animation:fadeIn .2s}
-    .cf-modal-content{background:var(--bg1);border-radius:var(--r-lg);padding:20px;width:400px;max-width:90%;position:relative;box-shadow:var(--gshadow);border:1px solid var(--border-light);max-height:80vh;overflow-y:auto}
+    .cf-modal-content{background:var(--bg1);border-radius:var(--r-lg);padding:20px;width:400px;max-width:90%;position:relative;box-shadow:var(--gshadow);border:1px solid var(--border-light);max-height:80vh;overflow-y:auto;overscroll-behavior:contain}
     .cf-modal-close{position:absolute;right:15px;top:15px;background:none;border:none;font-size:var(--fs-title);cursor:pointer;color:var(--t3)}
     .menu-btn{background:transparent;border:none;padding:8px 10px;text-align:left;border-radius:var(--r-md);font-weight:500;color:var(--t2);cursor:pointer;gap:10px;transition:background .15s,color .15s;font-size:var(--fs-body);display:flex;align-items:center;width:100%;font-family:inherit}
     .menu-btn .menu-ico{display:inline-flex;align-items:center;justify-content:center;width:17px;flex-shrink:0}
@@ -310,7 +310,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     /* 세그먼트 컨트롤 (테마 선택) */
     .side-seg-label{font-size:var(--fs-micro);letter-spacing:.1em;color:var(--t3);margin:0 3px 5px}
     .side-seg{display:flex;gap:4px;background:var(--inner-bg);border:1px solid var(--border-dark);border-radius:var(--r-md);padding:3px}
-    .side-seg-btn{flex:1;text-align:center;padding:5px 0;border-radius:var(--r-md);font-size:var(--fs-micro);font-weight:700;cursor:pointer;color:var(--t3);border:none;background:transparent;font-family:inherit;transition:background .15s,color .15s}
+    .side-seg-btn{flex:1;text-align:center;padding:5px 0;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:700;cursor:pointer;color:var(--t3);border:none;background:transparent;font-family:inherit;transition:background .15s,color .15s}
     .side-seg-btn:hover{color:var(--t1)}
     .side-seg-btn.active{background:var(--acc-soft2);color:var(--t1)}
     /* ── 사이드바 테마 — 색은 --side-* 토큰만 쓴다(기본: 진한 남색, 라이트: 흰 카드, 다크: 검정) ──
@@ -494,7 +494,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     }
     .owner-btn {
       padding: 5px 13px;
-      border-radius:var(--r-md);
+      border-radius:var(--r-sm);   /* 바깥 틀(--r-md, 안쪽 여백 3px) 안에 맞물리게 한 단계 작게 — .pro-seg·.trade-side 와 같은 짝 */
       border: none;
       background: transparent;
       font-weight: 500;
@@ -1132,7 +1132,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       .layout{display:block;padding:10px;width:100%;max-width:100vw;height:100dvh;box-sizing:border-box;overflow-x:hidden}
       .menu-col{position:fixed;top:0;left:0;bottom:0;height:100dvh;width:min(280px,82vw);
         z-index:1300;transform:translateX(-105%);transition:transform .25s ease;
-        border-radius:0 14px 14px 0;overflow-y:auto;background:var(--modal-bg)}
+        border-radius:0 14px 14px 0;overflow-y:auto;overscroll-behavior:contain;background:var(--modal-bg)}
       .menu-col.open{transform:translateX(0)}
       #sidebar-backdrop.show{display:block}
       /* 드로어 전체 스크롤 — 메뉴 리스트 인라인 flex:1/overflow:hidden 해제 (마지막 메뉴·푸터 잘림 방지) */

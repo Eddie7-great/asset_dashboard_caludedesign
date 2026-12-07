@@ -59,7 +59,7 @@
       <div class="side-rates-sep"></div>
       <div class="side-rate-row">
         <span class="side-rate-label" style="white-space:nowrap">GOLD
-          <select id="gold-unit-select" onchange="changeGoldUnit(this.value)">
+          <select id="gold-unit-select" aria-label="금 시세 단위" onchange="changeGoldUnit(this.value)">
             <option value="g" selected>(g)</option>
             <option value="돈">(돈)</option>
             <option value="kg">(kg)</option>
@@ -476,7 +476,7 @@
           </div>
         </div>
         <div id="stock-search-error" style="display:none;margin-top:8px;padding:8px 10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:6px;font-size:var(--fs-cap);color:var(--dn)"></div>
-        <div id="stock-search-loading" style="display:none;margin-top:8px;font-size:var(--fs-cap);color:var(--t3);text-align:center;padding:8px;">데이터를 찾는 중...</div>
+        <div id="stock-search-loading" style="display:none;margin-top:8px;font-size:var(--fs-cap);color:var(--t3);text-align:center;padding:8px;">데이터를 찾는 중…</div>
         <!-- 외부 API 실패 시 수동 입력 폴백 -->
         <div id="stock-manual-entry" style="display:none;margin-top:10px;padding:10px 12px;background:var(--inner-bg);border-radius:8px;border:1px dashed var(--acc);">
           <div style="font-size:var(--fs-cap);color:var(--t3);margin-bottom:6px">외부 조회 실패 시 수동으로 직접 입력할 수 있습니다.</div>
