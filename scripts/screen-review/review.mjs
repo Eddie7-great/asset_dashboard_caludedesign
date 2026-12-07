@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+// 화면 검수 도구 — 예시 데이터로 앱을 띄워 테마·폭별 캡처를 찍고, 전후를 한 장으로 붙인다.
+// 앱 코드가 아니다(배포되는 화면은 이 파일을 읽지 않는다). 쓰는 법은 .claude/skills/screen-review/SKILL.md.
+//
+//   node scripts/screen-review/review.mjs shot --out <폴더> [--views cdash,perf2] [--themes light,navy,dark]
+//        [--widths 1440] [--repo <앱 폴더>] [--inject a.js,b.js] [--impeccable <detect-antipatterns-browser.js>]
+//   node scripts/screen-review/review.mjs compare --before <폴더> --after <폴더> --out <그림.png> [--view cdash] [--width 1440]
+//
+// 브라우저 밖으로는 나가지 않는다: /api/* 는 가짜 응답, CDN·글꼴은 npm 꾸러미를 받아 대신 준다(클라우드 프록시가 CDN 을 막는다).
+import fs from 'node:fs'
+import path from 'node:path'
+import os from 'node:os'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { assets, ext, benchFor, divFor } from './fixture.mjs'
+
+const require = createRequire(import.meta.url)
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const REPO_DEFAULT = path.resolve(HERE, '../..')
+const CACHE = path.join(os.homedir(), '.cache', 'screen-review')
+// 앱의 테마 이름은 default/navy/dark — 사람에게는 라이트/네이비/다크로 부른다.
+const THEME_KEY = { light: 'default', navy: 'navy', dark: 'dark' }
+const MIME = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' }
+const PKGS = {
+  plotly: ['plotly.js-dist-min@2.26.0', 'plotly.min.js'],
+  nk400: ['@fontsource/noto-sans-kr@5', 'files/noto-sans-kr-korean-400-normal.woff2'],
+  nk700: ['@fontsource/noto-sans-kr@5', 'files/noto-sans-kr-korean-700-normal.woff2'],
+  m500: ['@fontsource/manrope@5', 'files/manrope-latin-500-normal.woff2'],
+  m700: ['@fontsource/manrope@5', 'files/manrope-latin-700-normal.woff2'],
+  m800: ['@fontsource/manrope@5', 'files/manrope-latin-800-normal.woff2'],
+}
+const FONT_CSS = [['Noto Sans KR', '400', 'nk400'], ['Noto Sans KR', '500 900', 'nk700'], ['Manrope', '500 600', 'm500'], ['Manrope', '700', 'm700'], ['Manrope', '800', 'm800']]
+  .map(([f, w, k]) => `@font-face{font-family:'${f}';font-weight:${w};src:url(http://app.local/__f/${k}.woff2)}`).join('')
+const FIXED_NOW = '2026-12-02T14:40:00+09:00' // 예시 데이터가 이 날짜에 맞춰져 있다 — 날짜가 바뀌어도 전후 캡처가 같은 조건이 되게 고정
+
+function args(argv) {
+  const o = { _: [] }
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i].startsWith('--')) o[argv[i].slice(2)] = argv[i + 1], i++
+    else o._.push(argv[i])
+  }
+  return o
+}
+const list = (v, d) => String(v || d).split(',').map(s => s.trim()).filter(Boolean)
+
+// 글꼴·Plotly 꾸러미를 한 번 받아 캐시에 둔다.
+function asset(key) {
+  const [spec, file] = PKGS[key]
+  const dir = path.join(CACHE, spec.replace(/[@/]/g, '_'))
+  const full = path.join(dir, 'package', file)
+  if (!fs.existsSync(full)) {
+    fs.mkdirSync(dir, { recursive: true })
+    const tgz = execFileSync('npm', ['pack', spec, '--silent'], { cwd: dir }).toString().trim().split('\n').pop()
+    execFileSync('tar', ['xzf', tgz], { cwd: dir })
+  }
+  return full
+}
+
+async function openApp(browser, repo, width) {
+  const p = await browser.newPage({ viewport: { width, height: 1000 }, deviceScaleFactor: 1 })
+  const errors = []
+  p.on('pageerror', e => errors.push(e.message))
+  await p.route('**/*', async r => {
+    const u = new URL(r.request().url())
+    if (u.host.includes('googleapis')) return r.fulfill({ body: FONT_CSS, contentType: 'text/css' })
+    if (u.host.includes('plot.ly')) return r.fulfill({ path: asset('plotly'), contentType: 'application/javascript' })
+    if (u.host !== 'app.local') return r.abort()
+    if (u.pathname.startsWith('/__f/')) return r.fulfill({ path: asset(path.basename(u.pathname, '.woff2')), contentType: 'font/woff2' })
+    if (u.pathname === '/api/auth') return r.fulfill({ json: { success: true, authenticated: true } })
+    if (u.pathname === '/api/kv') {
+      if (r.request().method() === 'POST') return r.fulfill({ json: { result: 'OK', revision: 2 } }) // 저장은 버린다
+      const k = u.searchParams.get('key')
+      return r.fulfill({ json: { result: JSON.stringify(k === 'assets' ? assets : k === 'ext_data' ? ext : {}), revision: 1 } })
+    }
+    if (u.pathname === '/api/dashboard' && u.searchParams.get('type') === 'benchmark') return r.fulfill({ json: benchFor(u.href) })
+    if (u.pathname === '/api/price' && u.searchParams.get('type') === 'dividend') return r.fulfill({ json: divFor((u.searchParams.get('tickers') || '').split(',')) })
+    if (u.pathname.startsWith('/api/')) return r.fulfill({ json: { success: false } }) // 못 받은 값 → 앱이 '—' 로 그린다
+    const f = path.join(repo, decodeURIComponent(u.pathname === '/' ? 'index.html' : u.pathname))
+    if (!f.startsWith(repo) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '' })
+    let body = fs.readFileSync(f)
+    if (f.endsWith('index.html')) body = body.toString().replace(/ integrity="[^"]*"/g, '') // 대신 준 Plotly 라 SRI 를 뗀다
+    return r.fulfill({ body, contentType: MIME[path.extname(f)] || 'text/plain' })
+  })
+  await p.clock.install({ time: new Date(FIXED_NOW) })
+  await p.goto('http://app.local/')
+  await p.fill('#login-pw', 'x')
+  await p.press('#login-pw', 'Enter')
+  await p.waitForTimeout(4000)
+  await p.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important}' })
+  return { p, errors }
+}
+
+// 스크롤 영역을 펼쳐 화면 전체 높이를 한 장에 담는다(배경 포함 — 라이트 유리판 뒤 빛이 빠지면 색이 달라 보인다).
+async function fullShot(p, file, width) {
+  await p.evaluate(() => {
+    document.querySelectorAll('.content-area').forEach(e => { e.style.overflow = 'visible'; e.style.height = 'auto' })
+    document.documentElement.style.height = 'auto'; document.body.style.height = 'auto'
+    const l = document.querySelector('.layout'); if (l) { l.style.height = 'auto'; l.style.minHeight = '100vh' }
+    document.querySelectorAll('.is-entering').forEach(e => e.classList.remove('is-entering'))
+  })
+  const h = await p.evaluate(() => Math.ceil(Math.max(document.documentElement.scrollHeight, document.querySelector('.layout')?.scrollHeight || 0)))
+  await p.setViewportSize({ width, height: Math.min(h + 10, 6000) })
+  await p.waitForTimeout(500)
+  await p.screenshot({ path: file, fullPage: true, timeout: 20000 })
+  await p.evaluate(() => {
+    document.querySelectorAll('.content-area').forEach(e => { e.style.overflow = ''; e.style.height = '' })
+    const l = document.querySelector('.layout'); if (l) { l.style.height = ''; l.style.minHeight = '' }
+  })
+  await p.setViewportSize({ width, height: 1000 })
+}
+
+async function shot(o) {
+  const { chromium } = require('playwright')
+  const out = path.resolve(o.out || 'shots')
+  const repo = path.resolve(o.repo || REPO_DEFAULT)
+  fs.mkdirSync(out, { recursive: true })
+  const browser = await chromium.launch()
+  const report = []
+  for (const width of list(o.widths, '1440').map(Number)) {
+    const { p, errors } = await openApp(browser, repo, width)
+    for (const theme of list(o.themes, 'light,navy,dark')) {
+      for (const view of list(o.views, 'cdash')) {
+        await p.evaluate(([t, v]) => { setTheme(t); switchView(v) }, [THEME_KEY[theme] || theme, view])
+        await p.waitForTimeout(1500)
+        for (const f of list(o.inject, '')) await p.addScriptTag({ path: path.resolve(f) })
+        const file = path.join(out, `${view}-${theme}-${width}.png`)
+        const row = { view, theme, width, file }
+        if (o.impeccable) {
+          // Impeccable 검사기: 저장소에 설치하지 않고 바깥에서 주입만 한다. 대비 지적은 유리판 뒤 그라데이션을 배경으로 잘못 읽는 오탐이 많다.
+          await p.evaluate(() => { window.__IMPECCABLE_CONFIG__ = { autoScan: false } })
+          if (!(await p.evaluate(() => typeof window.impeccableDetectAsync === 'function'))) await p.addScriptTag({ path: path.resolve(o.impeccable) })
+          row.impeccable = await p.evaluate(() => window.impeccableDetectAsync({ visualContrast: true }))
+        }
+        await fullShot(p, file, width)
+        report.push(row)
+        console.log('찍음', file)
+      }
+    }
+    if (errors.length) console.log(`스크립트 오류 ${errors.length}건(${width}px):\n  ` + [...new Set(errors)].join('\n  '))
+    await p.close()
+  }
+  await browser.close()
+  if (o.impeccable) fs.writeFileSync(path.join(out, 'impeccable.json'), JSON.stringify(report, null, 1))
+}
+
+// 전(위)·후(아래) × 라이트·네이비·다크(가로) 한 장. 이미지 파일 이름은 shot 이 만든 `<view>-<theme>-<width>.png`.
+async function compare(o) {
+  const { chromium } = require('playwright')
+  const view = o.view || 'cdash', width = o.width || '1440'
+  const themes = list(o.themes, 'light,navy,dark')
+  const img = (dir, t) => {
+    const f = path.resolve(dir, `${view}-${t}-${width}.png`)
+    return fs.existsSync(f) ? `<img src="data:image/png;base64,${fs.readFileSync(f).toString('base64')}">` : '<div class="none">없음</div>'
+  }
+  const NAME = { light: '라이트', navy: '네이비', dark: '다크' }
+  const row = (label, dir) => `<div class="lab">${label}</div>` + themes.map(t => `<figure>${img(dir, t)}<figcaption>${NAME[t] || t}</figcaption></figure>`).join('')
+  const html = `<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:24px;background:#fff;font:600 22px sans-serif;color:#222}
+    .g{display:grid;grid-template-columns:repeat(${themes.length},1fr);gap:16px}.lab{grid-column:1/-1;margin-top:8px}
+    figure{margin:0}img{width:100%;border:1px solid #ccc}figcaption{font-size:16px;color:#555;margin-top:4px}.none{padding:40px;border:1px dashed #aaa}</style>
+    <div class="g">${row('전', o.before)}${row('후', o.after)}</div>`
+  const browser = await chromium.launch()
+  const p = await browser.newPage({ viewport: { width: 2400, height: 1000 }, deviceScaleFactor: 1 })
+  await p.setContent(html)
+  await p.waitForTimeout(300)
+  await p.screenshot({ path: path.resolve(o.out || `${view}-전후-세테마.png`), fullPage: true })
+  await browser.close()
+  console.log('붙임', o.out)
+}
+
+const o = args(process.argv.slice(2))
+const cmd = o._[0]
+if (cmd === 'shot') await shot(o)
+else if (cmd === 'compare') await compare(o)
+else { console.log('쓰는 법: review.mjs shot --out <폴더> ... | review.mjs compare --before <폴더> --after <폴더> --out <그림.png>'); process.exitCode = 1 }
