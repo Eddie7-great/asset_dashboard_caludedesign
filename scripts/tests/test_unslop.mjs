@@ -25,6 +25,9 @@ assert.match(cobalt, /new MutationObserver\([\s\S]{0,120}cbTipIconSweep|cbTipIco
 const card = finance.match(/function finGoalCardHtml[\s\S]*?\n\}/)[0];
 assert.doesNotMatch(card, /'남은 금액'|'목표 달성'/, "다 모은 목표에 '달성'을 세 번 쓰지 않는다");
 assert.match(card, /fin-goal-done/, '다 모은 목표는 한 줄 문장');
+assert.match(card, /st\.key==='done'\?`<i>\$\{cbDisp\(r\.target\)\}<\/i>`/, '다 모은 목표는 금액을 한 번만(모은 돈 = 목표 금액)');
+assert.match(ws, /\.fin-goal-card-pct>span>i\{font-style:normal;white-space:nowrap\}/, '금액은 통째로 줄바꿈');
+assert.doesNotMatch(ws, /\.trd-hero\{[^}]*border-left/, '판정 카드 왼쪽 색 띠 설정 없음(유리 테두리에 덮여 두꺼운 흰 선만 남았다)');
 assert.match(card, /st\.dca==null\?'':/, "값 없는 사실 줄('해당 없음')은 그리지 않는다");
 assert.doesNotMatch(ws, /\.fin-goal-card\{[^}]*border-top:3px/, '목표 카드 윗면 색 띠 없음');
 assert.match(ws, /\.fin-goal-card \.fin-goal-chip\{[^}]*background:none/, '판정은 알약 배지가 아니라 색 점 + 글자');

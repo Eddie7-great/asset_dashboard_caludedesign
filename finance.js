@@ -720,6 +720,7 @@ function finGoalCardHtml(r, n=0, now=new Date()){
   const linkLabel=g.linkClass==='manual'?'직접 입력':(g.linkClass==='net'?'전체 순자산':((typeof CB_CLS!=='undefined'&&CB_CLS[g.linkClass]&&CB_CLS[g.linkClass].label)||'가족 투자자산'));
   const fact=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
   // 2026-12-06 'AI 티' 점검 — 다 모은 목표에 '달성'·'100%'·'남은 금액 목표 달성'을 세 번 쓰지 않는다. 판정은 이름 옆 색 점 + 글자 한 번,
+  // 다 모은 목표는 모은 돈 = 목표 금액이라 금액을 한 번만 쓴다(2026-12-07 검사기 점검). 금액은 통째로 줄바꿈(<i> nowrap).
   // 사실 줄은 값이 있는 것만, 수정·삭제는 마우스를 올리거나 포커스가 들어올 때만 보인다(CSS).
   const facts=st.key==='done'
     ? ''
@@ -729,7 +730,7 @@ function finGoalCardHtml(r, n=0, now=new Date()){
   const when=r.due&&typeof r.due.getFullYear==='function'?`${r.due.getFullYear()}년 ${r.due.getMonth()+1}월`:'기한 미정';
   return `<div class="fin-goal-card" style="--c:${finGoalTone(st)}"><div class="fin-goal-card-head"><strong>${n?`<i class="fin-goal-n">${n}</i>`:''}${cbEsc(g.name)}</strong>${finGoalChip(st)}</div>
     <small>${when}${r.due?` · ${finGoalDday(r,now)}`:''} · ${cbEsc(linkLabel)}</small>
-    <div class="fin-goal-card-pct"><b>${r.pct.toFixed(0)}%</b><span>${cbDisp(r.cur)} / ${cbDisp(r.target)}</span></div>
+    <div class="fin-goal-card-pct"><b>${r.pct.toFixed(0)}%</b><span>${st.key==='done'?`<i>${cbDisp(r.target)}</i>`:`<i>${cbDisp(r.cur)}</i> / <i>${cbDisp(r.target)}</i>`}</span></div>
     <div class="fin-meter"><i class="is-${st.key}" style="width:${r.pct}%"></i></div>
     ${facts?`<dl class="fin-goal-facts">${facts}</dl>`:'<p class="fin-goal-done">다 모았어요 — 남은 금액 없음</p>'}
     <div class="fin-row-actions"><button data-id="${safeId}" onclick="finGoalEdit(this.dataset.id)">수정</button><button data-id="${safeId}" onclick="finGoalDelete(this.dataset.id)">삭제</button></div></div>`;
