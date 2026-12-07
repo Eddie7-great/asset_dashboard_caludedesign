@@ -2863,3 +2863,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .chs-show-btns{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
 .chs-legend .chs-legend-br{flex-basis:100%;height:0}
 .chs-show-btns>span{font-size:var(--fs-cap);color:var(--lab)}
+/* 차트 설명 상자(2026-12-07 Eddie '카드보다 크고 색이 튄다') — 카드 유리판처럼 반투명 + 뒤 흐림, 그림자는 옅게. 색 토큰(--tipbg)은 그대로 쓰고 투명도만 준다. */
+.cb-chart-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.pro-xh-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.cb-trend-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.cf-sk-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.chs-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.table-float-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}

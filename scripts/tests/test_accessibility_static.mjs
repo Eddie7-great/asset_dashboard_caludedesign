@@ -86,6 +86,9 @@ for (const [, before, src, after] of sourcedScripts) {
 
 assert.doesNotMatch(html, /<(?:div|span|th|tr|li|a)\b[^>]*\bonclick=/i);
 assert.match(css, /:focus-visible/);
+// 마우스를 쓰는 동안(body.using-mouse)에는 포커스 테두리를 그리지 않는다 — 키보드를 누르면 다시 나온다(2026-12-07)
+assert.match(css, /body\.using-mouse :where\(a,button,input,select,textarea,\[tabindex\]\):focus-visible\{outline:none!important\}/);
+assert.match(readFileSync(resolve(here, '../../core/startup.js'), 'utf8'), /classList\.add\('using-mouse'\)[\s\S]*classList\.remove\('using-mouse'\)/);
 assert.match(css, /prefers-reduced-motion\s*:\s*reduce/);
 assert.match(css, /@media\s*\(pointer:coarse\)/);
 assert.match(css, /@media\s*\(max-width:400px\)[\s\S]*?#login-overlay[\s\S]*?padding/);

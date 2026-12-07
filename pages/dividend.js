@@ -181,6 +181,8 @@ function cbDivBarHover(ev, monthIndex){
   let left=ev.clientX+12, top=ev.clientY-rect.height-12;
   if(left+rect.width>window.innerWidth-10) left=ev.clientX-rect.width-12;
   if(top<10) top=ev.clientY+12;
+  const bnd=(typeof tipBounds==='function')?tipBounds(ev.currentTarget||ev.target):{left:10,right:window.innerWidth-10};
+  left=Math.max(bnd.left,Math.min(left,bnd.right-rect.width));
   tip.style.left=Math.max(10,left)+'px';
   tip.style.top=Math.max(10,Math.min(top,window.innerHeight-rect.height-10))+'px';
 }

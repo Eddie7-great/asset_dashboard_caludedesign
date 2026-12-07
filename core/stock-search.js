@@ -821,13 +821,22 @@ function formatTableFloatTipText(text){
     return mark + '\n';
   });
 }
+// 설명 상자가 사이드바·바깥으로 삐져나오지 않게 화면 본문(.content-area) 안쪽 폭을 돌려준다(2026-12-07 Eddie '카드보다 크게 튀어나온다').
+function tipBounds(el){
+  const host = el && el.closest ? el.closest('.content-area') : null;
+  const r = host ? host.getBoundingClientRect() : null;
+  const m = 8;
+  const left = Math.max(12, r ? r.left + m : 0), right = Math.min(window.innerWidth - 12, r ? r.right - m : window.innerWidth);
+  return {left, right: Math.max(right, left + 80)};
+}
 function positionTableFloatTip(tip, anchor){
   if (!tip || !anchor) return;
   const gap = 8;
   const ar = anchor.getBoundingClientRect();
   const tr = tip.getBoundingClientRect();
+  const bnd = tipBounds(anchor);
   let left = ar.left + Math.min(ar.width/2, 90) - tr.width/2;
-  left = Math.max(12, Math.min(left, window.innerWidth - tr.width - 12));
+  left = Math.max(bnd.left, Math.min(left, bnd.right - tr.width));
   let top = ar.top - tr.height - gap;
   if (top < 12) top = Math.min(window.innerHeight - tr.height - 12, ar.bottom + gap);
   tip.style.left = `${Math.round(left)}px`;

@@ -60,6 +60,8 @@
 :where(a,button,input,select,textarea,[tabindex]):focus-visible{
   outline:3px solid var(--acc)!important;outline-offset:2px!important
 }
+/* 마우스를 쓰는 동안(body.using-mouse, core/startup.js)에는 포커스 테두리를 그리지 않는다 — 키보드를 누르면 다시 나온다 */
+body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:none!important}
 .menu-btn[aria-current="page"]{background:var(--acc-soft);color:var(--t1);font-weight:700}
 
 #sidebar-backdrop{
@@ -223,7 +225,7 @@
     [data-overflow-tip][data-tip]{border-bottom:none}
     /* sticky/scroll/overflow 컨테이너에 잘리지 않는 전역 body 포털 */
     .table-float-tip{
-      position:fixed;z-index:9999;display:none;max-width:min(560px,calc(100vw - 24px));
+      position:fixed;z-index:9999;display:none;max-width:min(400px,calc(100vw - 24px));
       max-height:calc(100vh - 24px);overflow-y:auto;
       white-space:pre-line;word-break:keep-all;overflow-wrap:break-word;background:var(--tipbg);color:var(--tiptx);
       border:1px solid var(--tipbd);border-radius:var(--r-md);padding:8px 11px;
@@ -241,6 +243,7 @@
     .cb-div-tip-owner{display:inline-flex;align-items:center;gap:6px;min-width:54px;color:color-mix(in srgb,var(--tiptx) 84%,transparent);font-weight:700;white-space:nowrap}
     .cb-div-tip-owner i{width:7px;height:7px;border-radius:50%;flex-shrink:0}
     .cb-chart-tip{
+      padding:7px 10px;
       --tx:var(--tiptx);
       --mut:color-mix(in srgb,var(--tiptx) 82%,transparent);
       --lab:color-mix(in srgb,var(--tiptx) 68%,transparent);
