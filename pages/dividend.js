@@ -200,7 +200,11 @@ function cbDivFoldBtn(n, filtered){
 }
 function cbDivMoreToggle(){ _cbDivShowAll=!_cbDivShowAll; cbRenderDiv(); cbRestoreFilterFocus('cb-divm','data-div-more','1'); }
 // 달 이름표의 종목 이름 — 미국은 티커, 한국·일본은 이름(90일 목록과 같은 규칙)
-function cbDivMonthName(d){ return d.ticker&&/^[A-Z]/.test(d.ticker)?d.ticker:(d.title||d.ticker||'—'); }
+// 달 막대 아래 이름표는 한 줄(2026-12-07 Eddie '두 줄이라 보기 싫다'). 미국은 티커, 한국·일본은 이름에서
+// 국내 ETF 운용사 상표(KODEX·TIGER 등)를 뗀 짧은 이름 — 상표는 아래 '어느 종목에서 받나' 표에 그대로 있다.
+// 그래도 칸보다 길면 말줄임(…)으로 끝내고 전체 이름은 마우스를 올리면 보인다(title).
+const CB_DIV_ETF_BRANDS=/^(?:KODEX|TIGER|RISE|ACE|SOL|KIWOOM|PLUS|HANARO|KOSEF|ARIRANG|TIMEFOLIO|TIME|KBSTAR|KINDEX|1Q|WON|BNK|UNICORN|FOCUS|TREX|HK|VITA|ITF|KCGI|DAISHIN343|마이다스|에셋플러스|파워|마이티|히어로즈|HEROES)\s+(?=\S)/i;
+function cbDivMonthName(d){ return d.ticker&&/^[A-Z]/.test(d.ticker)?d.ticker:String(d.title||d.ticker||'—').replace(CB_DIV_ETF_BRANDS,''); }
 // 작년 실제(2026-12-06 사용자 결정) — 현금 흐름 '배당금' 기록(reportDividendYear 그대로, 세후 입금액)을 같은 달 막대 뒤에 점선 테두리로.
 // prev = {amt:[12], cmp:bool} — cmp 가 참(세후 기준)일 때만 '작년 같은 달보다 ▲▼%'를 적는다(세전 예상과 세후 입금을 견주지 않는다).
 function cbDivMonthsHtml(cal, nowMonth, prev){
@@ -210,7 +214,7 @@ function cbDivMonthsHtml(cal, nowMonth, prev){
   // 작년 막대가 더 높으면 금액 글자를 그 위로 올린다(점선과 겹치지 않게)
   const lift=m=>{ if(!pa||!(pa[m]>0)) return ''; const d=Math.round(pa[m]/mx*96)-Math.round(amt[m]/mx*96); return d>0?` style="margin-bottom:${d+6}px"`:''; };
   const yoy=m=>pa&&prev.cmp&&pa[m]>0&&amt[m]>0?(()=>{ const r=(amt[m]/pa[m]-1)*100; return `<small class="cb-divm-yoy ${r>=0?'is-up':'is-dn'}">${r>=0?'▲':'▼'}${Math.abs(Math.round(r))}%</small>`; })():'';
-  const who=(d,n)=>d.slice(0,n).map(x=>`<span class="cb-divm-who"><i style="background:${cbOwnerColor(x.owner)}"></i>${cbEscWrap(cbDivMonthName(x))}</span>`).join('')+(d.length>n?`<span class="cb-divm-who is-more">그 밖 ${d.length-n}</span>`:'');
+  const who=(d,n)=>d.slice(0,n).map(x=>`<span class="cb-divm-who" title="${cbEsc(x.title||x.ticker||'')}"><i style="background:${cbOwnerColor(x.owner)}"></i>${cbEsc(cbDivMonthName(x))}</span>`).join('')+(d.length>n?`<span class="cb-divm-who is-more">그 밖 ${d.length-n}</span>`:'');
   const cls=m=>`${nowMonth>=0&&m>=nowMonth?' is-future':''}${m===nowMonth?' is-now':''}${sel===m?' is-sel':sel!=null?' is-dim':''}`;
   const lab=m=>`${m+1}월 ${amt[m]>0?'배당 '+cbKrw(amt[m]):'배당 없음'}${pa?`, 작년 실제 ${pa[m]>0?cbKrw(pa[m]):'없음'}`:''}${sel===m?', 선택됨':''}. 누르면 아래 표가 그 달 종목만 보입니다.`;
   const desk=`<div class="cb-divm-cal" role="group" aria-label="월별 배당 달력 — 막대는 그 달 받는 배당, 이름은 받는 종목. 달을 누르면 아래 표가 그 달 종목만 보입니다.">${amt.map((v,m)=>`<button type="button" class="cb-divm-m${cls(m)}" style="--k:${m}" data-div-month="${m}" aria-pressed="${sel===m}" aria-label="${cbEsc(lab(m))}"${v>0?` onclick="cbDivMonthPick(${m})" onmousemove="cbDivBarHover(event,${m})" onmouseleave="cbDivBarHide()"`:' disabled'}>

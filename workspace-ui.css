@@ -186,8 +186,11 @@
 .pro-kpis.is-home{grid-template-columns:minmax(0,1.45fr) repeat(5,minmax(0,1fr))}
 .pro-kpi{display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 18px 13px;border:0;border-left:1px solid var(--bd);border-radius:0;background:none;font:inherit;color:inherit;text-align:left}
 .pro-kpi:first-child{border-left:0}
-button.pro-kpi{cursor:pointer;transition:background-color var(--dur-fast) var(--ease-out)}
-button.pro-kpi:hover{background:var(--inner-bg)}
+/* 누를 수 있는 칸의 마우스 올림 바탕은 칸 안쪽에 둥글게 띄워 그린다(2026-12-07 Eddie '마우스 올리면 카드 바깥 라인 드러남').
+   예전엔 칸 전체를 칠해 바탕이 카드 테두리에 바로 닿았고, 흐림(backdrop-filter) 판에서는 둥근 모서리 밖으로 네모 모서리가 비쳤다. */
+button.pro-kpi{cursor:pointer;position:relative;isolation:isolate}
+button.pro-kpi::before{content:"";position:absolute;inset:5px;z-index:-1;border-radius:var(--r-md);background:var(--inner-bg);opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
+button.pro-kpi:hover::before{opacity:1}
 .pro-kpi>small{font-size:var(--fs-cap);font-weight:700;color:var(--lab);word-break:keep-all}
 .pro-kpi-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;min-width:0}
 .pro-kpi-v>b{font-size:var(--fs-title);font-weight:800;line-height:1.25;letter-spacing:-.01em;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -414,7 +417,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-divm-m:hover:not(:disabled)>b{color:var(--acc)}
 .cb-divm-whos{display:flex;flex-direction:column;gap:3px;margin-top:6px;min-width:0}
 /* 이름은 블록 글자로 — 띄어쓰기 없는 긴 이름('TIGER 미국배당다우존스')이 옆 달 칸으로 넘쳐 '그 밖 N'과 겹치지 않게 칸 안에서 줄바꿈한다(2026-12-06) */
-.cb-divm-who{position:relative;display:block;min-width:0;padding-left:11px;font-size:var(--fs-cap);line-height:1.3;color:var(--mut);text-align:left;word-break:keep-all;overflow-wrap:break-word}
+.cb-divm-who{position:relative;display:block;min-width:0;padding-left:11px;font-size:var(--fs-cap);line-height:1.3;color:var(--mut);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cb-divm-who>i{position:absolute;left:0;top:5px;width:6px;height:6px;border-radius:50%}
 .cb-divm-who.is-more{color:var(--lab)}
 .cb-divm-list{display:none}
@@ -592,23 +595,25 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-dca-upcoming-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
 .cb-dca-upcoming-head small{font-size:var(--fs-cap);color:var(--lab)}
 /* 10일치라 칸이 많아도 줄바꿈한다 — 옆으로 미는 스크롤바를 만들지 않는다 */
-/* 10일을 모두 같은 폭의 칸으로 — 예정이 있는 날만 칸을 칠하고 빈 날은 '—'. 카드 폭을 끝까지 채운다(2026-11-23). */
-.cb-dca-upcoming-list{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+/* 10영업일을 한 줄 = 한 주(월~금 5칸 × 2줄)로(2026-12-07 Eddie 결정 — 1280px 에서도 한국 종목명이 안 잘린다). 휴대폰은 빈 날 숨김·2칸. 빈 날은 '—'. */
+.cb-dca-upcoming-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
 .cb-dca-upcoming-list li{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 10px;border:1px solid var(--bd);border-radius:var(--r-md);background:var(--inner)}
 .cb-dca-upcoming-list li.is-empty{background:transparent;border-style:dashed}
 .cb-dca-upcoming-list li.is-empty b{color:var(--lab);font-weight:600}
-.cb-dca-upcoming-list li.is-weekend b span{color:var(--dim)}
 .cb-dca-upcoming-list li.is-hit{border-color:color-mix(in srgb,var(--acc) 40%,var(--bd))}
-.cb-dca-upcoming-list b small{display:block;margin-top:2px;font-size:var(--fs-cap);font-weight:600;color:var(--acc)}
+.cb-dca-upcoming-list b{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.cb-dca-upcoming-list b small{margin:0;font-size:var(--fs-cap);font-weight:600;color:var(--acc)}
 .cb-dca-upcoming-none{margin-top:auto;font-size:var(--fs-cap);color:var(--dim)}
 .cb-dca-upcoming-item{min-width:0}
 .cb-dca-upcoming-item{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:1100px){.cb-dca-upcoming-list{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
 /* 휴대폰은 빈 날을 숨기고 예정일만 두 칸씩 */
 @media(max-width:768px){.cb-dca-upcoming-list{grid-template-columns:repeat(2,minmax(0,1fr))}.cb-dca-upcoming-list li.is-empty{display:none}}
 .cb-dca-upcoming-list b{font-size:var(--fs-body)}
 .cb-dca-upcoming-list b span{font-weight:500;color:var(--lab)}
 .cb-dca-upcoming-item{display:flex;align-items:center;gap:6px;font-size:var(--fs-cap);color:var(--mut)}
+.cb-dca-upcoming-fx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 6px}
+
 .cb-dca-upcoming-item i{width:7px;height:7px;border-radius:50%;flex:none}
 .cb-dca-upcoming-list em{margin-top:auto;font-style:normal;font-weight:700;font-size:var(--fs-cap);color:var(--tx)}
 .cb-dca-upcoming-empty{font-size:var(--fs-body);color:var(--lab)}
@@ -630,7 +635,9 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .bubble-weight-title small{margin-left:6px;font-size:var(--fs-cap);font-weight:500;color:var(--lab)}
 
 /* ===== 계좌별 보기·통합 일정 (2026-11-10) — workspace-pages.js. 폭은 클래스로만 준다(인라인 폭은 미디어쿼리가 못 덮는다) ===== */
-.acct-kind-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.acct-kind-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+/* 카드끼리 붙어 테두리가 겹쳐 보이지 않게(2026-12-07 Eddie '카드 중첩') — 목표가 없을 때 빈 안내 카드와 지표 줄 사이도 띄운다 */
+#cb-plan2>.cb-panel+.pro-kpis{margin-top:12px}
 .acct-kind-card{display:flex;flex-direction:column;gap:5px;min-width:0;padding:14px 16px}
 .acct-kind-card.is-empty{opacity:.62}
 .acct-kind-label{font-size:var(--fs-body);color:var(--mut)}
@@ -841,6 +848,9 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
    스크롤 한 번에 한 장씩 넘어간다(사이드·헤더는 그대로). 장마다 바탕이 딱 끊겨 바뀐다. 색·글꼴·모서리·막대는 대시보드 토큰만 쓴다.
    장 높이(--rep-h)는 reportMount 가 스크롤 영역의 실제 높이로 넣는다 — 퍼센트 높이는 flex 스크롤 영역에서 믿을 수 없다. */
 .rep-scroll{position:relative;padding:0!important;scroll-snap-type:y mandatory;scroll-behavior:smooth;overscroll-behavior:contain}
+/* 장 넘김은 오른쪽 점(.rep-dots)·휠·키보드로 한다 — 점이 보이는 넓고 높은 화면에서는 같은 일을 하는 세로 스크롤바를 숨긴다
+   (2026-12-07 Eddie '결산 리포트 우측 스크롤바 없어도 되지 않나'). 점이 숨는 좁은·낮은 화면은 스크롤바를 그대로 둔다. */
+@media(min-width:861px) and (min-height:621px){.rep-scroll{scrollbar-width:none}.rep-scroll::-webkit-scrollbar{display:none;width:0}}
 .rep-page{position:relative;min-height:var(--rep-h,calc(100dvh - 140px));box-sizing:border-box;display:flex;align-items:center;scroll-snap-align:start;scroll-snap-stop:always;padding:clamp(28px,5vh,64px) clamp(64px,6vw,96px) clamp(28px,5vh,64px) clamp(28px,5vw,88px);overflow:hidden;background:transparent;color:var(--tx)}
 .rep-inner{width:100%;max-width:1120px;margin:0 auto;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:center}
 .rep-inner.is-single{grid-template-columns:minmax(0,1fr);max-width:720px}
@@ -1728,13 +1738,15 @@ button,input,select,textarea{font-family:var(--font-ui)}
 #cf-fixed-dca-sum[hidden]{display:none}
 @media(max-width:768px){.cf-fixed-side{overflow:visible}}
 /* 한 달 중 언제 빠지나(2026-11-30 사용자 결정 A안) — 분포 카드 아래 남는 높이를 채운다. 막대는 HTML, 색은 토큰만 */
-.cf-fixed-side>.cf-fixed-when-panel{flex:1 0 auto;padding:14px;display:flex;flex-direction:column;gap:10px}
-#cf-fixed-when{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+/* 남는 높이가 모자라면 막대 영역부터 줄어든다(2026-12-07 Eddie '카드 높이 때문에 스크롤바가 불필요하게 생긴다') —
+   예전엔 막대 최소 120px 를 지켜 두 카드 합이 열 높이를 넘어 오른쪽 열에 스크롤바가 생겼다. 그래도 모자라면 그때만 스크롤 */
+.cf-fixed-side>.cf-fixed-when-panel{flex:1 1 auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+#cf-fixed-when{flex:1;display:flex;flex-direction:column;gap:8px}
 .cf-when-note{margin:0;font-size:var(--fs-cap);color:var(--lab);line-height:1.6}
 .cf-when-key{display:inline-block;width:9px;height:9px;border-radius:var(--r-sm);background:var(--acc);margin-right:4px;vertical-align:-1px}
 .cf-when-key.is-card{background:var(--acc);opacity:.4}
 .cf-when-key.is-pay{width:0;height:10px;border-radius:0;background:none;border-left:2px dashed var(--up);margin-right:5px}
-.cf-when-bars{display:flex;align-items:flex-end;gap:2px;flex:1;min-height:120px;padding-top:34px}
+.cf-when-bars{display:flex;align-items:flex-end;gap:2px;flex:1;min-height:64px;padding-top:34px}
 .cf-when-day{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;border-radius:var(--r-sm)}
 .cf-when-day>i{display:block;width:100%;background:var(--acc);min-height:2px}
 .cf-when-day>i:first-of-type{border-radius:var(--r-sm) var(--r-sm) 0 0}

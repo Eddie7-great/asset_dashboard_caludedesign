@@ -114,7 +114,7 @@ const divMonths = dividendContext.cbDivMonthsHtml(divCal, -1)
 assert.match(divMonths, /onmousemove="cbDivBarHover\(event,0\)"/, '배당 달에 종목별 상세 호버 연결')
 assert.match(divMonths, /onclick="cbDivMonthPick\(0\)"/, '배당 달 클릭을 월별 종목 필터에 연결')
 assert.match(divMonths, /data-div-month="1" aria-pressed="false"[^>]*disabled>/, '배당 없는 달은 누를 수 없다')
-assert.match(divMonths, /<span class="cb-divm-who"><i style="background:#999"><\/i>VOO<\/span>/, '받는 종목 이름표는 소유주 색 점 + 이름(미국은 티커, 한국·일본은 이름)')
+assert.match(divMonths, /<span class="cb-divm-who" title="[^"]*"><i style="background:#999"><\/i>VOO<\/span>/, '받는 종목 이름표는 소유주 색 점 + 이름(미국은 티커, 한국·일본은 이름)')
 {
   const amt = [0, 120000, 0, 265000, 0, 80000, 0, 0, 0, 0, 0, 0]
   const html = dividendContext.cbDivMonthsHtml({ monthAmt: amt, monthDetails: Array.from({ length: 12 }, () => []) }, -1)

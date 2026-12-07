@@ -60,5 +60,6 @@ const render = grab(script, 'renderFixedCostView');
 assert.match(render, /_fixedCostWhenHtml\(included,dcaGroup\.rows,y,m\)/, '표·분포와 같은 included·적립식 목록');
 assert.match(html, /<div class="glass-panel cf-fixed-when-panel">[\s\S]*?<div id="cf-fixed-when"><\/div>/, '분포 카드 아래');
 assert.ok(html.indexOf('cf-fixed-when-panel') > html.indexOf('cf-fixed-dist-panel'));
-assert.match(css, /\.cf-fixed-side>\.cf-fixed-when-panel\{flex:1 0 auto/, '남는 높이를 채운다');
+assert.match(css, /\.cf-fixed-side>\.cf-fixed-when-panel\{flex:1 1 auto/, '남는 높이를 채우고, 모자라면 막대부터 줄어든다(2026-12-07)');
+assert.match(css, /\.cf-when-bars\{[^}]*min-height:64px/, '막대 최소 높이를 낮춰 오른쪽 열에 스크롤바가 생기지 않게');
 console.log('fixed cost when tests passed');

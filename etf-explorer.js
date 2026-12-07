@@ -169,13 +169,21 @@ function etfIdentity(holding){
       .replace(new RegExp('^'+escaped+'(?:\\.(?:KS|KQ))?\\s*[·|:/-]\\s*','i'),'').trim();
   }
   if(kr&&(!name||cbStrip(name)===ticker))name=owned?.name||'회사명 미확인';
-  return {ticker,name:name||ticker,kr,showTicker:!kr&&!!name&&name!==ticker};
+  // 일본 종목(숫자 4자리)은 티커만으로는 어떤 회사인지 알 수 없다 — 회사명을 주값으로(2026-12-07 Eddie 요청).
+  // 짧은 한국어 이름(core/data.js stockShortName)이 있으면 그것, 없으면 영어 공시 이름에서 법인 꼬리를 뗀다.
+  const jp=/^[0-9]{4}$/.test(ticker);
+  if(jp) name=(typeof stockShortName==='function'&&stockShortName(ticker))||etfJpCleanName(name)||ticker;
+  return {ticker,name:name||ticker,kr,jp,showTicker:!kr&&!!name&&name!==ticker};
 }
-// 국내 종목은 회사명을 주값으로 보여준다. 해외 종목은 한글 병기가 필요 없어
+function etfJpCleanName(raw){
+  const s=String(raw||'').replace(/\s*\(.*$/,'').replace(/,?\s*(?:&\s*)?(?:HOLDINGS,?\s*INC\.?|CORPORATION|CORP\.?|CO\.,\s*LTD\.?|LTD\.?|INC\.?)\s*$/i,'').trim();
+  return /[a-z]/.test(s)?s:s.toLowerCase().replace(/(^|[\s&-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+}
+// 국내·일본 종목은 회사명을 주값으로 보여준다. 미국 종목은 티커가 더 익숙해
 // 티커를 주값으로 쓰고, 회사명은 title 속성(마우스 오버)에만 남긴다.
 function etfIdentityHtml(holding){
   const id=etfIdentity(holding);
-  const primary=id.kr?id.name:id.ticker;
+  const primary=(id.kr||id.jp)?id.name:id.ticker;
   return `<span class="etf-company" title="${cbEsc(id.name)}"><b>${cbEsc(primary)}</b></span>`;
 }
 function etfExposure(ticker,rows=cbAllRows(),doc=cbEtfDoc(),owner=_etfOwner,now=new Date()){

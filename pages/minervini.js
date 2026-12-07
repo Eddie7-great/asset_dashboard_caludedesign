@@ -435,32 +435,33 @@ const TRD_PE_BAND = 1.1;                                           // 자기 5�
 const GRH = {curRatio:2, years:10, divYears:20, growth:33, pe:15, pepb:22.5};
 function trdMacro(M){
   if (!M) return {light:'n', word:'자료 없음', items:[], size:1, text:'시장 자료를 받지 못해 크기 조정을 하지 않았습니다'};
-  const it = (key, name, light, text, tip, lens, src=null) => ({key, name, light, text, tip, lens, src});
+  // short — 매크로 카드에 적는 한 줄 설명(판정 기준 위주, 2026-12-07 Eddie '카드 설명 컴팩트하게'). 긴 설명(tip)은 카드에 마우스를 올리면 보인다.
+  const it = (key, name, light, text, tip, lens, src=null, short='') => ({key, name, light, text, tip, lens, src, short});
   const f = (v,d=2) => Number.isFinite(v) ? v.toFixed(d) : '—';
   const items = [];
   const src = id => M.series && M.series[id] ? M.series[id] : null;
   // 유동성 — 드러켄밀러: "시장을 움직이는 건 이익이 아니라 연준이다", "18개월 뒤를 그려 보라". 지난 변화가 아니라 시장이 예상하는 앞으로의 금리를 본다.
   if (M.fed && Number.isFinite(M.fed.now) && Number.isFinite(M.t2)){ const d = M.t2 - M.fed.now;
-    items.push(it('fed','앞으로의 금리', d>TRD_MACRO.fwd ? 'r' : 'g', d<-TRD_MACRO.fwd ? `시장은 인하 예상 (2년물 ${f(M.t2)}% < 기준 ${f(M.fed.now)}%)` : d>TRD_MACRO.fwd ? `시장은 인상 예상 (2년물 ${f(M.t2)}% > 기준 ${f(M.fed.now)}%)` : `동결 예상 (2년물 ${f(M.t2)}% ≈ 기준 ${f(M.fed.now)}%)`, '2년물 국채금리는 앞으로 2년 기준금리에 대한 시장의 예상. 지금 기준금리(실효 연방기금금리)보다 높으면 시장이 인상(돈 조이기)을 예상하는 것 — 빨강', 'liq', src('DGS2') && src('DFF') ? {...src('DGS2'), source:'FRED · DGS2 · DFF'} : src('DGS2'))); }
+    items.push(it('fed','앞으로의 금리', d>TRD_MACRO.fwd ? 'r' : 'g', d<-TRD_MACRO.fwd ? `시장은 인하 예상 (2년물 ${f(M.t2)}% < 기준 ${f(M.fed.now)}%)` : d>TRD_MACRO.fwd ? `시장은 인상 예상 (2년물 ${f(M.t2)}% > 기준 ${f(M.fed.now)}%)` : `동결 예상 (2년물 ${f(M.t2)}% ≈ 기준 ${f(M.fed.now)}%)`, '2년물 국채금리는 앞으로 2년 기준금리에 대한 시장의 예상. 지금 기준금리(실효 연방기금금리)보다 높으면 시장이 인상(돈 조이기)을 예상하는 것 — 빨강', 'liq', src('DGS2') && src('DFF') ? {...src('DGS2'), source:'FRED · DGS2 · DFF'} : src('DGS2'), '2년물이 기준금리보다 높으면 인상 예상 — 빨강')); }
   if (M.bs && Number.isFinite(M.bs.now) && M.bs.ago6m>0){ const d = (M.bs.now/M.bs.ago6m-1)*100;
-    items.push(it('bs','연준이 푼 돈', d<=TRD_MACRO.bsFast ? 'r' : d<TRD_MACRO.bsWarm ? 'y' : 'g', `연준 자산 6개월 ${d>=0?'+':''}${f(d,1)}% (${d<0?'거둬들이는 중':'푸는 중'})`, `연준 대차대조표 크기. 줄이면(양적 긴축) 시중의 돈이 빠진다. 6개월 ${TRD_MACRO.bsFast}% 이하 빨강, 줄어들면 노랑`, 'liq', src('WALCL'))); }
+    items.push(it('bs','연준이 푼 돈', d<=TRD_MACRO.bsFast ? 'r' : d<TRD_MACRO.bsWarm ? 'y' : 'g', `연준 자산 6개월 ${d>=0?'+':''}${f(d,1)}% (${d<0?'거둬들이는 중':'푸는 중'})`, `연준 대차대조표 크기. 줄이면(양적 긴축) 시중의 돈이 빠진다. 6개월 ${TRD_MACRO.bsFast}% 이하 빨강, 줄어들면 노랑`, 'liq', src('WALCL'), `연준 자산 6개월 ${TRD_MACRO.bsFast}% 이하 빨강 · 줄면 노랑`)); }
   // 금리·금리차·신용·달러 네 장은 FRED 일별 자료(/api/macro, 2026-11-26 사용자 결정 — DGS10·T10Y2Y·DTWEXBGS, 신용은 2026-12-02 사용자 결정으로 BAA10Y → BAMLH0A0HYM2 하이일드).
   // 판정 기준(TRD_MACRO)은 그대로 두고 자료만 바꿨다. 10년 국채금리는 원래 판정 기준이 없어 참고값(회색)으로만 보인다.
-  if (Number.isFinite(M.t10)) items.push(it('rate','미국 국채 금리', 'n', `10년물 ${f(M.t10)}%`, '미국 10년 만기 국채 금리. 판정 기준이 없어 신호등은 켜지 않습니다 — 가치투자 화면의 \'국채보다 나은가\' 비교에 씁니다', 'val', src('DGS10')));
+  if (Number.isFinite(M.t10)) items.push(it('rate','미국 국채 금리', 'n', `10년물 ${f(M.t10)}%`, '미국 10년 만기 국채 금리. 판정 기준이 없어 신호등은 켜지 않습니다 — 가치투자 화면의 \'국채보다 나은가\' 비교에 씁니다', 'val', src('DGS10'), '참고값 — 가치투자의 국채 비교에만 씀'));
   if (M.curve && Number.isFinite(M.curve.now)){ const sp = M.curve.now, mn = M.curve.min12m;
-    items.push(it('curve','장단기 금리차', sp<0 ? 'y' : Number.isFinite(mn) && mn<0 ? 'r' : 'g', sp<0 ? `역전 ${f(sp)}%p` : Number.isFinite(mn) && mn<0 ? `역전 뒤 다시 벌어짐 +${f(sp)}%p` : `정상 +${f(sp)}%p`, '10년물 − 2년물. 역전됐다가 다시 벌어질 때 경기 침체가 자주 왔다. 드러켄밀러: 주가가 30% 빠질 때는 거의 늘 침체가 있었다', 'eco', src('T10Y2Y'))); }
+    items.push(it('curve','장단기 금리차', sp<0 ? 'y' : Number.isFinite(mn) && mn<0 ? 'r' : 'g', sp<0 ? `역전 ${f(sp)}%p` : Number.isFinite(mn) && mn<0 ? `역전 뒤 다시 벌어짐 +${f(sp)}%p` : `정상 +${f(sp)}%p`, '10년물 − 2년물. 역전됐다가 다시 벌어질 때 경기 침체가 자주 왔다. 드러켄밀러: 주가가 30% 빠질 때는 거의 늘 침체가 있었다', 'eco', src('T10Y2Y'), '10년물−2년물 · 역전 뒤 다시 벌어지면 빨강')); }
   if (M.credit && Number.isFinite(M.credit.now)){ const d = Number.isFinite(M.credit.ago3m) ? M.credit.now - M.credit.ago3m : null;
-    items.push(it('credit','신용 위험', d==null ? 'n' : d>=TRD_MACRO.hyJump ? 'r' : M.credit.now>=TRD_MACRO.hyHigh ? 'y' : 'g', `하이일드 가산금리 ${f(M.credit.now)}%${d==null ? '' : ` (3개월 ${d>=0?'+':''}${f(d)}%p)`}`, `신용등급이 낮은(투기 등급) 미국 회사채가 국채보다 더 내는 금리(ICE BofA 하이일드 지수). 돈을 빌려주는 쪽이 위험한 회사 빚에 얹는 웃돈 — 경기가 나빠질 것 같으면 먼저 뛴다. 3개월에 ${TRD_MACRO.hyJump}%p 넘게 뛰면 빨강, ${TRD_MACRO.hyHigh}% 이상이면 노랑(앱 기준)`, 'eco', src('BAMLH0A0HYM2'))); }
+    items.push(it('credit','신용 위험', d==null ? 'n' : d>=TRD_MACRO.hyJump ? 'r' : M.credit.now>=TRD_MACRO.hyHigh ? 'y' : 'g', `하이일드 가산금리 ${f(M.credit.now)}%${d==null ? '' : ` (3개월 ${d>=0?'+':''}${f(d)}%p)`}`, `신용등급이 낮은(투기 등급) 미국 회사채가 국채보다 더 내는 금리(ICE BofA 하이일드 지수). 돈을 빌려주는 쪽이 위험한 회사 빚에 얹는 웃돈 — 경기가 나빠질 것 같으면 먼저 뛴다. 3개월에 ${TRD_MACRO.hyJump}%p 넘게 뛰면 빨강, ${TRD_MACRO.hyHigh}% 이상이면 노랑(앱 기준)`, 'eco', src('BAMLH0A0HYM2'), `3개월 +${TRD_MACRO.hyJump}%p 빨강 · ${TRD_MACRO.hyHigh}% 이상 노랑`)); }
   if (M.dxy && Number.isFinite(M.dxy.now)){ const d = Number.isFinite(M.dxy.ago3m) && M.dxy.ago3m>0 ? (M.dxy.now/M.dxy.ago3m-1)*100 : null;
-    items.push(it('dxy','달러', d==null ? 'n' : d>=TRD_MACRO.dxyFast ? 'r' : d>=TRD_MACRO.dxyWarm ? 'y' : 'g', `달러 지수 ${f(M.dxy.now)}${d==null ? '' : ` · 3개월 ${d>=0?'+':''}${f(d,1)}%`}`, `여러 나라 통화 대비 달러 값(무역 가중, 2006년 1월 = 100). 달러가 급히 오르면 세계 돈이 위험자산에서 빠지는 신호(달러 유동성). 3개월 +${TRD_MACRO.dxyFast}% 이상 빨강, +${TRD_MACRO.dxyWarm}% 이상 노랑(앱 기준)`, 'liq', src('DTWEXBGS'))); }
+    items.push(it('dxy','달러', d==null ? 'n' : d>=TRD_MACRO.dxyFast ? 'r' : d>=TRD_MACRO.dxyWarm ? 'y' : 'g', `달러 지수 ${f(M.dxy.now)}${d==null ? '' : ` · 3개월 ${d>=0?'+':''}${f(d,1)}%`}`, `여러 나라 통화 대비 달러 값(무역 가중, 2006년 1월 = 100). 달러가 급히 오르면 세계 돈이 위험자산에서 빠지는 신호(달러 유동성). 3개월 +${TRD_MACRO.dxyFast}% 이상 빨강, +${TRD_MACRO.dxyWarm}% 이상 노랑(앱 기준)`, 'liq', src('DTWEXBGS'), `3개월 +${TRD_MACRO.dxyFast}% 빨강 · +${TRD_MACRO.dxyWarm}% 노랑`)); }
   if (M.pe && Number.isFinite(M.pe.now) && M.pe.med10y>0){ const x = M.pe.now/M.pe.med10y;
-    items.push(it('val','시장 값', x>=TRD_MACRO.valHot ? 'r' : x>=TRD_MACRO.valWarm ? 'y' : 'g', `S&P 500 PER ${f(M.pe.now,1)}배 · 10년 중앙 ${f(M.pe.med10y,1)}배 (${f(x,2)}배)`, `드러켄밀러가 꼽은 세 렌즈 중 하나. 비쌀수록 같은 충격에 더 크게 빠진다. 10년 중앙의 ${TRD_MACRO.valWarm}배 노랑·${TRD_MACRO.valHot}배 빨강(앱 기준)`, 'val')); }
+    items.push(it('val','시장 값', x>=TRD_MACRO.valHot ? 'r' : x>=TRD_MACRO.valWarm ? 'y' : 'g', `S&P 500 PER ${f(M.pe.now,1)}배 · 10년 중앙 ${f(M.pe.med10y,1)}배 (${f(x,2)}배)`, `드러켄밀러가 꼽은 세 렌즈 중 하나. 비쌀수록 같은 충격에 더 크게 빠진다. 10년 중앙의 ${TRD_MACRO.valWarm}배 노랑·${TRD_MACRO.valHot}배 빨강(앱 기준)`, 'val', null, `10년 중앙의 ${TRD_MACRO.valWarm}배 노랑 · ${TRD_MACRO.valHot}배 빨강`)); }
   if (M.spx){ const up = M.spx.ma200 > M.spx.ma200ago, above = M.spx.close > M.spx.ma200;
-    items.push(it('spx','가격이 하는 말', above && up ? 'g' : !above && !up ? 'r' : 'y', `S&P 500 이 200일선 ${above?'위':'아래'} · 200일선 ${up?'오름':'내림'}`, '드러켄밀러: "주식시장과 경제를 혼동하지 말라". 지표가 좋아도 지수 자체가 내려가는 200일선 아래면 방어로 본다', 'val', src('SP500'))); }
+    items.push(it('spx','가격이 하는 말', above && up ? 'g' : !above && !up ? 'r' : 'y', `S&P 500 이 200일선 ${above?'위':'아래'} · 200일선 ${up?'오름':'내림'}`, '드러켄밀러: "주식시장과 경제를 혼동하지 말라". 지표가 좋아도 지수 자체가 내려가는 200일선 아래면 방어로 본다', 'val', src('SP500'), '200일선 아래이면서 200일선이 내리면 빨강')); }
   if (M.sahm && Number.isFinite(M.sahm.now))
-    items.push(it('sahm','침체 경보 (삼의 법칙)', M.sahm.now>=TRD_MACRO_X.sahm ? 'r' : 'g', `${f(M.sahm.now)}%p · 기준 ${f(TRD_MACRO_X.sahm)}`, `실업률 3개월 평균이 지난 12개월 최저보다 ${TRD_MACRO_X.sahm}%p 이상 오르면 침체가 이미 시작된 경우가 많았다(연준 경제학자 클로디아 삼, 2019). 기준 숫자는 원문 그대로 · 월 1회 발표`, 'eco', src('SAHMREALTIME')));
+    items.push(it('sahm','침체 경보 (삼의 법칙)', M.sahm.now>=TRD_MACRO_X.sahm ? 'r' : 'g', `${f(M.sahm.now)}%p · 기준 ${f(TRD_MACRO_X.sahm)}`, `실업률 3개월 평균이 지난 12개월 최저보다 ${TRD_MACRO_X.sahm}%p 이상 오르면 침체가 이미 시작된 경우가 많았다(연준 경제학자 클로디아 삼, 2019). 기준 숫자는 원문 그대로 · 월 1회 발표`, 'eco', src('SAHMREALTIME'), `실업률이 12개월 저점보다 ${TRD_MACRO_X.sahm}%p 오르면 빨강`));
   if (M.vix && Number.isFinite(M.vix.now))
-    items.push(it('vix','시장의 겁 (VIX)', M.vix.now>=TRD_MACRO_X.vixHot ? 'r' : M.vix.now>=TRD_MACRO_X.vixWarm ? 'y' : 'g', `VIX ${f(M.vix.now,1)}`, `앞으로 한 달 S&P 500 이 얼마나 출렁일지 옵션 가격에 담긴 예상치. ${TRD_MACRO_X.vixWarm} 아래 평온, ${TRD_MACRO_X.vixWarm}~${TRD_MACRO_X.vixHot} 불안(노랑), ${TRD_MACRO_X.vixHot} 이상 공포(빨강) — 시장 관례이며 공식 기준이 아님`, 'val', src('VIXCLS')));
+    items.push(it('vix','시장의 겁 (VIX)', M.vix.now>=TRD_MACRO_X.vixHot ? 'r' : M.vix.now>=TRD_MACRO_X.vixWarm ? 'y' : 'g', `VIX ${f(M.vix.now,1)}`, `앞으로 한 달 S&P 500 이 얼마나 출렁일지 옵션 가격에 담긴 예상치. ${TRD_MACRO_X.vixWarm} 아래 평온, ${TRD_MACRO_X.vixWarm}~${TRD_MACRO_X.vixHot} 불안(노랑), ${TRD_MACRO_X.vixHot} 이상 공포(빨강) — 시장 관례이며 공식 기준이 아님`, 'val', src('VIXCLS'), `${TRD_MACRO_X.vixWarm} 아래 평온 · ${TRD_MACRO_X.vixHot} 이상 공포(빨강)`));
   const reds = items.filter(x=>x.light==='r').length, spxRed = items.some(x=>x.key==='spx' && x.light==='r');
   // 유동성이 첫째 — 앞으로의 금리와 연준 자산이 둘 다 빨강이면 다른 신호와 상관없이 방어
   const liqRed = ['fed','bs'].every(k=>items.some(x=>x.key===k && x.light==='r'));
@@ -865,9 +866,9 @@ function macBodyHtml(){
   trdLoadMacro();
   const MC = trdMacro(_trdMacro), S = MAC_STANCE[MC.light];
   const word = {g:'좋음', y:'보통', r:'나쁨', n:'모름'};
-  const card = x => `<div class="trd-light mac-card is-${x.light}">
+  const card = x => `<div class="trd-light mac-card cb-tip-block is-${x.light}" data-tip="${cbEsc(x.tip)}">
       <span class="trd-lamps" aria-label="${word[x.light]}">${['g','y','r'].map(c=>`<i class="trd-lamp is-${c}${x.light===c?' is-on':''}"></i>`).join('')}</span>
-      <div class="trd-light-name">${cbEsc(x.name)}</div><div class="mac-val">${cbEsc(x.text)}</div>${macSrcHtml(x.src)}<div class="trd-light-text">${cbEsc(x.tip)}</div></div>`;
+      <div class="trd-light-name">${cbEsc(x.name)}</div><div class="mac-val">${cbEsc(x.text)}</div>${macSrcHtml(x.src)}<div class="trd-light-text">${cbEsc(x.short||x.tip)}</div></div>`;
   // 드러켄밀러의 세 렌즈: "시장을 세 가지로 본다 — 밸류에이션, 유동성, 경제"
   const LENS = [['liq','유동성','가장 중요 — 시장을 움직이는 건 이익이 아니라 연준과 돈의 흐름'],['eco','경제','주가가 크게 빠질 때는 거의 늘 침체가 있었다'],['val','값과 가격','비싼지, 그리고 지수 자체가 무엇을 말하는지']];
   const cards = MC.items.length ? LENS.map(([k,name,sub])=>{ const xs = MC.items.filter(x=>x.lens===k); return xs.length ? `<div class="mac-lens"><div class="trd-group-title"><b>${name}</b> <span>${sub}</span></div><div class="mac-cards">${xs.map(card).join('')}</div></div>` : ''; }).join('')

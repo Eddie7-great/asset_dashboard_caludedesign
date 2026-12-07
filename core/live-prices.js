@@ -310,6 +310,14 @@ function _applyLiveRates(rates){
 // 시세 응답이 종목 통화와 다른 통화로 왔을 때(가상화폐 업비트 원화가 ↔ 달러로 저장된 종목) 종목 통화로 바꾼다.
 // 화면은 curP × RATES[cur] 로 원화를 다시 구하므로, 같은 환율로 나눠 두면 표시 원화가 업비트 원화가와 같다.
 // 배치(net_worth_snapshot.py market_price)도 같은 방식이다. 환율을 모르면 반영하지 않는다(null).
+// 응답이 적어 준 통화를 거래소 접미사로 바로잡는다 — .T 는 엔, .AX 는 호주 달러다(api/dashboard.py foreign_quote_currency 와 같은 규칙).
+// 예전 파이썬 폴백은 해외 종목을 모두 'USD' 로 적어 1629.T(275엔)가 160배로 부풀어 '보유 상위'에 올라왔다(2026-12-07).
+function _quoteCurrencyOf(tkr, said){
+  const t=String(tkr||'').trim().toUpperCase();
+  if(/\.T$/.test(t)) return 'JPY';
+  if(/\.AX$/.test(t)) return 'AUD';
+  return said;
+}
 function _quoteToItemCur(q,item){
   if(!q) return null;
   const price=Number(q.price||q.prevClose);

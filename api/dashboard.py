@@ -499,6 +499,18 @@ CRYPTO_TICKERS = {
     'MATIC', 'DOT', 'LINK', 'UNI', 'ATOM', 'LTC', 'TRX'
 }
 
+# 해외 티커의 거래 통화 — 화면 _quoteCurrencyOf(core/live-prices.js)와 같은 규칙.
+FOREIGN_SUFFIX_CURRENCY = {'.T': 'JPY', '.AX': 'AUD'}
+
+
+def foreign_quote_currency(tkr):
+    t = str(tkr or '').strip().upper()
+    for suf, cur in FOREIGN_SUFFIX_CURRENCY.items():
+        if t.endswith(suf):
+            return cur
+    return 'USD'
+
+
 def get_prices(tickers):
     result = {}
     for tkr in tickers:
@@ -557,11 +569,13 @@ def get_prices(tickers):
                     }
 
             else:
-                # 미국 주식
+                # 해외 주식 — 통화는 거래소 접미사로 정한다(.T 일본 엔·.AX 호주 달러, 그 밖 미국 달러).
+                # 예전엔 전부 'USD' 로 적어, 주 시세가 잠깐 실패해 이 폴백으로 온 1629.T(275엔)를
+                # 화면이 달러로 보고 엔으로 바꾸며 160배(약 4만 4천 엔)로 부풀렸다(2026-12-07 Eddie '1629 가 왜 보유 상위').
                 price = safe_last_close(tkr)
                 result[tkr] = {
                     'price': round(price, 4) if price else UNAVAILABLE,
-                    'cur': 'USD'
+                    'cur': foreign_quote_currency(tkr)
                 }
 
         except Exception as e:
@@ -653,6 +667,30 @@ def get_health():
 
 
 # ── 7. 벤치마크 실제 데이터 (S&P500, KOSPI 기간별 수익률) ─────
+# ── 튀는 종가 걸러내기(2026-12-07) ──
+# Yahoo 일봉에 분할 직후 며칠만 값이 엉뚱하게 찍히는 일이 있다(1629: 2026-03-30·31 종가 0.55엔, 앞뒤는 288엔).
+# 그대로 쓰면 성과 그래프가 그날만 −70% 로 꺼지고 실제 변동성이 886% 로 나온다.
+# 앞뒤 11거래일 중앙값에서 3배 넘게 벗어난 값만 빈칸으로 둔다 — 빈칸은 바로 앞 종가로 채운다(ffill).
+# 하루 3배 이상 오르내리는 진짜 움직임은 주식·ETF 에선 사실상 없어 보통 값은 건드리지 않는다.
+# 화면 쪽 같은 규칙: api/price.ts dropBadTicks·script.js _jsBenchmarkFallback.
+BAD_TICK_WINDOW = 11
+BAD_TICK_RATIO = 3.0
+
+
+def drop_bad_ticks(series):
+    """pandas Series 의 튀는 값(앞뒤 중앙값의 3배 초과·3분의 1 미만)을 NaN 으로 바꾼 사본."""
+    s = series.copy()
+    valid = s[s > 0]
+    if len(valid) < 5:
+        return s
+    med = valid.rolling(BAD_TICK_WINDOW, center=True, min_periods=3).median()
+    ratio = valid / med
+    bad = ratio.index[(ratio > BAD_TICK_RATIO) | (ratio < 1 / BAD_TICK_RATIO)]
+    if len(bad):
+        s.loc[bad] = float('nan')
+    return s
+
+
 def get_benchmark(p_tkrs=None, p_weights=None):
     """S&P 500, KOSPI(KODEX 200), and Portfolio 기간별(5D,1M,3M,6M,YTD,1Y) 시계열 반환"""
     result = {}
@@ -719,6 +757,9 @@ def get_benchmark(p_tkrs=None, p_weights=None):
         if idx_present:
             close_df = close_df[close_df[idx_present].notna().any(axis=1)]
 
+        for _c in close_df.columns:
+            if _c not in ('^GSPC', '^KS11'):
+                close_df[_c] = drop_bad_ticks(close_df[_c])
         close_df.ffill(inplace=True)
         idx_syms = ['^GSPC', '^KS11']
         # 시장 달력이 다른 종목은 구간 선두가 NaN 으로 남고, ffill 은 선행 NaN 을 채우지 못한다.

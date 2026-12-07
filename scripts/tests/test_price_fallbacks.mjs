@@ -248,7 +248,13 @@ try {
     assert.equal(vm.runInContext('_quoteToItemCur({price:83500000,currency:"KRW"},{cur:"KRW"}).price', qctx), 83500000)
     assert.equal(vm.runInContext('_quoteToItemCur({price:120,prevClose:118},{cur:"USD"}).price', qctx), 120, '통화 표시가 없으면 종목 통화 그대로')
     assert.equal(vm.runInContext('_quoteToItemCur({price:0},{cur:"USD"})', qctx), null)
-    assert.match(script, /const conv = _quoteToItemCur\(\{price:q\.price, currency:q\.cur\}, i\);/, 'Python 시세 보완도 같은 변환을 거친다')
+    assert.match(script, /const conv = _quoteToItemCur\(\{price:q\.price, currency:_quoteCurrencyOf\(i\.tkr, q\.cur\)\}, i\);/, 'Python 시세 보완도 같은 변환을 거친다(통화는 거래소 접미사로 바로잡은 뒤)')
+    // 2026-12-07: 파이썬 폴백이 1629.T(275엔)를 'USD' 로 적어 엔으로 바꾸며 160배로 부풀었다 — 접미사가 이긴다
+    vm.runInContext(script.match(/function _quoteCurrencyOf\(tkr, said\)\{[\s\S]*?\n\}/)[0], qctx)
+    assert.equal(vm.runInContext('_quoteCurrencyOf("1629.T","USD")', qctx), 'JPY')
+    assert.equal(vm.runInContext('_quoteCurrencyOf("bhp.ax","USD")', qctx), 'AUD')
+    assert.equal(vm.runInContext('_quoteCurrencyOf("TSLA","USD")', qctx), 'USD')
+    assert.equal(vm.runInContext('_quoteToItemCur({price:275.2,currency:_quoteCurrencyOf("1629.T","USD")},{cur:"JPY"}).price', qctx), 275.2, '엔 종목에 엔 가격 그대로')
   }
 
   // ── 3) 영숫자 KRX 단축코드 ───────────────────────────────

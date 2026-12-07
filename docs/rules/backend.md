@@ -8,6 +8,8 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 
 각 파일은 독립 핸들러이고 서로 HTTP 로만 부른다(예: `price.ts` → `/api/dashboard?type=dividend`). 밑줄 파일(`_types.ts`·`_fmp.ts`·`_sec.ts`)은 함수가 아니다.
 
+- **튀는 종가는 뺀다(2026-12-07)** — 앞뒤 11개 봉 중앙값의 3배 초과·3분의 1 미만 종가(1629.T 분할 직후 0.55엔 같은 Yahoo 오류). `dashboard.py drop_bad_ticks`(벤치마크, 빈칸은 ffill) · `price.ts dropBadTicks`(ohlcv) · `script.js _jsBenchmarkFallback` 같은 규칙. `test_bad_ticks.py`.
+- **해외 시세의 통화는 거래소 접미사로**(`.T` 엔·`.AX` 호주 달러, 그 밖 달러) — `dashboard.py foreign_quote_currency` ↔ 화면 `_quoteCurrencyOf`(core/live-prices.js). 예전 파이썬 폴백이 1629.T 를 'USD' 로 적어 화면이 160배로 부풀렸다.
 - `api/dashboard.py` — `?type=` `rates`·`gold`·`price`·`dividend`·`health`·`benchmark`·`resolve`·`etf_holdings`. 해외 `yfinance`, 국내 전용 자료 `pykrx`. 늘 `{'success': bool, ...}`, 실패는 `'미조회'`. `etf_holdings` 는 ETF 탐색용 실시간 조회(`get_live_etf`, 제한된 HTTP 소스만 — 긴 재시도·이력은 배치).
 - `api/price.ts` — `?type=` 기본 시세·`dividend`·`dividend_history`·`splits`·`ohlcv`·`fundamentals`·`earnings`(화면이 부르는 것만; 부르는 곳이 없는 type 은 두지 않는다). 국내 `dividend` = pykrx(`/api/dashboard?type=dividend`, `_krx_usable()` 거짓이면 KRX 생략) → Yahoo `events=div` → 네이버(`parseNaverDividend`, 앞 둘이 실패·0 일 때만). 해외는 Yahoo 만.
 - `api/get-stock.ts` — 검색. 네이버(`searchNaver`, `searchByNaverAC`, `fetchNaverFinance`) → Yahoo 검색(`searchYahoo`). `?q=`·`?query=` 둘 다(프런트는 `query`).
