@@ -251,6 +251,23 @@ function calcProfit(cur, inv){ const p = cur - inv; return { profit: p, pct: inv
 const quoteKey = t => String(t==null?'':t).trim().toUpperCase();
 // 티커 정규화: 대문자화 + .KS/.KQ 접미사 제거
 const normTkr = t => quoteKey(t).replace(/\.(KS|KQ)$/i, '');
+// ── 짧은 한국어 이름(2026-12-07 Eddie 요청) ──
+// 일본 ETF·종목은 공시 이름이 영어로 길다('NEXT FUNDS TOPIX-17 COMMERCIAL & WHOLESALE TRADE ETF').
+// 증권사 앱처럼 짧은 한국어 이름을 앱 전체에서 한 벌로 쓴다. 키는 거래소 접미사를 뗀 티커.
+// 보유 원장(fixAssetCurrencies)은 저장된 이름이 티커이거나 한글이 하나도 없을 때만 이 이름으로 바꾼다
+// — 사용자가 직접 한글 이름을 붙였으면 그대로 둔다. ETF 속 종목(etfIdentity)도 이 표를 먼저 본다.
+const STOCK_SHORT_NAMES = {
+  '1629':'노무라상사도매ETF',
+  // 1629 구성 상위(일본 종합상사·도매)
+  '8058':'미쓰비시상사', '8001':'이토추상사', '8031':'미쓰이물산', '8053':'스미토모상사', '8002':'마루베니',
+  '8015':'도요타통상', '2768':'소지쓰', '8136':'산리오', '9962':'미스미', '7459':'메디팔',
+  '3132':'맥니카', '2784':'알프레사', '3038':'고베물산', '8020':'가네마쓰', '8012':'나가세산업',
+  '8060':'캐논마케팅재팬', '8088':'이와타니', '9987':'스즈켄', '8078':'한와', '9934':'이나바전기산업',
+};
+function stockShortName(tkr){
+  const k = quoteKey(tkr).replace(/\.(KS|KQ|T)$/i, '');
+  return Object.prototype.hasOwnProperty.call(STOCK_SHORT_NAMES, k) ? STOCK_SHORT_NAMES[k] : '';
+}
 // 배당 캐시는 화면(Cobalt cbStrip)과 동일하게 한국·일본 거래소 접미사를 제거해 조회한다.
 // API 요청 심볼은 .T를 유지해야 Yahoo가 일본 종목을 찾으므로 요청 목록에는 normDivTkr를 쓰지 않는다.
 const normDivTkr = t => quoteKey(t).replace(/\.(KS|KQ|T)$/i, '');

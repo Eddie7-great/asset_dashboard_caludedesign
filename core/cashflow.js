@@ -1216,6 +1216,15 @@ function renderCashFlow() {
 // 짧은 금액 — 단일 구현 shortWon(core/data.js)의 별칭(배당 막대 위 금액과 같은 모양).
 function cfShortWon(v){ return shortWon(v); }
 
+// 남은 돈 카드 아랫줄 — 부부 합계일 때 통장별로 나눠 적는다(2026-12-07 Eddie '남은 돈 카드와 흐름 그림 금액이 다르다').
+// 흐름 그림(cfSankeyData)은 남은 돈을 '본인 통장'·'아내 통장' 두 줄로 나눠 그려, 카드(둘의 합)와 숫자가 달라 보였다.
+// 두 통장 몫을 더한 값이 카드 숫자와 같을 때만 적는다(어긋나면 예전 설명 그대로) — 새 계산은 없다.
+function cfLeftSplitText(net){
+  if(typeof cfSankeyData!=='function'||_cfOwner!=='전체') return '';
+  const d=cfSankeyData(`${cfYear}-${String(cfMonth).padStart(2,'0')}`);
+  if(!d||!(d.wLeft>0)||!(d.meLeft>0)||Math.abs(d.meLeft+d.wLeft-net)>1) return '';
+  return `${CF_XFER_TO} ${cfShortWon(d.meLeft)} + ${CF_XFER_FROM} ${cfShortWon(d.wLeft)}`;
+}
 // 선택한 달의 지표 한 줄(2026-12-06 시안3 — 예전 오른쪽 '월 요약' 카드를 대신한다). 이미 계산된 값만 쓴다(새 계산 없음).
 // 저축률은 '저축/투자' 지출을 소비에서 되돌린다. 그 카테고리는 자산 이동이라 순자산을
 // 줄이지 않고, finMonthlyFixedCost·finNetWorthBridge 도 같은 이유로 제외한다.
@@ -1235,7 +1244,7 @@ function cfMonthKpisHtml(tIn, tOut, expByCat, rows, incomeByCat){
   const cells=[
     {label:`${m}월 들어온 돈`, value:won(tIn), wide:true, countUp:true, left:inMix||'수입 기록 없음'},
     {label:'나간 돈', value:won(tOut), left:savingOut>0?`저축/투자 ${cfShortWon(savingOut)} 포함`:'이 달 지출 합계'},
-    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈에 들어 있어 저축률과는 다른 숫자입니다.', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'', left:'들어온 돈 − 나간 돈'},
+    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈에 들어 있어 저축률과는 다른 숫자입니다. 부부 합계에서는 위 흐름 그림의 \'남은 돈\'(본인 통장)과 \'아내 남은 돈\'(아내 통장)을 더한 값입니다.', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'', left:(typeof cfLeftSplitText==='function'&&cfLeftSplitText(net))||'들어온 돈 − 나간 돈'},
     {label:'이번 달 저축률', tip:"소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다. 수입이 없는 달은 내지 않습니다.", value:rateTxt(rate), unit:rate!=null&&rate>=0?'%':'', tone:rate==null?'color:var(--lab)':rate<0?'color:var(--dn)':'color:var(--up)', left:rate==null?'수입이 없는 달':`저축·투자 + 남은 돈 ${cfShortWon(kept)} ÷ 들어온 돈`},
     {label:'6개월 저축률', value:rateTxt(six), unit:six!=null&&six>=0?'%':'', tone:six==null?'color:var(--lab)':six<0?'color:var(--dn)':'', left:'최근 6개월을 합쳐서'},
     {label:'가장 큰 지출', value:exp[0]?cfShortWon(exp[0][1]):'—', tone:exp[0]?'':'color:var(--lab)', left:exp[0]?_cfEsc(exp[0][0]):'지출 기록 없음', right:exp[1]?`다음 ${_cfEsc(exp[1][0])}`:null},

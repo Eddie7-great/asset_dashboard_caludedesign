@@ -94,6 +94,12 @@ const KNOWN_US_TICKERS = new Set(['NVDA','AAPL','MSFT','TSLA','AMZN','GOOGL','ME
   'IBIT','FBTC','ETHU','ETHA','BITU','GBTC']);
 // KRX 단축코드: 6자리 숫자 또는 알파뉴메릭(예: 0117V0, 00104K)
 const _KR_CODE_RE = /^[0-9A-Z]{6}$/i;
+// 저장된 이름이 티커 그대로이거나 한글이 없는 긴 영어 이름이면 짧은 한국어 이름(core/data.js stockShortName)으로.
+function _storedDisplayName(name,tkr){
+  const short=stockShortName(tkr);
+  if(!short) return name;
+  return (!name||quoteKey(name)===quoteKey(tkr)||!/[가-힣]/.test(name)) ? short : name;
+}
 function fixAssetCurrencies(arr) {
   const allowedGroups=new Set(['주식','가상화폐','금','현금']);
   const allowedCurrencies=new Set(CASH_CURRENCIES);
@@ -117,7 +123,7 @@ function fixAssetCurrencies(arr) {
       owner:_normalizeStoredOwner(raw.owner),
       broker:_boundedStoredText(raw.broker,120),
       acc:_boundedStoredText(raw.acc,120),
-      name:_boundedStoredText(raw.name,160)||tkr,
+      name:typeof _storedDisplayName==='function'?_storedDisplayName(_boundedStoredText(raw.name,160)||tkr,tkr):(_boundedStoredText(raw.name,160)||tkr),
       tkr,
       qty:_safeStoredNumber(raw.qty,{min:0,max:1_000_000_000_000_000}),
       unit:allowedUnits.has(raw.unit)?raw.unit:(grp==='가상화폐'?'개':grp==='주식'?'주':''),
@@ -671,7 +677,7 @@ async function fetchPyPrices(tickers) {
     const tkr6 = normTkr(i.tkr);
     const q = qmap[quoteKey(i.tkr)] || qmap[tkr6] || qmap[i.tkr];
     if (q && q.price !== '미조회' && typeof q.price === 'number') {
-      const conv = _quoteToItemCur({price:q.price, currency:q.cur}, i);
+      const conv = _quoteToItemCur({price:q.price, currency:_quoteCurrencyOf(i.tkr, q.cur)}, i);
       if (conv && (!i.curP || i._priceStale)) {
         i.curP = conv.price;
         i._priceStale = false;
@@ -822,9 +828,16 @@ async function _jsBenchmarkFallback(tickersWithWeights) {
     if (!res) return null;
     const ts = res.timestamp || [];
     const closes = res.indicators?.quote?.[0]?.close || [];
-    return ts.map((t,i)=>({ dt: new Date(t*1000), close: Number(closes[i]) }))
-             .filter(e => Number.isFinite(e.close))
+    const rows = ts.map((t,i)=>({ dt: new Date(t*1000), close: Number(closes[i]) }))
+             .filter(e => Number.isFinite(e.close) && e.close > 0)
              .filter(e => _dayKey(e.dt) !== _todayKey);  // 오늘(intraday) 제외
+    // 튀는 종가(앞뒤 11거래일 중앙값의 3배 초과·3분의 1 미만)는 뺀다 — api/dashboard.py drop_bad_ticks 와 같은 규칙.
+    return rows.filter((e,i)=>{
+      const win = rows.slice(Math.max(0,i-5), i+6).map(x=>x.close).sort((a,b)=>a-b);
+      if (win.length < 3) return true;
+      const m = win.length>>1, med = win.length%2 ? win[m] : (win[m-1]+win[m])/2, r = e.close/med;
+      return r <= 3 && r >= 1/3;
+    });
   }
   async function fetchSafe(sym) {
     try { return await fetchYahoo(sym); } catch(e) { return null; }

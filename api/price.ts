@@ -377,6 +377,25 @@ async function getGoldPriceKRW(usdRate: number | null): Promise<number|null> {
 }
 
 // ── 메인 핸들러 ──────────────────────────────────────────────
+// ── 튀는 봉 걸러내기(2026-12-07) ──
+// Yahoo 일봉에 분할 직후 며칠만 값이 엉뚱하게 찍히는 일이 있다(1629: 2026-03-30·31 종가 0.55엔, 앞뒤는 288엔).
+// 그대로 두면 리스크 '실제 변동성'이 886% 로, 차트 공부 봉이 바닥까지 꺼져 보인다.
+// 앞뒤 11개 봉 종가 중앙값에서 3배 넘게 벗어난 봉만 뺀다. 같은 규칙: api/dashboard.py drop_bad_ticks.
+const BAD_TICK_WINDOW = 11;
+const BAD_TICK_RATIO = 3;
+export function dropBadTicks<T extends { c: number }>(bars: T[]): T[] {
+  if (bars.length < 5) return bars;
+  const half = Math.floor(BAD_TICK_WINDOW / 2);
+  return bars.filter((b, i) => {
+    const win = bars.slice(Math.max(0, i - half), i + half + 1).map(x => x.c).filter(v => v > 0).sort((x, y) => x - y);
+    if (win.length < 3) return true;
+    const mid = win.length >> 1;
+    const med = win.length % 2 ? win[mid] : (win[mid - 1] + win[mid]) / 2;
+    const r = b.c / med;
+    return r <= BAD_TICK_RATIO && r >= 1 / BAD_TICK_RATIO;
+  });
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
@@ -756,7 +775,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           currency: (meta.currency || 'USD').toUpperCase(),
           exchangeName: meta.exchangeName || '',
           regularMarketPrice: Number(meta.regularMarketPrice ?? 0),
-          bars,
+          bars: dropBadTicks(bars),
         };
       }
 

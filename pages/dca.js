@@ -75,15 +75,33 @@ function cbDcaScheduledOn(i,date){
 }
 // 앞으로 N일의 매수 예정일을 날짜별로 묶는다 — 판정은 cbDcaScheduledOn(휴장일 이월 포함) 그대로다.
 // 실제 체결이 아니라 규칙상 예정일이며, 금액은 회당 원화 환산(cbDcaPerOrderKRW)이다.
-function cbDcaUpcoming(list, asOf, days=10){
+// 앞으로 영업일(월~금) n개 — 토·일은 칸을 만들지 않는다(2026-12-07 Eddie 요청). 공휴일은 칸은 두고 규칙상 다음 거래일로 이월된다.
+function cbDcaBizDays(asOf, days=10){
   const start=cbDcaDateAt(asOf), out=[];
-  for(let n=0;n<days;n++){
+  for(let n=0;out.length<days&&n<days*2+7;n++){
     const d=new Date(start); d.setDate(start.getDate()+n);
+    if(d.getDay()!==0&&d.getDay()!==6) out.push(d);
+  }
+  return out;
+}
+// bizOnly — 적립식 화면 카드는 영업일 10칸, 홈 '앞으로 2주'는 달력 14일(주말 코인 적립도 센다).
+function cbDcaUpcoming(list, asOf, days=10, bizOnly=false){
+  const out=[], start=cbDcaDateAt(asOf);
+  const dates=bizOnly?cbDcaBizDays(asOf, days):Array.from({length:days},(_,n)=>{ const d=new Date(start); d.setDate(start.getDate()+n); return d; });
+  for(const d of dates){
     const hits=(list||[]).filter(x=>cbDcaScheduledOn(x.i,d));
     if(!hits.length) continue;
     out.push({key:cbDcaDateKey(d),date:new Date(d),items:hits,amount:hits.reduce((s,x)=>s+cbDcaPerOrderKRW(x.i),0)});
   }
   return out;
+}
+// 그날 살 종목 — 위에는 미국·일본(티커, 한 줄에 둘), 아래에는 한국(종목명, 한 줄에 하나)(2026-12-07 Eddie 요청).
+function cbDcaUpcomingItemsHtml(items){
+  const dot=x=>`<i style="background:${cbOwnerColor(x.i.owner)}"></i>`;
+  const foreign=items.filter(x=>x.i.cur==='USD'||x.i.cur==='JPY'), local=items.filter(x=>!(x.i.cur==='USD'||x.i.cur==='JPY'));
+  const fx=foreign.length?`<span class="cb-dca-upcoming-fx">${foreign.map(x=>`<span class="cb-dca-upcoming-item" title="${cbEsc(x.r.title||'')}">${dot(x)}${cbEsc(cbStrip(x.i.tkr)||x.r.title)}</span>`).join('')}</span>`:'';
+  const kr=local.map(x=>`<span class="cb-dca-upcoming-item" title="${cbEsc(x.r.title||'')}">${dot(x)}${cbEsc(x.r.title||cbStrip(x.i.tkr))}</span>`).join('');
+  return fx+kr;
 }
 function cbDcaScheduleSummary(i, asOf){
   const today=cbDcaDateAt(asOf);
@@ -192,20 +210,20 @@ function cbRenderDca(){
       {label:'<span data-tip="오늘 이후 이번 달에 남아 있는 활성 DCA 예정일을 시장 휴장일 기준으로 계산합니다. 실제 체결 여부는 증권사 앱에서 확인해야 합니다.">이번 달 남은 매수</span>', value:String(remainingCount), unit:'회 · '+(remainingCount?cbDisp(remainingAmount)+' 예정':'이번 달 일정 완료')},
     ],'cb-dca-kpis')}
     ${(()=>{
-      const up=cbDcaUpcoming(active);
+      const up=cbDcaUpcoming(active,undefined,10,true);
       if(!active.length) return '';
       const WD=['일','월','화','수','목','금','토'];
-      return `<section class="cb-panel cb-dca-upcoming" aria-label="앞으로 10일 매수 일정">
-        <div class="cb-dca-upcoming-head"><span class="cb-panel-title">앞으로 10일 매수 일정</span><small>규칙상 예정일 · 휴장일은 다음 거래일로 이월 · 실제 체결은 증권사에서 확인</small><button type="button" class="cb-cal-link" onclick="cbGoCalendar(_cbDcaOwner)">달력에서 보기 ›</button></div>
+      return `<section class="cb-panel cb-dca-upcoming" aria-label="앞으로 10영업일 매수 일정">
+        <div class="cb-dca-upcoming-head"><span class="cb-panel-title">앞으로 10영업일 매수 일정</span><small>토·일 제외 · 규칙상 예정일 · 휴장일은 다음 거래일로 이월 · 실제 체결은 증권사에서 확인</small><button type="button" class="cb-cal-link" onclick="cbGoCalendar(_cbDcaOwner)">달력에서 보기 ›</button></div>
         ${up.length?(()=>{
-          // 10일을 빈 날까지 모두 칸으로 그려 카드 폭을 채운다 — 예정이 있는 날만 강조한다.
-          const byKey=new Map(up.map(d=>[d.key,d])), start=cbDcaDateAt();
-          const cells=Array.from({length:10},(_,n)=>{const d=new Date(start); d.setDate(start.getDate()+n); return {d,hit:byKey.get(cbDcaDateKey(d))};});
-          return `<ol class="cb-dca-upcoming-list">${cells.map(({d,hit},n)=>{
-            const wd=d.getDay(), head=`<b>${d.getMonth()+1}/${d.getDate()} <span>(${WD[wd]})</span>${n===0?'<small>오늘</small>':''}</b>`;
-            const cls=[hit?'is-hit':'is-empty',(wd===0||wd===6)?'is-weekend':''].filter(Boolean).join(' ');
+          // 영업일 10칸을 빈 날까지 모두 그려 카드 폭을 채운다 — 예정이 있는 날만 강조한다.
+          const byKey=new Map(up.map(d=>[d.key,d])), todayKey=cbDcaDateKey(cbDcaDateAt());
+          const cells=cbDcaBizDays().map(d=>({d,hit:byKey.get(cbDcaDateKey(d))}));
+          return `<ol class="cb-dca-upcoming-list">${cells.map(({d,hit})=>{
+            const wd=d.getDay(), head=`<b>${d.getMonth()+1}/${d.getDate()} <span>(${WD[wd]})</span>${cbDcaDateKey(d)===todayKey?'<small>오늘</small>':''}</b>`;
+            const cls=hit?'is-hit':'is-empty';
             return hit
-              ?`<li class="${cls}">${head}${hit.items.map(x=>`<span class="cb-dca-upcoming-item"><i style="background:${cbOwnerColor(x.i.owner)}"></i>${cbEsc(cbStrip(x.i.tkr)||x.r.title)}</span>`).join('')}<em>${cbDisp(hit.amount)}</em></li>`
+              ?`<li class="${cls}">${head}${cbDcaUpcomingItemsHtml(hit.items)}<em>${cbDisp(hit.amount)}</em></li>`
               :`<li class="${cls}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일 예정 없음">${head}<span class="cb-dca-upcoming-none">—</span></li>`;
           }).join('')}</ol>`;
         })():'<div class="cb-dca-upcoming-empty">10일 안에 예정된 매수가 없습니다.</div>'}
