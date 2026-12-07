@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 종목 찾기 > 매크로(시장 신호등) 의 FRED 자료 경로(2026-11-26 사용자 결정)
-//  - 공개 CSV 주소만, 지표 10개(신용은 2026-12-02 사용자 결정으로 BAMLH0A0HYM2 → BAMLH0A0HYM2), 지표마다 한 번씩, API 키 없음
+//  - 공개 CSV 주소만, 지표 11개(2026-12-07 한국 국고채 10년 IRLTLT01KRM156N 더함 · 신용은 2026-12-02 사용자 결정으로 BAMLH0A0HYM2 → BAMLH0A0HYM2), 지표마다 한 번씩, API 키 없음
 //  - 브라우저용 GET 은 KV 만 읽고 FRED 를 부르지 않는다. 새로 받기는 CRON_SECRET 예약 실행만
 //  - 최신 관측일이 같으면 KV 를 다시 쓰지 않고, 실패하면 마지막 정상 값을 지킨다
 //  - 화면 신호등은 기존 판정 기준(TRD_MACRO)을 그대로 쓰고 카드마다 날짜·직전 대비·출처를 적는다
@@ -29,7 +29,7 @@ const J = x => JSON.parse(JSON.stringify(x))
 
 // ── 키·비밀값이 코드에 없다 ──
 assert.doesNotMatch(src, /api\.stlouisfed\.org|api_key/i, 'API 키가 필요한 주소를 쓰지 않는다')
-assert.deepEqual([...M.FRED_SERIES], ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS'])
+assert.deepEqual([...M.FRED_SERIES], ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS', 'IRLTLT01KRM156N'])
 assert.equal(M.FRED_CSV_URL, 'https://fred.stlouisfed.org/graph/fredgraph.csv')
 
 // ── CSV 읽기 ──
@@ -41,7 +41,7 @@ assert.throws(() => M.parseFredCsv('observation_date,DGS10\n2026-11-25,', 'DGS10
 // ── 가짜 FRED + 가짜 KV ──
 const mkCsv = (id, rows) => `observation_date,${id}\n` + rows.map(([d, v]) => `${d},${v}`).join('\n') + '\n'
 const series = (base, step, endDay = '2026-11-25', span = 390) => { const out = []; const end = Date.parse(endDay + 'T00:00:00Z'); for (let i = span; i >= 0; i -= 1) { const t = end - i * 86400000; const wd = new Date(t).getUTCDay(); if (wd === 0 || wd === 6) continue; out.push([new Date(t).toISOString().slice(0, 10), +(base + step * (span - i)).toFixed(4)]) } return out }
-let fredData = { DGS10: series(4.0, 0.0004), T10Y2Y: series(0.2, 0.001), BAMLH0A0HYM2: series(3.1, 0.0002), DTWEXBGS: series(118, 0.01), DGS2: series(3.9, 0.0002), DFF: series(3.88, 0), WALCL: series(6700000, -300), SP500: series(6000, 2), SAHMREALTIME: [['2026-09-01', 0.27], ['2026-10-01', 0.3]], VIXCLS: series(18, -0.001) }
+let fredData = { DGS10: series(4.0, 0.0004), T10Y2Y: series(0.2, 0.001), BAMLH0A0HYM2: series(3.1, 0.0002), DTWEXBGS: series(118, 0.01), DGS2: series(3.9, 0.0002), DFF: series(3.88, 0), WALCL: series(6700000, -300), SP500: series(6000, 2), SAHMREALTIME: [['2026-09-01', 0.27], ['2026-10-01', 0.3]], VIXCLS: series(18, -0.001), IRLTLT01KRM156N: [['2026-09-01', 4.454], ['2026-10-01', 4.21]] }
 const kv = new Map(); let sets = 0, fredCalls = [], fredFail = new Set(), fredFlaky = new Map(), runSetFail = false
 const fakeFetch = async (url, init) => {
   const u = String(url)
@@ -79,7 +79,7 @@ const first = JSON.parse(kv.get(M.CACHE_KEY))
 assert.equal(first.series.DGS10.date, '2026-11-25'); assert.ok(first.series.DGS10.fetchedAt)
 // 실행마다 서버 전용 기록을 남긴다 — 지표별 결과·FRED 가 준 최신 날짜(값·비밀값 없음)
 let run = JSON.parse(kv.get(M.RUN_KEY))
-assert.equal(run.day, '2026-11-26'); assert.equal(run.updated, 10); assert.equal(run.failed, 0); assert.equal(run.force, false); assert.deepEqual(run.retried, [])
+assert.equal(run.day, '2026-11-26'); assert.equal(run.updated, 11); assert.equal(run.failed, 0); assert.equal(run.force, false); assert.deepEqual(run.retried, [])
 assert.deepEqual(run.series.DGS10, { status: 'updated', date: '2026-11-25', latest: '2026-11-25' })
 assert.doesNotMatch(kv.get(M.RUN_KEY), /kv\.test|"t"|value/, '기록에 저장소 주소·토큰·값을 담지 않는다')
 assert.ok(!['assets', 'ext_data', 'data_freshness'].includes(M.RUN_KEY), '화면용 KV allowlist 밖의 키')
@@ -95,8 +95,8 @@ r = await M.refreshFredCache({ now: friAfter, fetchImpl: fakeFetch })
 assert.equal(r.cacheUpdated, false); assert.equal(sets, 1, '관측일이 같으면 다시 쓰지 않음')
 for (const id of M.FRED_SERIES) assert.equal(r.report[id].status, 'unchanged')
 run = JSON.parse(kv.get(M.RUN_KEY))
-assert.equal(run.unchanged, 10); assert.equal(run.series.DGS10.latest, '2026-11-25', 'FRED 가 옛 날짜를 줬는지 기록으로 보인다')
-assert.match(M.runSummary(run), /^day=2026-11-27 updated=0 unchanged=10 failed=0 ms=\d+$/)
+assert.equal(run.unchanged, 11); assert.equal(run.series.DGS10.latest, '2026-11-25', 'FRED 가 옛 날짜를 줬는지 기록으로 보인다')
+assert.match(M.runSummary(run), /^day=2026-11-27 updated=0 unchanged=11 failed=0 ms=\d+$/)
 
 // 한 지표만 새 날짜 + 한 지표 실패 — 새 것만 바뀌고, 실패한 지표는 지난 값·날짜 유지
 fredData.DGS10 = [...fredData.DGS10, ['2026-11-27', 4.2]]
@@ -144,10 +144,10 @@ const monAfter = Date.parse('2026-11-30T23:07:00Z')
 for (const id of M.FRED_SERIES) fredFail.add(id)
 r = await M.refreshFredCache({ now: monAfter, fetchImpl: fakeFetch, retryDelayMs: 0 })
 assert.equal(r.cacheUpdated, false); assert.notEqual(kv.get(M.CHECK_KEY), '2026-11-30', '전부 실패면 확인 표시 안 함')
-assert.equal(JSON.parse(kv.get(M.RUN_KEY)).failed, 10)
+assert.equal(JSON.parse(kv.get(M.RUN_KEY)).failed, 11)
 fredFail.clear(); fredCalls = []
 r = await M.refreshFredCache({ now: Date.parse('2026-12-01T01:30:00Z'), fetchImpl: fakeFetch, retryDelayMs: 0 })
-assert.ok(!r.skipped && fredCalls.length === 10, '예비 실행이 다시 받는다'); assert.equal(kv.get(M.CHECK_KEY), '2026-11-30')
+assert.ok(!r.skipped && fredCalls.length === 11, '예비 실행이 다시 받는다'); assert.equal(kv.get(M.CHECK_KEY), '2026-11-30')
 assert.equal((await M.refreshFredCache({ now: Date.parse('2026-12-01T02:30:00Z'), fetchImpl: fakeFetch })).skipped, 'already_checked')
 
 // ── 화면용 값 ──
@@ -155,6 +155,7 @@ const P = M.macroPayload(JSON.parse(kv.get(M.CACHE_KEY)))
 assert.equal(P.success, true); assert.equal(P.t10, 4.2); assert.equal(P.series.DGS10.source, 'FRED · DGS10')
 assert.equal(P.series.DGS10.change, +(4.2 - P.series.DGS10.prevValue).toFixed(4))
 assert.ok(Number.isFinite(P.curve.min12m) && Number.isFinite(P.credit.ago3m) && Number.isFinite(P.dxy.ago3m))
+assert.equal(P.kr10, 4.21, '한국 국고채 10년(월평균) — 국내 가치투자 값 비교')
 assert.equal(M.macroPayload(null).success, false, '자료가 없으면 지어내지 않는다')
 assert.ok(P.spx && P.spx.close > P.spx.ma200 && P.spx.ma200 > P.spx.ma200ago, '200일선은 마지막 200개 평균, 20거래일 전 평균과 비교')
 assert.ok(P.bs.ago6m > P.bs.now && P.fed.now === 3.88 && P.sahm.now === 0.3 && Number.isFinite(P.vix.now))

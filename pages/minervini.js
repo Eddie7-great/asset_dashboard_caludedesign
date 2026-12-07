@@ -942,10 +942,11 @@ async function scrLoad(mkt='us'){
   } finally { if (kr){ _scrKr = doc; _scrKrBusy = false; } else { _scr = doc; _scrBusy = false; } }
   trdRerender();
 }
-// 미국 | 국내 — 바꾸면 섹터·시가총액·신호 고르기는 처음으로(두 목록의 업종 이름·금액 단위가 다르다). 국내는 추세추종만 있어 탭도 그쪽으로.
+// 미국 | 국내 — 바꾸면 섹터·시가총액·신호 고르기는 처음으로(두 목록의 업종 이름·금액 단위가 다르다). 국내 재무가 아직 하나도 없으면 탭도 추세추종으로.
+function scrHasValue(mkt){ const D = scrDoc(mkt); return !!(D && Array.isArray(D.rows) && D.rows.some(r=>r.value)); }
 function scrMktPick(m){
   _scrMkt = m==='kr' ? 'kr' : 'us'; _scrSector = '전체'; _scrCap = 'all'; _scrSig = 'all';
-  if (_scrMkt==='kr' && (_scrTab==='value' || _scrTab==='both')) _scrTab = 'trend';
+  if (_scrMkt==='kr' && !scrHasValue('kr') && (_scrTab==='value' || _scrTab==='both')) _scrTab = 'trend';
   cbRenderScreen(); cbRestoreFilterFocus('cb-screen2','data-scr-mkt',_scrMkt);
 }
 function scrPick(kind, v){ if (kind==='tab'){ _scrTab = v; _scrSig = 'all'; } else if (kind==='sector') _scrSector = v; else if (kind==='cap') _scrCap = scrCaps(_scrMkt).some(c=>c[0]===v) ? v : 'all'; else _scrSig = v; cbRenderScreen(); cbRestoreFilterFocus('cb-screen2', 'data-scr', kind+':'+v); }
@@ -1011,11 +1012,12 @@ function cbRenderScreen(){
   const KR = _scrMkt==='kr', D = scrDoc(_scrMkt), CUR = KR ? 'KRW' : 'USD';
   cbSetHead('규칙상 매수 신호 · 투자 권유 아님');
   scrLoad(_scrMkt);
-  // 미국 | 국내(2026-12-06 사용자 결정 '국내 대형주 300') — 화면 맨 위 한 줄. 국내는 원화·네이버 종가·네이버 업종이고 실적·재무는 아직 없다.
-  const mktBar = `<div class="cb-panel scr-mkt-bar"><div class="owner-tabs" role="group" aria-label="시장">${[['us','미국 · S&P 500 + 나스닥 100'],['kr','국내 · 코스피·코스닥 상위 300']].map(([k,lab])=>`<button class="owner-btn${_scrMkt===k?' active':''}" data-scr-mkt="${k}" aria-pressed="${_scrMkt===k}" onclick="scrMktPick('${k}')">${lab}</button>`).join('')}</div><small class="scr-mut">${KR ? '원화 · 네이버 종가 · 업종은 네이버 업종 79개를 16개로 묶음 · 실적은 DART 공시 · 재무(가치투자)는 아직 없음' : '달러 · Yahoo 종가 · 섹터는 GICS·ICB · 재무는 SEC 공시'}</small></div>`;
-  // 국내는 재무가 없어 가치투자·둘 다 탭을 누를 수 없다(빈 탭이라는 것을 숨기지 않고 말풍선으로 밝힌다)
-  const tabOff = k => KR && (k==='value' || k==='both');
-  const tabAttr = k => tabOff(k) ? ' disabled data-tip="국내 종목은 재무(DART 공시)를 아직 받지 않아 가치투자 판정이 없습니다"' : '';
+  // 미국 | 국내(2026-12-06 사용자 결정 '국내 대형주 300') — 화면 맨 위 한 줄. 국내는 원화·네이버 종가·네이버 업종, 실적·재무는 DART 공시(2026-12-07).
+  const mktBar = `<div class="cb-panel scr-mkt-bar"><div class="owner-tabs" role="group" aria-label="시장">${[['us','미국 · S&P 500 + 나스닥 100'],['kr','국내 · 코스피·코스닥 상위 300']].map(([k,lab])=>`<button class="owner-btn${_scrMkt===k?' active':''}" data-scr-mkt="${k}" aria-pressed="${_scrMkt===k}" onclick="scrMktPick('${k}')">${lab}</button>`).join('')}</div><small class="scr-mut">${KR ? '원화 · 네이버 종가 · 업종은 네이버 업종 79개를 16개로 묶음 · 실적·재무는 DART 공시' : '달러 · Yahoo 종가 · 섹터는 GICS·ICB · 재무는 SEC 공시'}</small></div>`;
+  // 국내 재무를 아직 한 종목도 받지 못했으면 가치투자·둘 다 탭을 누를 수 없다(빈 탭이라는 것을 숨기지 않고 말풍선으로 밝힌다)
+  const krNoVal = KR && !scrHasValue('kr');
+  const tabOff = k => krNoVal && (k==='value' || k==='both');
+  const tabAttr = k => tabOff(k) ? ' disabled data-tip="국내 재무(DART 공시)를 아직 받는 중이라 가치투자 판정이 없습니다"' : '';
   if (!D){
     // 종목 목록(스크리너 배치)이 아직 없어도 매크로 탭은 자기 자료(/api/macro)로 열린다 — 탭 줄이 없으면 시장 신호등에 갈 길이 없었다.
     const MCe = trdMacro(_trdMacro); trdLoadMacro();
@@ -1027,7 +1029,7 @@ function cbRenderScreen(){
   const {all, rows, tOk, vOk} = scrRows();
   const fundN = all.filter(r=>r.value).length;
   const MC0 = trdMacro(_trdMacro);
-  const cnt = {trend: all.filter(tOk).length, value: KR ? '—' : all.filter(vOk).length, both: KR ? '—' : all.filter(r=>tOk(r)&&vOk(r)).length, macro: MC0.light==='n' ? '' : `<i class="trd-mini is-${MC0.light}"></i>`};
+  const cnt = {trend: all.filter(tOk).length, value: krNoVal ? '—' : all.filter(vOk).length, both: krNoVal ? '—' : all.filter(r=>tOk(r)&&vOk(r)).length, macro: MC0.light==='n' ? '' : `<i class="trd-mini is-${MC0.light}"></i>`};
   const sectors = ['전체', ...[...new Set(all.map(r=>r.sector).filter(Boolean))].sort((a,b)=>cbSectorName(a).localeCompare(cbSectorName(b),'ko'))];
   const tabs = `<div class="sim-view-tabs scr-tabs" role="group" aria-label="투자 스타일">${SCR_TABS.map(([k,lab])=>`<button type="button" data-scr="tab:${k}" aria-pressed="${_scrTab===k}" class="cb-btn"${tabAttr(k)} onclick="scrPick('tab','${k}')">${lab} <em>${cnt[k]}</em></button>`).join('')}</div>`;
   const sigOpts = _scrTab==='trend' ? [['all','전체'],['buy','매수'],['wait','매수 대기']] : _scrTab==='value' ? [['all','전체'],['buy','버핏 기준'],['graham','그레이엄 기준']] : [];
@@ -1041,13 +1043,17 @@ function cbRenderScreen(){
     el.innerHTML = mktBar + `<div class="cb-panel scr-panel scr-panel-tabs"><div class="scr-top">${tabs}</div></div>` + macBodyHtml();
     return;
   }
-  const cols = T==='value'
+  const cols = T==='value' && KR
+    ? [['t','종목','text'],['sector','업종','text'],['price','가격'],['chg','등락'],['v','신호','text'],['pe','PER'],['peMed','5년 중앙 PER'],['fcfY','현금 수익률'],['roeMin','ROE 최저'],['mcap','시가총액']]
+    : T==='value'
     ? [['t','티커','text'],['name','회사','text'],['sector','섹터','text'],['price','가격'],['chg','등락'],['v','신호','text'],['pe','PER'],['peMed','5년 중앙 PER'],['fcfY','현금 수익률'],['roeMin','ROE 최저'],['mcap','시가총액']]
     : T==='trend' && KR
     // 국내: 종목 칸에 이름 + 코드(회사 칸 없음). EPS 성장은 DART 공시(아직 못 받은 종목은 '—')
     ? [['t','종목','text'],['sector','업종','text'],['price','가격'],['chg','등락'],['v','신호','text'],['toPivot','피벗까지'],['rvol','거래량'],['rs','상대강도'],['eps','EPS 성장'],['from52','52주 고점 대비'],['mcap','시가총액']]
     : T==='trend'
     ? [['t','티커','text'],['name','회사','text'],['sector','섹터','text'],['price','가격'],['chg','등락'],['v','신호','text'],['toPivot','피벗까지'],['rvol','거래량'],['rs','상대강도'],['eps','EPS 성장'],['from52','52주 고점 대비'],['mcap','시가총액']]
+    : KR
+    ? [['t','종목','text'],['sector','업종','text'],['price','가격'],['chg','등락'],['v','추세추종','text'],['v2','가치투자','text'],['toPivot','피벗까지'],['pe','PER'],['fcfY','현금 수익률'],['mcap','시가총액']]
     : [['t','티커','text'],['name','회사','text'],['sector','섹터','text'],['price','가격'],['chg','등락'],['v','추세추종','text'],['v2','가치투자','text'],['toPivot','피벗까지'],['pe','PER'],['fcfY','현금 수익률'],['mcap','시가총액']];
   const get = {t:r=>KR ? r.name : r.t, name:r=>r.name, sector:r=>cbSectorName(r.sector), price:r=>r.price, chg:r=>r.chg, mcap:r=>r.mcap,
     v:r=>T==='value'?r.value.v:r.trend.v, v2:r=>r.value&&r.value.v, toPivot:r=>r.trend&&r.trend.toPivot, rvol:r=>r.trend&&r.trend.rvol, rs:r=>r.trend&&r.trend.rsRank, eps:r=>r.trend&&r.trend.eps, from52:r=>r.trend&&r.trend.from52,
@@ -1103,7 +1109,7 @@ function cbRenderScreen(){
       <div class="cb-panel-title">이 목록은 어떻게 만드나</div>
       <ul>
         ${KR ? `<li>대상: 코스피·코스닥 보통주 중 시가총액 상위 300(우선주·스팩·ETF 제외, 네이버 순위). 평일 오후 4시 40분 무렵(한국 시간) 네이버 마감 일봉으로 다시 계산합니다. 상대강도 순위는 이 300종목 안의 순위, 시장 흐름은 KOSPI 지수입니다.</li>
-        <li>실적은 금감원 전자공시(DART)의 분기·사업보고서로 계산하고 종목마다 일주일에 한 번 새로 받습니다${Number.isFinite(D.earnCount)?`(지금 ${D.earnCount}종목)`:''}. 아직 못 받은 종목은 실적 신호가 '자료 없음'이라 판정을 낮추지 않습니다. 재무(가치투자)는 아직 받지 않아 가치투자 탭은 비어 있습니다.</li>`
+        <li>실적은 금감원 전자공시(DART)의 분기·사업보고서로 계산하고 종목마다 일주일에 한 번 새로 받습니다${Number.isFinite(D.earnCount)?`(지금 ${D.earnCount}종목)`:''}. 아직 못 받은 종목은 실적 신호가 '자료 없음'이라 판정을 낮추지 않습니다. 재무(가치투자)도 같은 공시로 계산합니다(지금 ${all.filter(r=>r.value).length}종목, 은행·보험·증권은 판정하지 않음).</li>`
         : `<li>대상: ${cbEsc(D.universe||'S&P 500 + 나스닥 100')}. 평일 아침 8시 무렵(한국 시간) 미국 장 마감 일봉으로 다시 계산합니다. 재무는 SEC 공시(10-K·10-Q)로 직접 계산하며 매일 150종목씩 돌아가며 새로 계산합니다(종목마다 일주일에 한 번). 공시로 계산할 수 없는 칸은 빈칸으로 둡니다.</li>`}
         <li><b>추세추종 신호</b> = 추세추종 화면의 '매수'·'매수 대기'. <b>가치투자 후보</b> = 가치투자 화면의 '버핏 기준'(훌륭한 회사를 적당한 값에)·'그레이엄 기준'(방어적 투자자 7가지)·'둘 다'. 관망·피하기 종목은 목록에 넣지 않습니다.</li>
         <li>전 종목을 매일 볼 수 있는 대신, 장중 움직임과 당일 거래량은 반영하지 않습니다. 목록은 출발점일 뿐 — 종목 화면에서 근거를 확인하세요.</li>
@@ -1125,7 +1131,7 @@ function trdNoteHtml(kr){
       <li><b>매수</b> = 추세 8개 통과 + 2단계 + 피벗을 거래량 실어 돌파 + 피벗에서 ${TRD_CHASE_PCT}% 안쪽. <b>매수 대기</b> = 8개 통과 + 2단계 + 자리 만드는 중. 지수가 4단계면 둘 다 <b>관망</b>. <b>매도·피하기</b> = 3·4단계, 조건 3개 이하, 또는 이익 감소 + 조건 미달.</li>
       <li>그대로 옮긴 것: 50·150·200일선과 52주 고저 조건, 상대강도 순위 ${MNV_RS_MIN}점, 2단계에서만 사기, 실적(분기 EPS·매출 +${TRD_EPS_MIN}%·3년 연 +${TRD_ANNUAL_MIN}%·Code 33), 손절 최대 −10%.</li>
       <li>대신한 것: 상대강도 순위는 시장 전체가 아니라 ${kr ? '코스피·코스닥 시가총액 상위 300' : 'S&amp;P 500 + 나스닥 100'} 안의 순위 · 단계와 VCP 는 사람이 눈으로 보는 것을 규칙으로 근사 · 시장 판단은 지수(${kr ? 'KOSPI' : 'S&amp;P 500'})의 단계만(주도주 수는 못 봄).</li>
-      ${kr ? `<li>국내: 실적은 금감원 전자공시(DART) 분기·사업보고서로 계산합니다(4분기 = 연간 − 1~3분기 누계, EPS 는 기본주당이익). 아직 못 받은 종목은 실적 신호가 '자료 없음'이고 판정을 낮추지 않습니다. 재무(가치투자)는 아직 없습니다. 피벗·손절선은 한국거래소 호가 단위로 맞춘 값입니다(살 자리는 올림, 손절은 내림 — 내림으로 −10%를 넘으면 올림). 이 화면의 차트 일봉은 Yahoo, 종목 찾기 목록은 네이버 일봉이라 거래량 배수가 조금 다를 수 있습니다.</li>` : ''}
+      ${kr ? `<li>국내: 실적은 금감원 전자공시(DART) 분기·사업보고서로 계산합니다(4분기 = 연간 − 1~3분기 누계, EPS 는 기본주당이익). 아직 못 받은 종목은 실적 신호가 '자료 없음'이고 판정을 낮추지 않습니다. 피벗·손절선은 한국거래소 호가 단위로 맞춘 값입니다(살 자리는 올림, 손절은 내림 — 내림으로 −10%를 넘으면 올림). 이 화면의 차트 일봉은 Yahoo, 종목 찾기 목록은 네이버 일봉이라 거래량 배수가 조금 다를 수 있습니다.</li>` : ''}
       <li>못 하는 것: 실적 서프라이즈·전망 상향 · 장중 거래량 판단. 마감된 일봉만 씁니다.</li>
     </ul>
     <small class="fin-callout">출처: Mark Minervini, 《Trade Like a Stock Market Wizard》(2013), 《Think &amp; Trade Like a Champion》(2017). 지난 가격으로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>

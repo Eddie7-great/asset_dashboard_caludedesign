@@ -178,7 +178,7 @@ export async function dartCorpMap(key, fetchImpl = fetch) {
 }
 
 // 한 회사의 실적 — 올해·작년 보고서 8개(필요하면 재작년), 연결이 없으면 별도. 하루 한도·키 문제는 던진다(실행을 멈춘다).
-export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 120, fsHint = null } = {}) {
+export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 120, fsHint = null, cache = null } = {}) {
   const Y0 = Number(today.slice(0, 4))
   const sleep = (ms) => new Promise(r => setTimeout(r, ms))
   let fs = fsHint || 'CFS', calls = 0, miss = null
@@ -195,6 +195,7 @@ export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 
     }
     if (DART_STOP.has(d.status)) throw new Error(`dart_status_${d.status}`)
     await sleep(wait)
+    if (cache) cache.set(`${y}:${p}:${fs}`, d)
     if (!(d.status === '000' && d.list.length)) return null
     const f = reportFacts(d.list)
     // EPS 줄을 못 찾은 보고서 — '주당'이 든 계정 이름·끝 이름을 남긴다(실패 이유를 맞춰 볼 때, 숫자 없음)
@@ -330,5 +331,67 @@ export function dartFundamentals({ fy, q = null, qYear = null, E = null, dps = {
     ltDebt: Number.isFinite(dL) ? dL / EOK : Number.isFinite(cl) ? 0 : null,
     workingCapital: ca != null && cl != null ? (ca - cl) / EOK : null,
     divYears, divFrom, divCapped, years, epsSource: 'DART',
+  }
+}
+
+// 한 회사의 가치투자 재무 — 사업보고서를 두 해 걸러(최근 사업연도 L, L−2 … L−10: 해마다 값 최대 12년, 겹치는 해로 액면분할),
+// 가장 최근 분기 보고서(재무상태표·최근 12개월 현금흐름), 배당 공시 4번(세 해씩 → 12년). 실적(dartCompany)이 받은 보고서는 cache 로 다시 쓴다.
+// 요청 많아야 11번. 하루 한도·키 문제는 던진다.
+const PERIOD_REPRT = { Q1: 'Q1', Q2: 'H1', Q3: 'Q3' }
+export async function dartFundCompany(key, corp, today, { fetchImpl = fetch, wait = 120, fs = 'CFS', E = null, closes = [], fin = false, cache = null } = {}) {
+  const Y0 = Number(today.slice(0, 4))
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+  let calls = 0
+  const get = async (url, ck) => {
+    if (ck && cache && cache.has(ck)) return cache.get(ck)
+    let d
+    for (let k = 0; ; k++) {
+      calls++
+      try { d = await dartGet(url, fetchImpl); break } catch (e) {
+        if (k >= 2 || !/dart_fetch_failed|dart_http_5\d\d/.test(String(e && e.message))) throw e
+        await sleep(2000 * (k + 1))
+      }
+    }
+    if (DART_STOP.has(d.status)) throw new Error(`dart_status_${d.status}`)
+    await sleep(wait)
+    if (ck && cache) cache.set(ck, d)
+    return d
+  }
+  const fyList = async (y) => { const d = await get(acntAllUrl(key, corp, y, REPRT.FY, fs), `${y}:FY:${fs}`); return d.status === '000' && d.list.length ? d.list : null }
+  // 최근 사업연도 — 올해 사업보고서는 다음 해 3월에 나온다
+  let L = Y0 - 1, first = await fyList(L)
+  if (!first) { L = Y0 - 2; first = await fyList(L) }
+  if (!first) return { F: { success: false, error: 'dart_no_annual' }, calls }
+  const fy = { [L]: fundFacts(first) }
+  for (let y = L - 2; y >= Math.max(2015, L - 10); y -= 2) { const l = await fyList(y); if (l) fy[y] = fundFacts(l); else break }
+  // 가장 최근 분기 — 실적의 첫 분기가 사업연도 L 뒤의 1~3분기면 그 보고서
+  let q = null, qYear = null, asOfQ = null
+  const q0 = E && E.success && E.quarters && E.quarters[0]
+  if (q0 && PERIOD_REPRT[q0.period] && Number(q0.date.slice(0, 4)) > L) {
+    const y = Number(q0.date.slice(0, 4)), p = PERIOD_REPRT[q0.period]
+    const d = await get(acntAllUrl(key, corp, y, REPRT[p], fs), `${y}:${p}:${fs}`)
+    if (d.status === '000' && d.list.length) { q = fundFacts(d.list); qYear = y; asOfQ = q0.date }
+  }
+  const dps = {}
+  for (let y = L; y >= L - 9; y -= 3) {
+    const d = await get(alotUrl(key, corp, y))
+    if (d.status !== '000') break
+    for (const [k, v] of Object.entries(alotDps(d.list, y))) if (dps[k] == null && v != null) dps[k] = v
+  }
+  const F = dartFundamentals({ fy, q, qYear, E, dps, closes, asOfQ })
+  if (F.success && fin) F.fin = true
+  return { F, calls }
+}
+// 파일에 둘 재무 — 소수 자리를 줄인다(화면·판정은 이 값으로 다시 잰다)
+export function compactFund(F) {
+  if (!F || !F.success) return null
+  const r = (v, d) => (Number.isFinite(v) ? +v.toFixed(d) : null)
+  return {
+    success: true, source: 'DART', asOf: F.asOf, price: F.price, marketCap: r(F.marketCap, 1), eps: r(F.eps, 1), bvps: r(F.bvps, 1),
+    fcfTtm: r(F.fcfTtm, 1), netDebt: r(F.netDebt, 1), peMed5y: r(F.peMed5y, 2), currentRatio: r(F.currentRatio, 3),
+    ltDebt: r(F.ltDebt, 1), workingCapital: r(F.workingCapital, 1), divYears: F.divYears, divFrom: F.divFrom, divCapped: !!F.divCapped,
+    ...(F.fin ? { fin: true } : {}),
+    years: F.years.map(y => ({ fy: y.fy, end: y.end, eps: r(y.eps, 1), roe: r(y.roe, 1), opMargin: r(y.opMargin, 1), fcf: r(y.fcf, 1) })),
+    epsSource: 'DART',
   }
 }

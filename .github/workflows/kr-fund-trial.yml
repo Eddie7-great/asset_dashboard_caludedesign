@@ -1,0 +1,21 @@
+name: 국내 재무 시험 실행(임시)
+on:
+  push:
+    branches: [claude/project-thread-1sg8pi]
+    paths: [.github/workflows/kr-fund-trial.yml]
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: node scripts/screener_kr_build.mjs
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          SCREENER_KR_DRY: '1'
+          SCREENER_KR_EARN_PER_RUN: '8'
+          SCREENER_KR_EARN_FIRST: 005930,000660,005380,105560,033780,035420,207940,003550
