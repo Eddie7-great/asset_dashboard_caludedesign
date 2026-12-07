@@ -88,14 +88,15 @@ assert.doesNotMatch(riskSource, /cbRiskFillSpans|cbRiskFillGrid|cb-risk-card-gri
     cbFxMixHtml: () => '<fx>',
     cbProHead: (t, r) => `<h>${t}</h>${r || ''}`,
   })
-  for (const n of ['cbRiskPtHtml', 'cbRiskSubHtml', 'cbRiskRowHtml', 'cbRiskOkChipHtml', 'cbRiskReceiptHtml']) vm.runInContext(extractFunction(riskSource, n), ctx)
+  for (const n of ['cbRiskPtHtml', 'cbRiskValTone', 'cbToneText', 'cbRiskSubHtml', 'cbRiskRowHtml', 'cbRiskOkChipHtml', 'cbRiskReceiptHtml']) vm.runInContext(extractFunction(riskSource, n), ctx)
   const warn = { key: 'warn', label: '주의' }, hold = { key: 'hold', label: '보류' }
   const ins = { kind: 'insight', verdict: warn, card: { id: 'effective-holdings', title: '실효 종목 수', value: '5.2개', tone: 'var(--warn)', detail: '실제 10종목', meter: { value: 5 } },
     subs: [{ label: '상위 2개 합계', verdict: hold, card: { value: '55%', tone: 'var(--lab)', detail: '참고' } }] }
   const row = ctx.cbRiskRowHtml(ins)
   assert.match(row, /class="cb-risk-row is-warn"/)
   assert.match(row, /<span class="cb-risk-verdict is-warn">주의<\/span>/, '판정 한 단어')
-  assert.match(row, /<b class="cb-risk-row-val cb-num" style="color:var\(--warn\)">5\.2개<\/b>/, '값은 판정 색')
+  assert.match(row, /<b class="cb-risk-row-val cb-num" style="color:var\(--warn-tx\)">5\.2개<\/b>/, '값은 판정 색')
+  assert.equal(ctx.cbRiskValTone({key:'bad'}, 'var(--warn)'), 'var(--dn)', "'경고' 판정 옆 숫자는 빨강(합친 카드도)")
   assert.match(row, /<meter u="개"/, '실효 종목 수 게이지 단위는 개')
   assert.match(row, /<\/div><span class="cb-risk-sub-name"[^>]*>└ 상위 2개 합계<\/span><span class="cb-risk-verdict cb-risk-sub-verdict is-hold">보류<\/span><b class="cb-risk-sub-val cb-num"[^>]*>55%<\/b>/, '합친 부 항목은 설명 칸 밖, 항목·판정·값 칼럼에 맞춘 아래 줄')
   const prim = { kind: 'primary', verdict: warn, card: { title: '환노출 (원화 기준)', valFmt: '73.0%', color: '#d97706', msg: '외화 <b>60%</b> 이상', fxMix: [{ cur: 'USD', pct: 73 }], meter: { value: 73 } } }

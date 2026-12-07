@@ -45,7 +45,7 @@
       --ma-20:#d6a300;--ma-60:#6a4ce2;--ma-120:#1f8fb3;--ma-200:#4a5160;
       --acc-soft:rgba(42,111,219,.10);--acc-soft2:rgba(42,111,219,.20);
       --t1:#18213a;--t2:#4a5878;--t3:#596783;
-      --up:#0f6b3a;--div-bar:#3f63c9;--flow-in:#3f63c9;--dn:#b8304e;--warn:#d97706;--gold:#b8860b;--purple:#7c3aed;
+      --up:#0f6b3a;--div-bar:#3f63c9;--flow-in:#3f63c9;--dn:#b8304e;--warn:#d97706;--warn-tx:#8f4504;--gold:#b8860b;--purple:#7c3aed;
       --grid:rgba(24,40,80,.08);
       /* 말풍선·차트 설명 상자는 테마를 따른다(2026-11-25 사용자 요청 — 다크에서 어떤 건 흰 상자, 어떤 건 검은 상자였다).
          모든 설명 상자(.table-float-tip·차트 hover·Chart.js·Plotly)가 이 세 토큰만 쓴다. */
@@ -108,7 +108,7 @@
 .fin-cash-target input{width:58px;min-width:0;padding:3px 6px;border:1px solid var(--bd);border-radius:var(--r-md);background:var(--inner-bg);color:var(--t1);font-size:var(--fs-micro);font-family:var(--font-num)}
 .fin-cash-target button{min-height:28px;padding:0 10px;border:1px solid var(--bd2);border-radius:var(--r-md);background:var(--inner);color:var(--tx);font:700 var(--fs-cap) var(--font-ui);cursor:pointer}
 .fin-cash-target button:hover{background:var(--hover-bg);border-color:var(--mut)}
-.fin-cash-target small{flex-basis:100%;color:var(--warn);font-size:var(--fs-micro)}
+.fin-cash-target small{flex-basis:100%;color:var(--warn-tx);font-size:var(--fs-micro)}
 .fin-nw-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:12px}
 .fin-nw-stats>div{padding:9px 11px;border-radius:var(--r-md);background:var(--inner);min-width:0}
 .fin-nw-stats small{display:block;font-size:var(--fs-micro);color:var(--dim)}
@@ -166,7 +166,7 @@
       --ma-20:#d28e05;--ma-60:#8f7cf0;--ma-120:#20a3b8;--ma-200:#c9cfd8;
       --acc-soft:rgba(122,162,255,.13);--acc-soft2:rgba(122,162,255,.26);
       --t1:#e7e9ee;--t2:#c2c8d2;--t3:#a9b0bc;
-      --up:#34d399;--div-bar:#7d9bf0;--flow-in:#7d9bf0;--dn:#f87171;--warn:#fbbf24;--gold:#fbbf24;--purple:#a78bfa;
+      --up:#34d399;--div-bar:#7d9bf0;--flow-in:#7d9bf0;--dn:#f87171;--warn:#fbbf24;--warn-tx:var(--warn);--gold:#fbbf24;--purple:#a78bfa;
       --grid:rgba(255,255,255,.08);
       --tipbg:var(--modal-bg);--tiptx:var(--t1);--tipbd:var(--border-dark);--tipshadow:0 12px 30px rgba(0,0,0,.42);
       --side-bg:var(--glass);--side-border:var(--glass-edge);--side-tx:#e7e9ee;--side-mut:#c2c8d2;--side-dim:#a9b0bc;
@@ -726,7 +726,7 @@
     }
     /* 고정비 분류 필요 알림(#cf-month-extra, 2026-12-06 — 예전 월 요약 카드에서 옮김) */
     .cf-summary-pending{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px 10px;border-radius:var(--r-md);background:var(--inner-bg);font-size:var(--fs-micro);line-height:1.5;color:var(--t2)}
-    .cf-summary-pending b{color:var(--warn)}
+    .cf-summary-pending b{color:var(--warn-tx)}
     .cf-summary-pending button{border:1px solid var(--border-dark);background:transparent;color:var(--t2);border-radius:var(--r-md);padding:4px 9px;font:600 var(--fs-cap) var(--font-ui);cursor:pointer;white-space:nowrap}
     .cf-summary-pending button:hover{border-color:var(--acc);color:var(--acc)}
     .cf-xfer-tag{font-size:var(--fs-cap);font-weight:700;color:var(--acc);background:var(--acc-soft);border-radius:var(--r-sm);padding:1px 6px}
@@ -784,7 +784,7 @@
     .cf-fixed-item-name{display:inline-block;max-width:calc(100% - 62px);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
     .cf-fixed-state{display:inline-flex;margin-left:7px;padding:2px 5px;border-radius:var(--r-sm);font-size:var(--fs-cap);font-weight:700;vertical-align:middle}
     .cf-fixed-state.is-included{color:var(--up);background:color-mix(in srgb,var(--up) 11%,transparent)}
-    .cf-fixed-state.is-pending{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+    .cf-fixed-state.is-pending{color:var(--warn-tx);background:color-mix(in srgb,var(--warn) 12%,transparent)}
     .cf-fixed-state.is-ended{color:var(--t3);background:var(--inner-bg)}
     .cf-fixed-actions{white-space:nowrap!important}
     .cf-fixed-actions .btn-action{margin:0 1px}
@@ -904,7 +904,7 @@
     .cb-tax-ts-side{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
     .cb-tax-ts-status{font-size:var(--fs-cap);color:var(--lab)}
     .cb-tax-ts-status[data-tone="ok"]{color:var(--up)}
-    .cb-tax-ts-status[data-tone="warn"]{color:var(--warn)}
+    .cb-tax-ts-status[data-tone="warn"]{color:var(--warn-tx)}
     .cb-tax-ts-dday{font-size:var(--fs-body);color:var(--acc);font-weight:700}
     .cb-tax-ts-list{display:flex;flex-direction:column}
     /* 2026-11-24: 머리줄 한 번 + 사람마다 한 줄 — 소유주 | 연금저축 | IRP | ISA(참고) | 공제 대상 막대. 저장 버튼 없음(자동 저장) */
@@ -921,7 +921,7 @@
     .cb-tax-ts-bar>i{position:absolute;left:0;top:0;bottom:0;background:var(--acc);border-radius:var(--r-sm)}
     .cb-tax-ts-bar>em{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--tx);opacity:.55}
     .cb-tax-ts-done{color:var(--up);font-weight:700}
-    .cb-tax-ts-over{color:var(--warn)}
+    .cb-tax-ts-over{color:var(--warn-tx)}
     .cb-tax-ts-note{margin:10px 0 0;font-size:var(--fs-cap);color:var(--lab);line-height:1.5}
     @media (max-width:1100px){.cb-tax-ts-row{grid-template-columns:minmax(70px,.6fr) repeat(3,minmax(90px,1fr))}.cb-tax-ts-meter{grid-column:2/-1}.cb-tax-ts-colhead>span:last-child{display:none}}
     @media (max-width:768px){.cb-tax-ts-row{grid-template-columns:1fr 1fr 1fr}.cb-tax-ts-owner{grid-column:1/-1}.cb-tax-ts-meter{grid-column:1/-1}}
@@ -1028,7 +1028,7 @@
     .cb-tax-deduction-track>span{display:block;height:100%;border-radius:inherit;background:var(--warn)}
     .cb-risk-verdict{flex-shrink:0;padding:1px 8px;border-radius:var(--r-lg);font-size:var(--fs-micro);font-weight:800;line-height:1.35;white-space:nowrap}
     .cb-risk-verdict.is-ok{color:var(--up);background:var(--upSoft)}
-    .cb-risk-verdict.is-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
+    .cb-risk-verdict.is-warn{color:var(--warn-tx);background:color-mix(in srgb,var(--warn) 15%,transparent)}
     .cb-risk-verdict.is-bad{color:var(--dn);background:color-mix(in srgb,var(--dn) 15%,transparent)}
     .cb-risk-verdict.is-hold{color:var(--lab);background:var(--inner)}
 /* 리스크 기준 게이지(cbRiskMeterHtml): 옅은 3구간 띠 + 현재 값 막대. 색은 상태 토큰만 쓰고 글자에는 쓰지 않는다. */
