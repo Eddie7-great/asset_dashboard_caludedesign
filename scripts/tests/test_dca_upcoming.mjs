@@ -28,11 +28,11 @@ assert.deepEqual(up, [
 ]);
 assert.equal(ctx.cbDcaUpcoming(list, '2026-11-01', 2).length, 0, '기간 밖 날짜는 넣지 않는다');
 // 렌더: 활성 규칙이 있을 때만 카드, 예정이 없으면 빈 안내
-assert.match(cobalt, /const up=cbDcaUpcoming\(active,undefined,10,true\);\n\s*if\(!active\.length\) return '';/);
-assert.match(cobalt, /10일 안에 예정된 매수가 없습니다\./);
+assert.match(cobalt, /const up=cbDcaUpcoming\(active,undefined,5,true\);\n\s*if\(!active\.length\) return '';/);
+assert.match(cobalt, /5영업일 안에 예정된 매수가 없습니다\./);
 // 기본 범위는 10일이다 — 3일 규칙은 잡히고 25일 규칙은 범위 밖
 assert.equal(ctx.cbDcaUpcoming(list, '2026-11-01').map((d) => d.key).join(), '2026-11-03', '기본 10일');
-assert.match(cobalt, /aria-label="앞으로 10영업일 매수 일정"/);
+assert.match(cobalt, /aria-label="앞으로 5영업일 매수 일정"/);
 // 영업일만(2026-12-07 Eddie) — 11/1(일)부터 10영업일은 11/2(월)~11/13(금), 토·일 칸 없음
 const biz = ctx.cbDcaBizDays('2026-11-01').map((d) => ctx.finLocalDateKey(d));
 assert.equal(biz.length, 10);
@@ -42,7 +42,7 @@ assert.ok(ctx.cbDcaBizDays('2026-11-01').every((d) => d.getDay() !== 0 && d.getD
 const sat = [{ i: { dca: true, days: [14], amt: 1 } }];
 assert.equal(ctx.cbDcaUpcoming(sat, '2026-11-01', 10, true).length, 0, '영업일 카드에는 토요일이 없다');
 assert.equal(ctx.cbDcaUpcoming(sat, '2026-11-01', 14).length, 1, '홈 달력 14일은 그대로 토요일도 센다');
-assert.match(read('workspace-ui.css'), /\.cb-dca-upcoming-list\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, '10영업일을 한 줄 = 한 주(월~금 5칸)로 놓는다');
+assert.match(read('workspace-ui.css'), /\.cb-dca-upcoming-list\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, '5영업일을 한 줄 5칸으로 놓는다');
 assert.match(cobalt, /class="\$\{cls\}" aria-label="\$\{d\.getMonth\(\)\+1\}월 \$\{d\.getDate\(\)\}일 예정 없음"/, '빈 날도 칸으로 그린다');
 assert.doesNotMatch(read('workspace-ui.css'), /\.cb-dca-upcoming-list\{[^}]*overflow-x/, '옆으로 미는 스크롤바를 만들지 않는다');
 console.log('ok - dca upcoming');
