@@ -595,13 +595,14 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-dca-upcoming-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
 .cb-dca-upcoming-head small{font-size:var(--fs-cap);color:var(--lab)}
 /* 10일치라 칸이 많아도 줄바꿈한다 — 옆으로 미는 스크롤바를 만들지 않는다 */
-/* 10영업일을 같은 폭 칸으로, 한 줄 = 한 주(월~금 5칸 × 2줄) — 10칸 한 줄은 1280px 에서 티커 두 개가 잘린다(2026-12-07). 빈 날은 '—'. */
-.cb-dca-upcoming-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+/* 10영업일을 같은 폭 10칸 한 줄로(2026-12-07 Eddie 결정 A안) — 1100px 이하는 5칸 2줄, 휴대폰은 빈 날 숨김. 빈 날은 '—'. */
+.cb-dca-upcoming-list{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
 .cb-dca-upcoming-list li{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 10px;border:1px solid var(--bd);border-radius:var(--r-md);background:var(--inner)}
 .cb-dca-upcoming-list li.is-empty{background:transparent;border-style:dashed}
 .cb-dca-upcoming-list li.is-empty b{color:var(--lab);font-weight:600}
 .cb-dca-upcoming-list li.is-hit{border-color:color-mix(in srgb,var(--acc) 40%,var(--bd))}
-.cb-dca-upcoming-list b small{display:block;margin-top:2px;font-size:var(--fs-cap);font-weight:600;color:var(--acc)}
+.cb-dca-upcoming-list b{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.cb-dca-upcoming-list b small{margin:0;font-size:var(--fs-cap);font-weight:600;color:var(--acc)}
 .cb-dca-upcoming-none{margin-top:auto;font-size:var(--fs-cap);color:var(--dim)}
 .cb-dca-upcoming-item{min-width:0}
 .cb-dca-upcoming-item{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -611,7 +612,9 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-dca-upcoming-list b{font-size:var(--fs-body)}
 .cb-dca-upcoming-list b span{font-weight:500;color:var(--lab)}
 .cb-dca-upcoming-item{display:flex;align-items:center;gap:6px;font-size:var(--fs-cap);color:var(--mut)}
-.cb-dca-upcoming-fx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 6px}
+.cb-dca-upcoming-fx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 4px}
+.cb-dca-upcoming-list li{padding:10px 8px}.cb-dca-upcoming-fx .cb-dca-upcoming-item{gap:4px;text-overflow:clip}.cb-dca-upcoming-fx .cb-dca-upcoming-item i{width:6px;height:6px}
+@media(max-width:1100px){.cb-dca-upcoming-list{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .cb-dca-upcoming-item i{width:7px;height:7px;border-radius:50%;flex:none}
 .cb-dca-upcoming-list em{margin-top:auto;font-style:normal;font-weight:700;font-size:var(--fs-cap);color:var(--tx)}
 .cb-dca-upcoming-empty{font-size:var(--fs-body);color:var(--lab)}

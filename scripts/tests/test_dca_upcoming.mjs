@@ -42,7 +42,7 @@ assert.ok(ctx.cbDcaBizDays('2026-11-01').every((d) => d.getDay() !== 0 && d.getD
 const sat = [{ i: { dca: true, days: [14], amt: 1 } }];
 assert.equal(ctx.cbDcaUpcoming(sat, '2026-11-01', 10, true).length, 0, '영업일 카드에는 토요일이 없다');
 assert.equal(ctx.cbDcaUpcoming(sat, '2026-11-01', 14).length, 1, '홈 달력 14일은 그대로 토요일도 센다');
-assert.match(read('workspace-ui.css'), /\.cb-dca-upcoming-list\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, '10영업일을 한 줄 = 한 주(월~금 5칸)로 카드 폭을 채운다');
+assert.match(read('workspace-ui.css'), /\.cb-dca-upcoming-list\{display:grid;grid-template-columns:repeat\(10,minmax\(0,1fr\)\)/, '10영업일을 같은 폭 10칸 한 줄로 카드 폭을 채운다');
 assert.match(cobalt, /class="\$\{cls\}" aria-label="\$\{d\.getMonth\(\)\+1\}월 \$\{d\.getDate\(\)\}일 예정 없음"/, '빈 날도 칸으로 그린다');
 assert.doesNotMatch(read('workspace-ui.css'), /\.cb-dca-upcoming-list\{[^}]*overflow-x/, '옆으로 미는 스크롤바를 만들지 않는다');
 console.log('ok - dca upcoming');
