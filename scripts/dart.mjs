@@ -225,3 +225,32 @@ export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 
   const found = Object.keys(reports).sort().reverse().map(y => `${y}:${Object.keys(reports[y]).join(',')}`).join(' ')
   return { E: dartEarnings(reports, today, fs), fs, calls, found: miss ? `${found} · EPS 줄 없음 → ${miss}` : found }
 }
+
+// ── 가치투자 재무(시험 — 시안용) ──
+// 재무상태표(BS)·현금흐름표(CF)·손익(IS/CIS)의 줄을 끝 이름(account_id) 먼저, 없으면 계정 이름으로 찾는다.
+export const alotUrl = (key, corp, year) => `${DART_API}/alotMatter.json?crtfc_key=${encodeURIComponent(key)}&corp_code=${corp}&bsns_year=${year}&reprt_code=${REPRT.FY}`
+export const stockTotUrl = (key, corp, year, reprt) => `${DART_API}/stockTotqySttus.json?crtfc_key=${encodeURIComponent(key)}&corp_code=${corp}&bsns_year=${year}&reprt_code=${reprt}`
+const sjRows = (list, divs) => (Array.isArray(list) ? list : []).filter(r => r && divs.includes(String(r.sj_div))).sort((a, b) => Number(a.ord) - Number(b.ord))
+const findIn = (list, divs, ids, re) => { const rows = sjRows(list, divs); return rows.find(r => idIs(r, ids)) || (re ? rows.find(r => re.test(String(r.account_nm || '').replace(/\s/g, ''))) : null) || null }
+const v3 = (r) => (r ? [amt(r.thstrm_amount), amt(r.frmtrm_amount), amt(r.bfefrmtrm_amount)] : [null, null, null])
+// 차입금·사채 — 리스부채는 넣지 않는다(미국 LongTermDebt 와 같게). 이름이 겹치는 합계 줄('차입금' 하나)은 쓰지 않는다.
+const DEBT_CUR_RE = /^(단기차입금|단기사채|유동성장기차입금|유동성장기부채|유동성사채|유동성차입금|유동성장기사채)$/
+const DEBT_LT_RE = /^(장기차입금|사채|장기사채|비유동차입금|비유동사채)$/
+export function fundFacts(list) {
+  const bs = (ids, re) => v3(findIn(list, ['BS'], ids, re))
+  const sumRe = (re) => { const rows = sjRows(list, ['BS']).filter(r => re.test(String(r.account_nm || '').replace(/\s/g, ''))); return [0, 1, 2].map(i => rows.length ? rows.reduce((a, r) => a + (v3(r)[i] || 0), 0) : null) }
+  return {
+    ca: bs(['CurrentAssets'], /^유동자산$/), cl: bs(['CurrentLiabilities'], /^유동부채$/),
+    eqOwn: bs(['EquityAttributableToOwnersOfParent'], /^지배기업(의)?소유주(에게)?귀속(되는)?자본$|^지배기업소유지분$/),
+    eq: bs(['Equity'], /^자본총계$/),
+    cash: bs(['CashAndCashEquivalents'], /^현금및현금성자산$/),
+    stDep: bs(['ShortTermDepositsNotClassifiedAsCashEquivalents', 'CurrentFinancialAssetsAtAmortisedCost'], /^단기금융상품$/),
+    debtCur: sumRe(DEBT_CUR_RE), debtLt: sumRe(DEBT_LT_RE),
+    op: v3(findIn(list, ['IS', 'CIS'], ['OperatingIncomeLoss'], /^영업이익(\(손실\))?$/)),
+    rev: v3(pickRow(list, REV_IDS, REV_NAMES)),
+    niOwn: v3(pickRow(list, NI_OWNER_IDS) || pickRow(list, NI_IDS, NI_NAMES)),
+    eps: (() => { const e = pickEps(list); return e ? [e.cur, e.prev, e.prev2] : [null, null, null] })(),
+    ocf: v3(findIn(list, ['CF'], ['CashFlowsFromUsedInOperatingActivities'], /^영업활동(으로인한)?현금흐름$/)),
+    capex: v3(findIn(list, ['CF'], ['PurchaseOfPropertyPlantAndEquipment'], /^유형자산의취득$/)),
+  }
+}
