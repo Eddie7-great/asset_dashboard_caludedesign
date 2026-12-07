@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)data/etf_holdings.json' ':(exclude)data/screener.json' ':(exclude)data/patterns.json' ':(exclude)data/screener-kr.json'",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)data/etf_holdings.json' ':(exclude)data/screener.json' ':(exclude)data/patterns.json' ':(exclude)data/screener-kr.json' ':(exclude)data/screener-kr-earn.json'",
   "headers": [
     {
       "source": "/(.*)",
