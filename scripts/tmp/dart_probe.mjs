@@ -1,5 +1,5 @@
 // 시험: 몇 종목의 사업보고서 재무·배당·주식 수 — 숫자만 찍는다(키·주소는 찍지 않음)
-import { dartCorpMap, dartGet, acntAllUrl, alotUrl, stockTotUrl, REPRT, fundFacts, amt } from '../scripts/dart.mjs'
+import { dartCorpMap, dartGet, acntAllUrl, alotUrl, stockTotUrl, REPRT, fundFacts, amt } from '../dart.mjs'
 const key = process.env.DART_API_KEY, T = (process.env.PROBE || '005930,000660').split(',')
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const map = await dartCorpMap(key)
