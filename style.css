@@ -225,7 +225,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     [data-overflow-tip][data-tip]{border-bottom:none}
     /* sticky/scroll/overflow 컨테이너에 잘리지 않는 전역 body 포털 */
     .table-float-tip{
-      position:fixed;z-index:9999;display:none;max-width:min(560px,calc(100vw - 24px));
+      position:fixed;z-index:9999;display:none;max-width:min(400px,calc(100vw - 24px));
       max-height:calc(100vh - 24px);overflow-y:auto;
       white-space:pre-line;word-break:keep-all;overflow-wrap:break-word;background:var(--tipbg);color:var(--tiptx);
       border:1px solid var(--tipbd);border-radius:var(--r-md);padding:8px 11px;

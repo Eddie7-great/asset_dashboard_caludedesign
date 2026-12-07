@@ -2869,3 +2869,4 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .cb-trend-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
 .cf-sk-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14)}
 .chs-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.table-float-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
