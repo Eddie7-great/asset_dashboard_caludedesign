@@ -1,18 +1,25 @@
-// 시험: 몇 종목의 사업보고서 재무·배당·주식 수 — 숫자만 찍는다(키·주소는 찍지 않음)
-import { dartCorpMap, dartGet, acntAllUrl, alotUrl, stockTotUrl, REPRT, fundFacts, amt } from '../dart.mjs'
-const key = process.env.DART_API_KEY, T = (process.env.PROBE || '005930,000660').split(',')
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+// 시험: 몇 종목의 가치투자 재무(dartFundamentals) — 계산된 숫자만 찍는다(키·주소는 찍지 않음)
+import fs from 'node:fs'
+import { dartCorpMap, dartGet, acntAllUrl, alotUrl, REPRT, fundFacts, alotDps, dartFundamentals } from '../dart.mjs'
+const key = process.env.DART_API_KEY, T = (process.env.PROBE || '005930').split(',')
+const earn = JSON.parse(fs.readFileSync('data/screener-kr-earn.json', 'utf8'))
 const map = await dartCorpMap(key)
+const closesOf = async (t) => {
+  const x = await (await fetch(`https://fchart.stock.naver.com/sise.nhn?symbol=${t}&timeframe=month&count=84&requestType=0`)).text()
+  return [...x.matchAll(/data="(\d{4})(\d{2})\d{2}\|[^|]*\|[^|]*\|[^|]*\|([\d.]+)\|/g)].map(m => ({ m: `${m[1]}-${m[2]}`, c: Number(m[3]) }))
+}
 for (const t of T) {
-  const corp = map.get(t); const out = { t, fy: {}, alot: {}, stock: null, names: null }
-  for (const y of [2025, 2023, 2021, 2019, 2017]) {
-    let d = await dartGet(acntAllUrl(key, corp, y, REPRT.FY, 'CFS')); if (d.status !== '000') d = await dartGet(acntAllUrl(key, corp, y, REPRT.FY, 'OFS'))
-    out.fy[y] = d.status === '000' ? fundFacts(d.list) : d.status
-    if (y === 2025 && d.status === '000') out.names = [...new Set(d.list.filter(r => ['BS','CF'].includes(r.sj_div) && /차입|사채|취득|영업활동|유동|현금및|금융상품/.test(r.account_nm)).map(r => `${r.sj_div}:${r.account_nm.replace(/\s/g,'')}:${String(r.account_id).split('_').slice(-1)[0]}`))].slice(0, 60)
-    await sleep(200)
+  const corp = map.get(t), fy = {}; let fsd = 'CFS', calls = 0
+  for (const y of [2025, 2023, 2021, 2019, 2017, 2015]) {
+    let d = await dartGet(acntAllUrl(key, corp, y, REPRT.FY, fsd)); calls++
+    if (d.status === '013' && y === 2025) { fsd = 'OFS'; d = await dartGet(acntAllUrl(key, corp, y, REPRT.FY, fsd)); calls++ }
+    if (d.status === '000') fy[y] = fundFacts(d.list)
   }
-  for (const y of [2025, 2022, 2019, 2016]) { const d = await dartGet(alotUrl(key, corp, y)); out.alot[y] = d.status === '000' ? d.list.filter(r => /주당.*현금배당/.test(r.se)).map(r => ({ se: r.se, k: r.stock_knd, a: [r.thstrm, r.frmtrm, r.lwfr] })) : d.status; await sleep(200) }
-  const s = await dartGet(stockTotUrl(key, corp, 2026, REPRT.Q3)); out.stock = s.status === '000' ? s.list.map(r => ({ se: r.se, tot: r.istc_totqy, distb: r.distb_stock_co, tes: r.tesstk_co })) : s.status
-  const q = await dartGet(acntAllUrl(key, corp, 2026, REPRT.Q3, out.fy[2025] && typeof out.fy[2025] === 'object' ? 'CFS' : 'OFS')); out.q3 = q.status === '000' ? fundFacts(q.list) : q.status
-  console.log('PROBE ' + JSON.stringify(out))
+  const qd = await dartGet(acntAllUrl(key, corp, 2026, REPRT.Q3, fsd)); calls++
+  const dps = {}
+  for (const y of [2025, 2022, 2019, 2016]) { const d = await dartGet(alotUrl(key, corp, y)); calls++; if (d.status === '000') Object.assign(dps, Object.fromEntries(Object.entries(alotDps(d.list, y)).filter(([k]) => dps[k] == null))) }
+  const row = (earn.rows || earn)[t], E = row && row.E
+  const closes = await closesOf(t)
+  const F = dartFundamentals({ fy, q: qd.status === '000' ? fundFacts(qd.list) : null, qYear: 2026, E, dps, closes, asOfQ: '2026-09-30' })
+  console.log('PROBE ' + JSON.stringify({ t, fs: fsd, calls, F, dps, E: E ? { success: E.success, q: (E.quarters || []).slice(0, 4).map(x => x.eps) } : null }))
 }

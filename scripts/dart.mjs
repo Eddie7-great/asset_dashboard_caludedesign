@@ -226,31 +226,109 @@ export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 
   return { E: dartEarnings(reports, today, fs), fs, calls, found: miss ? `${found} · EPS 줄 없음 → ${miss}` : found }
 }
 
-// ── 가치투자 재무(시험 — 시안용) ──
-// 재무상태표(BS)·현금흐름표(CF)·손익(IS/CIS)의 줄을 끝 이름(account_id) 먼저, 없으면 계정 이름으로 찾는다.
+// ── 가치투자 재무 — 화면(trdQuality·trdPrice·trdGraham)이 읽는 모양은 미국(api/_sec.ts secFundamentals)과 같다 ──
+// 사업보고서는 당기·전기·전전기 세 해를 준다 → 두 해 걸러 받으면(올해·2년 전·4년 전…) 겹치는 한 해로 액면분할을 맞춘다.
+// 금액 단위는 미국과 같은 '억'(원). 금융회사(은행·보험·증권)는 유동자산·매출 줄이 없어 화면이 판정하지 않는다.
 export const alotUrl = (key, corp, year) => `${DART_API}/alotMatter.json?crtfc_key=${encodeURIComponent(key)}&corp_code=${corp}&bsns_year=${year}&reprt_code=${REPRT.FY}`
-export const stockTotUrl = (key, corp, year, reprt) => `${DART_API}/stockTotqySttus.json?crtfc_key=${encodeURIComponent(key)}&corp_code=${corp}&bsns_year=${year}&reprt_code=${reprt}`
+const EOK = 1e8
 const sjRows = (list, divs) => (Array.isArray(list) ? list : []).filter(r => r && divs.includes(String(r.sj_div))).sort((a, b) => Number(a.ord) - Number(b.ord))
 const findIn = (list, divs, ids, re) => { const rows = sjRows(list, divs); return rows.find(r => idIs(r, ids)) || (re ? rows.find(r => re.test(String(r.account_nm || '').replace(/\s/g, ''))) : null) || null }
 const v3 = (r) => (r ? [amt(r.thstrm_amount), amt(r.frmtrm_amount), amt(r.bfefrmtrm_amount)] : [null, null, null])
-// 차입금·사채 — 리스부채는 넣지 않는다(미국 LongTermDebt 와 같게). 이름이 겹치는 합계 줄('차입금' 하나)은 쓰지 않는다.
-const DEBT_CUR_RE = /^(단기차입금|단기사채|유동성장기차입금|유동성장기부채|유동성사채|유동성차입금|유동성장기사채)$/
-const DEBT_LT_RE = /^(장기차입금|사채|장기사채|비유동차입금|비유동사채)$/
+// 차입금·사채(리스부채는 넣지 않는다 — 미국 LongTermDebt 와 같게). 끝 이름으로 먼저 가르고, 표준 계정을 안 쓴 줄만 이름으로.
+const DEBT_CUR_IDS = ['ShorttermBorrowings', 'CurrentPortionOfLongtermBorrowings', 'CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings', 'CurrentBondsIssuedAndCurrentPortionOfNoncurrentBondsIssued', 'CurrentBorrowings', 'ShortTermBorrowings']
+const DEBT_LT_IDS = ['NoncurrentPortionOfNoncurrentBondsIssued', 'NoncurrentPortionOfNoncurrentLoansReceived', 'LongtermBorrowings', 'LongTermBorrowings', 'NoncurrentBorrowings', 'BondsIssued']
+const DEBT_CUR_RE = /^(단기차입금|단기사채|유동성장기차입금|유동성장기부채|유동성사채|유동성차입금)$/
+const DEBT_LT_RE = /^(장기차입금|사채|장기사채|비유동차입금)$/
+const sumRows = (rows) => [0, 1, 2].map(i => { const xs = rows.map(r => v3(r)[i]).filter(Number.isFinite); return xs.length ? xs.reduce((a, b) => a + b, 0) : null })
 export function fundFacts(list) {
   const bs = (ids, re) => v3(findIn(list, ['BS'], ids, re))
-  const sumRe = (re) => { const rows = sjRows(list, ['BS']).filter(r => re.test(String(r.account_nm || '').replace(/\s/g, ''))); return [0, 1, 2].map(i => rows.length ? rows.reduce((a, r) => a + (v3(r)[i] || 0), 0) : null) }
+  const B = sjRows(list, ['BS']), nm = (r) => String(r.account_nm || '').replace(/\s/g, ''), std = (r) => /^(ifrs|dart)/.test(String(r.account_id || ''))
+  const debt = (ids, re) => sumRows(B.filter(r => idIs(r, ids) || (!std(r) && re.test(nm(r)))))
+  const e = pickEps(list)
   return {
     ca: bs(['CurrentAssets'], /^유동자산$/), cl: bs(['CurrentLiabilities'], /^유동부채$/),
     eqOwn: bs(['EquityAttributableToOwnersOfParent'], /^지배기업(의)?소유주(에게)?귀속(되는)?자본$|^지배기업소유지분$/),
-    eq: bs(['Equity'], /^자본총계$/),
     cash: bs(['CashAndCashEquivalents'], /^현금및현금성자산$/),
-    stDep: bs(['ShortTermDepositsNotClassifiedAsCashEquivalents', 'CurrentFinancialAssetsAtAmortisedCost'], /^단기금융상품$/),
-    debtCur: sumRe(DEBT_CUR_RE), debtLt: sumRe(DEBT_LT_RE),
+    stDep: bs(['ShortTermDepositsNotClassifiedAsCashEquivalents'], /^단기금융상품$/),
+    debtCur: debt(DEBT_CUR_IDS, DEBT_CUR_RE), debtLt: debt(DEBT_LT_IDS, DEBT_LT_RE),
     op: v3(findIn(list, ['IS', 'CIS'], ['OperatingIncomeLoss'], /^영업이익(\(손실\))?$/)),
     rev: v3(pickRow(list, REV_IDS, REV_NAMES)),
-    niOwn: v3(pickRow(list, NI_OWNER_IDS) || pickRow(list, NI_IDS, NI_NAMES)),
-    eps: (() => { const e = pickEps(list); return e ? [e.cur, e.prev, e.prev2] : [null, null, null] })(),
+    ni: v3(pickRow(list, NI_OWNER_IDS) || pickRow(list, NI_IDS, NI_NAMES)),
+    eps: e ? [e.cur, e.prev, e.prev2] : [null, null, null],
     ocf: v3(findIn(list, ['CF'], ['CashFlowsFromUsedInOperatingActivities'], /^영업활동(으로인한)?현금흐름$/)),
     capex: v3(findIn(list, ['CF'], ['PurchaseOfPropertyPlantAndEquipment'], /^유형자산의취득$/)),
+  }
+}
+// 배당 공시(alotMatter) 한 해 → { [연도]: 보통주 주당 현금배당(원) } — 당기·전기·전전기. 종류 칸이 '-'인 옛 공시는 첫 줄.
+export function alotDps(list, year) {
+  const rows = (Array.isArray(list) ? list : []).filter(r => /주당\s*현금\s*배당/.test(String(r.se || '')))
+  const row = rows.find(r => /보통/.test(String(r.stock_knd || ''))) || rows.find(r => !/우선|종류/.test(String(r.stock_knd || '')))
+  if (!row) return {}
+  return { [year]: amt(row.thstrm), [year - 1]: amt(row.frmtrm), [year - 2]: amt(row.lwfr) }
+}
+const median = (xs) => { if (!xs.length) return null; const s = xs.slice().sort((a, b) => a - b), k = Math.floor(s.length / 2); return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2 }
+// fy: { [사업연도]: fundFacts } (두 해 걸러) · q: 가장 최근 분기 보고서 fundFacts(같은 해 사업보고서가 없을 때) · qYear
+// E: dartEarnings 결과(최근 4분기 EPS) · dps: { [연도]: 원 } · closes: [{m:'YYYY-MM', c}] 월봉(오래된 것이 앞)
+export function dartFundamentals({ fy, q = null, qYear = null, E = null, dps = {}, closes = [], asOfQ = null }) {
+  const reps = Object.keys(fy || {}).map(Number).filter(y => fy[y]).sort((a, b) => b - a)
+  if (!reps.length) return { success: false, error: 'dart_no_annual' }
+  // 해마다 값 — 그해를 다루는 가장 최근 보고서의 값(회사가 다시 적은 값). EPS 는 겹치는 해로 액면분할 비율을 잇는다.
+  const Y = {}, K = ['ca', 'cl', 'eqOwn', 'cash', 'stDep', 'debtCur', 'debtLt', 'op', 'rev', 'ni', 'eps', 'ocf', 'capex']
+  let factor = 1
+  for (const r of reps) {
+    const f = fy[r]
+    const ov = Y[r] && Number.isFinite(Y[r].eps) && Number.isFinite(f.eps[0]) && f.eps[0] !== 0 ? Y[r].eps / factor / f.eps[0] : null
+    // 겹치는 해의 EPS 가 1.5배 넘게 다르면 액면분할·병합으로 본다(다시 적은 값의 작은 차이는 그대로)
+    if (ov != null && ov > 0 && (ov >= 1.5 || ov <= 1 / 1.5)) factor *= ov
+    for (let i = 0; i < 3; i++) {
+      const y = r - i
+      if (!Y[y]) Y[y] = {}
+      for (const k of K) if (Y[y][k] == null && Number.isFinite(f[k][i])) Y[y][k] = k === 'eps' ? f[k][i] * factor : f[k][i]
+    }
+  }
+  const yrs = Object.keys(Y).map(Number).sort((a, b) => a - b).filter(y => Number.isFinite(Y[y].eps)).slice(-10)
+  if (yrs.length < 3) return { success: false, error: 'dart_short_history' }
+  const years = yrs.map(y => { const v = Y[y]; return {
+    fy: String(y), end: `${y}-12-31`, eps: r4(v.eps),
+    roe: Number.isFinite(v.ni) && v.eqOwn > 0 ? (v.ni / v.eqOwn) * 100 : null,
+    opMargin: Number.isFinite(v.op) && v.rev > 0 ? (v.op / v.rev) * 100 : null,
+    fcf: Number.isFinite(v.ocf) && Number.isFinite(v.capex) ? (v.ocf - v.capex) / EOK : null,
+  } })
+  const ly = reps[0], L = Y[ly]
+  // 재무상태표는 가장 최근 분기 보고서(그해 사업보고서가 아직 없을 때) — 분기 보고서의 당기 칸 = 분기 말
+  const useQ = q && qYear > ly
+  const bsv = (k) => (useQ ? q[k][0] : L[k])
+  const ca = bsv('ca'), cl = bsv('cl'), eqOwn = bsv('eqOwn'), cash = bsv('cash'), stDep = bsv('stDep'), dC = bsv('debtCur'), dL = bsv('debtLt')
+  // 잉여현금흐름 최근 12개월 = 지난 사업연도 + 올해 누계 − 작년 같은 기간 누계(분기 현금흐름표는 누계만 준다)
+  const ttm = (k) => (useQ && Number.isFinite(L[k]) && Number.isFinite(q[k][0]) && Number.isFinite(q[k][1]) ? L[k] + q[k][0] - q[k][1] : L[k])
+  const ocfT = ttm('ocf'), capT = ttm('capex')
+  // 주식 수 = 지배주주 순이익 ÷ 기본 EPS(가장 최근 흑자 해) — EPS 와 같은 주식 수라 주당순자산·시가총액이 EPS 와 어긋나지 않는다
+  const sy = yrs.slice().reverse().find(y => Y[y].ni > 0 && Y[y].eps > 0)
+  const shares = sy != null ? Y[sy].ni / Y[sy].eps : null
+  const qs = E && E.success && Array.isArray(E.quarters) ? E.quarters.slice(0, 4) : []
+  const eps = qs.length === 4 && qs.every(x => Number.isFinite(x.eps)) ? r4(qs.reduce((a, x) => a + x.eps, 0)) : r4(L.eps)
+  const price = closes.length ? closes[closes.length - 1].c : null
+  const pes = yrs.slice(-5).map(y => { const c = closes.find(x => x.m === `${y}-12`); return c && Y[y].eps > 0 ? c.c / Y[y].eps : null }).filter(Number.isFinite)
+  // 배당 연속 — 가장 최근 해부터 거꾸로, 공시가 닿는 가장 오래된 해까지 이어지면 'N년 이상'
+  const dy = Object.keys(dps).map(Number).filter(y => dps[y] != null).sort((a, b) => b - a)
+  let divYears = null, divFrom = null, divCapped = false
+  if (dy.length) {
+    divYears = 0
+    for (let y = dy[0]; dps[y] != null; y--) { if (dps[y] > 0) { divYears++; divFrom = y } else break }
+    divCapped = divYears > 0 && dps[divFrom - 1] == null
+    if (!divYears) divFrom = null
+  }
+  const debt = Number.isFinite(dC) || Number.isFinite(dL) ? (dC || 0) + (dL || 0) : 0
+  return {
+    success: true, source: 'DART', asOf: useQ ? asOfQ : `${ly}-12-31`,
+    price, marketCap: price != null && shares ? (price * shares) / EOK : null, eps,
+    bvps: eqOwn != null && shares ? eqOwn / shares : null,
+    fcfTtm: Number.isFinite(ocfT) && Number.isFinite(capT) ? (ocfT - capT) / EOK : null,
+    netDebt: Number.isFinite(cash) ? (debt - cash - (stDep || 0)) / EOK : null,
+    peMed5y: median(pes),
+    currentRatio: ca != null && cl ? ca / cl : null,
+    ltDebt: Number.isFinite(dL) ? dL / EOK : Number.isFinite(cl) ? 0 : null,
+    workingCapital: ca != null && cl != null ? (ca - cl) / EOK : null,
+    divYears, divFrom, divCapped, years, epsSource: 'DART',
   }
 }

@@ -15,4 +15,4 @@ jobs:
       - run: node scripts/tmp/dart_probe.mjs
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
-          PROBE: 005930,000660,005380,035420,105560
+          PROBE: 005930,000660,005380,035420,105560,033780
