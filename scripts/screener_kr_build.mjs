@@ -158,39 +158,54 @@ const envNum = (k, d) => { const n = Number(process.env[k]); return Number.isFin
 const kstDate = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10)
 
 // 실적 보관 파일을 읽고 오늘 차례인 종목만 DART 에서 새로 받는다. 키가 없거나 막히면 보관한 것만 쓴다.
+// DART 응답이 GitHub 러너에서 요청당 8초 남짓이라(2026-12-07 시험) 몇 회사를 동시에(SCREENER_KR_EARN_POOL, 기본 5) 받고,
+// 한 실행은 SCREENER_KR_EARN_PER_RUN(기본 60)종목까지 — 300종목은 처음 닷새에 채워지고 그 뒤로는 하루 40여 종목(7일 주기).
+// 회사 고유번호(cc)는 보관 파일에 남겨, 새 종목이 없으면 회사 목록(zip, 러너에서 4분 걸림)을 받지 않는다.
 export async function refreshEarnings(codes, prev, nowMs, log, deps = {}) {
   const key = String(process.env.DART_API_KEY || '').trim()
   const today = kstDate(nowMs)
   const rows = {}
   for (const t of codes) if (prev && prev[t]) rows[t] = prev[t]
-  const stat = { fetched: 0, ok: 0, calls: 0, stopped: null, errs: {} }
+  const stat = { fetched: 0, ok: 0, calls: 0, stopped: null, errs: {}, found: {} }
   if (!key) { log('DART_API_KEY 없음 — 실적은 보관한 것만'); return { rows, stat } }
-  let corp
-  try { corp = await (deps.corpMap || dartCorpMap)(key) } catch (e) { stat.stopped = String(e.message || 'dart_failed'); log('DART 회사 목록 실패 →', stat.stopped, '(키를 확인하세요)'); return { rows, stat } }
-  log(`DART 상장회사 ${corp.size}곳`)
   // fundQueue 는 '재무(F)가 없으면 실패'로 본다 — 실적(E)을 그 자리에 넣어 넘긴다
   const seen = Object.fromEntries(Object.entries(rows).map(([t, v]) => [t, { at: v.at, F: v.E }]))
-  const queue = fundQueue(codes, seen, today, envNum('SCREENER_KR_EARN_REFRESH_DAYS', 7), envNum('SCREENER_KR_EARN_PER_RUN', 300), envNum('SCREENER_KR_EARN_RETRY_DAYS', 3))
+  const queue = fundQueue(codes, seen, today, envNum('SCREENER_KR_EARN_REFRESH_DAYS', 7), envNum('SCREENER_KR_EARN_PER_RUN', 60), envNum('SCREENER_KR_EARN_RETRY_DAYS', 3))
   // 확인용: SCREENER_KR_EARN_FIRST='005930,000660' 이면 그 종목을 줄 맨 앞에(시험 실행에서 표본을 먼저 본다)
   const first = String(process.env.SCREENER_KR_EARN_FIRST || '').split(',').filter(t => codes.includes(t))
   if (first.length) { const rest = queue.filter(t => !first.includes(t)); queue.splice(0, queue.length, ...first, ...rest.slice(0, Math.max(0, queue.length - first.length))) }
-  const company = deps.company || dartCompany
-  for (const t of queue) {
-    const cc = corp.get(t)
-    if (!cc) { rows[t] = { at: today, E: null, err: 'dart_no_corp' }; (stat.errs.dart_no_corp = stat.errs.dart_no_corp || []).push(t); continue }
-    try {
-      const r = await company(key, cc, today, { fsHint: rows[t] && rows[t].E ? rows[t].E.fs : null })
-      stat.calls += r.calls; stat.fetched++
-      const E = compactEarnings(r.E)
-      // 새로 받지 못했으면(분기 보고서가 아직 없는 등) 직전 실적을 남기지 않는다 — 오래된 실적은 화면이 '오래됨'으로 거른다
-      rows[t] = { at: today, E, err: E ? null : String(r.E && r.E.error || 'dart_failed') }
-      if (E) stat.ok++; else (stat.errs[rows[t].err] = stat.errs[rows[t].err] || []).push(t)
-    } catch (e) {
-      stat.stopped = String(e.message || 'dart_failed')
-      log('DART 멈춤 →', stat.stopped, `(이번 실행 ${stat.fetched}종목까지)`)
-      break
+  const ccOf = (t) => (rows[t] && /^\d{8}$/.test(String(rows[t].cc || '')) ? rows[t].cc : null)
+  let corp = null
+  if (queue.some(t => !ccOf(t))) {
+    try { corp = await (deps.corpMap || dartCorpMap)(key); log(`DART 상장회사 ${corp.size}곳`) } catch (e) {
+      stat.stopped = String(e.message || 'dart_failed'); log('DART 회사 목록 실패 →', stat.stopped, '(키를 확인하세요)')
+      if (/dart_status_/.test(stat.stopped)) return { rows, stat }
     }
   }
+  const company = deps.company || dartCompany
+  const note = (t, err) => { (stat.errs[err] = stat.errs[err] || []).push(t) }
+  let i = 0, failRun = 0
+  const work = async () => {
+    while (i < queue.length && !stat.stopped) {
+      const t = queue[i++]
+      const cc = ccOf(t) || (corp && corp.get(t)) || null
+      if (!cc) { if (corp) { rows[t] = { at: today, E: null, err: 'dart_no_corp' }; note(t, 'dart_no_corp') } continue }
+      try {
+        const r = await company(key, cc, today, { fsHint: rows[t] && rows[t].E ? rows[t].E.fs : null })
+        stat.calls += r.calls; stat.fetched++; failRun = 0
+        const E = compactEarnings(r.E)
+        // 새로 받지 못했으면(분기 보고서가 아직 없는 등) 직전 실적을 남기지 않는다 — 오래된 실적으로 판정하지 않는다
+        rows[t] = { at: today, cc, E, err: E ? null : String((r.E && r.E.error) || 'dart_failed') }
+        if (E) stat.ok++; else { note(t, rows[t].err); if (r.found != null) stat.found[t] = r.found }
+      } catch (e) {
+        const m = String((e && e.message) || 'dart_failed')
+        // 키·하루 한도·점검이면 이 실행의 DART 를 멈춘다. 끊김이 여러 회사 이어지면 서버 문제로 보고 멈춘다.
+        if (/dart_status_/.test(m) || ++failRun >= 8) { stat.stopped = m; log('DART 멈춤 →', m, `(이번 실행 ${stat.fetched}종목까지)`); break }
+        rows[t] = { ...(rows[t] || {}), at: today, cc, E: null, err: m }; note(t, m)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(envNum('SCREENER_KR_EARN_POOL', 5), queue.length)) }, work))
   return { rows, stat }
 }
 
@@ -229,6 +244,7 @@ export async function build(nowMs = Date.now()) {
   const es = earn.stat
   log(`실적 새로 받음 ${es.fetched}(성공 ${es.ok}) · 요청 ${es.calls}번 · 보관 ${Object.values(earn.rows).filter(v => v.E).length}${es.stopped ? ' · 멈춤 ' + es.stopped : ''}`)
   if (Object.keys(es.errs).length) log('실적 실패 이유 →', JSON.stringify(Object.fromEntries(Object.entries(es.errs).map(([k, v]) => [k, `${v.length} (${v.slice(0, 10).join(' ')})`]))))
+  for (const [t, f] of Object.entries(es.found).slice(0, 8)) log('실패 종목이 받은 보고서', t, f || '없음')
   // 눈으로 맞춰 볼 표본(공시 숫자 — 비밀값 없음)
   for (const t of ['005930', '000660', '005380', '105560']) {
     const E = earn.rows[t] && earn.rows[t].E

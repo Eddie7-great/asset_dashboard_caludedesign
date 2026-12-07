@@ -133,7 +133,8 @@ export function dartEarnings(reports, today, fs = 'CFS') {
 // ── 받기 ──
 // status: 000 정상 · 013 자료 없음 · 010/011/012 키 문제 · 020 하루 한도 · 800 점검 — 앞의 둘 말고는 이 실행의 DART 를 멈춘다
 export const DART_STOP = new Set(['010', '011', '012', '020', '021', '800', '901'])
-export async function dartGet(url, fetchImpl = fetch, timeoutMs = 15000) {
+// GitHub 러너(미국)에서 재 보니 요청 하나가 평균 8초 남짓(2026-12-07 시험 실행) — 넉넉히 기다리고, 끊기면 몇 번 다시
+export async function dartGet(url, fetchImpl = fetch, timeoutMs = 45000) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs)
   try {
     const r = await fetchImpl(url, { signal: ctl.signal, headers: { 'User-Agent': 'asset-dashboard-screener/1.0' } })
@@ -163,8 +164,15 @@ export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 
   let fs = fsHint || 'CFS', calls = 0
   const reports = {}
   const one = async (y, p) => {
-    calls++
-    const d = await dartGet(acntAllUrl(key, corp, y, REPRT[p], fs), fetchImpl)
+    let d
+    for (let k = 0; ; k++) {
+      calls++
+      try { d = await dartGet(acntAllUrl(key, corp, y, REPRT[p], fs), fetchImpl); break } catch (e) {
+        // 끊김·시간 초과·서버 오류만 다시(최대 3번) — 그래도 안 되면 이 회사는 실패로 두고 다음 회사
+        if (k >= 2 || !/dart_fetch_failed|dart_http_5\d\d/.test(String(e && e.message))) throw e
+        await sleep(2000 * (k + 1))
+      }
+    }
     if (DART_STOP.has(d.status)) throw new Error(`dart_status_${d.status}`)
     await sleep(wait)
     return d.status === '000' && d.list.length ? reportFacts(d.list) : null
@@ -189,5 +197,7 @@ export async function dartCompany(key, corp, today, { fetchImpl = fetch, wait = 
     const y = fyYears[0] - 1, f = await one(y, 'FY')
     if (f) reports[y] = { ...(reports[y] || {}), FY: f }
   }
-  return { E: dartEarnings(reports, today, fs), fs, calls }
+  // 받은 보고서 요약(실패 이유를 맞춰 볼 때 — 숫자·비밀값 없음): '2026:Q3,H1,Q1 2025:FY,Q3,H1,Q1'
+  const found = Object.keys(reports).sort().reverse().map(y => `${y}:${Object.keys(reports[y]).join(',')}`).join(' ')
+  return { E: dartEarnings(reports, today, fs), fs, calls, found }
 }
