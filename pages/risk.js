@@ -126,7 +126,7 @@ function cbRiskMergeEntries(entries){
 function cbRiskSubHtml(sub){
   const c=sub.card, tip=[c.tip,c.detail].filter(Boolean).join(' · ');
   // 부 항목은 설명 칸 안이 아니라 본 항목 아래 줄 — 이름·판정·값이 위 줄과 같은 칼럼에 선다(2026-11-24 사용자 요청)
-  return `<span class="cb-risk-sub-name"${tip?` data-tip="${cbEsc(tip)}"`:''}>└ ${cbEsc(sub.label)}</span><span class="cb-risk-verdict cb-risk-sub-verdict is-${sub.verdict.key}">${sub.verdict.label}</span><b class="cb-risk-sub-val cb-num" style="color:${c.tone}">${cbEsc(c.value)}</b>`;
+  return `<span class="cb-risk-sub-name"${tip?` data-tip="${cbEsc(tip)}"`:''}>└ ${cbEsc(sub.label)}</span><span class="cb-risk-verdict cb-risk-sub-verdict is-${sub.verdict.key}">${sub.verdict.label}</span><b class="cb-risk-sub-val cb-num" style="color:${cbRiskValTone(sub.verdict,c.tone)}">${cbEsc(c.value)}</b>`;
 }
 function cbRiskRowHtml(entry){
   const c=entry.card, insight=entry.kind==='insight', v=entry.verdict;
@@ -140,7 +140,7 @@ function cbRiskRowHtml(entry){
       <i class="cb-risk-dot" aria-hidden="true"></i>
       <span class="cb-risk-row-name"><span class="cb-risk-row-label"${c.tip?` data-tip="${cbEsc(c.tip)}"`:''}>${cbEsc(title)}</span>${cbRiskPtHtml(entry)}</span>
       <span class="cb-risk-verdict is-${v.key}">${v.label}</span>
-      <b class="cb-risk-row-val cb-num" style="color:${tone}">${cbEsc(value)}</b>
+      <b class="cb-risk-row-val cb-num" style="color:${cbRiskValTone(v,tone)}">${cbEsc(value)}</b>
       <div class="cb-risk-row-meter">${meter}</div>
       <div class="cb-risk-row-desc"><span>${cbEsc(desc)}</span></div>${subs}
     </div>`;
@@ -185,7 +185,7 @@ function cbRiskFocusHtml(top){
     const meter=insight?cbRiskMeterHtml(c.meter, c.id==='effective-holdings'?'개':'%', tone)
       :(c.fxMix?cbFxMixHtml(c.fxMix,c.meter):cbRiskMeterHtml(c.meter, c.title==='자산군 분산'?'개':'%', tone));
     const subs=(entry.subs||[]).map(x=>`${cbEsc(x.label)} ${cbEsc(x.card.value)}`).join(' · ');
-    return `<div class="cb-risk-focus-item is-${v.key}"><b class="cb-risk-focus-val cb-num" style="color:${tone}">${cbEsc(value)}</b>
+    return `<div class="cb-risk-focus-item is-${v.key}"><b class="cb-risk-focus-val cb-num" style="color:${cbRiskValTone(v,tone)}">${cbEsc(value)}</b>
       <span class="cb-risk-focus-title"><span${c.tip?` data-tip="${cbEsc(c.tip)}"`:''}>${cbEsc(title)}</span>${cbRiskPtHtml(entry)}<span class="cb-risk-verdict is-${v.key}">${v.label}</span></span>
       <span class="cb-risk-focus-desc">${cbEsc([entry.hostLabel,msg].filter(Boolean).join(' · '))}${subs?`<small>${subs}</small>`:''}</span>
       <div class="cb-risk-focus-meter">${meter}</div></div>`;
@@ -235,7 +235,7 @@ function cbRenderRisk(){
   const checkN=nOf('bad')+nOf('warn'), col=r.provisional?'var(--lab)':r.color;
   const kpis=cbProKpis([
     {label:'리스크 점수', tip:'0~100점 척도이며 점수가 높을수록 안정적입니다. 손실 확률 예측이 아니라 규칙 기반 자동 점검입니다.', value:String(r.score), unit:'/ 100', wide:true, countUp:true, from:100, tone:`color:${col}`, left:`${cbEsc(r.grade)} · 높을수록 안전`},
-    {label:'확인할 것', value:String(checkN), unit:'건', tone:checkN?'color:var(--warn)':'color:var(--lab)', left:`경고 ${nOf('bad')} · 주의 ${nOf('warn')}`},
+    {label:'확인할 것', value:String(checkN), unit:'건', tone:checkN?'color:var(--warn-tx)':'color:var(--lab)', left:`경고 ${nOf('bad')} · 주의 ${nOf('warn')}`},
     {label:'1년 최대 낙폭', tip:'지금 보유를 지난 1년 그대로 들고 있었다고 가정했을 때, 가장 높았던 때에서 가장 많이 빠진 폭입니다(실제 계좌 기록 아님).', value:ddSt?ddSt.max.toFixed(1):'—', unit:ddSt?'%':'', tone:ddSt?'color:var(--dn)':'color:var(--lab)', left:ddSt?'가장 높았던 때 대비':'성과 자료(1년)를 받은 뒤'},
     {label:'다시 회복까지', value:ddSt&&ddSt.recoverDays!=null?String(ddSt.recoverDays):(ddSt?'회복 전':'—'), unit:ddSt&&ddSt.recoverDays!=null?'거래일':'', tone:ddSt&&ddSt.recoverDays==null?'color:var(--lab)':'', left:ddSt&&ddSt.recoverDays!=null?'바닥에서 전 최고점까지':'바닥 뒤 최고점을 아직 못 넘음'},
     {label:'최고점보다 지금', value:ddSt?(ddSt.now<-0.05?ddSt.now.toFixed(1):'0.0'):'—', unit:ddSt?'%':'', tone:ddSt&&ddSt.now<-0.05?'color:var(--dn)':'color:var(--lab)', left:'0%면 지금이 1년 중 최고'},
@@ -464,3 +464,13 @@ function cbStressCardHtml(){
     <small class="cb-dd-note">환율 +10% = 원화 약세(1달러가 10% 더 비싸짐) — 외화 자산의 원화 값이 오릅니다</small>
   </div>`;
 }
+// 큰 숫자 색은 옆 판정 배지와 같은 뜻으로(합친 카드는 판정이 더 나쁜 쪽을 따른다 — 2026-12-07 '경고' 옆 주황 숫자).
+// 경고색은 막대·점에는 밝은 --warn, 글자에는 진한 --warn-tx(라이트 유리판 위 대비 4.5:1).
+function cbRiskValTone(v, tone){
+  const k=v&&v.key;
+  if(k==='bad') return 'var(--dn)';
+  if(k==='warn') return 'var(--warn-tx)';
+  if(k==='ok') return 'var(--up)';
+  return cbToneText(tone);
+}
+function cbToneText(t){ const s=String(t||''), w=(typeof cssVar==='function'?cssVar('--warn',''):''); return (w&&s.trim().toLowerCase()===String(w).trim().toLowerCase())?'var(--warn-tx)':s.replace('var(--warn)','var(--warn-tx)'); }

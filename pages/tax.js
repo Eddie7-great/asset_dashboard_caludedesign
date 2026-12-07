@@ -339,7 +339,7 @@ function cbTaxHover(ev, m){
     ${line('해외 누적손익', (r.cumFgnProfit>0?'+':'')+cbKrw(r.cumFgnProfit), cbUpDn(r.cumFgnProfit))}
     ${line('전체 누적손익', (r.cumProfit>0?'+':'')+cbKrw(r.cumProfit), cbUpDn(r.cumProfit))}
     ${line('누적 예상 세액', cbKrw(r.tax), 'color:var(--dn)')}
-    ${r.legacyTax?line('소유주 미지정 추정세액', cbKrw(r.legacyTax), 'color:var(--warn)'):''}
+    ${r.legacyTax?line('소유주 미지정 추정세액', cbKrw(r.legacyTax), 'color:var(--warn-tx)'):''}
     <div class="cb-tip-note">${year}년 규칙 · 소유주별 해외 일반 ${(foreignRate*100).toFixed(1)}% (공제 ${cbKrw(foreignDeduction)}) + ISA 연간 참고 ${(isaRate*100).toFixed(1)}% (공제 가정 ${cbKrw(isaExemption)})을 계산한 뒤 합산 · 국내 소액주주 장내 양도차익 비과세 가정</div></div>`;
   t.style.display='block';
   const rc=t.getBoundingClientRect(); const pad=16;
@@ -508,7 +508,7 @@ function cbRenderTax(){
          예전 '해외 기본공제 사용률'·'손실 상계 여력' 반 높이 두 장은 '해외 기본공제' 한 장으로 합쳤다. -->
     <div class="cb-tax-summary-grid is-n${taxLive.length}">${taxLive.map(c=>c.html).join('')}</div>
     ${taxQuiet.length?`<details class="cb-tax-quiet"><summary><b>올해 실현 기록 없는 계좌 ${taxQuiet.length}</b><span>${taxQuietNames.map(cbEsc).join(' · ')}</span><em aria-hidden="true"></em></summary><div class="cb-tax-summary-grid is-n${taxQuiet.length}">${taxQuiet.map(c=>c.html).join('')}</div></details>`:''}
-    ${taxSummary.legacy?`<div class="cb-panel" role="note" style="margin-top:10px;padding:10px 13px;border-left:3px solid var(--warn);font-size:var(--fs-cap);color:var(--mut);line-height:1.55"><b style="color:var(--warn)">소유주 미지정 기록 별도 추정</b> · 해외 일반 ${cbKrw(taxSummary.legacy.genFgn)}, ISA ${cbKrw(taxSummary.legacy.isaNet)}, 예상세액 ${cbKrw(taxSummary.legacyDue)}. 어느 사람의 공제를 사용했는지 알 수 없어 하나의 별도 버킷으로 계산했습니다. 기록을 수정해 실제 소유주를 지정하세요.</div>`:''}
+    ${taxSummary.legacy?`<div class="cb-panel" role="note" style="margin-top:10px;padding:10px 13px;border-left:3px solid var(--warn);font-size:var(--fs-cap);color:var(--mut);line-height:1.55"><b style="color:var(--warn-tx)">소유주 미지정 기록 별도 추정</b> · 해외 일반 ${cbKrw(taxSummary.legacy.genFgn)}, ISA ${cbKrw(taxSummary.legacy.isaNet)}, 예상세액 ${cbKrw(taxSummary.legacyDue)}. 어느 사람의 공제를 사용했는지 알 수 없어 하나의 별도 버킷으로 계산했습니다. 기록을 수정해 실제 소유주를 지정하세요.</div>`:''}
     <!-- 월별 실현손익 + 누적 손익·예상 세액 추이 (마우스 오버 시 월별 상세) -->
     ${cbTaxSavingPanelHtml(year)}
     <div class="cb-panel" style="margin-top:12px;padding:16px 18px 10px">

@@ -87,6 +87,10 @@ assert.match(ws, /\.cf-section-tabs \.cf-section-tab\.active\{background:transpa
 // 지금 화면 표시(세부 메뉴·보기 전환·현금 흐름·자산군 탭)는 --nav-on — 라이트 파랑·네이비 청록·다크 회백색
 // 라이트는 --acc 보다 한 단계 진한 파랑 — 유리판 뒤 파란 빛 위에서도 글자 대비 4.5:1(2026-12-07 검사기 점검)
 assert.match(style, /:root \{[^}]*--nav-on:#1a52ad;/);
+// 경고 글자는 --warn-tx(라이트 진한 주황 #8f4504, 네이비·다크는 --warn 그대로) — 점·막대·바탕은 밝은 --warn(2026-12-07)
+assert.match(style, /:root \{[^}]*--warn:#d97706;--warn-tx:#8f4504;/);
+assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--warn-tx:var\(--warn\);/);
+for (const [name, src] of [['style.css', style], ['workspace-ui.css', ws]]) assert.doesNotMatch(src, /(^|[^-\w])color:var\(--warn\)/m, `${name}: 경고 글자색은 --warn-tx`);
 assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--nav-on:#f2f4f7;/);
 assert.match(style, /\[data-theme="navy"\] \{[^}]*--acc:#5cceea;[^}]*--nav-on:var\(--acc\);/);
 assert.match(ws, /#page-sections a\[aria-current\]\{color:var\(--nav-on\);box-shadow:inset 0 -2px 0 var\(--nav-on\)\}/);
