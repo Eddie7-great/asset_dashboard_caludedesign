@@ -35,6 +35,25 @@ assert.equal(pickRow([row('BS', 'ifrs-full_Revenue', '매출액', { cur: '7' })]
 const ownerless = reportFacts([row('IS', 'ifrs-full_ProfitLoss', '당기순이익', { cur: '300' })])
 assert.equal(ownerless.ni.cur, 300, '소유주 몫 줄이 없으면 당기순이익')
 
+// EPS 를 나눠 적는 회사 — 계속영업 + 중단영업, 보통주 줄, 표준 이름 없는 '보통주기본/희석주당순이익'
+const split = reportFacts([
+  row('CIS', 'ifrs-full_BasicEarningsLossPerShareFromContinuingOperations', '계속영업기본주당이익', { cur: '1,000', prevQ: '900' }, 1),
+  row('CIS', 'ifrs-full_BasicEarningsLossPerShareFromDiscontinuedOperations', '중단영업기본주당이익', { cur: '-100', prevQ: '' }, 2),
+  row('CIS', 'ifrs-full_DilutedEarningsLossPerShareFromContinuingOperations', '계속영업희석주당이익', { cur: '1' }, 3),
+])
+assert.deepEqual([split.eps.cur, split.eps.prevQ], [900, 900], '계속영업 + 중단영업(빈칸은 0)')
+const pref = reportFacts([
+  row('CIS', 'ifrs-full_BasicEarningsLossPerSharePreferredStockFromContinuingOperations', '구형우선주기본주당이익', { cur: '9' }, 1),
+  row('CIS', 'ifrs-full_BasicEarningsLossPerShareFromContinuingOperations', '보통주기본주당이익', { cur: '300' }, 3),
+])
+assert.equal(pref.eps.cur, 300, '우선주 줄이 아니라 보통주 줄')
+const lg = reportFacts([
+  row('IS', '-표준계정코드 미사용-', '구형우선주기본/희석주당순이익', { cur: '1' }, 1),
+  row('IS', '-표준계정코드 미사용-', '보통주기본/희석주당순이익', { cur: '2,500' }, 2),
+])
+assert.equal(lg.eps.cur, 2500, "표준 이름이 없으면 '보통주'와 '기본'이 든 계정 이름")
+assert.equal(reportFacts([row('IS', 'x', '희석주당이익', { cur: '5' })]).eps, null, '희석만 있으면 고르지 않는다')
+
 // ── 분기 맞추기 ──
 const Q = (epsNow, epsPrev, revNow, revPrev, niNow, extra = {}) => reportFacts(qRep({ cur: String(epsNow), prevQ: String(epsPrev), ...(extra.eps || {}) }, { cur: String(revNow), prevQ: String(revPrev), ...(extra.rev || {}) }, { cur: String(niNow) }))
 const FY = (eps, rev, ni) => reportFacts([

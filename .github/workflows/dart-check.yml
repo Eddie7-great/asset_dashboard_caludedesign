@@ -28,6 +28,6 @@ jobs:
         env:
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
           SCREENER_KR_DRY: '1'
-          SCREENER_KR_EARN_PER_RUN: '5'
+          SCREENER_KR_EARN_PER_RUN: '60'
           SCREENER_KR_EARN_FIRST: '207940,002380,003240,003530,003550'
         run: node scripts/screener_kr_build.mjs

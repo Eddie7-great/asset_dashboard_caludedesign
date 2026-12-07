@@ -75,10 +75,30 @@ export function pickRow(list, ids, names = []) {
   return rows.find(r => idIs(r, ids)) || (names.length ? rows.find(r => nmIs(r, names)) : null) || null
 }
 const vals = (r) => (r ? { cur: amt(r.thstrm_amount), add: amt(r.thstrm_add_amount), prevQ: amt(r.frmtrm_q_amount), prevAdd: amt(r.frmtrm_add_amount), prev: amt(r.frmtrm_amount), prev2: amt(r.bfefrmtrm_amount) } : null)
+// EPS 를 한 줄로 적지 않는 회사(2026-12-07 시험 실행에서 300종목 중 약 1/8):
+//  - 계속영업·중단영업으로 나눠 적음(삼성바이오로직스·KCC·태광산업) → 둘을 더한다(중단영업 칸이 비면 0)
+//  - 보통주·우선주로 나눠 적음(한화투자증권 — 보통주 줄이 계속영업 이름표) → 보통주 줄
+//  - 표준 계정 이름 없이 '보통주기본/희석주당순이익'(LG) → 계정 이름에 '보통주'와 '기본'
+const EPS_FIELDS = ['cur', 'add', 'prevQ', 'prevAdd', 'prev', 'prev2']
+export function pickEps(list) {
+  const direct = pickRow(list, EPS_IDS, EPS_NAMES)
+  if (direct) return vals(direct)
+  const rows = (Array.isArray(list) ? list : []).filter(r => r && IS_DIV.has(String(r.sj_div)) && /주당/.test(String(r.account_nm || '')))
+  const nm = (r) => String(r.account_nm || '').replace(/\s/g, '')
+  const common = rows.filter(r => !/우선주/.test(nm(r)) && !/^희석|[^/]희석/.test(nm(r)))
+  const cont = common.find(r => idIs(r, ['BasicEarningsLossPerShareFromContinuingOperations']) && !/중단/.test(nm(r)))
+  if (cont) {
+    const disc = common.find(r => idIs(r, ['BasicEarningsLossPerShareFromDiscontinuedOperations']))
+    const c = vals(cont), d = disc ? vals(disc) : null
+    return Object.fromEntries(EPS_FIELDS.map(k => [k, Number.isFinite(c[k]) ? c[k] + (d && Number.isFinite(d[k]) ? d[k] : 0) : null]))
+  }
+  const byName = common.find(r => /보통주/.test(nm(r)) && /기본/.test(nm(r)) && !/중단/.test(nm(r)))
+  return byName ? vals(byName) : null
+}
 // 보고서 하나 → { eps, rev, ni } 각 칸의 이번·전년·누계 값
 export function reportFacts(list) {
   const ni = pickRow(list, NI_OWNER_IDS) || pickRow(list, NI_IDS, NI_NAMES)
-  return { eps: vals(pickRow(list, EPS_IDS, EPS_NAMES)), rev: vals(pickRow(list, REV_IDS, REV_NAMES)), ni: vals(ni) }
+  return { eps: pickEps(list), rev: vals(pickRow(list, REV_IDS, REV_NAMES)), ni: vals(ni) }
 }
 
 // ── 분기 줄로 맞추기 ──
