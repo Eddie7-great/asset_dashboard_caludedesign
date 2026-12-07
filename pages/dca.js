@@ -95,10 +95,10 @@ function cbDcaUpcoming(list, asOf, days=10, bizOnly=false){
   }
   return out;
 }
-// 그날 살 종목 — 위에는 미국·일본(티커, 한 줄에 둘), 아래에는 한국(종목명, 한 줄에 하나)(2026-12-07 Eddie 요청).
+// 그날 살 종목 — 위에는 미국(티커, 한 줄에 둘), 아래에는 한국·일본(종목명 한 줄, 넘치면 말줄임)(2026-12-07 Eddie 결정).
 function cbDcaUpcomingItemsHtml(items){
   const dot=x=>`<i style="background:${cbOwnerColor(x.i.owner)}"></i>`;
-  const foreign=items.filter(x=>x.i.cur==='USD'||x.i.cur==='JPY'), local=items.filter(x=>!(x.i.cur==='USD'||x.i.cur==='JPY'));
+  const foreign=items.filter(x=>x.i.cur==='USD'), local=items.filter(x=>x.i.cur!=='USD');
   const fx=foreign.length?`<span class="cb-dca-upcoming-fx">${foreign.map(x=>`<span class="cb-dca-upcoming-item" title="${cbEsc(x.r.title||'')}">${dot(x)}${cbEsc(cbStrip(x.i.tkr)||x.r.title)}</span>`).join('')}</span>`:'';
   const kr=local.map(x=>`<span class="cb-dca-upcoming-item" title="${cbEsc(x.r.title||'')}">${dot(x)}${cbEsc(x.r.title||cbStrip(x.i.tkr))}</span>`).join('');
   return fx+kr;
