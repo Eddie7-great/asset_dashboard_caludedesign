@@ -119,7 +119,17 @@ assert.match(cobalt, /\$\{cbGiftLedgerHtml\(giftScope\)\}/, '소유주 탭의 �
   assert.match(cobalt, /aria-label="증여 시작 연도"[\s\S]*aria-label="증여 시작 월"/, '시작 월은 연도·월 선택 목록(월 달력 입력은 직접 입력·과거 이동이 어렵다)')
   assert.doesNotMatch(cobalt, /cb-gift-link-from">부터<input type="month"/)
   assert.match(script, /giftKind:item\.giftKind==='child'\|\|item\.giftKind==='spouse'\?item\.giftKind:''/, '자동이체 저장값이 증여 연결을 지킨다');
-  assert.match(cobalt, /if\(!r\.auto\)\{ lines\.push\(\{date:r\.date,html:manualRow\(r\)\}\)[\s\S]*?const autoRow=[\s\S]*?<em class="cb-gift-auto-tag"|const autoRow=[\s\S]*?<em class="cb-gift-auto-tag"[\s\S]*?if\(!r\.auto\)\{ lines\.push\(\{date:r\.date,html:manualRow\(r\)\}\)/, '자동 기록은 삭제 버튼 대신 자동 표시(손으로 적은 기록만 삭제 버튼)');
+  // 자동이체 줄에도 ✕(2026-12-08 '기록장에 X가 없다') — 한 줄만 지울 수 없으니 확인 후 그 자동이체의 증여 연결을 푼다
+  assert.match(cobalt, /const autoRow=[\s\S]*?onclick="cbGiftUnlinkTransfer\('\$\{cbEsc\(list\[0\]\.atId\)\}'\)">✕<\/button>/, '자동 기록 줄의 ✕ = 증여 연결 풀기');
+  const calls = [];
+  vm.runInContext(pick(cobalt, 'cbGiftUnlinkTransfer'), ctx);
+  ctx.confirm = () => true; ctx.cbGiftLinkTransfer = (...a) => calls.push(a);
+  const atId = vm.runInContext('autoTransferData[0].id', ctx);
+  ctx.cbGiftUnlinkTransfer(atId);
+  assert.deepEqual(plain(calls), [[atId, 'kind', '']], '확인하면 그 자동이체의 증여 구분을 비운다(표식은 남아 다시 고를 수 있다)');
+  ctx.confirm = () => false; ctx.cbGiftUnlinkTransfer(atId);
+  assert.equal(calls.length, 1, '취소하면 그대로');
+  ctx.cbGiftUnlinkTransfer('없는-id'); assert.equal(calls.length, 1, '없는 자동이체는 무시');
 }
 // 2026-11-18 4차: 증여 기록 → 현금 흐름 연동
 {

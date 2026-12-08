@@ -1144,6 +1144,19 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-gift-edit>summary>small{font-size:var(--fs-cap);font-weight:500;color:var(--dim)}
 .cb-gift-edit[open]{padding:0 12px 12px}
 .cb-gift-edit[open]>summary{padding:0}
+/* 계획 수정 · 실제 증여 확인 한 줄(2026-12-08 소연 '두 줄 합치기') — 머리줄 오른쪽에 확인 상태, 펼치면 계획 | 실제 증여 두 단. */
+.cb-gift-edit>summary>.cb-gift-edit-state{margin-left:auto;font-weight:600;color:var(--mut)}
+.cb-gift-edit>summary>.cb-gift-edit-state.is-hold{color:var(--lab)}
+.cb-gift-edit-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px}
+.cb-gift-edit-col{min-width:0}
+.cb-gift-edit-h{margin:10px 0 0;font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
+.cb-gift-edit-h>small{margin-left:6px;font-weight:500;color:var(--dim)}
+.cb-gift-prior{margin-top:13px}
+.cb-gift-prior-check{display:flex;align-items:center;gap:7px;font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
+.cb-gift-prior-fields{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}
+/* 두 단으로 나뉘어 칸이 좁아졌다 — 입력 칸은 줄 폭을 나눠 갖는다(계획 금액 4칸·실제 증여 2칸이 한 줄에). */
+.cb-gift-edit-col .cb-gift-field{flex:1 1 130px!important;min-width:0!important;max-width:none}
+@media(max-width:1100px){.cb-gift-edit-body{grid-template-columns:minmax(0,1fr);gap:4px}}
 .cb-gift-empty-plan{margin-top:12px;padding:14px;border:1px dashed var(--bd2);border-radius:var(--r-md);font-size:var(--fs-body);color:var(--lab);text-align:center}
 /* 계좌 배치 진단(2026-11-16 2차) — 소유주 → 증권사 → 계좌로 가지 치는 트리. 위의 3층 막대는 폭이 평가액이다. */
 .fin-ice{border:1px solid var(--bd);border-radius:var(--r-md);overflow:hidden;margin:4px 0 0}
@@ -1716,7 +1729,6 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cf-fixed-dca-sum{font-weight:600;color:var(--t2)}
 .cf-fixed-dca-sum .cal-net-warn{margin-left:4px}
 .cb-gift-link-from{display:flex;align-items:center;gap:6px;color:var(--mut);white-space:nowrap}
-.cb-gift-auto-tag{white-space:nowrap;font-style:normal;font-size:var(--fs-cap);padding:1px 7px;border-radius:999px;background:var(--seg-bg);color:var(--mut)}
 @media(max-width:768px){.cb-gift-link-row{grid-template-columns:1fr}.cb-gift-link select,.cb-gift-link input{pointer-events:none}}
 /* 좁은 카드의 줄바꿈(2026-11-18 3차): 제목 줄은 한 줄, 세금 카드 보조 문구는 다음 줄 한 덩어리 */
 .cb-dca-table-toolbar .cb-panel-title,.acct-tree-head .cb-panel-title{white-space:nowrap}

@@ -165,6 +165,15 @@ function cbGiftLinkTransfer(atId, field, value){
   cbGiftSyncCashflow();
   cbGiftSave();
 }
+// 기록장의 자동이체 줄 ✕(2026-12-08 소연 '기록장에 X가 없다') — 자동이체 기록은 저장된 기록이 아니라 연결에서 만든 것이라
+// 한 줄만 지울 수 없다. 확인을 받고 그 자동이체의 증여 연결을 푼다(cbGiftLinkTransfer 'kind' ''). '증여 이체' 표식은 남아 다시 고를 수 있다.
+function cbGiftUnlinkTransfer(atId){
+  if(typeof isMobileLayout==='function'&&isMobileLayout()) return;
+  const at=(typeof autoTransferData!=='undefined'&&Array.isArray(autoTransferData)?autoTransferData:[]).find(x=>String(x.id)===String(atId)); if(!at) return;
+  const n=cbGiftTransferRecords().filter(r=>String(r.atId)===String(atId)).length;
+  if(typeof confirm==='function'&&!confirm(`'${at.desc||at.cat||'자동이체'}' 자동이체의 증여 연결을 풀까요?\n이 이체로 만든 증여 기록 ${n}건이 기록장에서 빠집니다. 자동이체는 그대로 두고, 위 '자동이체를 증여로 연결'에서 다시 고를 수 있습니다.`)) return;
+  cbGiftLinkTransfer(atId,'kind','');
+}
 // 증여로 셀 시작 월 — 연도·월 두 선택 목록(브라우저 월 달력은 직접 입력이 안 되고 과거로 넘기기 어렵다). 최근 10년까지.
 function cbGiftFromPicker(at){
   const now=new Date(), cy=now.getFullYear(), cm=now.getMonth()+1;
@@ -235,7 +244,7 @@ function cbGiftLedgerYearsHtml(rows,LABEL,inWindow,today){
     return n===list.length?'<span class="is-in">기간 안</span>':n===0?'<span class="is-out">기간 밖</span>':`<span class="is-in">일부 ${n}건</span>`; };
   const manualRow=r=>`<div class="cb-gift-ledger-row"><span class="cb-num">${cbEsc(r.date)}</span><span>${LABEL[r.kind]}</span><b class="cb-num">${cbKrw(r.amt)}</b><span class="cb-gift-ledger-memo-cell">${cbEsc(r.memo||'—')}</span>${windowCell([r])}<span><button type="button" class="btn-action cb-gift-ledger-del" aria-label="${cbEsc(r.date)} ${cbEsc(cbKrw(r.amt))} 기록 삭제" onclick="cbGiftDelRecord('${cbEsc(r.id)}')">✕</button></span></div>`;
   const autoRow=list=>{ const first=list[list.length-1].date, last=list[0].date, sum=list.reduce((s,r)=>s+(Number(r.amt)||0),0);
-    return `<div class="cb-gift-ledger-row is-auto"><span class="cb-num">${cbEsc(first.slice(5))} ~ ${cbEsc(last.slice(5))}</span><span>${LABEL[list[0].kind]}</span><b class="cb-num">${cbKrw(sum)}</b><span class="cb-gift-ledger-memo-cell">${cbEsc(list[0].memo||'—')} · ${list.length}회</span>${windowCell(list)}<span><em class="cb-gift-auto-tag" data-tip="증여로 연결한 자동이체에서 만든 기록 ${list.length}건을 한 줄로 묶었습니다. 위 '자동이체를 증여로 연결'에서 해제하면 사라집니다.">자동</em></span></div>`; };
+    return `<div class="cb-gift-ledger-row is-auto"><span class="cb-num">${cbEsc(first.slice(5))} ~ ${cbEsc(last.slice(5))}</span><span>${LABEL[list[0].kind]}</span><b class="cb-num">${cbKrw(sum)}</b><span class="cb-gift-ledger-memo-cell">${cbEsc(list[0].memo||'—')} · ${list.length}회</span>${windowCell(list)}<span><button type="button" class="btn-action cb-gift-ledger-del" data-tip="증여 연결 풀기 — 이 자동이체에서 만든 기록(모든 해)이 기록장에서 빠집니다. 자동이체는 그대로입니다." aria-label="${cbEsc(list[0].memo||'자동이체')} 증여 연결 풀기" onclick="cbGiftUnlinkTransfer('${cbEsc(list[0].atId)}')">✕</button></span></div>`; };
   return `<div class="cb-gift-ledger-table">${years.map(y=>{
     const ys=rows.filter(r=>String(r.date).startsWith(y));
     const autoGroups=new Map(), lines=[];
@@ -469,10 +478,10 @@ function cbGiftSummaryRowHtml(r){
   const planIn=Math.max(0,Math.min(used+plan,limit)-used), overStart=Math.max(used,limit), over=Math.max(0,used+plan-overStart);
   const bar=`<div class="cb-gift-sum-bar${ready?'':' is-hold'}" aria-hidden="true"><i class="is-used" style="width:${pct(used)}%"></i><i class="is-plan" style="left:${pct(used)}%;width:${pct(planIn)}%"></i>${over?`<i class="is-plan${ready?' is-over':''}" style="left:${pct(overStart)}%;width:${pct(over)}%"></i>`:''}<span class="is-limit" style="left:${pct(limit)}%"></span></div>
     <div class="cb-gift-sum-scale"><span>₩0</span><span>한도 ${cbKrw(limit)}${r.limitNote?` (${cbEsc(r.limitNote)})`:''}</span></div>`;
-  const usedSub=r.prior.fromLedger?`기록장 ${r.prior.count}건 · 기준일 ${r.prior.asOf?cbEsc(r.prior.asOf.slice(5)):'미정'}`:(r.prior.amountKnown?'직접 입력한 합계':'아래 확인란에서 입력');
+  const usedSub=r.prior.fromLedger?`기록장 ${r.prior.count}건 · 기준일 ${r.prior.asOf?cbEsc(r.prior.asOf.slice(5)):'미정'}`:(r.prior.amountKnown?'직접 입력한 합계':'아래 \'실제 증여 확인\'에서 입력');
   const remain=ready
     ? `<b class="cb-num">${cbKrw(Math.max(0,limit-used))}</b><small>한도의 ${Math.max(0,(limit-used)/limit*100).toFixed(1)}% 남음</small>`
-    : `<b class="is-hold">판정 보류</b><small>아래 확인란을 채우면 계산</small>`;
+    : `<b class="is-hold">판정 보류</b><small>아래 '실제 증여 확인'을 채우면 계산</small>`;
   const verdict=!ready?'<span class="cb-gift-sum-chip is-hold">판정 보류</span>'
     :rv.excess>0?`<span class="cb-gift-sum-chip is-warn">계획대로면 ${cbKrw(rv.excess)} 초과</span>`
     :`<span class="cb-gift-sum-chip is-ok">계획 포함 ${cbKrw(rv.remaining)} 남음</span>`;
@@ -529,13 +538,13 @@ function cbRenderGift(){
       <span style="font-size:var(--fs-cap);color:var(--lab);font-weight:600">${label}</span>${input}</label>`;
   const moneyInput = (val, onch) => `<input class="cb-input cb-num" value="${val?Number(val).toLocaleString('ko-KR'):''}" placeholder="0"
       inputmode="numeric" oninput="cbGiftFmtInput(this)" onchange="${onch}" style="padding:7px 9px;width:100%;box-sizing:border-box;text-align:right" />`;
-  const priorFields=(kind,prior)=>`<div role="group" aria-label="최근 10년 실제 증여 내역" style="margin-top:12px;padding:10px 11px;border:1px solid var(--bd);border-radius:8px;background:var(--inner)">
-      <label style="display:flex;align-items:center;gap:7px;font-size:var(--fs-cap);font-weight:700;color:var(--lab)"><input type="checkbox" ${prior.confirmed?'checked':''} onchange="cbGiftSetPrior('${kind}','confirmed',this.checked)"> 같은 증여자로부터 받은 최근 10년 실제 증여 내역을 확인했습니다</label>
-      <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:8px">
+  const priorFields=(kind,prior)=>`<div role="group" aria-label="최근 10년 실제 증여 내역" class="cb-gift-prior">
+      <label class="cb-gift-prior-check"><input type="checkbox" ${prior.confirmed?'checked':''} onchange="cbGiftSetPrior('${kind}','confirmed',this.checked)"> 같은 증여자로부터 받은 최근 10년 실제 증여 내역을 확인했습니다</label>
+      <div class="cb-gift-prior-fields">
         ${field('확인 기준일',`<input type="date" class="cb-input cb-num" value="${cbEsc(prior.asOf)}" onchange="cbGiftSetPrior('${kind}','asOf',this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`)}
         ${prior.fromLedger
-          ? field('기준일 이전 10년 실제 증여 합계',`<output class="cb-input cb-num cb-gift-ledger-out" data-tip="아래 증여 기록장의 기록 ${prior.count}건에서 더한 값입니다. 기록을 모두 지우면 직접 입력으로 돌아갑니다.">${prior.amountKnown?cbKrw(prior.amount):'기준일을 정하면 계산'} · 기록장</output>`)
-          : field('기준일 이전 10년 실제 증여 합계',moneyInput(prior.amountKnown?String(prior.amount):'',`cbGiftSetPrior('${kind}','amount',this.value)`))}
+          ? field('기준일 이전 10년 합계',`<output class="cb-input cb-num cb-gift-ledger-out" data-tip="아래 증여 기록장의 기록 ${prior.count}건에서 더한 값입니다. 기록을 모두 지우면 직접 입력으로 돌아갑니다.">${prior.amountKnown?cbKrw(prior.amount):'기준일을 정하면 계산'} · 기록장</output>`)
+          : field('기준일 이전 10년 합계',moneyInput(prior.amountKnown?String(prior.amount):'',`cbGiftSetPrior('${kind}','amount',this.value)`))}
       </div>
     </div>`;
   // 구간 진행 행 (좌: 라벨/바, 우: 금액/부제)
@@ -553,10 +562,19 @@ function cbRenderGift(){
       <div style="text-align:right;font-size:var(--fs-cap);color:var(--dim);margin-top:4px">${subVal}</div>
     </div>`;
 
-  // 화면 순서는 결과 요약(합계·판정) → 구간 막대 → 그래프 → '계획 수정'(접힘) → 실제 증여 확인란이다.
+  // 화면 순서는 결과 요약(합계·판정) → 구간 막대 → 그래프 → '계획 수정 · 실제 증여 확인'(한 줄로 접힘)이다.
   // 예전에는 입력칸이 맨 위라 결과를 보려면 한 화면을 내려가야 했다. 입력 id·저장 함수는 그대로다.
   // 금액이 전부 0 인 계획은 빈 막대·빈 그래프 대신 한 줄 안내를 띄우고 수정란을 펴 둔다.
-  const giftEditBox=(kind,inner,empty)=>`<details class="cb-gift-edit"${(_cbGiftEditOpen[kind]||empty)?' open':''} ontoggle="_cbGiftEditOpen.${kind}=this.open"><summary>계획 수정 <small>기간·금액을 바꾸면 위 결과가 바로 다시 계산됩니다</small></summary>${inner}</details>`;
+  // 계획 수정과 실제 증여 확인란은 한 줄로 접는다(2026-12-08 소연 '두 줄로 되어 있는 거 합치기') — 펼치면 왼쪽 계획 | 오른쪽 실제 증여.
+  // 접혀 있어도 머리줄 오른쪽에 확인 상태(판정 보류인지)가 보인다. 상태는 cbGiftDeductionReview 의 ready 그대로(새 판정 없음).
+  const giftEditState=(prior,review)=>review.ready
+    ?`<small class="cb-gift-edit-state">실제 증여 확인함 · ${cbEsc(prior.asOf)} 기준 ${cbKrw(prior.amount)}</small>`
+    :`<small class="cb-gift-edit-state is-hold">${prior.confirmed?'기준일·합계를 채우면 판정':'실제 증여 확인 전'} · 판정 보류</small>`;
+  const giftEditBox=(kind,inner,empty,prior,review)=>`<details class="cb-gift-edit"${(_cbGiftEditOpen[kind]||empty)?' open':''} ontoggle="_cbGiftEditOpen.${kind}=this.open"><summary><span>계획 수정 · 실제 증여 확인</span>${giftEditState(prior,review)}</summary>
+      <div class="cb-gift-edit-body">
+        <section class="cb-gift-edit-col"><h4 class="cb-gift-edit-h">계획 <small>기간·금액을 바꾸면 위 결과가 바로 다시 계산됩니다</small></h4>${inner}</section>
+        <section class="cb-gift-edit-col"><h4 class="cb-gift-edit-h">최근 10년 실제 증여 <small>확인해야 남은 공제를 판정합니다</small></h4>${priorFields(kind,prior)}</section>
+      </div></details>`;
   const giftEmptyNote='<div class="cb-gift-empty-plan" role="status">아직 입력한 계획 금액이 없습니다. 아래 \'계획 수정\'에서 금액을 넣으면 구간별 규모와 그래프가 나타납니다.</div>';
   const childSettings=`
         <div class="cb-gift-settings" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:13px">
@@ -608,7 +626,7 @@ function cbRenderGift(){
         </div>
 `;
 
-  // 화면 순서(2026-11-23, 사용자 결정): '증여 한눈에' 표 → 자녀/부부 탭 하나(구간 막대 | 그래프 → 계획 수정 → 실제 증여 확인란) → 기록장.
+  // 화면 순서(2026-11-23, 사용자 결정): '증여 한눈에' 표 → 자녀/부부 탭 하나(구간 막대 | 그래프 → 계획 수정 · 실제 증여 확인 한 줄(2026-12-08)) → 기록장.
   // 예전에는 자녀·부부 두 칸이 나란히 같은 구조를 반복했고, 남은 공제는 작은 주황 문단 안에 묻혀 있었다.
   const kinds=[giftScope.child?'child':null,giftScope.spouse?'spouse':null].filter(Boolean);
   const tab=kinds.includes(_cbGiftTab)?_cbGiftTab:kinds[0];
@@ -622,14 +640,12 @@ function cbRenderGift(){
       <div class="cb-gift-detail-sub">연령대별 월 이체 계획 · 각 금액은 10년 계약을 가정한 현재가치(PV) · 연령대는 공제 갱신일이 아닙니다 · ${years}년 계획</div>
       ${childPvT>0?`<div class="cb-gift-detail">${childBody}</div>`:giftEmptyNote}
       <div class="cb-gift-detail-total">전체 계획 PV 단순합계 <b class="cb-num">${cbKrw(childPvT)}</b> <span data-tip="서로 다른 시점의 계획 현재가치를 합한 참고값이며 최근 10년 과세가액이 아닙니다.">(세액 판정 아님)</span></div>
-      ${giftEditBox('child',childSettings,!(childPvT>0))}
-      ${priorFields('child',childPrior)}`
+      ${giftEditBox('child',childSettings,!(childPvT>0),childPrior,childReview)}`
     :tab==='spouse'?`
       <div class="cb-gift-detail-sub">10년 구간별 계획 총액 · 배우자 공제액 6억원 참고 · 계획 구간은 공제 갱신일이 아닙니다 · ${years}년 계획</div>
       ${spouseT>0?`<div class="cb-gift-detail">${spouseBody}</div>`:giftEmptyNote}
       <div class="cb-gift-detail-total">전체 계획 총액 <b class="cb-num">${cbKrw(spouseT)}</b> <span class="cb-gift-sum-desc">(여러 10년 구간 단순합계)</span></div>
-      ${giftEditBox('spouse',spouseSettings,!(spouseT>0))}
-      ${priorFields('spouse',spousePrior)}`:'';
+      ${giftEditBox('spouse',spouseSettings,!(spouseT>0),spousePrior,spouseReview)}`:'';
 
   el.innerHTML = `
     ${giftScope.child||giftScope.spouse?'':`<div class="cb-gift-row"><div class="cb-panel cb-gift-panel cb-gift-empty" role="status">${cbEsc(_cbTaxOwner)} 님이 당사자인 증여 계획이 없습니다. 이 화면은 본인·아내 사이의 부부 증여와 본인이 자녀1에게 하는 자녀 증여만 다룹니다.</div></div>`}
