@@ -1542,6 +1542,8 @@ function cbRerender(){
       // 목표 아래 은퇴 자금·리밸런싱 '새 돈으로만' 칸에 입력하는 중이면 화면을 다시 그리지 않고 결과만(입력·포커스 유지)
       else if(_cobaltActive==='plan2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.fin-retire')) retUpdate();
       else if(_cobaltActive==='rebal2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.fin-newmoney')) finNewMoneyUpdate();
+      // 목표 비중 칸에 입력하는 중이면 다시 그리지 않는다(커서·친 글자 유지 — 저장 뒤 finTargetAutoSave 가 그린다)
+      else if(_cobaltActive==='rebal2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.fin-target-inputs')){}
       else CB_VIEWS[_cobaltActive]();
     }catch(e){ console.error('[cobalt render]', e); }
   }
