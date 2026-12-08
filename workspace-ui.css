@@ -194,8 +194,10 @@ button.pro-kpi:hover::before{opacity:1}
 .pro-kpi-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;min-width:0}
 .pro-kpi-v>b{font-size:var(--fs-title);font-weight:800;line-height:1.25;letter-spacing:-.01em;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-kpi)}
-/* 현금 흐름 지표 줄은 여섯 칸 금액 글자 크기를 하나로(2026-12-08 소연 '들어온 돈과 같은 열 나머지 카드 금액 폰트 통일') — 넓은 칸은 폭만 넓다. */
-@media(min-width:769px){.pro-kpis.is-cf .pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-title)}}
+/* 현금 흐름 지표 줄은 여섯 칸 금액 글자 크기를 하나로(2026-12-08 소연 '들어온 돈과 같은 열 나머지 카드 금액 폰트 통일') — 넓은 칸은 폭만 넓다.
+   넓은 칸도 보통 칸(.pro-kpi-v>b)과 같은 토큰을 폭마다 따라간다(1600px 아래 --fs-sub). .is-six 를 붙여 넓은 칸 키우기(.pro-kpis.is-six … 1280px 아래)보다 세게. */
+.pro-kpis.is-cf.is-six .pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-title)}
+@media(max-width:1599px){.pro-kpis.is-cf.is-six .pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-sub)}}
 .pro-kpi-v>i{font-style:normal;font-size:var(--fs-body);font-weight:700;color:var(--lab);word-break:keep-all}
 .pro-kpi>em{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;min-height:26px;margin-top:auto;font-style:normal;font-size:var(--fs-cap);color:var(--mut);font-variant-numeric:tabular-nums}
 .pro-kpi>em:empty{display:none}

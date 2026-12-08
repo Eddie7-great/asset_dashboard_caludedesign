@@ -483,6 +483,14 @@ assert.match(workspaceSource, /#cf-monthly-section \.cf-chart-column\{grid-colum
   const noIncome = summaryContext.cfMonthKpisHtml(0, 120000, { 식비: 120000 }, [], {})
   assert.match(noIncome, /\[이번 달 저축률\|—\|/, '수입이 없으면 저축률을 내지 않는다')
 }
+// 현금 흐름 지표 줄 금액 글자 크기는 여섯 칸 같다 — 넓은 칸(들어온 돈)도 폭마다 보통 칸(.pro-kpi-v>b)과 같은 토큰.
+// 2026-12-08 소연 '폰트 크기를 맞추란 소리' — 1600px 아래(휴대폰 포함)에서 보통 칸은 --fs-sub 로 주는데 넓은 칸만 --fs-title 로 남아 2px 컸다.
+assert.match(workspaceSource, /(^|\n)\.pro-kpi-v>b\{font-size:var\(--fs-title\);/, '보통 칸 금액 = --fs-title')
+assert.match(workspaceSource, /@media\(max-width:1599px\)\{\.pro-kpi-v>b\{font-size:var\(--fs-sub\)\}\}/, '1600px 아래 보통 칸 금액 = --fs-sub')
+assert.match(workspaceSource, /(^|\n)\.pro-kpis\.is-cf\.is-six \.pro-kpi\.is-wide \.pro-kpi-v>b\{font-size:var\(--fs-title\)\}/, '현금 흐름 넓은 칸도 --fs-title')
+assert.match(workspaceSource, /@media\(max-width:1599px\)\{\.pro-kpis\.is-cf\.is-six \.pro-kpi\.is-wide \.pro-kpi-v>b\{font-size:var\(--fs-sub\)\}\}/, '1600px 아래 현금 흐름 넓은 칸도 --fs-sub')
+assert.doesNotMatch(workspaceSource, /\.pro-kpis\.is-cf \.pro-kpi\.is-wide/, '.is-six 없는 약한 선택자는 넓은 칸 키우기(.pro-kpis.is-six …)에 진다')
+assert.match(scriptSource, /cbProKpis\(cells,'is-cf is-six is-wrap'\)/, '현금 흐름 지표 줄은 is-cf·is-six 를 함께 단다')
 assert.match(financeSource, /fin-data-card-main[\s\S]*fin-data-card-meta[\s\S]*fin-data-support-grid/, '데이터 상태 카드와 안내 패널을 컴팩트 가로형으로 구성')
 assert.match(scriptSource, /표시할 자산이 없습니다\./, '비중 차트 빈 상태도 테마 글꼴과 한글 문구 사용')
 assert.match(indexSource, /toggleAmountPrivacy\(\)[\s\S]*id="sidebar-privacy-btn"[\s\S]*금액 가리기/, '좌하단에 전역 금액 가리기 버튼 추가')
