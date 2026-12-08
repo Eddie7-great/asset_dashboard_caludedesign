@@ -339,7 +339,7 @@ function cbRenderPerf(){
   const prow=ownerF?cbAllRows().filter(r=>r.i.owner===ownerF):cbAllRows();
   const attr=`<section class="cb-panel pro-p pro-c4" data-k="attr">${cbProHead('손익 기여','자산군별 · 매입 이후','어느 자산군이 전체 평가손익을 몇 %p 만들었는지입니다. 막대 길이는 가장 큰 자산군 기준.')}${cbPerfAttributionHtml(cbPerfAttribution(prow))}</section>`;
   const flowSeries=typeof reportFlowSeries==='function'?reportFlowSeries(reportTimeline(ownerF,todayKey),ownerF,reportLastYms(todayKey,6)):[];
-  const flow=`<section class="cb-panel pro-p pro-c7" data-k="flow">${cbProHead('넣은 돈과 값 변동','최근 6개월 · 월말 기록','달마다 투자자산 변화를 \'새로 넣은 돈(매입금액 변화)\'과 \'값이 오르내린 몫\'으로 나눴습니다. 수익률이 아닙니다.')}${reportFlowChartHtml(flowSeries,{compact:true})}</section>`;
+  const flow=`<section class="cb-panel pro-p pro-c8" data-k="flow">${cbProHead('넣은 돈과 값 변동','최근 6개월 · 월말 기록','달마다 투자자산 변화를 \'새로 넣은 돈(매입금액 변화)\'과 \'값이 오르내린 몫\'으로 나눴습니다. 수익률이 아닙니다.')}${reportFlowChartHtml(flowSeries,{compact:true})}</section>`;
   cbSetHead(`${mode==='real'?'실제 기록 · 넣은 돈을 뺀 시간가중':'지금 보유 가정 · 기간 첫날을 0%로'} · <span data-tip="S&P 500(^GSPC)·KOSPI(^KS11) 실지수와 견줍니다. 전일 확정 종가 기준입니다.">전일 종가 기준</span>`, cbOwnerBtns(_cbTwrOwner,'cbTwrOwner'));
   el.classList.add('pro','pro-perf');
   el.innerHTML = kpis+main+months+attr+flow+cbMonthStepsHtml()+cbFxEffectCardHtml()+(typeof finInvestTrendCard==='function'?finInvestTrendCard():'');
@@ -491,7 +491,7 @@ function cbMonthStepsHtml(){
   if(!st) return '';
   const m0=Number(st.prevYm.slice(5)), m1=Number(st.ym.slice(5)), who=ownerF?cbEsc(ownerF):'가구 전체';
   const head=cbProHead(`${m1}월 계단`,`${m1}월 1일 ~ 오늘 · ${who}`,'지난달 말 투자자산 → 넣은 돈 → 값 변동 → 오늘. 왼쪽 막대의 이번 달을 계단으로 펼친 것입니다.');
-  if(st.none) return `<section class="cb-panel pro-p pro-c5 cb-step-card" data-k="steps">${head}<p class="pro-empty">${m0}월 말 종목 기록이 있어야 나눌 수 있습니다 — 매일 자동 기록이 월말 보관을 남깁니다.</p></section>`;
+  if(st.none) return `<section class="cb-panel pro-p pro-c4 cb-step-card" data-k="steps">${head}<p class="pro-empty">${m0}월 말 종목 기록이 있어야 나눌 수 있습니다 — 매일 자동 기록이 월말 보관을 남깁니다.</p></section>`;
   const steps=[{k:'base',lab:`${m0}월 말 투자자산`,v:st.start},{k:'in',lab:st.flow>=0?'넣은 돈':'뺀 돈',v:st.flow},{k:'mk',lab:st.market>=0?'값이 오른 몫':'값이 내린 몫',v:st.market},{k:'base',lab:'오늘',v:st.end}];
   let run=0; const bars=steps.map(x=>{ if(x.k==='base'){ run=x.v; return {...x,a:0,b:x.v}; } const a=run; run+=x.v; return {...x,a,b:run}; });
   const vals=bars.flatMap(b=>b.k==='base'?[b.b]:[b.a,b.b]), hi=Math.max(...vals), lo0=Math.min(...vals), span=Math.max(hi-lo0, Math.abs(hi)*0.02, 1);
@@ -509,7 +509,7 @@ function cbMonthStepsHtml(){
   }).join('');
   const ch=st.end-st.start, tot=Math.abs(st.flow)+Math.abs(st.market);
   const share=v=>tot>0?Math.round(Math.abs(v)/tot*100):0;
-  return `<section class="cb-panel pro-p pro-c5 cb-step-card" data-k="steps">${head}
+  return `<section class="cb-panel pro-p pro-c4 cb-step-card" data-k="steps">${head}
     <div class="cb-step-grid"><svg viewBox="0 0 ${W} ${H}" class="cb-step-svg" role="img" aria-label="${m0}월 말 ${cbDisp(st.start)}에서 넣은 돈 ${lab(bars[1])}, 값 변동 ${lab(bars[2])}로 오늘 ${cbDisp(st.end)}">${g}</svg>
       <div class="cb-step-side"><div>${ch>=0?'늘어난':'줄어든'} 금액 <b class="cb-num" style="${cbUpDn(ch)}">${cbSignDisp(ch)}</b></div>
         <div>움직임 중 ${st.flow>=0?'넣은 돈':'뺀 돈'} <b class="cb-num">${share(st.flow)}%</b> · ${st.market>=0?'값이 오른 몫':'값이 내린 몫'} <b class="cb-num">${share(st.market)}%</b></div>
