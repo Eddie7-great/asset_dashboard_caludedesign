@@ -690,7 +690,7 @@ assert.match(styleSource, /@media \(max-width: 768px\) \{[\s\S]*\.cb-gift-field\
 assert.match(cobaltSource, /const field = \(label, input\) => `<label class="cb-gift-field"/, '증여 입력 라벨이 폭 상한 클래스를 단다')
 assert.match(styleSource, /\.cb-scroll\{[^}]*padding:0 6px 24px 0\}/, '본문 하단 데드 스페이스 축소')
 assert.match(styleSource, /\.fin-section\{padding:13px 16px;margin-top:9px/, '재무 카드 내부·바깥 여백 압축')
-assert.match(financeSource, /<div class="fin-target-inputs">[\s\S]*label class="threshold"[\s\S]*finSaveTarget\(\)">목표 저장<\/button><\/div><div class="fin-rebal-comparison"><div class="fin-rebal-main">\$\{finRebalBulletHtml\(ta\)\}\$\{finNewMoneyBarHtml\(ta\)\}<div class="fin-rebal-table"[\s\S]*finPortfolioReferences/, '자산군·허용 편차·목표 저장을 카드 전체 폭 한 줄에 두고, 그 아래 좌측에 조정표를 배치')
+assert.match(financeSource, /<div class="fin-target-inputs\$\{finTargetRowCls\(\)\}">[\s\S]*label class="threshold\$\{finTargetBadCls\('threshold'\)\}"[\s\S]*\$\{finTargetStatusHtml\(\)\}<\/div><div class="fin-rebal-comparison"><div class="fin-rebal-main">\$\{finRebalBulletHtml\(ta\)\}\$\{finNewMoneyBarHtml\(ta\)\}<div class="fin-rebal-table"[\s\S]*finPortfolioReferences/, '자산군·허용 편차·자동 저장 상태를 카드 전체 폭 한 줄에 두고, 그 아래 좌측에 조정표를 배치')
 assert.doesNotMatch(financeSource, /fin-target-actions/, '별도 저장 줄은 없앴다 — 한 줄이 통째로 여백이었다')
 assert.doesNotMatch(workspaceSource, /\.fin-target-actions/, '도달 불가 CSS 도 함께 제거한다')
 assert.match(workspaceSource, /\.fin-target-inputs\{display:flex;flex-wrap:wrap;/, '자산군 6개 + 허용 편차 + 목표 저장을 한 줄(좁으면 줄바꿈)로 배치')

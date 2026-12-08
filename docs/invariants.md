@@ -979,3 +979,4 @@ GitHub 의 예약 실행(`schedule`)은 공용 스케줄러라 **몇 시간씩 �
 - (2026-12-06) 이름·설명이 '…' 로 잘려 보이면: 그 칸 CSS 의 `text-overflow:ellipsis`·`line-clamp`·`nowrap`+`overflow:hidden` 을 줄바꿈(`word-break:keep-all`)으로 바꾼다. 좁은 칸은 `cbEscWrap`. 말줄임은 쓰지 않는다(사용자 결정).
 - (2026-12-06) 제목 아래 빈 띠가 생기면: 화면 위 탭 줄이 `#page-head` 바깥에 있는지 본다. 보기 전환(`#view-mode-bar`)·세부 메뉴는 머리줄 `.page-control-line` 안에 둔다(`test_view_modes.mjs`).
 - (2026-12-06) 결산 리포트를 스크롤할 때 장마다 바탕 색이 바뀌거나 큰 사각형 판이 보이면: `.rep-page` 에 배경·흐림이 다시 붙었는지(`is-ink`·`is-soft` 같은 장 색 포함) 본다 — 장은 투명, 판은 '올해의 장면' 칸·요약 카드만. 시세 갱신 뒤 본 장의 글·막대가 다시 떠오르면 `_reportSeen` 이 재렌더에 비워졌는지 본다(메뉴 진입·달/해 바꿈에만 비운다). `test_report_page.mjs`·`test_theme.mjs`.
+- (2026-12-08) 나란한 카드의 제목이 몇 px 어긋나 보이면: 두 카드의 위 여백(덮어쓴 옛 여백 규칙 — 홈 `#cb-cdash .cb-home-card` 가 ID 로 `.pro-home` 여백을 덮었다), 머리줄 높이(한쪽만 고르기 상자 36px), 내용 세로 가운데 정렬(`align-items:center` 격자, `button` 카드의 기본 가운데 정렬)을 본다. 리밸런싱·홈·현금 흐름·데이터 상태·ETF 속 종목 다섯 곳을 같은 원인으로 고쳤다.
