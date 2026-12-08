@@ -307,23 +307,6 @@ function mnvChartSvg(view){
 }
 
 function mnvCheckIcon(p){ return p===true ? '<i class="mnv-ok" aria-label="통과">✓</i>' : p===false ? '<i class="mnv-no" aria-label="미통과">✕</i>' : '<i class="mnv-na" aria-label="판정 보류">–</i>'; }
-const MNV_SCOPE = [
-  ['그대로', 'up', [
-    ['트렌드 템플릿 1~7번', '50·150·200일 이동평균, 52주 고저 — 책의 숫자 그대로'],
-    ['손절 규칙', '최대 −10%, 평균 6~7% · 마지막 되돌림 저점 아래'],
-    ['위험·금액 계산', '한 번에 자산의 1.25~2.5% 위험, 손익비 2~3배'],
-  ]],
-  ['대신(근사)', 'warn', [
-    ['상대강도(8번)', '책은 IBD 시장 전체 순위(70 이상). 앱은 같은 가중 식으로 S&P 500·KOSPI 와만 비교'],
-    ['단계 1~4', '책은 차트를 보고 판단. 앱은 200일선 기울기·가격 위치로 근사'],
-    ['VCP', '사람이 눈으로 보는 패턴. 앱은 되돌림 깊이·거래량 규칙으로 근사 — 꼭 차트로 다시 확인'],
-  ]],
-  ['못 함', 'dn', [
-    ['실적(SEPA)', 'EPS·매출 성장, 실적 서프라이즈, 이익률 — 앱에 자료가 없음'],
-    ['시장 상황', '지수 자체의 추세·주도주 수 — 앱이 판단하지 않음'],
-    ['장중 판단', '돌파 당일 장중 거래량 — 앱은 마감된 일봉만 씀'],
-  ]],
-];
 
 // ── 최종 판단 — 신호등 다섯 개를 책의 순서대로 묶는다(2026-11-25 사용자 요청: 세부 지표 대신 신호등 + 매수·매도 한 단어) ──
 // 판단 단어는 '미너비니 규칙으로 보면'의 뜻이다. 앱의 의견이나 투자 권유가 아니며, 화면에 그렇게 적는다.
@@ -571,7 +554,6 @@ async function trdFetchEarnings(tkr){
 function trdIsKr(t){ return /^[0-9][0-9A-Z]{5}$/.test(String(t||'')); }
 let _trdTkr = null, _trdQuery = '', _trdErr = null, _trdBusy = false, _trdView = null;
 const _trdRecent = [];
-const TRD_EXAMPLES = ['NVDA','AAPL','MSFT','AMZN','META','TSLA'];
 async function trdSearch(q){
   q = String(q==null ? (document.getElementById('trd-q')||{}).value||'' : q).trim();
   _trdQuery = q; _trdErr = null;

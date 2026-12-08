@@ -8,7 +8,7 @@ import { dirname, resolve } from 'node:path';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const css = readFileSync(resolve(root, 'workspace-ui.css'), 'utf8') + readFileSync(resolve(root, 'style.css'), 'utf8');
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
-for (const cls of ['.cb-chart-tip', '.pro-xh-tip', '.cb-trend-tip', '.cf-sk-tip', '.chs-tip', '.table-float-tip', '.cb-dividend-tip']) {
+for (const cls of ['.cb-chart-tip', '.pro-xh-tip', '.cf-sk-tip', '.chs-tip', '.table-float-tip', '.cb-dividend-tip']) {
   for (const [sel, body] of rules) {
     if (sel.split(',').some(s => s.trim() === cls)) assert.ok(!/backdrop-filter/.test(body), `${cls} 에 backdrop-filter 금지`);
   }

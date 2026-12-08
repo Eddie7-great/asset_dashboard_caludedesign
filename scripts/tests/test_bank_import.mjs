@@ -289,7 +289,7 @@ assert.match(src, /integrity = sri/, 'pdf.js 는 SRI 로 고정')
 assert.doesNotMatch(src, /fetch\(|authFetch\(|setKV\(/, '파일 내용을 서버로 보내지 않는다(저장은 saveExtDataToKV 의 묶은 줄뿐)')
 assert.doesNotMatch(src, /localStorage/, '파일 내용을 브라우저에 남기지 않는다')
 assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /우리은행|토스/, '화면에 은행 이름을 쓰지 않는다')
-assert.match(css, /\.cf-sk-tip\{[^}]*background:var\(--tipbg\)/, '생키 설명 상자는 공통 설명 상자 토큰')
+assert.match(css, /\.cf-sk-tip\{[^}]*background:color-mix\(in srgb,var\(--tipbg\)/, '생키 설명 상자는 공통 설명 상자 토큰')
 assert.match(fs.readFileSync(new URL('../../core/startup.js', import.meta.url), 'utf8'), /cfImportClose\(\)/, 'Esc 로 닫는다')
 
 // 창 그리기(메모리 상태) — 단계·카드 탭
@@ -324,7 +324,7 @@ assert.equal(ctx.cfImpXferKeys(all, internal, [{ date: '2026-10-20', amt: 700000
 
 // ── 카드로 내는 고정비(payCard) — 카드값 줄이 있는 달엔 따로 더하지 않는다 ──
 const cctx = {
-  cfData: [], autoTransferData: [], CF_XFER_TO: '본인', CF_XFER_FROM: '아내', CF_IMP_ACCTS: ctx.CF_IMP_ACCTS,
+  cfData: [], autoTransferData: [], CF_XFER_TO: '본인', CF_XFER_FROM: '아내',
   _autoTransferMonthlyOccurrences: () => [{ date: new Date(2026, 9, 25) }],
   _effectiveAutoTransferAmt: at => at.amt,
   _autoTransferActiveInMonth: () => true,
