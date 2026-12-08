@@ -1625,6 +1625,7 @@ function cbCountUp(id){
 function cbResetViewState(){
   if (typeof _cbTaxHold!=='undefined') _cbTaxHold=null;   // 실현손익 '보유 반영' 선택 — 다른 화면에 갔다 오면 다시 고른다
   if (typeof _calDay!=='undefined') _calDay=null;
+  if (typeof _calOpen!=='undefined') _calOpen.clear();   // 일정 '이 달의 일정' 펼친 묶음
   if (typeof _acctOpen!=='undefined') _acctOpen=new Set();
   if (typeof _cbDivOpen!=='undefined') _cbDivOpen=new Set();   // 배당 표 펼친 줄
   if (typeof _cbGiftTab!=='undefined') _cbGiftTab='child';   // 가족 증여 자세히 보기 탭

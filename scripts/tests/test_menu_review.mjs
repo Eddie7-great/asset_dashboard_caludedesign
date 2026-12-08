@@ -1,5 +1,5 @@
 // 2026-11-23 메뉴·콘텐츠 개편 5가지의 순수 계산 함수 검증
-// ① reportFlowSeries/reportFlowTotals(넣은 돈 vs 값 변동) ② calDailyRules(일정 매일 적립 접기)
+// ① reportFlowSeries/reportFlowTotals(넣은 돈 vs 값 변동) ② calDailyRules·calGroups(일정 매일 적립·종류별 묶음)
 // ③ cbRiskMergeVerdict/cbRiskMergeEntries(리스크 카드 합치기) ⑤ cbPensionCreditPlan(연말 절세) + _normalizeTaxSaving
 import assert from 'node:assert'
 import vm from 'node:vm'
@@ -66,6 +66,29 @@ vm.runInContext(extractFunction(workspacePages, 'calDailyRules'), context)
   assert.equal(rows[0].title, 'TQQQ 적립')
   assert.equal(rows[0].first, 3, 'calDailyRules: 첫 날')
   assert.equal(rows[0].last, 20, 'calDailyRules: 마지막 날')
+}
+// '이 달의 일정' 묶음(2026-12-08 사용자 결정 A안) — 매일 적립만이 아니라 모든 종류를 한 줄씩 묶고, 합계는 위 카드 합계와 같다.
+vm.runInContext(workspacePages.match(/const CAL_KINDS=\{[\s\S]*?\n\};/)[0], context)
+vm.runInContext(workspacePages.match(/const CAL_GROUPS=\[[\s\S]*?\n\];/)[0], context)
+vm.runInContext(extractFunction(workspacePages, 'calGroups'), context)
+{
+  const data = { month0: 10, days: {
+    3: [{ kind: 'dca', title: 'TQQQ 적립', owner: '본인', daily: true, amount: 50000 }, { kind: 'dca', title: 'S&P 적립', owner: '아내', amount: 300000 }],
+    20: [{ kind: 'dca', title: 'TQQQ 적립', owner: '본인', daily: true, amount: 50000 }, { kind: 'div', title: '배당주A', owner: '본인', amount: 120000 }],
+    25: [{ kind: 'out', title: '월세', owner: '본인', amount: 800000 }],
+  }, undated: [{ kind: 'div', title: '배당주B', owner: '본인', amount: 60000 }], totals: { dca: 400000, div: 180000, out: 800000, in: 0 } }
+  const g = context.calGroups(data)
+  assert.deepEqual(g.map(x => x.key), ['daily', 'dca', 'div', 'out'], 'calGroups: 종류마다 한 묶음(매일 적립 → 적립 매수 → 배당 → 지출 → 수입), 빈 종류는 없다')
+  assert.deepEqual(g.map(x => x.label), ['매일 적립', '적립 매수', '배당 예상', '자동이체 지출'], 'calGroups: 묶음 이름은 카드 이름과 같다')
+  assert.equal(g[0].count, 2, 'calGroups: 매일 적립 건수 = 횟수 합')
+  assert.equal(g[0].items.length, 1, 'calGroups: 매일 적립은 규칙(종목·소유주)마다 한 줄')
+  assert.equal(g[0].items[0].when, '2회')
+  assert.equal(g[0].items[0].per, 50000, 'calGroups: 매일 적립 줄은 회당 금액도 갖는다')
+  assert.equal(g[0].amount + g[1].amount, data.totals.dca, 'calGroups: 매일 적립 + 적립 매수 = 적립 매수 카드 합계')
+  assert.equal(g[2].amount, data.totals.div, 'calGroups: 배당 묶음 = 배당 카드 합계(지급일 미정 포함)')
+  assert.equal(g[3].amount, data.totals.out)
+  assert.deepEqual(g[2].items.map(x => x.when), ['11월 20일', '11월 중 · 지급일 미정'], 'calGroups: 묶음 안은 날짜 순, 지급일 미정은 끝')
+  assert.deepEqual(context.calGroups({ month0: 0, days: {}, undated: [] }), [], 'calGroups: 일정이 없으면 묶음도 없다')
 }
 
 // ───────── ③ 리스크 카드 합치기 ─────────

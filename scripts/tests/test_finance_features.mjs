@@ -59,7 +59,8 @@ assert.doesNotMatch(financeSource, /function cbRenderBalanceSheet\(/, '도달 �
 assert.doesNotMatch(financeSource, /function finNetWorthBridge\(/, '그릴 화면이 없는 순자산 브리지 제거')
 assert.match(financeSource, /function finInvestTrendCard\(/, '추이는 투자자산 기준 카드가 대신한다')
 assert.match(scriptSource, /balanceSheet:window\._balanceSheet/, '저장된 부동산·부채 값은 그대로 보존한다')
-assert.match(financeSource, /function cbRenderPlan\([\s\S]*cbOwnerBtns\(_finPlanOwner/, '목표·리밸런싱에 소유주 탭 제공')
+assert.match(financeSource, /function cbRenderPlan\([\s\S]*rebalance\?cbOwnerBtns\(_finPlanOwner,'finPlanOwner'\):''/, '소유주 탭은 리밸런싱에만 — 목표는 가구 공통(2026-12-08 사용자 결정)')
+assert.match(financeSource, /const ownerF=rebalance\?finOwnerF\(_finPlanOwner\):null;/, '목표 화면은 고른 소유주와 상관없이 가구 전체로 계산')
 assert.match(financeSource, /function finNwChartSvg\(/, '순자산 추이 차트 렌더러 제공')
 assert.match(financeSource, /function cbRenderPlan\([\s\S]*목표 비중과 리밸런싱[\s\S]*새 돈 배분[\s\S]*계좌 배치 진단/, '목표·리밸런싱·새 돈 배분·계좌 배치 진단 제공')
 assert.match(financeSource, /function cbRenderDataStatus\([\s\S]*데이터 신뢰 점검[\s\S]*최근 확인/, '데이터 출처·최근 확인·상태 센터 제공')
@@ -161,7 +162,7 @@ vm.runInContext(assetValueSource(), context)
 for (const name of ['cbAmtGridSvg', 'cbAxisTicks', 'cbAmtAxisPad', 'cbOwnerTag', 'cbGainStyle', 'cbProKpi', 'cbProKpis']) vm.runInContext(extractFunction(cobaltSource, name), context)
 vm.runInContext(extractFunction(scriptSource, 'allocateDividendTax'), context)
 vm.runInContext(extractFunction(workspacePagesSource, 'cbEmptyHtml'), context)
-for (const name of ['finRetireHtml', 'finNewMoneyBarHtml', 'finNewMoneyInput', 'finNewMoneyUpdate', 'finMobileNote', 'finGoalFind', 'finSnapshotKind', 'finSnapshotNumber', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finNwSeries', 'finNwStats', 'finNwCoverage', 'finNwCoverageNote', 'finNwChartSvg', 'finInvestTrendCard', 'finGoalCurrent', 'finGoalAllocate', 'finGoalMonthlyDca', 'finGoalStatus', 'finGoalRows', 'finGoalChip', 'finGoalDday', 'finGoalTone', 'finGoalCardPlace', 'finGoalHeroHtml', 'finMcRng', 'finGoalMonteCarlo', 'finGoalVol', 'finMcTone', 'finGoalMcRows', 'finGoalMcChartSvg', 'finGoalMcHtml', 'finGoalCardHtml', 'finGoalContext', 'finPortfolioReferences', 'finAccountDiagnostics', 'finAccountTree', 'finTreeHtml', 'finAccountTreeHtml', 'finRebalBulletHtml', 'finSellKind', 'finTaxAwareSellPlan', 'finTaxAwareSellHtml', 'cbRenderPlan', 'finFreshAge', 'finDataStatusRows', 'cbRenderDataStatus', 'finSaveAndRender']) {
+for (const name of ['finRetireHtml', 'finNewMoneyBarHtml', 'finNewMoneyInput', 'finNewMoneyUpdate', 'finMobileNote', 'finGoalFind', 'finSnapshotKind', 'finSnapshotNumber', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finNwSeries', 'finNwStats', 'finNwCoverage', 'finNwCoverageNote', 'finNwChartSvg', 'finInvestTrendCard', 'finGoalCurrent', 'finGoalAllocate', 'finGoalMonthlyDca', 'finGoalStatus', 'finGoalRows', 'finGoalDday', 'finGoalTone', 'finGoalLinkLabel', 'finGoalHeroHtml', 'finMcRng', 'finGoalMonteCarlo', 'finGoalVol', 'finMcTone', 'finGoalMcRows', 'finGoalMcChartSvg', 'finGoalMcHtml', 'finGoalRowHtml', 'finGoalContext', 'finPortfolioReferences', 'finAccountDiagnostics', 'finAccountTree', 'finTreeHtml', 'finAccountTreeHtml', 'finRebalBulletHtml', 'finSellKind', 'finTaxAwareSellPlan', 'finTaxAwareSellHtml', 'cbRenderPlan', 'finFreshAge', 'finDataStatusRows', 'cbRenderDataStatus', 'finSaveAndRender']) {
   vm.runInContext(extractFunction(financeSource, name), context)
 }
 assert.equal(Math.round(context.finNwStats([{ v: 100 }, { v: 80 }]).mdd), -20, '양수 순자산은 기존 MDD 계산 유지')
@@ -222,33 +223,44 @@ const planHtml = elements['cb-plan2'].innerHTML
   assert.equal(context.finGoalDday({ days: null }, now), '기한 미정')
   assert.equal(context.finGoalDday({ days: -3, due: now }, now), '기한 경과')
 }
-// 2026-12-02 재설계(사용자 결정): 진행 비교·일정·카드 세 곳에 나오던 같은 % 를 '시간 길' 한 카드로 — 길 위 핀 → 그 아래 카드.
-// 기한이 지났거나 없는 목표는 길에 올리지 않고 '길 밖의 목표'로 따로 둔다.
-assert.match(planHtml, /fin-goal-hero[\s\S]*fin-road is-few[\s\S]*fin-goal-track is-few[\s\S]*fin-goal-card[\s\S]*길 밖의 목표 3[\s\S]*fin-goal-track is-rest/, '길 → 카드 → 길 밖의 목표 순서')
-assert.equal((planHtml.match(/class="fin-road-pin"/g) || []).length, 2, '앞으로의 목표(날짜 있음·지나지 않음)만 길에 핀 — 지난 목표·기한 없는 목표 둘은 길 밖')
-assert.equal((planHtml.match(/class="fin-goal-card"/g) || []).length, 5, '카드는 목표마다 한 번만')
+// 2026-12-02 재설계(사용자 결정): 진행 비교·일정·카드 세 곳에 나오던 같은 % 를 '시간 길' 한 카드로.
+// 2026-12-08 사용자 결정 A안: 길 아래는 카드 대신 목표마다 한 줄 — 길에 오른 목표(기한 순) 다음에 기한이 지났거나 없는 목표.
+assert.match(planHtml, /fin-goal-hero[\s\S]*fin-road is-few[\s\S]*fin-goal-list[\s\S]*fin-goal-row is-head/, '길 → 한 줄 목록(머리줄) 순서')
+assert.equal((planHtml.match(/class="fin-road-pin"/g) || []).length, 2, '앞으로의 목표(날짜 있음·지나지 않음)만 길에 핀 — 지난 목표·기한 없는 목표는 길 밖')
+assert.equal((planHtml.match(/class="fin-goal-row" role="listitem"/g) || []).length, 5, '목표마다 한 줄 한 번만')
+assert.doesNotMatch(planHtml, /fin-goal-card|fin-goal-track|fin-goal-chip|길 밖의 목표/, '카드·카드 띠·판정 배지·길 밖 머리는 없앴다')
 assert.doesNotMatch(planHtml, /fin-goal-compare|fin-goal-tl-|목표별 진행 비교/, '진행 비교·일정 카드는 없앴다(같은 % 중복)')
-assert.match(planHtml, /fin-goal-chip is-(ok|short|done|over|hold)/, '목표 카드에 속도 판정 배지')
 assert.match(planHtml, /수익률 0% 가정/, '속도 판정이 참고값이라는 문구 유지')
 assert.doesNotMatch(planHtml, /목표 연결 자산군|fin-goal-alloc/, '중복 합산하던 도넛은 없앴다')
 assert.doesNotMatch(financeSource, /function finGoalAllocation|FIN_GOAL_BUCKET_META/, '도넛용 합산 함수를 다시 넣지 않는다')
+{
+  const list = planHtml.slice(planHtml.indexOf('class="fin-goal-list"'))
+  const rows = list.split('class="fin-goal-row" role="listitem"').slice(1)
+  assert.deepEqual(rows.map(r => (r.match(/<\/i>([^<]+)<\/b><small>/) || [])[1]), ['직접 입력 목표', '미국 목표', '지난 목표', '달성 목표', '기한 없는 목표'], '길 위 목표는 기한 순, 그 뒤에 기한 지난 목표 → 기한 없는 목표')
+  const [manualRow, usRow, pastRow, doneRow, undatedRow] = rows
+  assert.match(usRow, new RegExp(`<small>[^<]* · ${usStatus.label}<span class="fin-goal-row-due">`), '판정은 이름 아래 글자 한 번')
+  assert.match(usRow, /fin-goal-row-when">2031년 11월<small>[^<]+<\/small><small>이 속도면 \d{4}년 \d{1,2}월<\/small>/, '기한 칸 — 날짜 · 남은 기간 · 지금 속도의 도달 시점(화면은 오늘 기준이라 날짜는 형식만 본다)')
+  assert.match(usRow, /fin-goal-row-need">₩[\d,]+<small>\d+개월 · 지금 ₩4,000,000<\/small>/, '매달 필요 = 남은 금액 ÷ 남은 개월, 지금 적립과 나란히')
+  assert.match(usRow, /aria-label="미국 목표 수정"[\s\S]*aria-label="미국 목표 삭제"/, '수정·삭제 단추는 목표 이름을 읽어 준다')
+  assert.match(manualRow, /fin-goal-row-need">₩[\d,]+<small>\d+개월<\/small>/, '비교할 적립이 없으면(직접 입력) 지금 적립 글자를 붙이지 않는다')
+  assert.doesNotMatch(pastRow, new RegExp(` · ${context.finGoalStatus(context.goalData[3], 0, goalNow).label}<span`), '기한 경과는 기한 칸이 말하므로 이름 아래에 다시 쓰지 않는다')
+  assert.match(pastRow, /fin-goal-row-when">2026년 1월<small>기한 경과<\/small>/, '지난 목표는 기한 칸에 기한 경과')
+  assert.match(doneRow, /fin-goal-row-amt"><i>₩1<\/i><\/div>/, '다 모은 목표는 금액을 한 번만(모은 돈 = 목표 금액)')
+  assert.match(doneRow, /fin-goal-row-need">다 모았어요<\/div>/, "다 모은 목표는 '다 모았어요' 한 번")
+  assert.match(undatedRow, /fin-goal-row-when">기한 미정<small>날짜를 정하면 길에 올라갑니다<\/small>/, '기한 없는 목표는 날짜를 정하면 길에 오른다고 알려 준다')
+}
 context.goalData = []
 context.cbRenderPlan()
 assert.doesNotMatch(elements['cb-plan2'].innerHTML, /fin-goal-hero|fin-road/, '목표가 없으면 시간 길을 그리지 않는다')
 {
-  // 카드 위치(목표 넷 이하): 핀 아래 가운데, 겹치면 오른쪽으로 밀고, 끝을 넘으면 뒤에서 당긴다 — 화면을 재지 않는 순수 계산
-  const at = [...context.finGoalCardPlace([2, 3, 50, 99])]
-  assert.equal(at[0], 0, '왼쪽 끝을 넘지 않는다')
-  for (let k = 1; k < at.length; k++) assert.ok(at[k] >= at[k - 1] + 24 - 1e-9, '카드끼리 겹치지 않는다')
-  assert.ok(at[3] <= 76 + 1e-9, '오른쪽 끝을 넘지 않는다')
-  assert.deepEqual([...context.finGoalCardPlace([50])], [38], '하나면 자기 핀 아래 가운데')
-  // 목표 다섯 이상: 길에는 번호만, 카드는 격자(번호가 같다)
+  // 목표 다섯 이상: 길에는 번호만, 목록 이름 앞에 같은 번호
   context.goalData = Array.from({ length: 6 }, (_, k) => ({ id: 'm' + k, name: '목표' + (k + 1), linkClass: 'manual', currentAmount: 1, targetAmount: 10, targetDate: `${2028 + k}-06-01` }))
   context.cbRenderPlan()
   const many = elements['cb-plan2'].innerHTML
-  assert.match(many, /fin-road is-many[\s\S]*fin-goal-track is-many/, '다섯 이상이면 번호 + 격자')
+  assert.match(many, /fin-road is-many[\s\S]*fin-goal-list/, '다섯 이상이면 길에는 번호만')
   assert.equal((many.match(/class="fin-road-num"/g) || []).length, 6, '길 위 번호 6개')
-  assert.equal((many.match(/<i class="fin-goal-n">/g) || []).length, 6, '카드 제목에도 같은 번호')
+  assert.equal((many.match(/<i class="fin-goal-n">/g) || []).length, 6, '목록 이름 앞에도 같은 번호')
+  assert.match(many, /<i class="fin-goal-n">1<\/i><i class="fin-goal-dot" aria-hidden="true"><\/i>목표1/, '번호는 기한이 가까운 순서')
   assert.doesNotMatch(many, /class="fin-road-pin"/, '번호 모드에서는 핀·줄기를 그리지 않는다')
 }
 context.cbAllRows = goalRowsBefore

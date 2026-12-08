@@ -361,6 +361,10 @@ function renderBubbleChart(mode) {
   const totalVal = baseItems.reduce((s, x) => s + x.val, 0) || 1;
   const isDark = isDarkTheme();
   const textColor = cssVar('--t1',isDark?'#e7e9ee':'#18213a');
+  // 칸 글자는 앱 본문과 같은 한 벌(2026-12-08 사용자 결정 글꼴 A안) — 글꼴은 --font-ui, 크기는 본문 13px,
+  // 소유주·섹터 머리글과 경로 막대는 보조 글자색(--t2). Plotly 는 CSS 변수를 못 읽어 값을 꺼내 넘긴다.
+  const subColor = cssVar('--t2',isDark?'#c2c8d2':'#4a5878');
+  const fontUi = cssVar('--font-ui',"'Manrope','Noto Sans KR',sans-serif");
 
   // ── 계층 구축: ROOT → (전체 모드일 때) owner → grp → name ──
   // Plotly sunburst 는 ids / labels / parents / values 배열로 트리를 받는다.
@@ -505,18 +509,19 @@ function renderBubbleChart(mode) {
       }
     },
     tiling: { packing: 'squarify', pad: 3 },
-    pathbar: { visible: true, side: 'top', thickness: 30, textfont: { family: "'Manrope','Noto Sans KR',sans-serif", size: 14, color: textColor } },
+    pathbar: { visible: true, side: 'top', thickness: 30, textfont: { family: fontUi, size: 13, color: subColor } },
     // 이름은 굵게, 비중은 다음 줄 — 한 줄에 같은 굵기로 이어 쓰면 작은 칸에서 둘이 구분되지 않는다.
     textinfo: 'label+percent root',
     // 종목 칸은 줄바꿈한 이름을 쓰고(좁은 칸에도 들어가게), 비중 2% 미만의 작은 칸은 이름만 쓴다 —
     // 두 줄(이름+비중)이 안 들어가 칸이 통째로 비는 것보다 이름이라도 보이는 편이 낫다. 비중은 호버에 있다.
     text: labels.map((label, i) => customdata[i].kind === 'leaf' ? _bubbleWrapLabel(label) : label),
-    texttemplate: customdata.map(d => (d.kind === 'leaf' && d.weight < 2) ? '<b>%{text}</b>' : '<b>%{text}</b><br>%{percentRoot:.1%}'),
+    // 소유주·섹터 칸(머리글)은 이름만 보조 글자색으로 — 굵은 글자는 종목 이름에만 둔다.
+    texttemplate: customdata.map(d => d.kind !== 'leaf' ? `<span style="color:${subColor}">%{text}</span>` : d.weight < 2 ? '<b>%{text}</b>' : '<b>%{text}</b><br>%{percentRoot:.1%}'),
     textposition: 'top left',
     // 모든 칸이 반투명 유리라 바탕은 테마 밝기를 따른다 — 글자도 모든 칸에서 테마 글자색(--t1)이다.
     textfont: {
-      family: "'Manrope','Noto Sans KR',sans-serif",
-      size: 16,
+      family: fontUi,
+      size: 13,
       color: textColor
     },
     hovertext: hoverText,
@@ -528,7 +533,7 @@ function renderBubbleChart(mode) {
     margin: { t: 6, l: 4, r: 4, b: 4 },
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { family: "'Manrope','Noto Sans KR',sans-serif", color: textColor, size: 13 },
+    font: { family: fontUi, color: textColor, size: 13 },
     showlegend: false,
     // uniformtext 는 모든 칸의 글자를 '가장 빡빡한 칸'에 맞춘 한 크기로 그린다 — minsize 가 곧 실제 글자 크기의
     // 바닥이다(10 일 때 화면 전체가 10px 로 내려앉았다). 13px 로도 안 들어가는 칸은 숨기고 호버로 확인한다.
@@ -537,7 +542,7 @@ function renderBubbleChart(mode) {
       bgcolor: cssVar('--tipbg',isDark?'#14161c':'#fafcff'),
       bordercolor: cssVar('--tipbd',isDark?'#3a3d44':'#d5dbe6'),
       font: {
-        family: "'Manrope','Noto Sans KR',sans-serif",
+        family: fontUi,
         size: 13,
         color: cssVar('--tiptx',isDark?'#e7e9ee':'#18213a')
       }
