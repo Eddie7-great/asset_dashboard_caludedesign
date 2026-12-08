@@ -103,16 +103,16 @@
 #cb-head-widgets,#owner-tabs-container,#bubble-owner-bar{margin-left:0!important}
 /* 리밸런싱 목표 입력 — 규칙은 여기 한 곳만 둔다(예전엔 두 파일 네 곳이 서로 덮어써 라벨이 '가상화'처럼 잘렸다).
    6개 자산군 + 허용 편차 + 목표 저장 = 4칸×2줄. 라벨은 이름 줄과 '입력|단위' 줄의 2단이라 칸이 좁아도 이름이 잘리지 않는다. */
-.fin-target-inputs{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch;margin-bottom:10px}.fin-target-inputs>label{display:flex;align-items:center;gap:4px;flex:1 1 auto;max-width:210px;min-width:0;width:auto;padding:4px 6px;background:var(--inner);border-radius:var(--r-md)}.fin-target-inputs>label>span{flex:1 1 auto;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap}.fin-target-inputs>label.threshold>span{color:var(--lab)}.fin-target-inputs label i{display:inline-block;width:7px;height:7px;border-radius:var(--r-sm);margin-right:5px}.fin-target-inputs input{flex:0 0 44px;min-width:0;height:28px;padding:4px 6px;text-align:right}.fin-target-inputs em{font-style:normal;font-size:var(--fs-micro);color:var(--dim)}.fin-target-inputs>button{flex:0 0 auto;min-height:32px;white-space:nowrap}.fin-rebal-main{min-width:0}
+.fin-target-inputs{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch;margin-bottom:10px}.fin-target-inputs>label{display:flex;align-items:center;gap:4px;flex:1 1 auto;max-width:210px;min-width:0;width:auto;padding:4px 6px;background:var(--inner);border-radius:var(--r-md)}.fin-target-inputs>label>span{flex:1 1 auto;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap}.fin-target-inputs>label.threshold>span{color:var(--lab)}.fin-target-inputs label i{display:inline-block;width:7px;height:7px;border-radius:var(--r-sm);margin-right:5px}.fin-target-inputs input{flex:0 0 44px;min-width:0;height:28px;padding:4px 6px;text-align:right}.fin-target-inputs em{font-style:normal;font-size:var(--fs-micro);color:var(--dim)}.fin-target-status{flex:0 0 auto;align-self:center;padding:0 6px;font-size:var(--fs-micro);color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}.fin-target-status .is-fail{color:var(--warn-tx);font-weight:var(--fw-strong)}.fin-target-status.is-warn{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:var(--r-md);background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-tx);font-size:var(--fs-cap);font-weight:var(--fw-strong)}.fin-target-status.is-warn::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:var(--r-sm);background:var(--warn)}.fin-target-inputs.is-off>label.fin-target-field,.fin-target-inputs>label.is-bad{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 55%,transparent)}.fin-rebal-main{min-width:0}
 .fin-rebal-comparison{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:14px;align-items:start}
 .fin-rebal-table>div{min-width:0}
 .fin-rebal-table>div{grid-template-columns:minmax(76px,1fr) 52px 52px 60px minmax(90px,1fr) minmax(90px,1fr)!important;gap:6px!important;font-size:var(--fs-micro);padding:8px 2px!important}.fin-rebal-table>div>span:not(:first-child){text-align:right}
 /* 계좌 배치 진단의 평가액·비중도 숫자 열이므로 헤더까지 오른쪽 정렬 — 다른 표와 기준선을 맞춘다. */
-.fin-reference{border-left:1px solid var(--bd);padding-left:14px;font-size:var(--fs-cap)}.fin-reference h4{margin:0 0 8px}.fin-reference article{padding:9px 0;border-bottom:1px solid var(--bd)}.fin-reference b{display:block}.fin-reference p{margin:5px 0;line-height:1.6;color:var(--mut)}.fin-reference a{color:var(--acc)}
+/* 왼쪽 '현재 비중 vs 목표'(.fin-bullet: 위 바깥 여백 4 + 안 여백 10)와 제목 높이·글꼴을 맞춘다(2026-12-08 소연) */.fin-reference{border-left:1px solid var(--bd);padding:14px 0 0 14px;font-size:var(--fs-cap)}.fin-reference h4{margin:0 0 8px;font-size:var(--fs-cap);font-weight:var(--fw-heavy);color:var(--lab)}.fin-reference article{padding:9px 0;border-bottom:1px solid var(--bd)}.fin-reference b{display:block}.fin-reference p{margin:5px 0;line-height:1.6;color:var(--mut)}.fin-reference a{color:var(--acc)}
 
 #fin-goal-form .fin-form-grid{display:flex;gap:9px;flex-wrap:wrap;align-items:end}#fin-goal-form .fin-form-grid>label{flex:1 1 145px}#fin-goal-form .fin-form-actions{flex:0 0 auto;margin:0;align-self:end}#fin-goal-form button{white-space:nowrap}
 .cb-tax-bottom-grid{grid-template-columns:1fr!important}.cb-tax-entry-form select,.cb-tax-entry-form input{font-size:var(--fs-cap);padding:5px 7px}.cb-tax-head-grid{display:block;width:auto;white-space:nowrap}.cb-tax-history-panel .cb-thead>span{flex-shrink:0}
-@media(max-width:1100px){.fin-rebal-comparison{grid-template-columns:1fr}.fin-reference{border-left:0;padding-left:0}}
+@media(max-width:1100px){.fin-rebal-comparison{grid-template-columns:1fr}.fin-reference{border-left:0;padding-left:0;padding-top:0}}
 @media(max-width:768px){#page-sections{order:2;flex-basis:100%;justify-content:flex-start;margin:0;overflow-x:auto;flex-wrap:nowrap}#cb-head-widgets,#owner-tabs-container{margin-left:auto!important}.cb-tax-entry-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.cb-tax-entry-form>label{flex-direction:column;align-items:stretch;white-space:normal}.cb-tax-entry-form .cb-input,.cb-tax-entry-form #cb-tax-pl{width:100%}.cb-tax-entry-form>label.cb-tax-memo-field{max-width:none}.fin-target-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.fin-target-inputs>label{max-width:none}.fin-target-inputs input{pointer-events:none;opacity:.7}.fin-rebal-table{overflow-x:auto}.fin-rebal-table>div{min-width:500px}
 /* 좁은 화면에서는 표를 옆으로 밀어 보므로 자산군 칸을 고정해 어느 행인지 잃지 않게 한다. */
 .fin-rebal-table>div>span:first-child{position:sticky;left:0;z-index:1;background:var(--panelSolid)}.fin-rebal-table::before{content:'옆으로 밀어 필요 조정액·월 DCA 보정안 보기 →';position:sticky;left:0;display:block;padding:0 2px 6px;font-size:var(--fs-micro);color:var(--dim)}}
@@ -244,7 +244,7 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc)}
 .pro-chip.is-warn{color:var(--warn-tx);background:color-mix(in srgb,var(--warn) 14%,transparent)}
 /* 홈 */
 .pro-home .pro-top .pro-nm>b{max-width:220px}
-.pro-home .cb-home-card{padding:16px 18px 14px;min-width:0}
+/* 왼쪽 프로 카드(.pro-p)와 같은 여백 — 나란한 카드 제목 높이가 같다(2026-12-08) */.pro-home .cb-home-card{padding:16px 18px 14px;min-width:0}
 .pro-home .cb-home-soon{flex:1 1 auto}
 .pro-home .cb-home-card-head{align-items:center;min-height:28px;margin-bottom:10px}
 @media(max-width:1599px){.pro-kpi-v>b{font-size:var(--fs-sub)}}
@@ -322,7 +322,6 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc)}
 .cb-home-card-head>b{flex:none;font-size:var(--fs-card);font-weight:800;color:var(--tx)}
 .cb-home-card-head>span{min-width:0;font-size:var(--fs-cap);color:var(--lab);text-align:right}
 .cb-home-stale{flex:none;width:6px;height:6px;border-radius:50%;background:var(--warn)}
-#cb-cdash .cb-home-card{padding:20px 22px;min-width:0}
 .cb-home-checks ul,.cb-home-soon-list{margin:0;padding:0;list-style:none}
 .cb-home-checks li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--bd);font-size:var(--fs-body);color:var(--tx)}
 .cb-home-checks li:first-child,.cb-home-soon-row:first-child{padding-top:0;border-top:0}
@@ -1245,7 +1244,7 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cf-month-extra[hidden]{display:none}
 .cf-flow-name{font-size:var(--fs-card);font-weight:800;color:var(--tx);white-space:nowrap}
 .cf-month-nav{flex:none;flex-wrap:nowrap}
-.cf-detail-head{flex:none;align-items:center;gap:10px;min-height:28px;margin-bottom:10px}
+.cf-detail-head{flex:none;align-items:center;gap:10px;min-height:36px;margin-bottom:10px}
 #cf-detail-title{font-size:var(--fs-card);font-weight:800;color:var(--tx);text-transform:none;letter-spacing:0}
 .cf-detail-scroll{flex:1 1 auto;min-height:0;overflow:auto;position:relative}
 #cf-detail-table thead{position:sticky;top:0;z-index:3;box-shadow:0 1px 0 var(--bd)}
@@ -1285,7 +1284,7 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cf-sk-list-xfer b{color:var(--t1)}
 /* 6개월 누적 막대 — 막대 하나 = 그 달 수입 100%(지출이 더 크면 지출 100%) */
 .cf-stack-panel{flex:1 1 auto;padding:16px 18px 14px}
-.cf-stack-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;margin-bottom:10px;font-size:var(--fs-cap);color:var(--lab)}
+.cf-stack-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;margin-bottom:10px;font-size:var(--fs-cap);color:var(--lab)}
 .cf-stack-head>b{font-size:var(--fs-card);font-weight:800;color:var(--tx)}
 .cf-stack-chart{flex:1 1 auto}
 @media(min-width:1101px){#cf-stack .cf-stack-bar{height:230px}}
