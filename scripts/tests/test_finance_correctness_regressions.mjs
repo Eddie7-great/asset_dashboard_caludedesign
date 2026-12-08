@@ -85,24 +85,28 @@ taxContext.cbTaxChartSvg(900, 320, [], '2025')
 assert.equal(taxContext.window._cbTaxHover[1].year, 2025, '선택 연도에 기록이 없어도 올해로 떨어지지 않는다')
 assert.doesNotMatch(cobaltSource, /cb-tax-year/, '존재하지 않는 연도 입력을 읽지 않는다')
 
-// ── 증여: 최근 10년 실제 내역 없이는 공제 잔여 판정 보류 ────────────
+// ── 증여: 최근 10년 합계(기록장·수기)를 모르면 공제 잔여 판정 보류 ────────────
+// 사용자 확인 체크·기준일 칸은 2026-12-08 없앴다(소연 '확인 체크까지 해야 하나') — 기준일은 늘 오늘, 합계를 알면 바로 판정.
 const giftContext = { window: { _giftActual:{} } }
 vm.createContext(giftContext)
 for (const name of ['cbGiftCfg', 'cbGiftPrior', 'cbGiftDeductionReview']) {
   vm.runInContext(extractFunction(cobaltSource, name), giftContext)
 }
-const unverified = giftContext.cbGiftDeductionReview({ confirmed:false, asOf:'', amount:0, amountKnown:true }, 12_000_000, 20_000_000)
-assert.equal(unverified.ready, false, '최근 10년 내역 미확인 상태에서는 판정하지 않음')
-assert.equal(unverified.remaining, null, '미확인 상태에서 공제 잔여액을 거짓 표시하지 않음')
+const noCheck = giftContext.cbGiftDeductionReview({ asOf:'2026-08-26', amount:0, amountKnown:true }, 12_000_000, 20_000_000)
+assert.equal(noCheck.ready, true, '확인 체크 없이 합계(0원 포함)를 알면 바로 판정')
+assert.equal(noCheck.remaining, 8_000_000, '0원 + 계획 1200만원 → 2000만원 한도에서 800만원 남음')
+const oldUnchecked = giftContext.cbGiftDeductionReview({ confirmed:false, asOf:'2026-08-26', amount:0, amountKnown:true }, 12_000_000, 20_000_000)
+assert.equal(oldUnchecked.ready, true, '예전에 저장된 confirmed:false 는 판정을 막지 않는다')
 
-const missingDate = giftContext.cbGiftDeductionReview({ confirmed:true, asOf:'', amount:0, amountKnown:true }, 12_000_000, 20_000_000)
-assert.equal(missingDate.ready, false, '확인 기준일도 필수')
+const missingDate = giftContext.cbGiftDeductionReview({ asOf:'', amount:0, amountKnown:true }, 12_000_000, 20_000_000)
+assert.equal(missingDate.ready, false, '기준일(오늘)이 없으면 판정하지 않음')
 
-const missingAmount = giftContext.cbGiftDeductionReview({ confirmed:true, asOf:'2026-08-26', amount:0, amountKnown:false }, 12_000_000, 20_000_000)
-assert.equal(missingAmount.ready, false, '0원인 경우도 실제 합계를 명시적으로 입력해야 함')
+const missingAmount = giftContext.cbGiftDeductionReview({ asOf:'2026-08-26', amount:0, amountKnown:false }, 12_000_000, 20_000_000)
+assert.equal(missingAmount.ready, false, '기록장도 수기 합계도 없으면 판정하지 않음')
+assert.equal(missingAmount.remaining, null, '합계를 모를 때 공제 잔여액을 거짓 표시하지 않음')
 
-const verified = giftContext.cbGiftDeductionReview({ confirmed:true, asOf:'2026-08-26', amount:15_000_000, amountKnown:true }, 12_000_000, 20_000_000)
-assert.equal(verified.ready, true, '실제 최근 10년 합계와 기준일을 모두 확인하면 검토 가능')
+const verified = giftContext.cbGiftDeductionReview({ asOf:'2026-08-26', amount:15_000_000, amountKnown:true }, 12_000_000, 20_000_000)
+assert.equal(verified.ready, true, '최근 10년 합계를 알면 검토 가능')
 assert.equal(verified.excess, 7_000_000, '기존 1500만원과 신규 계획 1200만원을 합쳐 2000만원 공제액과 비교')
 assert.match(cobaltSource, /공제 자동 갱신일이 아닙니다/, '고정 연령대·계획 구간이 공제 리셋이 아님을 명시')
 assert.match(cobaltSource, /각 증여일 이전 10년/, 'rolling 10년 기준을 화면에 명시')

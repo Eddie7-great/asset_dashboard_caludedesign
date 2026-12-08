@@ -754,9 +754,10 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
 // 2026-11-16 2차 — 가족 증여 결과 우선, 버튼·글꼴 한 벌(홈 평면 도넛·섹터 타일은 2026-12-02 재설계에서 장부가 대신)
 {
   assert.doesNotMatch(cobaltSource + fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), /AssetAllocation3D|allocation-3d|cb-allocation-visual/, '입체 도넛(비중 왜곡)은 없앴다')
-  assert.match(cobaltSource, /\$\{childPvT>0\?`<div class="cb-gift-detail">\$\{childBody\}<\/div>`:giftEmptyNote\}[\s\S]*?\$\{giftEditBox\('child',childSettings,!\(childPvT>0\),childPrior,childReview\)\}/, '가족 증여: 결과 → 계획 수정·실제 증여 확인(한 줄로 접힘) 순서, 금액 0 이면 안내')
-  assert.match(cobaltSource, /const giftEditBox=[^\n]*<summary><span>계획 수정 · 실제 증여 확인<\/span>\$\{giftEditState\(prior,review\)\}<\/summary>[\s\S]{0,400}\$\{priorFields\(kind,prior\)\}/, "실제 증여 확인란은 계획 수정과 한 줄(펼치면 두 단, 2026-12-08)")
-  assert.doesNotMatch(cobaltSource, /\$\{priorFields\('(child|spouse)'/, '확인란을 따로 한 줄 더 두지 않는다')
+  assert.match(cobaltSource, /\$\{childPvT>0\?`<div class="cb-gift-detail">\$\{childBody\}<\/div>`:giftEmptyNote\}[\s\S]*?\$\{giftEditBox\('child',childSettings,!\(childPvT>0\),childPrior\)\}/, '가족 증여: 결과 → 계획 수정(한 줄로 접힘) 순서, 금액 0 이면 안내')
+  assert.match(cobaltSource, /const giftEditBox=[^\n]*<summary>계획 수정 <small>[^<]*<\/small><\/summary>\$\{inner\}\$\{priorAmountField\(kind,prior\)\}<\/details>/, "그래프 아래는 '계획 수정' 한 줄 — 실제 증여 확인란 없음(2026-12-08)")
+  assert.match(cobaltSource, /const priorAmountField=\(kind,prior\)=>prior\.fromLedger&&prior\.count>0\?'':/, '수기 합계 칸은 기록장이 비었을 때만(기록장 합계는 위 표에 있다)')
+  assert.doesNotMatch(cobaltSource, /cbGiftSetPrior\('\$\{kind\}','(confirmed|asOf)'|cb-gift-prior-check|giftEditState/, '확인 체크·기준일 칸을 다시 두지 않는다(2026-12-08 소연)')
   assert.match(cobaltSource, /\$\{spouseT>0\?`<div class="cb-gift-detail">\$\{spouseBody\}<\/div>`:giftEmptyNote\}/, '금액이 0 인 부부 계획은 빈 그래프 대신 안내')
   assert.match(cobaltSource, /ontoggle="_cbGiftEditOpen\.\$\{kind\}=this\.open"/, "'계획 수정' 펼침 상태는 재렌더에도 유지")
 }

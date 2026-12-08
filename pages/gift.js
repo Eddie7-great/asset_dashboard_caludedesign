@@ -7,7 +7,8 @@
 // 연령대·계획 구간은 입력 편의를 위한 시나리오이며 공제 자동 갱신일로 취급하지 않는다.
 // 설정값은 KV ext_data.giftActual + localStorage 미러로 영속화한다.
 //   { birth, years, rate, child:[월 이체액 ×4], marriage, spouse:[계획 총액 ×4],
-//     childPrior:{confirmed,asOf,amount}, spousePrior:{confirmed,asOf,amount} }
+//     childPrior:{amount,amountKnown}, spousePrior:{amount,amountKnown} }  ← 기록장이 비었을 때만 쓰는 수기 합계
+//     (예전에 저장한 confirmed·asOf 는 2026-12-08 부터 읽지 않는다 — 지우지도 않는다)
 window._giftActual = window._giftActual || (function(){
   try{
     const parsed=JSON.parse(localStorage.getItem('giftActual')||'{}')||{};
@@ -77,8 +78,8 @@ function cbGiftSetSpouse(k, raw){
   c.spouse[k] = (isFinite(v)&&v>0) ? Math.round(v) : 0; cbGiftSave();
 }
 // ── 증여 기록장 ──────────────────────────────────────────────
-// 실제로 한 증여를 건별로 적어 두고, 확인 기준일 이전 10년의 합계를 대신 더해 준다(예전엔 그 합계를 손으로 한 줄 적었다).
-// 기준일 '하나'에 대한 단순 합산이다 — 증여일마다의 10년 창을 각각 판정하지 않고, 공제·세액을 새로 계산하지도 않는다.
+// 실제로 한 증여를 건별로 적어 두고, 오늘까지 10년의 합계를 대신 더해 준다(예전엔 그 합계를 손으로 한 줄 적었다).
+// 기준일(오늘) '하나'에 대한 단순 합산이다 — 증여일마다의 10년 창을 각각 판정하지 않고, 공제·세액을 새로 계산하지도 않는다.
 // 합계는 기존 '최근 10년 공제 검토'(cbGiftDeductionReview)의 입력으로만 쓰인다.
 function cbGiftRecords(kind){
   const list=(Array.isArray(cbGiftCfg().records)?cbGiftCfg().records:[]).concat(cbGiftTransferRecords());
@@ -265,10 +266,9 @@ function cbGiftLedgerHtml(scope){
   const LABEL={child:'자녀 증여',spouse:'부부 증여'};
   const today=finLocalDateKey(new Date());
   const rows=cbGiftRecords().filter(r=>kinds.includes(r.kind));
-  const asOfOf=kind=>cbGiftPrior(kind).asOf||today;
-  const inWindow=r=>{ const asOf=asOfOf(r.kind); return r.date>=cbGiftWindowStart(asOf)&&r.date<=asOf; };
+  const from=cbGiftWindowStart(today), inWindow=r=>r.date>=from&&r.date<=today; // 기준일은 늘 오늘(cbGiftPrior 와 같다)
   return `<div class="cb-panel cb-gift-ledger">
-      <div class="cb-panel-title"><span data-tip="실제로 한 증여를 건별로 적으면 확인 기준일 이전 10년 합계를 대신 더해 드립니다.">증여 기록장</span> <span style="color:var(--dim)">· 10년 합계를 자동으로 더합니다</span></div>
+      <div class="cb-panel-title"><span data-tip="실제로 한 증여를 건별로 적으면 오늘까지 최근 10년 합계를 대신 더해 위 표의 남은 공제를 계산합니다.">증여 기록장</span> <span style="color:var(--dim)">· 10년 합계를 자동으로 더합니다</span></div>
       <div class="cb-gift-ledger-form" role="group" aria-label="증여 기록 추가">
         <label>증여일<input type="date" id="cb-gift-rec-date" class="cb-input cb-num" max="${today}" value="${today}"></label>
         <label>구분<select id="cb-gift-rec-kind" class="cb-input">${kinds.map(k=>`<option value="${k}">${LABEL[k]}</option>`).join('')}</select></label>
@@ -281,45 +281,47 @@ function cbGiftLedgerHtml(scope){
       ${typeof finMobileNote==='function'?finMobileNote('증여 기록'):''}
       ${rows.length?cbGiftLedgerYearsHtml(rows,LABEL,inWindow,today)
         :'<div class="fin-empty">아직 기록이 없습니다. 지금까지 한 증여를 날짜와 금액으로 적어 두면 10년 합계를 자동으로 더합니다.</div>'}
-      <p class="cb-gift-ledger-foot">합계는 입력한 금액을 확인 기준일 하나에 대해 단순히 더한 값입니다(기준일을 정하지 않았으면 오늘 기준). 증여일마다의 10년 기간을 각각 판정하지 않으며, 증여 당시 재산 평가액·증여세·신고 기한은 계산하지 않습니다. 같은 증여자에게서 받은 것만 적어 주세요.</p>
+      <p class="cb-gift-ledger-foot">합계는 기록한 금액을 오늘 기준 최근 10년으로 단순히 더한 값입니다. 증여일마다의 10년 기간을 각각 판정하지 않으며, 증여 당시 재산 평가액·증여세·신고 기한은 계산하지 않습니다. 자녀 공제 한도는 조부모님 등 다른 직계존속이 준 것과 함께 쓰니, 그런 증여도 '자녀 증여'로 적어 주세요.</p>
     </div>`;
 }
-function cbGiftPrior(kind){
-  const key=kind==='spouse'?'spousePrior':'childPrior';
+// 최근 10년 실제 증여 — 기준일은 늘 오늘이다(2026-12-08 소연 '확인 체크까지 해야 하나' → 확인 체크·기준일 칸을 없앴다).
+// 기록장에 그 종류의 기록이 있으면 기록 합계, 없으면 손으로 적은 합계, 둘 다 없으면 기록장 0건 = 0원(한도 전체가 남은 공제).
+// 기록장을 '최근 10년 증여'의 출처로 삼기로 했으니(사용자 결정) 빈 기록장도 아는 값이다 — 확인 체크를 다시 요구하지 않는다.
+// 예전에 저장한 confirmed·asOf 는 읽지 않는다(지우지도 않는다). asOf 인자는 테스트가 날짜를 고정할 때만 넘긴다.
+function cbGiftPrior(kind, asOf){
+  const key=kind==='spouse'?'spousePrior':'childPrior', k=kind==='spouse'?'spouse':'child';
   const raw=cbGiftCfg()[key]||{};
-  const amount=Number(raw.amount);
-  const asOf=/^\d{4}-\d{2}-\d{2}$/.test(raw.asOf||'')?raw.asOf:'';
+  const day=/^\d{4}-\d{2}-\d{2}$/.test(asOf||'')?asOf:finLocalDateKey(new Date());
   // 기록장에 그 종류의 기록이 있으면 손으로 적은 합계 대신 기록 합계를 쓴다(저장된 수기 값은 지우지 않는다).
-  const records=cbGiftRecords(kind==='spouse'?'spouse':'child');
+  const records=cbGiftRecords(k);
   if(records.length){
-    const sum=cbGiftLedgerSum(records,kind==='spouse'?'spouse':'child',asOf);
-    return {confirmed:raw.confirmed===true,asOf,amount:sum==null?0:sum,amountKnown:sum!=null,fromLedger:true,count:records.length};
+    const sum=cbGiftLedgerSum(records,k,day);
+    return {asOf:day,amount:sum==null?0:sum,amountKnown:sum!=null,fromLedger:true,count:records.length};
   }
+  const amount=Number(raw.amount);
   const hasAmount=Object.prototype.hasOwnProperty.call(raw,'amount')&&Number.isFinite(amount)&&amount>=0;
-  const amountKnown=raw.amountKnown===true||(raw.amountKnown!==false&&hasAmount);
-  return {confirmed:raw.confirmed===true,asOf,amount:amountKnown?amount:0,amountKnown};
+  if(hasAmount&&raw.amountKnown!==false) return {asOf:day,amount,amountKnown:true};
+  return {asOf:day,amount:0,amountKnown:true,fromLedger:true,count:0};
 }
+// 기록장이 비었을 때 쓰는 수기 합계만 받는다(확인 체크·기준일 칸은 2026-12-08 없앴다).
 function cbGiftSetPrior(kind, field, raw){
+  if(field!=='amount') return;
   const key=kind==='spouse'?'spousePrior':'childPrior';
-  const cfg=cbGiftCfg(); if(!cfg[key]||typeof cfg[key]!=='object') cfg[key]={confirmed:false,asOf:''};
-  if(field==='confirmed') cfg[key].confirmed=raw===true||raw==='true';
-  else if(field==='asOf') cfg[key].asOf=/^\d{4}-\d{2}-\d{2}$/.test(raw||'')?raw:'';
-  else if(field==='amount'){
-    const digits=String(raw||'').replace(/[^\d]/g,'');
-    if(digits===''){
-      delete cfg[key].amount;
-      cfg[key].amountKnown=false;
-    }else{
-      cfg[key].amount=Math.round(Number(digits));
-      cfg[key].amountKnown=true;
-    }
+  const cfg=cbGiftCfg(); if(!cfg[key]||typeof cfg[key]!=='object') cfg[key]={};
+  const digits=String(raw||'').replace(/[^\d]/g,'');
+  if(digits===''){
+    delete cfg[key].amount;
+    cfg[key].amountKnown=false;
+  }else{
+    cfg[key].amount=Math.round(Number(digits));
+    cfg[key].amountKnown=true;
   }
   cbGiftSave();
 }
-// 최근 10년 실제 증여 합계와 기준일을 확인하기 전에는 공제 잔여·초과 여부를 반환하지 않는다.
+// 최근 10년 합계(기록장·수기)를 모르면 공제 잔여·초과 여부를 반환하지 않는다(사용자 확인 체크는 2026-12-08 없앴다).
 function cbGiftDeductionReview(prior, plannedValue, limit){
   const planned=Math.max(0,Number(plannedValue)||0), cap=Math.max(0,Number(limit)||0);
-  const ready=prior?.confirmed===true&&prior?.amountKnown===true&&/^\d{4}-\d{2}-\d{2}$/.test(prior?.asOf||'');
+  const ready=prior?.amountKnown===true&&/^\d{4}-\d{2}-\d{2}$/.test(prior?.asOf||'');
   if(!ready) return {ready:false,planned,limit:cap,prior:Math.max(0,Number(prior?.amount)||0),total:null,remaining:null,excess:null};
   const previous=Math.max(0,Number(prior.amount)||0), total=previous+planned;
   return {ready:true,planned,limit:cap,prior:previous,total,remaining:Math.max(0,cap-total),excess:Math.max(0,total-cap)};
@@ -467,7 +469,7 @@ function cbGiftSpouseChartSvg(w,h){
 // ── 렌더 ────────────────────────────────────────────────────
 // ── '증여 한눈에' 표(2026-11-23, 사용자 결정) ─────────────────────────
 // 받는 사람마다 한 줄: 공제 한도 대비 막대 · 최근 10년 증여 · 남은 공제 · 앞으로 10년 계획.
-// 새 판정을 만들지 않는다 — 값은 cbGiftPrior(기록장/직접 입력)·cbGiftDeductionReview(확인 체크·기준일·합계가 갖춰질 때만 ready)
+// 새 판정을 만들지 않는다 — 값은 cbGiftPrior(기록장/직접 입력, 오늘 기준)·cbGiftDeductionReview(합계를 알 때만 ready)
 // 그대로다. 판정이 보류면 남은 공제·초과를 쓰지 않고 '판정 보류'라고만 적는다. 자녀·배우자 한도가 30배 달라
 // 한 그래프에 합치지 않고, 막대는 줄마다 자기 한도(세로선)를 기준으로 그린다.
 function cbGiftSummaryRowHtml(r){
@@ -478,10 +480,10 @@ function cbGiftSummaryRowHtml(r){
   const planIn=Math.max(0,Math.min(used+plan,limit)-used), overStart=Math.max(used,limit), over=Math.max(0,used+plan-overStart);
   const bar=`<div class="cb-gift-sum-bar${ready?'':' is-hold'}" aria-hidden="true"><i class="is-used" style="width:${pct(used)}%"></i><i class="is-plan" style="left:${pct(used)}%;width:${pct(planIn)}%"></i>${over?`<i class="is-plan${ready?' is-over':''}" style="left:${pct(overStart)}%;width:${pct(over)}%"></i>`:''}<span class="is-limit" style="left:${pct(limit)}%"></span></div>
     <div class="cb-gift-sum-scale"><span>₩0</span><span>한도 ${cbKrw(limit)}${r.limitNote?` (${cbEsc(r.limitNote)})`:''}</span></div>`;
-  const usedSub=r.prior.fromLedger?`기록장 ${r.prior.count}건 · 기준일 ${r.prior.asOf?cbEsc(r.prior.asOf.slice(5)):'미정'}`:(r.prior.amountKnown?'직접 입력한 합계':'아래 \'실제 증여 확인\'에서 입력');
+  const usedSub=r.prior.fromLedger?(r.prior.count>0?`기록장 ${r.prior.count}건 · 오늘까지 10년`:'기록장에 기록 없음'):(r.prior.amountKnown?'직접 입력한 합계':'기록장에 적으면 계산');
   const remain=ready
     ? `<b class="cb-num">${cbKrw(Math.max(0,limit-used))}</b><small>한도의 ${Math.max(0,(limit-used)/limit*100).toFixed(1)}% 남음</small>`
-    : `<b class="is-hold">판정 보류</b><small>아래 '실제 증여 확인'을 채우면 계산</small>`;
+    : `<b class="is-hold">판정 보류</b><small>아래 기록장에 적으면 계산</small>`;
   const verdict=!ready?'<span class="cb-gift-sum-chip is-hold">판정 보류</span>'
     :rv.excess>0?`<span class="cb-gift-sum-chip is-warn">계획대로면 ${cbKrw(rv.excess)} 초과</span>`
     :`<span class="cb-gift-sum-chip is-ok">계획 포함 ${cbKrw(rv.remaining)} 남음</span>`;
@@ -499,7 +501,7 @@ function cbGiftSummaryHtml(rows){
       <div class="cb-panel-title">증여 한눈에 <span class="cb-gift-sum-desc">· 받는 사람마다 최근 10년 공제를 얼마나 썼는지</span></div>
       <div class="cb-gift-sum-head" aria-hidden="true"><span>받는 사람</span><span>공제 한도 대비 <em><i class="is-used"></i>최근 10년 증여 <i class="is-plan"></i>앞으로 10년 계획 <i class="is-limit"></i>한도</em></span><span>최근 10년 증여</span><span>남은 공제</span><span>앞으로 10년 계획</span></div>
       ${rows.map(cbGiftSummaryRowHtml).join('')}
-      <p class="cb-gift-sum-foot">공제는 증여일마다 직전 10년 누계로 판단합니다. 이 표는 확인 기준일 하나에 대한 단순 합산 참고값이며 신고가 필요 없다는 판정이 아닙니다.</p>
+      <p class="cb-gift-sum-foot">공제는 증여일마다 직전 10년 누계로 판단합니다. 이 표는 기록장(또는 직접 적은 합계)을 오늘 기준으로 단순히 더한 참고값이며 신고가 필요 없다는 판정이 아닙니다.</p>
     </div>`;
 }
 // 자세히 보기 탭 — 화면 안 임시 상태(다른 화면으로 옮길 때 cbResetViewState 가 지운다)
@@ -538,14 +540,11 @@ function cbRenderGift(){
       <span style="font-size:var(--fs-cap);color:var(--lab);font-weight:600">${label}</span>${input}</label>`;
   const moneyInput = (val, onch) => `<input class="cb-input cb-num" value="${val?Number(val).toLocaleString('ko-KR'):''}" placeholder="0"
       inputmode="numeric" oninput="cbGiftFmtInput(this)" onchange="${onch}" style="padding:7px 9px;width:100%;box-sizing:border-box;text-align:right" />`;
-  const priorFields=(kind,prior)=>`<div role="group" aria-label="최근 10년 실제 증여 내역" class="cb-gift-prior">
-      <label class="cb-gift-prior-check"><input type="checkbox" ${prior.confirmed?'checked':''} onchange="cbGiftSetPrior('${kind}','confirmed',this.checked)"> 같은 증여자로부터 받은 최근 10년 실제 증여 내역을 확인했습니다</label>
-      <div class="cb-gift-prior-fields">
-        ${field('확인 기준일',`<input type="date" class="cb-input cb-num" value="${cbEsc(prior.asOf)}" onchange="cbGiftSetPrior('${kind}','asOf',this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`)}
-        ${prior.fromLedger
-          ? field('기준일 이전 10년 합계',`<output class="cb-input cb-num cb-gift-ledger-out" data-tip="아래 증여 기록장의 기록 ${prior.count}건에서 더한 값입니다. 기록을 모두 지우면 직접 입력으로 돌아갑니다.">${prior.amountKnown?cbKrw(prior.amount):'기준일을 정하면 계산'} · 기록장</output>`)
-          : field('기준일 이전 10년 합계',moneyInput(prior.amountKnown?String(prior.amount):'',`cbGiftSetPrior('${kind}','amount',this.value)`))}
-      </div>
+  // 기록장이 비었을 때만 최근 10년 합계를 직접 적는 칸(예전 수기 합계, 비우면 0원). 기록장에 기록이 있으면 그 합계(오늘까지 10년)를 쓰므로 칸을 두지 않는다 —
+  // 그 합계는 위 '증여 한눈에' 표에 있다(같은 숫자를 두 번 보이지 않는다).
+  const priorAmountField=(kind,prior)=>prior.fromLedger&&prior.count>0?'':`<div role="group" aria-label="최근 10년 실제 증여 합계" class="cb-gift-prior">
+      <div class="cb-gift-prior-fields">${field('최근 10년 실제 증여 합계',moneyInput(prior.amountKnown?String(prior.amount):'',`cbGiftSetPrior('${kind}','amount',this.value)`))}</div>
+      <div class="cb-gift-prior-note">아래 증여 기록장에 적으면 오늘까지 10년 합계를 자동으로 더해 이 칸 대신 씁니다. 기록장을 쓰지 않을 때만 적어 주세요(비워 두면 0원).</div>
     </div>`;
   // 구간 진행 행 (좌: 라벨/바, 우: 금액/부제)
   const segRow = (color, title, sub, mainVal, subVal, pct) => `
@@ -562,19 +561,12 @@ function cbRenderGift(){
       <div style="text-align:right;font-size:var(--fs-cap);color:var(--dim);margin-top:4px">${subVal}</div>
     </div>`;
 
-  // 화면 순서는 결과 요약(합계·판정) → 구간 막대 → 그래프 → '계획 수정 · 실제 증여 확인'(한 줄로 접힘)이다.
+  // 화면 순서는 결과 요약(합계·판정) → 구간 막대 → 그래프 → '계획 수정'(한 줄로 접힘)이다.
   // 예전에는 입력칸이 맨 위라 결과를 보려면 한 화면을 내려가야 했다. 입력 id·저장 함수는 그대로다.
   // 금액이 전부 0 인 계획은 빈 막대·빈 그래프 대신 한 줄 안내를 띄우고 수정란을 펴 둔다.
-  // 계획 수정과 실제 증여 확인란은 한 줄로 접는다(2026-12-08 소연 '두 줄로 되어 있는 거 합치기') — 펼치면 왼쪽 계획 | 오른쪽 실제 증여.
-  // 접혀 있어도 머리줄 오른쪽에 확인 상태(판정 보류인지)가 보인다. 상태는 cbGiftDeductionReview 의 ready 그대로(새 판정 없음).
-  const giftEditState=(prior,review)=>review.ready
-    ?`<small class="cb-gift-edit-state">실제 증여 확인함 · ${cbEsc(prior.asOf)} 기준 ${cbKrw(prior.amount)}</small>`
-    :`<small class="cb-gift-edit-state is-hold">${prior.confirmed?'기준일·합계를 채우면 판정':'실제 증여 확인 전'} · 판정 보류</small>`;
-  const giftEditBox=(kind,inner,empty,prior,review)=>`<details class="cb-gift-edit"${(_cbGiftEditOpen[kind]||empty)?' open':''} ontoggle="_cbGiftEditOpen.${kind}=this.open"><summary><span>계획 수정 · 실제 증여 확인</span>${giftEditState(prior,review)}</summary>
-      <div class="cb-gift-edit-body">
-        <section class="cb-gift-edit-col"><h4 class="cb-gift-edit-h">계획 <small>기간·금액을 바꾸면 위 결과가 바로 다시 계산됩니다</small></h4>${inner}</section>
-        <section class="cb-gift-edit-col"><h4 class="cb-gift-edit-h">최근 10년 실제 증여 <small>확인해야 남은 공제를 판정합니다</small></h4>${priorFields(kind,prior)}</section>
-      </div></details>`;
+  // 그래프 아래는 '계획 수정' 한 줄뿐이다(2026-12-08 소연 '두 줄 합치기' → 이어서 '확인 체크까지 해야 하나'로 실제 증여 확인란을 없앴다).
+  // 남은 공제는 기록장 합계(오늘 기준, 기록이 없으면 0원)로 바로 계산하고, 기록장이 비었을 때만 수기 합계 칸을 이 안에 둔다.
+  const giftEditBox=(kind,inner,empty,prior)=>`<details class="cb-gift-edit"${(_cbGiftEditOpen[kind]||empty)?' open':''} ontoggle="_cbGiftEditOpen.${kind}=this.open"><summary>계획 수정 <small>기간·금액을 바꾸면 위 결과가 바로 다시 계산됩니다</small></summary>${inner}${priorAmountField(kind,prior)}</details>`;
   const giftEmptyNote='<div class="cb-gift-empty-plan" role="status">아직 입력한 계획 금액이 없습니다. 아래 \'계획 수정\'에서 금액을 넣으면 구간별 규모와 그래프가 나타납니다.</div>';
   const childSettings=`
         <div class="cb-gift-settings" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:13px">
@@ -626,7 +618,7 @@ function cbRenderGift(){
         </div>
 `;
 
-  // 화면 순서(2026-11-23, 사용자 결정): '증여 한눈에' 표 → 자녀/부부 탭 하나(구간 막대 | 그래프 → 계획 수정 · 실제 증여 확인 한 줄(2026-12-08)) → 기록장.
+  // 화면 순서(2026-11-23, 사용자 결정): '증여 한눈에' 표 → 자녀/부부 탭 하나(구간 막대 | 그래프 → 계획 수정 한 줄(2026-12-08)) → 기록장.
   // 예전에는 자녀·부부 두 칸이 나란히 같은 구조를 반복했고, 남은 공제는 작은 주황 문단 안에 묻혀 있었다.
   const kinds=[giftScope.child?'child':null,giftScope.spouse?'spouse':null].filter(Boolean);
   const tab=kinds.includes(_cbGiftTab)?_cbGiftTab:kinds[0];
@@ -640,12 +632,12 @@ function cbRenderGift(){
       <div class="cb-gift-detail-sub">연령대별 월 이체 계획 · 각 금액은 10년 계약을 가정한 현재가치(PV) · 연령대는 공제 갱신일이 아닙니다 · ${years}년 계획</div>
       ${childPvT>0?`<div class="cb-gift-detail">${childBody}</div>`:giftEmptyNote}
       <div class="cb-gift-detail-total">전체 계획 PV 단순합계 <b class="cb-num">${cbKrw(childPvT)}</b> <span data-tip="서로 다른 시점의 계획 현재가치를 합한 참고값이며 최근 10년 과세가액이 아닙니다.">(세액 판정 아님)</span></div>
-      ${giftEditBox('child',childSettings,!(childPvT>0),childPrior,childReview)}`
+      ${giftEditBox('child',childSettings,!(childPvT>0),childPrior)}`
     :tab==='spouse'?`
       <div class="cb-gift-detail-sub">10년 구간별 계획 총액 · 배우자 공제액 6억원 참고 · 계획 구간은 공제 갱신일이 아닙니다 · ${years}년 계획</div>
       ${spouseT>0?`<div class="cb-gift-detail">${spouseBody}</div>`:giftEmptyNote}
       <div class="cb-gift-detail-total">전체 계획 총액 <b class="cb-num">${cbKrw(spouseT)}</b> <span class="cb-gift-sum-desc">(여러 10년 구간 단순합계)</span></div>
-      ${giftEditBox('spouse',spouseSettings,!(spouseT>0),spousePrior,spouseReview)}`:'';
+      ${giftEditBox('spouse',spouseSettings,!(spouseT>0),spousePrior)}`:'';
 
   el.innerHTML = `
     ${giftScope.child||giftScope.spouse?'':`<div class="cb-gift-row"><div class="cb-panel cb-gift-panel cb-gift-empty" role="status">${cbEsc(_cbTaxOwner)} 님이 당사자인 증여 계획이 없습니다. 이 화면은 본인·아내 사이의 부부 증여와 본인이 자녀1에게 하는 자녀 증여만 다룹니다.</div></div>`}

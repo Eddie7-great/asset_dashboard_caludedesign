@@ -28,25 +28,39 @@ assert.equal(ctx.cbGiftLedgerSum(recs, 'spouse', '2026-11-10'), 100_000_000, '�
 assert.equal(ctx.cbGiftLedgerSum(recs, 'child', ''), null, '기준일이 없으면 합계를 만들지 않는다');
 assert.equal(ctx.cbGiftLedgerSum([], 'child', '2026-11-10'), 0);
 
-// 기록이 없으면 손으로 적은 합계를 그대로 쓴다
-ctx.window._giftActual = { childPrior: { confirmed: true, asOf: '2026-11-10', amount: 7_000_000, amountKnown: true } };
+// 기준일은 늘 오늘(finLocalDateKey) — 확인 체크·기준일 칸은 2026-12-08 없앴다(소연 '확인 체크까지 해야 하나')
+vm.runInContext("var finLocalDateKey=()=>'2026-11-10';", ctx);
+// 기록이 없으면 손으로 적은 합계를 그대로 쓴다(예전에 저장한 confirmed·asOf 는 읽지 않는다)
+ctx.window._giftActual = { childPrior: { confirmed: false, asOf: '2020-01-01', amount: 7_000_000, amountKnown: true } };
 let prior = ctx.cbGiftPrior('child');
 assert.equal(prior.amount, 7_000_000); assert.equal(prior.fromLedger, undefined);
-// 기록이 있으면 기록 합계가 우선하고, 저장된 수기 값은 지우지 않는다
+assert.equal(prior.asOf, '2026-11-10', '저장된 옛 기준일 대신 오늘');
+// 기록이 있으면 기록 합계(오늘까지 10년)가 우선하고, 저장된 수기 값은 지우지 않는다
 ctx.window._giftActual.records = recs;
 prior = ctx.cbGiftPrior('child');
-assert.deepEqual(plain(prior), { confirmed: true, asOf: '2026-11-10', amount: 5_000_000, amountKnown: true, fromLedger: true, count: 4 });
+assert.deepEqual(plain(prior), { asOf: '2026-11-10', amount: 5_000_000, amountKnown: true, fromLedger: true, count: 4 });
 assert.equal(ctx.window._giftActual.childPrior.amount, 7_000_000);
-// 기존 공제 검토가 그 합계를 그대로 받는다 — 확인 체크·기준일이 없으면 여전히 판정 보류
+// 공제 검토가 그 합계를 그대로 받는다 — 옛 confirmed:false 가 남아 있어도 확인 체크 없이 바로 판정
 let review = ctx.cbGiftDeductionReview(prior, 10_000_000, 20_000_000);
 assert.equal(review.ready, true); assert.equal(review.total, 15_000_000); assert.equal(review.remaining, 5_000_000);
+// 부부 기록도 기준일을 따로 정하지 않아도 오늘까지 10년으로 더한다
 prior = ctx.cbGiftPrior('spouse');
-assert.equal(prior.amountKnown, false, '기준일을 정하지 않으면 합계를 확정하지 않는다');
-assert.equal(ctx.cbGiftDeductionReview(prior, 1, 600_000_000).ready, false);
-ctx.window._giftActual.childPrior.confirmed = false;
-assert.equal(ctx.cbGiftDeductionReview(ctx.cbGiftPrior('child'), 1, 20_000_000).ready, false, '기록이 있어도 사용자의 확인 체크는 그대로 필요');
+assert.equal(prior.amount, 100_000_000);
+assert.equal(ctx.cbGiftDeductionReview(prior, 1, 600_000_000).ready, true);
+// 날짜를 넘기면 그날 기준(테스트용) — 2006-11-10 ~ 2016-11-10
+assert.equal(ctx.cbGiftPrior('child', '2016-11-10').amount, 3_000_000);
 // 최신순 정렬
 assert.deepEqual(plain(ctx.cbGiftRecords('child').map(r => r.id)), ['d', 'c', 'a', 'b']);
+// 기록도 수기 합계도 없으면 기록장 0건 = 0원 — 기록장을 출처로 삼기로 했으니(2026-12-08 소연) 체크 없이 한도 전체가 남은 공제
+ctx.window._giftActual = { records: [] };
+assert.deepEqual(plain(ctx.cbGiftPrior('child')), { asOf: '2026-11-10', amount: 0, amountKnown: true, fromLedger: true, count: 0 });
+review = ctx.cbGiftDeductionReview(ctx.cbGiftPrior('child'), 12_000_000, 20_000_000);
+assert.equal(review.ready, true, '빈 기록장도 바로 판정'); assert.equal(review.remaining, 8_000_000);
+// 수기 합계를 비운 값(amountKnown:false)도 빈 기록장과 같고, 명시한 0원은 수기 합계로 쓴다
+ctx.window._giftActual = { records: [], childPrior: { amountKnown: false } };
+assert.equal(ctx.cbGiftPrior('child').count, 0);
+ctx.window._giftActual = { records: [], childPrior: { amount: 0, amountKnown: true } };
+assert.deepEqual(plain(ctx.cbGiftPrior('child')), { asOf: '2026-11-10', amount: 0, amountKnown: true });
 
 // 저장 정규화: 형식이 틀린 행은 버리고 500건까지
 const nctx = vm.createContext({});
@@ -109,8 +123,8 @@ assert.match(cobalt, /\$\{cbGiftLedgerHtml\(giftScope\)\}/, '소유주 탭의 �
   const auto = plain(ctx.cbGiftTransferRecords('2026-11-10'));
   assert.deepEqual(auto.map(r => r.date), ['2026-08-05', '2026-09-05', '2026-10-05', '2026-11-05'], 'giftFrom 이후 · 기준일까지의 이체일만 · 증여로 연결한 지출만');
   assert.ok(auto.every(r => r.kind === 'child' && r.amt === 300000 && r.auto === true && r.memo === '[자동이체] 자녀1 증권계좌'));
-  ctx.window._giftActual = { records: [], childPrior: { confirmed: true, asOf: '2026-11-10' } };
-  const p2 = ctx.cbGiftPrior('child');
+  ctx.window._giftActual = { records: [] };
+  const p2 = ctx.cbGiftPrior('child', '2026-11-10');
   assert.equal(p2.fromLedger, true, '연결한 자동이체가 있으면 기록장 합계로 판정 입력');
   assert.equal(p2.amount, ctx.cbGiftLedgerSum(plain(ctx.cbGiftRecords('child')), 'child', '2026-11-10'));
   assert.equal(ctx.window._giftActual.records.length, 0, '자동 기록은 저장하지 않는다(연결을 끊으면 사라진다)');
@@ -193,18 +207,23 @@ assert.match(cobalt, /\$\{cbGiftLedgerHtml\(giftScope\)\}/, '소유주 탭의 �
   const sctx = vm.createContext({ cbOwnerTag: o => `<i>${o}</i>`, cbEsc: v => String(v), cbKrw: n => '₩' + Math.round(n).toLocaleString('en-US') });
   vm.runInContext(pick(cobalt, 'cbGiftSummaryRowHtml'), sctx); vm.runInContext(pick(cobalt, 'cbGiftSummaryHtml'), sctx);
   vm.runInContext(pick(cobalt, 'cbGiftDeductionReview'), sctx);
-  const prior = { confirmed: true, asOf: '2026-11-23', amount: 10_500_000, amountKnown: true, fromLedger: true, count: 35 };
+  const prior = { asOf: '2026-11-23', amount: 10_500_000, amountKnown: true, fromLedger: true, count: 35 };
   const ready = sctx.cbGiftSummaryRowHtml({ kind: 'child', owner: '자녀1', title: '자녀 증여', sub: 's', limit: 20_000_000, limitNote: '미성년', prior, review: sctx.cbGiftDeductionReview(prior, 15_534_263, 20_000_000), planned: 15_534_263 });
-  assert.match(ready, /₩10,500,000<\/b><small>기록장 35건 · 기준일 11-23/);
+  assert.match(ready, /₩10,500,000<\/b><small>기록장 35건 · 오늘까지 10년/);
   assert.match(ready, /남은 공제<\/span><b class="cb-num">₩9,500,000<\/b><small>한도의 47\.5% 남음/);
   assert.match(ready, /is-warn">계획대로면 ₩6,034,263 초과/, '초과 금액은 cbGiftDeductionReview 의 excess');
   assert.match(ready, /is-plan is-over/, '한도를 넘는 계획 부분은 경고 빗금');
   assert.match(ready, /onclick="cbGiftTab\('child'\)"/, '줄을 누르면 그 탭');
-  const hold = { confirmed: false, asOf: '', amount: 0, amountKnown: false, fromLedger: true, count: 1 };
+  const hold = { asOf: '2026-11-23', amount: 0, amountKnown: false }; // 기록장도 수기 합계도 없음
   const held = sctx.cbGiftSummaryRowHtml({ kind: 'spouse', owner: '아내', title: '부부 증여', sub: 's', limit: 600_000_000, prior: hold, review: sctx.cbGiftDeductionReview(hold, 100_000_000, 600_000_000), planned: 100_000_000 });
   assert.match(held, /<b class="is-hold">판정 보류<\/b>/);
   assert.doesNotMatch(held, /남음<\/small>|초과/, '판정 보류면 남은 공제·초과를 쓰지 않는다');
-  assert.match(held, /기준일 미정/);
+  assert.match(held, /<b class="is-hold">미입력<\/b><small>기록장에 적으면 계산/, '무엇을 하면 계산되는지(기록장) 적는다');
+  assert.doesNotMatch(held, /실제 증여 확인|기준일/, '없앤 확인란·기준일을 가리키지 않는다');
+  const empty = { asOf: '2026-11-23', amount: 0, amountKnown: true, fromLedger: true, count: 0 };
+  const none = sctx.cbGiftSummaryRowHtml({ kind: 'spouse', owner: '아내', title: '부부 증여', sub: 's', limit: 600_000_000, prior: empty, review: sctx.cbGiftDeductionReview(empty, 0, 600_000_000), planned: 0 });
+  assert.match(none, /₩0<\/b><small>기록장에 기록 없음/, '빈 기록장은 0원으로, 기록이 없다고 적는다');
+  assert.match(none, /남은 공제<\/span><b class="cb-num">₩600,000,000<\/b>/, '기록이 없으면 한도 전체가 남은 공제(확인 체크 없이)');
   assert.equal(sctx.cbGiftSummaryHtml([]), '', '당사자가 아니면 표를 그리지 않는다');
   assert.match(cobalt, /if \(typeof _cbGiftTab!=='undefined'\) _cbGiftTab='child';/, '화면을 옮기면 탭을 되돌린다');
   assert.doesNotMatch(cobalt, /cb-gift-ledger-sums/, '기록장의 10년 합계 카드는 한눈에 표로 옮겼다(같은 합계를 세 번 보이지 않는다)');

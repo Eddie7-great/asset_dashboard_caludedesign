@@ -720,7 +720,6 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-gift-ledger-form .cb-input{padding:7px 9px;width:100%;box-sizing:border-box}
 .cb-gift-ledger-form #cb-gift-rec-amt{text-align:right}
 .cb-gift-ledger-error{flex-basis:100%;margin:0;font-size:var(--fs-cap);color:var(--warn-tx);font-weight:600}
-.cb-gift-ledger-out{display:block;padding:7px 9px;text-align:right;background:var(--inner);color:var(--mut)}
 .cb-gift-ledger-table{margin-top:12px;overflow-x:auto}
 .cb-gift-ledger-row{display:grid;grid-template-columns:104px 84px 130px minmax(120px,1fr) 76px 44px;gap:10px;align-items:center;min-width:600px;padding:8px 4px;border-bottom:1px solid var(--bd);font-size:var(--fs-body)}
 .cb-gift-ledger-row.is-head{font-size:var(--fs-cap);color:var(--dim)}
@@ -1144,19 +1143,10 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-gift-edit>summary>small{font-size:var(--fs-cap);font-weight:500;color:var(--dim)}
 .cb-gift-edit[open]{padding:0 12px 12px}
 .cb-gift-edit[open]>summary{padding:0}
-/* 계획 수정 · 실제 증여 확인 한 줄(2026-12-08 소연 '두 줄 합치기') — 머리줄 오른쪽에 확인 상태, 펼치면 계획 | 실제 증여 두 단. */
-.cb-gift-edit>summary>.cb-gift-edit-state{margin-left:auto;font-weight:600;color:var(--mut)}
-.cb-gift-edit>summary>.cb-gift-edit-state.is-hold{color:var(--lab)}
-.cb-gift-edit-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px}
-.cb-gift-edit-col{min-width:0}
-.cb-gift-edit-h{margin:10px 0 0;font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
-.cb-gift-edit-h>small{margin-left:6px;font-weight:500;color:var(--dim)}
-.cb-gift-prior{margin-top:13px}
-.cb-gift-prior-check{display:flex;align-items:center;gap:7px;font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
-.cb-gift-prior-fields{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}
-/* 두 단으로 나뉘어 칸이 좁아졌다 — 입력 칸은 줄 폭을 나눠 갖는다(계획 금액 4칸·실제 증여 2칸이 한 줄에). */
-.cb-gift-edit-col .cb-gift-field{flex:1 1 130px!important;min-width:0!important;max-width:none}
-@media(max-width:1100px){.cb-gift-edit-body{grid-template-columns:minmax(0,1fr);gap:4px}}
+/* 기록장이 비었을 때만 '계획 수정' 안에 두는 최근 10년 합계 칸(2026-12-08 — 확인 체크·기준일 칸은 없앴다). */
+.cb-gift-prior{margin-top:13px;padding-top:12px;border-top:1px solid var(--bd)}
+.cb-gift-prior-fields{display:flex;gap:9px;flex-wrap:wrap}
+.cb-gift-prior-note{margin-top:6px;font-size:var(--fs-cap);color:var(--dim)}
 .cb-gift-empty-plan{margin-top:12px;padding:14px;border:1px dashed var(--bd2);border-radius:var(--r-md);font-size:var(--fs-body);color:var(--lab);text-align:center}
 /* 계좌 배치 진단(2026-11-16 2차) — 소유주 → 증권사 → 계좌로 가지 치는 트리. 위의 3층 막대는 폭이 평가액이다. */
 .fin-ice{border:1px solid var(--bd);border-radius:var(--r-md);overflow:hidden;margin:4px 0 0}
