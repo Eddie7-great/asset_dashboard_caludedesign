@@ -33,7 +33,7 @@ button.etf-owner-exposure:hover .etf-owner-toggle{color:var(--acc)}
 .etf-top{display:grid;grid-template-columns:minmax(300px,1.5fr) repeat(3,minmax(0,1fr));gap:12px}
 .etf-top>.cb-panel{margin-bottom:0}
 .etf-pick{display:flex;flex-direction:column;gap:8px;padding:14px 16px;min-width:0}
-.etf-pick-label{font-size:var(--fs-body);color:var(--mut)}
+.etf-pick-label{font-size:var(--fs-body);font-weight:500;color:var(--mut)}
 .etf-pick select{height:36px;box-sizing:border-box;width:100%;min-width:0;border:1px solid var(--bd2);background:var(--inner);color:var(--tx);padding:6px 9px;border-radius:var(--r-md);font:inherit;font-weight:700}
 .etf-pick .etf-status{display:flex;flex-direction:row;justify-content:flex-start;align-items:baseline;gap:4px 10px;flex-wrap:wrap;font-size:var(--fs-cap);white-space:normal;overflow:visible}
 .etf-pick .etf-status span{font-size:var(--fs-cap)}
