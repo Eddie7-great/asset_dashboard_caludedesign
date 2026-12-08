@@ -106,7 +106,7 @@ function cbRenderAccounts(){
   const gift=acctGiftCompare(data.groups,ownerF);
   const giftLine=!gift?'':gift.count
     ? `<span class="acct-gift-line"><span>${ACCT_GIFT_OWNER} 증여 이체 누계 <b class="cb-num">${cbDisp(gift.gifted)}</b></span>
-        <span>평가액 ${cbDisp(gift.value)} · <span data-tip="차이 = ${ACCT_GIFT_OWNER} 증여계좌 평가액 − 증여 이체 누계. 투자 손익 외에 기록하지 않은 입출금도 섞입니다. 누계는 가족 증여 기록장과 증여로 연결한 자동이체(최근 10년·오늘까지)의 단순 합이며, 증여세 신고가액(유기정기금 평가액)과 다릅니다.">차이</span> <b class="cb-num" style="${cbGainStyle(gift.diff,false)}">${cbSignDisp(gift.diff)}</b></span></span>`
+        <span>평가액 ${cbDisp(gift.value)} · <span data-tip="차이 = ${ACCT_GIFT_OWNER} 증여계좌 평가액 − 증여 이체 누계. 투자 손익과 기록 안 한 입출금이 섞입니다. 누계는 증여 기록장·증여 자동이체(최근 10년)의 단순 합이라 증여세 신고가액(유기정기금 평가액)과 다릅니다.">차이</span> <b class="cb-num" style="${cbGainStyle(gift.diff,false)}">${cbSignDisp(gift.diff)}</b></span></span>`
     : `<span class="acct-gift-line is-empty"><span>증여 이체 기록이 없습니다.</span><button type="button" class="acct-gift-link" onclick="switchView('gift2')">가족 증여에서 자동이체 연결 ›</button></span>`;
   const kindCards=data.kinds.map(k=>`<div class="cb-panel acct-kind-card${k.accounts?'':' is-empty'}">
       <span class="acct-kind-label">${k.kind}</span>

@@ -1145,7 +1145,7 @@ function cfStackHtml(rows){
     return `<div class="cf-stack-col${last?' is-on':''}${r.rate!=null&&r.rate<0?' is-neg':''}" title="${tip}"><b>${label}</b><span class="cf-stack-bar">${bars}</span><small>${r.m}월</small><em class="${r.left<0?'c-dn':''}">${net}</em></div>`;
   }).join('');
   const aria=rows.map(r=>`${r.m}월 ${r.rate==null?'수입 없음':r.rate<0?'적자':'저축률 '+Math.round(r.rate)+'%'}`).join(', ');
-  return `<div class="cf-stack-head"><b data-tip="막대 하나가 그 달 수입 100%입니다(지출이 수입보다 많으면 지출 100%). 위 숫자는 저축률(저축/투자 + 남은 돈 ÷ 수입) — 저축/투자는 자산으로 옮겨 간 돈이라 소비에서 빼고 셉니다. 아래 숫자는 그 달 남은 돈(순현금흐름)입니다.">달마다 수입을 어떻게 나눴나</b><span>최근 6개월</span></div>`
+  return `<div class="cf-stack-head"><b data-tip="막대 하나 = 그 달 수입 100%입니다(지출이 더 많으면 지출 100%). 위 숫자는 저축률((저축/투자 + 남은 돈) ÷ 수입), 아래 숫자는 그 달 남은 돈입니다.">달마다 수입을 어떻게 나눴나</b><span>최근 6개월</span></div>`
     +`<div class="cf-stack-chart" role="img" aria-label="최근 6개월 수입 나눔 — ${aria}">${cols}</div>`
     +`<div class="cf-stack-legend">${used.map(([,l,c,hatch])=>`<span><i class="${hatch?'is-saving':''}" style="background:${c}"></i>${_cfEsc(l)}</span>`).join('')}</div>`
     ;
@@ -1257,7 +1257,7 @@ function cfMonthKpisHtml(tIn, tOut, expByCat, rows, incomeByCat){
   const cells=[
     {label:`${m}월 들어온 돈`, value:won(tIn), wide:true, countUp:true, left:inMix||'수입 기록 없음'},
     {label:'나간 돈', value:won(tOut), left:savingOut>0?`저축/투자 ${cfShortWon(savingOut)} 포함`:'이 달 지출 합계'},
-    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈에 들어 있어 저축률과는 다른 숫자입니다. 아내가 본인에게 보낸 남은 돈은 통장만 옮긴 돈이라 지출·수입으로 세지 않고 아내 몫의 남은 돈으로 봅니다. 부부 합계 = 본인 탭 남은 돈 + 아내 탭 남은 돈입니다.', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'', left:(typeof cfLeftSplitText==='function'&&cfLeftSplitText(net))||'들어온 돈 − 나간 돈'},
+    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈이라 저축률과 다릅니다. 아내가 보낸 남은 돈은 지출·수입이 아니라 아내 몫의 남은 돈입니다(부부 합계 = 본인 + 아내).', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'', left:(typeof cfLeftSplitText==='function'&&cfLeftSplitText(net))||'들어온 돈 − 나간 돈'},
     {label:'이번 달 저축률', tip:"소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다. 수입이 없는 달은 내지 않습니다.", value:rateTxt(rate), unit:rate!=null&&rate>=0?'%':'', tone:rate==null?'color:var(--lab)':rate<0?'color:var(--dn)':'color:var(--up)', left:rate==null?'수입이 없는 달':`저축·투자 + 남은 돈 ${cfShortWon(kept)} ÷ 들어온 돈`},
     {label:'6개월 저축률', value:rateTxt(six), unit:six!=null&&six>=0?'%':'', tone:six==null?'color:var(--lab)':six<0?'color:var(--dn)':'', left:'최근 6개월을 합쳐서'},
     {label:'가장 큰 지출', value:exp[0]?cfShortWon(exp[0][1]):'—', tone:exp[0]?'':'color:var(--lab)', left:exp[0]?_cfEsc(exp[0][0]):'지출 기록 없음', right:exp[1]?`다음 ${_cfEsc(exp[1][0])}`:null},

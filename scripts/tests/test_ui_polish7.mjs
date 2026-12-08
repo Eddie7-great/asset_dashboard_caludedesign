@@ -146,7 +146,7 @@ const plain = v => JSON.parse(JSON.stringify(v))
   assert.ok(tipLines && tipLines.length >= 2)
   for (const l of tipLines) assert.equal(l, '--tipbg:var(--modal-bg);', '라이트·다크/네이비 모두 테마 바탕')
   assert.doesNotMatch(style, /--tiptx:#0a1733/, '네이비만 따로 진한 글자를 두지 않는다')
-  assert.match(ws, /\.chs-tip\{[^}]*background:color-mix\(in srgb,var\(--tipbg\)/)
+  assert.match(ws, /\.chs-tip\{[^}]*background:linear-gradient\(var\(--tipbg\),var\(--tipbg\)\),var\(--bg2\)/)
   assert.match(read('core/bubble.js'), /cssVar\('--tipbg'/, 'Plotly 말풍선도 같은 토큰')
 }
 
