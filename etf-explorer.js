@@ -297,7 +297,7 @@ function etfSourceLink(entry){
 }
 function cbRenderEtfExplorer(){
   const root=document.getElementById('cb-etf2');if(!root)return;
-  cbSetHead('ETF의 내부 구성과 기준일별 비중 변화 · 공시 관찰값이며 실시간 매매 내역은 아닙니다',cbOwnerBtns(_etfOwner,'etfOwner'));
+  cbSetHead('공시 구성 기준 · 실시간 매매 아님',cbOwnerBtns(_etfOwner,'etfOwner'));
   cbEnsureEtfHoldings();
   const m=etfModel(),q=m.quality,link=etfSourceLink(m.entry);
   if(_etfSelected==='')_etfSelected=cbStrip(q.rows[0]?.t);

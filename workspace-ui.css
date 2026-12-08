@@ -51,6 +51,14 @@
 .cb-scroll{padding-bottom:14px}
 
 .fin-section{padding:11px 14px;margin-top:8px}.fin-section-head{margin-bottom:8px}.fin-empty{padding:14px 9px}
+/* 화면 맨 위 카드끼리 세로 간격은 12px 한 값(2026-12-08 전 화면 균형 점검 — 리밸런싱·데이터 상태만 8px 로 붙어 보였다). 카드 안 묶음 간격은 그대로. */
+.cb-scroll>.fin-section~.fin-section,.cb-scroll>.fin-data-hero~.fin-data-grid,.cb-scroll>.fin-data-hero~.fin-data-support-grid{margin-top:12px}
+/* 예전 화면(보유 목록·현금 흐름·비중 지도)도 코발트 화면과 같은 틀 — 머리줄 아래 10px, 오른쪽 6px(.cb-scroll 과 같은 값). 카드가 머리줄 선에 붙지 않게. */
+@media(min-width:769px){
+  #view-holdings.active,#view-cashflow.active{box-sizing:border-box;padding-top:10px}
+  #view-cashflow.active{padding-right:6px}
+  #view-bubble.active{box-sizing:border-box;padding:10px 6px 0 0!important}
+}
 .cb-table-panel{min-width:0;overflow-x:auto!important}
 .sim-layout{margin-top:12px;gap:12px}.sim-controls{padding:14px}.sim-field{margin-top:12px}.sim-field input{height:38px;font-size:var(--fs-title)}.sim-strategy{margin:15px 0;padding-top:10px}.sim-strategy label{margin-bottom:7px}.sim-target-head{margin-top:15px}.sim-weight{margin-top:8px}.sim-weight>.sim-range{height:15px}.sim-kpis>div{padding:12px 14px}.sim-kpis b{margin-top:5px}.sim-comparison,.sim-breakdown{padding:15px;margin-top:10px}.sim-stack-label{margin:15px 0 8px}.sim-legend{margin-top:12px;gap:8px 12px}.sim-gap{margin:13px 0 0;padding-top:12px}.sim-gap b{font-size:var(--fs-title);margin:5px 0}.sim-row{padding:9px 0}.sim-assumptions{margin:12px 2px}
 .cb-tax-entry-form{margin-bottom:10px}
@@ -137,7 +145,7 @@
 @media(max-width:768px){.page-heading-line{grid-column:2;grid-row:1;align-items:center;gap:5px}.page-control-line{grid-column:1/-1;grid-row:2;flex-wrap:wrap;width:100%;justify-content:flex-end}.page-heading-line #main-title{font-size:var(--fs-title)!important}.page-heading-line #main-title-sub{font-size:var(--fs-micro)!important;text-align:left;overflow:hidden;text-overflow:ellipsis}.page-control-line #page-sections{width:auto;max-width:100%;flex-basis:auto;order:0}.page-control-line #cf-header-tabs{max-width:100%}#page-sub-toggle{display:none!important}}
 /* ETF verification stays readable on a single status line. */
 .etf-status>span,.etf-status>b{flex-shrink:0;margin:0}
-.etf-inspection{margin:9px 0;padding:10px 13px;font-size:var(--fs-cap)}.etf-inspection summary{cursor:pointer;font-weight:700}.etf-inspection-row{display:grid;grid-template-columns:minmax(160px,1fr) minmax(160px,1.6fr) auto;gap:9px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}.etf-inspection-row small{display:block;color:var(--lab);margin-top:3px}.etf-inspection p{color:var(--lab)}
+.etf-inspection{margin:12px 0 0;padding:10px 13px;font-size:var(--fs-cap)}.etf-inspection summary{cursor:pointer;font-weight:700}.etf-inspection-row{display:grid;grid-template-columns:minmax(160px,1fr) minmax(160px,1.6fr) auto;gap:9px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}.etf-inspection-row small{display:block;color:var(--lab);margin-top:3px}.etf-inspection p{color:var(--lab)}
 #cb-perf2 .cb-perf-detail-panel{min-height:0;flex:0 0 auto;padding:10px 12px!important}
 #cb-perf2 .cb-perf-detail-grid{flex:0 0 auto;align-items:start}
 #cb-perf2 .cb-perf-detail-row{flex:0 0 auto;padding:6px 7px;font-size:var(--fs-micro)}
@@ -271,6 +279,9 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc)}
   .pro .pro-col{display:contents}
   .pro-hide-m{display:none}
   .pro-stats-r{margin-left:0}
+  /* 카드 머리 오른쪽(기간 버튼·설명)이 좁은 폭에서 카드 밖으로 나가지 않게 제목 아래로 내린다(2026-12-08 균형 점검: 성과 기간 버튼이 잘렸다) */
+  .pro-h{flex-wrap:wrap;row-gap:6px}
+  .pro-h-r{flex-wrap:wrap;white-space:normal}
 }
 /* 성과(2026-12-06) — 지표 7칸 · 누적 수익률 + 낙폭 · 월별 수익률 표 · 손익 기여 · 넣은 돈/계단 */
 .pro-kpis.is-perf{grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -1632,6 +1643,7 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-gift-sum-head{padding:10px 0 8px;font-size:var(--fs-cap);color:var(--lab)}
 .cb-gift-sum-head>span:nth-child(n+3){text-align:right}
 .cb-gift-sum-head em{display:block;font-style:normal;color:var(--dim);margin-top:2px;line-height:1.5}
+.cb-gift-sum-head em>span{white-space:nowrap}
 .cb-gift-sum-head em i{display:inline-block;width:12px;height:8px;border-radius:var(--r-sm);margin:0 4px 0 6px;vertical-align:middle}
 .cb-gift-sum-head em i:first-child{margin-left:0}
 .cb-gift-sum-head em i.is-limit{width:2px;height:12px;border-radius:0}
@@ -2079,7 +2091,7 @@ body{font-variant-numeric:tabular-nums}
 .chs-search .chs-err{flex-basis:100%;margin:0}
 .chs-mine{margin-left:8px;padding:1px 7px;border-radius:20px;border:1px solid var(--bd2);font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
 /* 차트 공부 — 지켜보는 종목(관심 종목·내 보유 점검표, 2026-12-05 사용자 결정) */
-.chs-watch{margin-bottom:16px;padding:16px 18px}
+.chs-watch{margin-bottom:12px;padding:16px 18px}
 .chs-watch-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .chs-watch-head .sim-view-tabs{margin:0}
 .chs-w-scroll{max-height:420px;overflow:auto}
@@ -2121,7 +2133,7 @@ body{font-variant-numeric:tabular-nums}
 #fin-nm-monthly{width:84px}#fin-nm-months{width:60px}
 .fin-newmoney-gap{margin-left:auto;color:var(--mut)}
 .fin-newmoney-gap b{color:var(--tx)}
-.fin-retire{margin-top:16px;padding:16px 18px}
+.fin-retire{margin-top:12px;padding:16px 18px}
 .fin-retire>summary{display:flex;align-items:baseline;gap:12px;cursor:pointer;list-style:none}
 .fin-retire>summary::-webkit-details-marker{display:none}
 .fin-retire>summary::after{content:'▾';margin-left:auto;color:var(--lab)}
@@ -2293,7 +2305,7 @@ body{font-variant-numeric:tabular-nums}
 .scr-tabs .cb-btn:disabled{opacity:.45;cursor:not-allowed}
 .scr-code{margin-left:4px;font-size:var(--fs-cap);color:var(--mut);font-variant-numeric:tabular-nums}
 /* 종목 찾기·종목 상세: 카드 사이 세로 간격은 한 값(12px) — 카드마다 margin-top 을 따로 주지 않는다(2026-11-26 사용자 지적: 신호등 줄과 차트 카드가 붙어 보였다) */
-#cb-trend2,#cb-value2,#cb-macro2,#cb-screen2{display:flex;flex-direction:column;gap:12px}
+#cb-trend2,#cb-value2,#cb-macro2,#cb-screen2{display:flex;flex-direction:column;gap:12px;padding-top:10px}
 #cb-trend2>*,#cb-value2>*,#cb-macro2>*,#cb-screen2>*{margin-top:0!important;margin-bottom:0!important}
 #cb-trend2>.trd-back,#cb-value2>.trd-back{align-self:flex-start;padding:0}
 .trd-back{border:0;background:none;padding:0 0 8px;color:var(--acc);font:inherit;font-size:var(--fs-body);font-weight:700;cursor:pointer}
@@ -2808,6 +2820,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .scr-heat-rs{display:flex;align-items:center;gap:8px}
 .scr-heat-rs-bar{flex:1;height:var(--bar-h);border-radius:var(--r-sm);background:var(--inner);overflow:hidden}
 .scr-heat-rs-bar>i{display:block;height:100%;background:var(--acc);opacity:.8}
+/* 휴대폰: 섹터 온도 표는 옆으로 밀고(카드 밖으로 잘리던 것), 스타일 탭 이름은 한 줄로 두고 탭 줄만 줄바꿈('둘/다/해당' 세로 꺾임) */
+@media(max-width:768px){
+  .scr-heat-grid{overflow-x:auto;overscroll-behavior-x:contain}
+  .scr-tabs{flex-wrap:wrap}
+  .scr-tabs .cb-btn{white-space:nowrap}
+}
 .scr-heat-rs>b{width:26px;text-align:right}
 /* 성과 '이번 달 계단'(2026-12-06) */
 .cb-step-grid{display:grid;grid-template-columns:minmax(0,760px) minmax(220px,1fr);gap:28px;align-items:center;margin-top:10px}

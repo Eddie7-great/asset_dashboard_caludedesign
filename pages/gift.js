@@ -499,7 +499,7 @@ function cbGiftSummaryHtml(rows){
   if(!rows.length) return '';
   return `<div class="cb-panel cb-gift-summary">
       <div class="cb-panel-title">증여 한눈에 <span class="cb-gift-sum-desc">· 받는 사람마다 최근 10년 공제를 얼마나 썼는지</span></div>
-      <div class="cb-gift-sum-head" aria-hidden="true"><span>받는 사람</span><span>공제 한도 대비 <em><i class="is-used"></i>최근 10년 증여 <i class="is-plan"></i>앞으로 10년 계획 <i class="is-limit"></i>한도</em></span><span>최근 10년 증여</span><span>남은 공제</span><span>앞으로 10년 계획</span></div>
+      <div class="cb-gift-sum-head" aria-hidden="true"><span>받는 사람</span><span>공제 한도 대비 <em><span><i class="is-used"></i>최근 10년 증여</span> <span><i class="is-plan"></i>앞으로 10년 계획</span> <span><i class="is-limit"></i>한도</span></em></span><span>최근 10년 증여</span><span>남은 공제</span><span>앞으로 10년 계획</span></div>
       ${rows.map(cbGiftSummaryRowHtml).join('')}
       <p class="cb-gift-sum-foot">공제는 증여일마다 직전 10년 누계로 판단합니다. 이 표는 기록장(또는 직접 적은 합계)을 오늘 기준으로 단순히 더한 참고값이며 신고가 필요 없다는 판정이 아닙니다.</p>
     </div>`;

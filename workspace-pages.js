@@ -265,7 +265,7 @@ function cbRenderCalendar(){
   cbSetHead('조회 전용 · 각 화면의 일정 그대로',cbOwnerBtns(_calOwner,'calOwner'));
   const today=new Date(), isThisMonth=today.getFullYear()===ym.y&&today.getMonth()===ym.m;
   const first=new Date(ym.y,ym.m,1).getDay();
-  const chip=ev=>`<span class="cal-chip ${CAL_KINDS[ev.kind].cls}" data-tip="${cbEsc(CAL_KINDS[ev.kind].label+' · '+ev.owner+' · '+ev.title+' · '+cbDisp(ev.amount))}"><i></i><span>${cbEsc(ev.title)}</span></span>`;
+  const chip=ev=>`<span class="cal-chip ${CAL_KINDS[ev.kind].cls}" data-tip="${cbEsc(CAL_KINDS[ev.kind].label+' · '+ev.owner+' · '+ev.title+' · '+cbDisp(ev.amount))}"><i></i><span>${cbEscWrap(ev.title)}</span></span>`;
   let cells='';
   for(let n=0;n<first;n++) cells+='<div class="cal-cell is-blank"></div>';
   for(let day=1;day<=data.last;day++){
