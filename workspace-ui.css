@@ -19,7 +19,7 @@
 .cf-fixed-form>.cf-fixed-loan{order:1}
 .cb-gift-field{flex:0 1 176px!important;min-width:140px!important;max-width:190px}.cb-gift-field>span{min-height:18px;line-height:1.5}
 .cb-gift-panel div:has(>.cb-gift-field){align-items:flex-end}.cb-gift-settings{display:grid!important;grid-template-columns:minmax(130px,160px) minmax(80px,100px) minmax(100px,120px)}.cb-gift-settings .cb-gift-field{min-width:0!important;max-width:none}
-.cb-tax-entry-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:14px}
+.cb-tax-entry-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
 .cb-tax-entry-form>label{display:flex;flex-direction:row;align-items:center;gap:5px;font-size:var(--fs-cap);color:var(--lab);min-width:0;white-space:nowrap}.cb-tax-entry-form .cb-input{width:auto;max-width:none!important;min-width:0!important;flex:none!important}.cb-tax-entry-form #cb-tax-pl{width:120px}.cb-tax-entry-form>label.cb-tax-memo-field{flex:1 1 140px;max-width:340px}.cb-tax-entry-form>label.cb-tax-memo-field .cb-input{flex:1 1 auto!important;width:100%;min-width:110px!important}.cb-tax-entry-form>button{height:30px;padding:0 12px!important;white-space:nowrap}
 
 /* Investment Lab: persistent controls, only the result region rerenders on input. */
@@ -99,11 +99,11 @@
 .page-head{flex-wrap:wrap;gap:8px!important}
 #page-sections{margin:0 0 0 auto;padding:0;border:0;flex:0 1 auto;min-width:0}
 #page-sections[hidden]{display:none!important}
-#main-title-sub{order:10;flex-basis:100%}
+#main-title-sub{flex-basis:100%}
 #cb-head-widgets,#owner-tabs-container,#bubble-owner-bar{margin-left:0!important}
 /* 리밸런싱 목표 입력 — 규칙은 여기 한 곳만 둔다(예전엔 두 파일 네 곳이 서로 덮어써 라벨이 '가상화'처럼 잘렸다).
    6개 자산군 + 허용 편차 + 목표 저장 = 4칸×2줄. 라벨은 이름 줄과 '입력|단위' 줄의 2단이라 칸이 좁아도 이름이 잘리지 않는다. */
-.fin-target-inputs{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch;margin-bottom:10px}.fin-target-inputs>label{display:flex;align-items:center;gap:4px;flex:1 1 auto;max-width:210px;min-width:0;width:auto;padding:4px 6px;background:var(--inner);border-radius:var(--r-md)}.fin-target-inputs>label>span{flex:1 1 auto;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap}.fin-target-inputs>label.threshold>span{color:var(--lab)}.fin-target-inputs label i{display:inline-block;width:7px;height:7px;border-radius:var(--r-sm);margin-right:5px}.fin-target-inputs input{flex:0 0 44px;width:44px;min-width:0;height:28px;padding:4px 6px;text-align:right}.fin-target-inputs em{font-style:normal;font-size:var(--fs-micro);color:var(--dim)}.fin-target-inputs>button{flex:0 0 auto;min-height:32px;white-space:nowrap}.fin-rebal-main{min-width:0}
+.fin-target-inputs{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch;margin-bottom:10px}.fin-target-inputs>label{display:flex;align-items:center;gap:4px;flex:1 1 auto;max-width:210px;min-width:0;width:auto;padding:4px 6px;background:var(--inner);border-radius:var(--r-md)}.fin-target-inputs>label>span{flex:1 1 auto;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap}.fin-target-inputs>label.threshold>span{color:var(--lab)}.fin-target-inputs label i{display:inline-block;width:7px;height:7px;border-radius:var(--r-sm);margin-right:5px}.fin-target-inputs input{flex:0 0 44px;min-width:0;height:28px;padding:4px 6px;text-align:right}.fin-target-inputs em{font-style:normal;font-size:var(--fs-micro);color:var(--dim)}.fin-target-inputs>button{flex:0 0 auto;min-height:32px;white-space:nowrap}.fin-rebal-main{min-width:0}
 .fin-rebal-comparison{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:14px;align-items:start}
 .fin-rebal-table>div{min-width:0}
 .fin-rebal-table>div{grid-template-columns:minmax(76px,1fr) 52px 52px 60px minmax(90px,1fr) minmax(90px,1fr)!important;gap:6px!important;font-size:var(--fs-micro);padding:8px 2px!important}.fin-rebal-table>div>span:not(:first-child){text-align:right}
@@ -126,10 +126,10 @@
 #page-sections{margin-left:auto;flex-shrink:0}
 #page-head #owner-tabs-container,#page-head #cf-owner-bar,#page-head #cb-head-widgets,#page-head #bubble-owner-bar{margin-left:0!important;padding-left:0}
 #page-head:not(:has(#page-sections:not([hidden]))):not(:has(#cf-header-tabs:not([hidden]))) #cb-head-widgets{margin-left:auto!important}
-#cf-header-tabs{display:none;margin:0 0 0 auto;padding:0;gap:5px;border:0;background:transparent}
+#cf-header-tabs{display:none;padding:0;gap:5px;border:0;background:transparent}
 .content-area:has(#view-cashflow.active) #cf-header-tabs,.content-area:has(#view-cal2.active) #cf-header-tabs{display:flex}
 #cf-header-tabs button{min-height:32px;padding:6px 11px;border:1px solid var(--bd2);border-radius:var(--r-md);font:600 var(--fs-cap)/1.4 var(--font-ui);white-space:nowrap}
-@media(max-width:768px){#main-title-sub{display:block!important;max-width:100%;grid-column:2;grid-row:1;font-size:var(--fs-micro)!important;align-self:end;transform:translateY(12px)}#page-head #main-title{font-size:var(--fs-title)!important;align-self:start}#cf-header-tabs{grid-column:1/-1;flex-wrap:wrap;margin-left:0}#main-title-sub{white-space:normal;transform:none;grid-row:2;text-align:center}#cb-head-widgets,#owner-tabs-container,#cf-owner-bar,#bubble-owner-bar{grid-row:3!important}}
+@media(max-width:768px){#main-title-sub{display:block!important;max-width:100%;grid-column:2;font-size:var(--fs-micro)!important;align-self:end}#page-head #main-title{font-size:var(--fs-title)!important;align-self:start}#cf-header-tabs{grid-column:1/-1;flex-wrap:wrap;margin-left:0}#main-title-sub{white-space:normal;transform:none;grid-row:2;text-align:center}#cb-head-widgets,#owner-tabs-container,#cf-owner-bar,#bubble-owner-bar{grid-row:3!important}}
 .page-heading-line{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1 1 240px}
 .page-control-line{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;flex:0 1 auto;min-width:0}
 #page-head .page-heading-line #main-title-sub{flex:1 1 auto;max-width:none;order:0;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;line-height:1.45}
@@ -212,7 +212,7 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc)}
 .pro-xh-v{width:0;border-left:1px dashed var(--t2);transform:translateX(-.5px)}
 .pro-xh-h{height:0;border-top:1px dashed var(--bd2)}
 .pro-xh-dot{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--modal-bg) 85%,transparent)}
-.pro-xh-tip{position:absolute;z-index:3;display:flex;flex-direction:column;gap:2px;min-width:150px;padding:8px 11px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);color:var(--tiptx);font-size:var(--fs-cap);pointer-events:none;white-space:nowrap}
+.pro-xh-tip{position:absolute;z-index:3;display:flex;flex-direction:column;gap:2px;min-width:150px;border:1px solid var(--tipbd);border-radius:var(--r-md);color:var(--tiptx);font-size:var(--fs-cap);pointer-events:none;white-space:nowrap}
 .pro-xh-tip>em{font-style:normal;color:var(--lab)}
 .pro-xh-tip>b{font-size:var(--fs-card);font-weight:800}
 .pro-xh-tip>span{display:flex;justify-content:space-between;gap:12px;color:var(--mut)}
@@ -1139,9 +1139,9 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .fin-ice-seg{box-sizing:border-box;min-width:0;height:34px;display:flex;align-items:center;padding:0;border:0;box-shadow:inset -2px 0 0 var(--panelSolid),inset 0 -2px 0 var(--panelSolid);white-space:nowrap;overflow:hidden;font-size:var(--fs-cap);color:var(--tx)}
 .fin-ice-seg>span{display:block;min-width:0;padding:0 6px;white-space:normal;line-height:1.15;word-break:keep-all}
 .fin-ice-seg[data-tip]{border-bottom:0}
-.fin-ice-seg.l1{font-weight:700;background:color-mix(in srgb,var(--own) 22%,var(--panelSolid));}
+.fin-ice-seg.l1{font-weight:700;}
 .fin-ice-seg.l2{background:var(--inner);color:var(--mut)}
-.fin-ice-seg.l3{color:var(--on-acc);font-weight:700;box-shadow:inset -2px 0 0 var(--panelSolid)}
+.fin-ice-seg.l3{color:var(--on-acc);font-weight:700}
 .fin-ice-seg.l3.gen{background:var(--acct-gen)}.fin-ice-seg.l3.isa{background:var(--acct-isa)}.fin-ice-seg.l3.pen{background:var(--acct-pen)}
 .fin-ice-seg.l3.is-warn,.fin-ice-hatch{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.3) 0 5px,transparent 5px 10px)}
 .fin-acct-legend .fin-ice-hatch{background-color:var(--mut)}
@@ -1389,7 +1389,7 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cf-imp-card-empty p{margin:6px 0 0;font-size:var(--fs-body);line-height:1.6;color:var(--t2)}
 /* 생키 설명 상자 — 오른쪽 카테고리에 마우스를 올리면 항목별 금액(다른 설명 상자와 같은 --tip* 토큰) */
 .cf-sankey{position:relative}
-.cf-sk-tip{position:absolute;z-index:3;display:flex;flex-direction:column;gap:6px;min-width:220px;max-width:300px;padding:10px 12px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);color:var(--tiptx);font-size:var(--fs-cap);pointer-events:none}
+.cf-sk-tip{position:absolute;z-index:3;display:flex;flex-direction:column;gap:6px;min-width:220px;max-width:300px;padding:10px 12px;border:1px solid var(--tipbd);border-radius:var(--r-md);color:var(--tiptx);font-size:var(--fs-cap);pointer-events:none}
 .cf-sk-tip[hidden]{display:none}
 .cf-sk-tip-h{display:flex;align-items:center;gap:6px;font-weight:800;font-size:var(--fs-body)}
 .cf-sk-tip-h>i{width:8px;height:8px;border-radius:var(--r-sm)}
@@ -1580,7 +1580,6 @@ button,input,select,textarea{font-family:var(--font-ui)}
 /* 보유 목록의 왼쪽 정렬 머리글(소유주·계좌·종목)은 화살표를 칸 오른쪽 끝이 아니라 글자 바로 뒤에 둔다. */
 .pt-table th.sortable.text-left>.table-sort-btn{display:inline;width:auto}
 .pt-table th.sortable.text-left::after{position:static;display:inline-block;margin-left:2px;transform:scale(.7)}
-.cb-dash-trend-card{display:flex;flex-direction:column;min-width:0}
 /* 스크롤 영역(.cb-scroll·홈 보유 표)은 위치 기준(position:relative)이다. 기준이 없으면 안쪽의 화면 낭독용 글자(.sr-only,
    position:absolute)가 스크롤 상자를 빠져나와 바깥 .content-area 높이를 늘려, 휠을 끝까지 내리면 빈 화면이 나오고 스크롤바가 셋 생겼다. */
 .cb-scroll{position:relative}
@@ -1829,35 +1828,6 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .fin-rebal-table>div.warn{background:none} /* 범위 밖은 이름 옆 배지 한 곳만(2026-12-06) — 줄 색칠 없음 */
 .fin-rebal-out{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn-tx);font-style:normal;font-size:var(--fs-cap);font-weight:700;white-space:nowrap}
 
-/* 투자자산 30일 추이 그래프(2026-11-23) — 홈 오른쪽 칸(2026-12-02 재설계 뒤에도 그대로) */
-.cb-dash-trend-card{text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--bd);gap:4px}
-.cb-dash-trend-card:hover{border-color:var(--bd2)}
-.cb-dash-trend-sub{font-size:var(--fs-cap);color:var(--mut)}
-/* 30일 그래프 — 남는 높이를 채우고(flex:1) 왼쪽 금액 눈금·아래 날짜를 둔다. 글자는 HTML 이라 늘어나지 않는다. */
-/* 금액 눈금은 그림 안 왼쪽, 각 눈금선 바로 위에 얹는다 — 좁은 카드에서 '1억 2,500만' 같은 라벨이 그림 폭을 먹지 않게. */
-.cb-trend-chart{flex:1 1 auto;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(120px,1fr) auto;column-gap:8px;margin:12px 4px 6px 0;min-height:150px}
-/* 눈금 글자는 그래프 왼쪽 여백 칸에 둔다(2026-11-23) — 예전에는 그래프 안쪽에 떠 있어 선과 겹치는 날은 둘 다 읽히지 않았다. */
-.cb-trend-y{position:relative;grid-row:1;grid-column:1;pointer-events:none}
-.cb-trend-y-sizer{display:block;height:0;overflow:hidden;visibility:hidden;font-size:var(--fs-cap);font-weight:400;white-space:nowrap}
-.cb-trend-y>span{position:absolute;right:0;transform:translateY(-50%);font-size:var(--fs-cap);color:var(--lab);white-space:nowrap;font-variant-numeric:tabular-nums}
-.cb-trend-plot{position:relative;grid-row:1;grid-column:2}
-.cb-trend-plot>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.cb-trend-grid{stroke:var(--grid);stroke-width:1}
-.cb-trend-dot{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--panelSolid)}
-.cb-trend-x{position:relative;grid-column:2;height:18px;margin-top:4px}
-.cb-trend-x>span{position:absolute;top:0;transform:translateX(-50%);font-size:var(--fs-cap);color:var(--lab);white-space:nowrap}
-.cb-trend-x>span.is-first{transform:none}.cb-trend-x>span.is-last{transform:translateX(-100%)}
-.cb-trend-line{fill:none;stroke:var(--acc);stroke-width:2}
-.cb-trend-plot{cursor:crosshair}
-.cb-trend-guide{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed var(--bd2);pointer-events:none}
-.cb-trend-hdot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--panelSolid);pointer-events:none}
-.cb-trend-tip{position:absolute;top:4px;display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);font-size:var(--fs-cap);color:var(--t2);white-space:nowrap;pointer-events:none;z-index:2}
-.cb-trend-tip.is-low{top:auto;bottom:4px}
-.cb-trend-tip>em{font-style:normal;color:var(--lab)}
-.cb-trend-tip>b{font-size:var(--fs-body);color:var(--tx)}
-.cb-trend-guide[hidden],.cb-trend-hdot[hidden],.cb-trend-tip[hidden]{display:none}
-.cb-trend-area{fill:color-mix(in srgb,var(--acc) 12%,transparent)}
-.cb-dash-trend-note{font-size:var(--fs-cap);color:var(--dim)}
 /* 결산 표지 핵심 숫자(2026-11-23) */
 /* 결산 표지(2026-12-02 재설계, 사용자 결정) — 한 줄 문장 + 넣은 돈 | 값 변동 두 조각 막대 + 두 금액, 아래에 핵심 숫자 한 줄.
    예전 네모 칸 4개는 1장 큰 숫자·3장 나눗셈 막대와 같은 숫자를 되풀이했다. 색: 넣은 돈 --flow-in, 오른 몫 --up, 내린 몫 --dn. */
@@ -2001,7 +1971,6 @@ body{font-variant-numeric:tabular-nums}
 .cb-tax-card-row>span{color:var(--mut);min-width:0;white-space:nowrap}
 .cb-tax-card-row>b{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--tx)}
 .cb-tax-card-note{margin-top:auto;font-size:var(--fs-cap);line-height:1.45;color:var(--t3)}
-.cb-tax-half-note{font-size:var(--fs-cap);color:var(--mut)}
 .cb-tax-saving-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
 .cb-tax-saving-row.is-empty{grid-template-columns:1fr}
 .cb-tax-saving-row.is-empty>.cb-tax-harvest{order:2;min-height:0;padding-top:12px;padding-bottom:12px}
@@ -2206,7 +2175,7 @@ body{font-variant-numeric:tabular-nums}
 .chs-svg .chs-div-lab{fill:var(--on-acc);font-size:var(--fs-cap);font-weight:800}
 .chs-prog{fill:var(--acc);opacity:.07}
 .chs-note{margin:6px 0 0;font-size:var(--fs-cap);color:var(--lab)}
-.chs-tip{position:absolute;top:8px;z-index:3;min-width:180px;padding:9px 11px;border-radius:var(--r-md);background:var(--tipbg);border:1px solid var(--tipbd);box-shadow:var(--tipshadow);font-size:var(--fs-cap);color:var(--tiptx);pointer-events:none}
+.chs-tip{position:absolute;top:8px;z-index:3;min-width:180px;border-radius:var(--r-md);border:1px solid var(--tipbd);font-size:var(--fs-cap);color:var(--tiptx);pointer-events:none}
 .chs-tip>div{display:flex;justify-content:space-between;gap:14px;line-height:1.7}
 .chs-tip span{color:var(--lab)}
 .chs-tip em{font-style:normal;font-weight:700;margin-left:4px}
@@ -2273,7 +2242,6 @@ body{font-variant-numeric:tabular-nums}
 .trd-nums b{font-size:var(--fs-card);font-weight:800}
 .trd-nums b em{font-style:normal;font-size:var(--fs-cap);font-weight:700;margin-left:4px}
 .trd-nums b.is-up,.trd-nums em.is-up{color:var(--up)}.trd-nums b.is-dn,.trd-nums em.is-dn{color:var(--dn)}
-.trd-lights{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;}
 .trd-light{padding:14px 15px;border-radius:var(--r-lg);background:var(--glass);border:1px solid var(--bd);backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));display:flex;flex-direction:column;gap:6px;min-width:0}
 .trd-lamps{display:inline-flex;gap:6px;padding:5px 7px;border-radius:20px;background:var(--seg-bg);align-self:flex-start}
 .trd-lamp{width:14px;height:14px;border-radius:50%;background:var(--bd2);opacity:.45}
@@ -2297,9 +2265,7 @@ body{font-variant-numeric:tabular-nums}
 .trd-vchecks{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
 .trd-vchecks li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd);font-size:var(--fs-cap)}
 .trd-vchecks em{font-style:normal;color:var(--mut)}
-.trd-lights{margin-top:8px}
 @media (max-width:768px){.trd-value{grid-template-columns:1fr}}
-.trd-chip.is-link{border-style:dashed;color:var(--acc)}
 .trd-direct{margin-top:12px;padding:14px 18px}
 .trd-direct ul{margin:8px 0 0;padding-left:18px;font-size:var(--fs-body);color:var(--mut);line-height:1.7}
 .trd-direct b{color:var(--tx);margin-right:6px}
@@ -2404,9 +2370,8 @@ body{font-variant-numeric:tabular-nums}
 .trd-note{margin-top:12px;padding:16px 18px}
 .trd-note ul{margin:8px 0 10px;padding-left:18px;font-size:var(--fs-cap);color:var(--mut);line-height:1.7}
 .trd-note b{color:var(--tx)}
-@media (max-width:1279px){.trd-lights{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:900px){.trd-hero{grid-template-columns:1fr}}
-@media (max-width:768px){.trd-lights{grid-template-columns:repeat(2,minmax(0,1fr))}.trd-word{font-size:var(--fs-kpi)}}
+@media (max-width:768px){.trd-word{font-size:var(--fs-kpi)}}
 /* ===== 리스크: 고점 대비 하락 · 스트레스 테스트(2026-11-25 시안) — pages/risk.js ===== */
 .cb-dd-card,.cb-stress-card{display:flex;flex-direction:column;min-width:0}
 .cb-dd-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:0;font-size:var(--fs-cap);color:var(--mut)}
@@ -2878,7 +2843,6 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 /* 설명 상자(2026-12-07 Eddie '카드보다 크고 색이 튄다', 12-08 '마우스 올리면 사이드바·배경에 큰 사각 판이 드러난다') — 뒤 흐림(backdrop-filter)은 쓰지 않는다: 설명 상자는 마우스를 올릴 때마다 생겼다 사라지는데, 크롬은 흐림 층이 새로 생기면 화면 전체의 다른 유리판 흐림까지 다시 그려 판처럼 보이게 한다. 색 토큰(--tipbg)에 투명도만 준다. */
 .cb-chart-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14)}
 .pro-xh-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
-.cb-trend-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
 .cf-sk-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14)}
 .chs-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
 .table-float-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}

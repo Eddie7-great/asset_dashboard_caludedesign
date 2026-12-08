@@ -10,6 +10,14 @@
 
 
 
+## 2026-12-08 기능 그대로 코드 정리(3차)
+Eddie '기능을 건드리지 않는 선에서 코드 정리'. 12-02 점검 뒤 PR #146~#166 에서 새로 생긴 잔재를 찾아 지웠다(화면·계산 그대로).
+- 안 쓰는 이름 4개: `CB_PERF_TF_LABEL`(cobalt.js), `MNV_SCOPE`·`TRD_EXAMPLES`(pages/minervini.js), `CF_IMP_ACCTS`(pages/bank-import.js). `cbEscWrap`·`cbSentenceHtml` 은 부르는 곳이 없지만 `docs/rules/ui-common.md` 가 쓰라고 권하는 도구라 남겼다.
+- 그리는 코드가 없는 CSS: 홈 옛 '투자자산 30일 추이' 카드(`.cb-dash-trend-*`·`.cb-trend-*` 약 30줄 — 12-02 재설계에서 `pro-chart` 로 바뀜, PR #165 가 고친 `.cb-trend-tip` 포함), `.trd-lights`, `.trd-chip.is-link`, `.cb-tax-half-note`, `.cb-insight-more`, `.cb-dca-allocation-total`, `.fin-section-head.standalone`.
+- 뒤 규칙이 같은 선택자·같은 속성으로 덮어써 효과 없던 앞 선언 25개(설명 상자 바탕·그림자·여백 — PR #165 끝 블록이 덮음, 리밸런싱 목표 입력 폭 등). `100vh`→`100dvh` 대비용 앞 선언은 남겼다.
+- 테스트가 덮인 옛 값을 글자로 고정한 곳(`.cf-fixed-form`·`.cb-gift-field`·`.cb-tax-bottom-grid`·`.fin-section`·`.fin-ice-seg`·사이드바·선택 밑줄)은 건드리지 않았다. 설명 상자 토큰 검사는 실제로 쓰이는 `color-mix(…var(--tipbg)…)` 를 보게 고쳤다.
+- 검증: 26개 화면 × 라이트·네이비·다크 × 1440·390px 모든 요소의 계산된 스타일(::before·::after 포함) 전후 비교.
+
 ## 2026-12-08 비중을 실제 투자 국가로
 Eddie 질문: 비중 차트의 미국·한국 주식은 무슨 기준인가(원화 S&P500 ETF·섞인 ETF). 그때까지 `cbCls` 가 통화로만 갈라 원화 ETF 는 전부 한국 주식이었다. 시안(예시 데이터: 한국 46.1→27.4%, 미국 26.5→44.9%)을 보고 Eddie '진행해줘'.
 - `cbCountrySplit`·`cbCountryRows`·`cbCountryMain`·`cbCountryNote`(cobalt.js), `finClsRows`(finance.js). 비중 표시만 바꾸고 국기·세금·결산 기록·스트레스 테스트는 그대로(이유는 invariants). 새 자산군 색은 만들지 않았다 — 지금 보유 ETF 의 구성은 한국·미국·일본뿐이고, 대만 TSMC 처럼 미국 상장 ADR 은 미국으로 센다.
