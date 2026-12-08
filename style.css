@@ -584,15 +584,16 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       transition: opacity 160ms var(--ease-in);
     }
     #login-overlay.is-leaving { opacity: 0; }
+    /* 2026-12-08 사용자 결정(시안 C1 '크게'): 카드 판 없이 배경 빛 위에 큰 표식 · 인사말 · 큰 제목 · 둥근 입력칸 하나.
+       유리는 입력칸만 쓴다(효과 규칙은 workspace-ui.css 맨 끝 '리퀴드 글래스' 블록). */
     .login-card {
       width: 100%;
-      max-width: 380px;
-      padding: 36px 32px 32px;
+      max-width: 560px;
+      padding: 0;
       text-align: center;
       gap: 0;
-      background: var(--panel);
-      border: 1px solid var(--bd);
-      border-radius:var(--r-lg);
+      background: transparent;
+      border: 0;
       animation: cbLoginFade 200ms var(--ease-out) both;
     }
     /* 등장(2026-11-20 사용자 결정 — 시안 1 '마크 그리기'): 카드가 흐려졌다 나타나고, 로고 막대 셋이 차례로 자란 뒤
@@ -605,50 +606,57 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .login-mark rect:nth-child(1) { animation-delay: 150ms; }
     .login-mark rect:nth-child(2) { animation-delay: 290ms; }
     .login-mark rect:nth-child(3) { animation-delay: 430ms; }
-    .login-title, .login-sub, .login-input-wrap, .login-btn { animation: cbLoginRise calc(var(--dur) * 1.35) var(--ease-out) backwards; }
-    .login-title { animation-delay: 720ms; }
-    .login-sub { animation-delay: 750ms; }
-    .login-input-wrap { animation-delay: 780ms; }
-    .login-btn { animation-delay: 810ms; }
+    .login-greet, .login-title, .login-sub, .login-input-wrap { animation: cbLoginRise calc(var(--dur) * 1.35) var(--ease-out) backwards; }
+    .login-greet { animation-delay: 720ms; }
+    .login-title { animation-delay: 750ms; }
+    .login-sub { animation-delay: 780ms; }
+    .login-input-wrap { animation-delay: 810ms; }   /* 확인 버튼은 입력칸 안이라 함께 올라온다 */
     .login-mark {
-      width: 40px;
-      height: 40px;
-      margin: 0 auto 16px;
-      border-radius:var(--r-lg);
+      width: 88px;
+      height: 88px;
+      margin: 0 auto 28px;
+      border-radius: calc(var(--r-lg) * 2);
       display: flex;
       align-items: center;
       justify-content: center;
       background: var(--kpi-hi-bg);
     }
-    .login-mark svg { fill: var(--kpi-hi-tx); }
+    .login-mark svg { fill: var(--kpi-hi-tx); width: 46px; height: 46px; }
     .login-mark rect:last-child, .boot-mark rect.boot-bar3 { fill: #5b9bff; }   /* 로딩 스플래시(시안 D)의 같은 표식도 */
+    .login-greet {
+      margin: 0 0 4px;
+      font-size: var(--fs-card);
+      font-weight: var(--fw-strong);
+      color: var(--mut);
+    }
     .login-title {
-      margin: 0 0 6px;
-      font-size: var(--fs-title);
-      font-weight: 700;
-      letter-spacing: -.02em;
+      margin: 0 0 14px;
+      font-size: var(--fs-hero);
+      font-weight: var(--fw-heavy);
+      letter-spacing: -.04em;
+      line-height: 1.05;
       color: var(--tx);
     }
     .login-sub {
-      margin: 0 0 24px;
-      font-size: var(--fs-body);
+      margin: 0 0 36px;
+      font-size: var(--fs-card);
       color: var(--mut);
     }
     .login-input-wrap {
       position: relative;
-      margin-bottom: 12px;
+      margin: 0;
     }
     .login-input {
       width: 100%;
       box-sizing: border-box;
-      height: 48px;
-      padding: 0 48px 0 16px;
-      border-radius:var(--r-md);
+      height: 64px;
+      padding: 0 124px 0 28px;
+      border-radius: 999px;
       border: 1px solid var(--bd2);
       background: var(--inner-bg);
       color: var(--t1);
       font-family: inherit;
-      font-size: var(--fs-card);
+      font-size: var(--fs-sub);
       outline: none;
       transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
     }
@@ -663,7 +671,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .login-reveal {
       position: absolute;
       top: 50%;
-      right: 4px;
+      right: 66px;
       transform: translateY(-50%);
       width: 40px;
       height: 40px;
@@ -680,23 +688,28 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .login-reveal:hover { color: var(--tx); background: var(--hover-bg, var(--inner-bg)); }
     .login-reveal[aria-pressed="false"] .login-reveal-slash { display: none; }
     .login-caps {
-      margin: -4px 0 12px;
+      margin: 12px 0 0;
       font-size: var(--fs-cap);
       font-weight: 600;
-      color: var(--warn);
-      text-align: left;
+      color: var(--warn-tx);
     }
     .login-caps[hidden] { display: none; }
+    /* 확인 = 입력칸 안 오른쪽의 둥근 → 버튼. 색은 표식과 같은 --kpi-hi-* (2026-12-08 사용자 결정 C1) */
     .login-btn {
-      width: 100%;
-      height: 48px;
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       border: none;
-      border-radius:var(--r-md);
-      background: var(--acc);
-      color: var(--on-acc);
+      border-radius: 50%;
+      background: var(--kpi-hi-bg);
+      color: var(--kpi-hi-tx);
       font-family: inherit;
-      font-size: var(--fs-card);
-      font-weight: 700;
       cursor: pointer;
       transition: filter var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
     }
@@ -1269,8 +1282,9 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     }
 
     /* 로그인 카드는 390px급 모바일에서도 화면 가장자리와 안전 여백을 둔다. */
-    @media (max-width:400px){
-      .login-card{max-width:100%;padding:32px 24px}
+    @media (max-width:768px){
+      .login-title{font-size:var(--fs-display)}
+      .login-input{font-size:var(--fs-card)}
     }
 
 /* Review refinements: one action list, readable labels, and a progressive 3D chart. */

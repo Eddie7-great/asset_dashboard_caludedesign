@@ -10,6 +10,11 @@
 
 
 
+## 2026-12-08 로그인 화면 새 모양(시안 C1)
+소연 '로그인 화면 새로운 시안'. B(좌우 나눔)·C(한 줄 입력)·D(가족 카드)를 보여 드렸고 '다 마음에 안 든다 → C가 그나마' 뒤 C 변형 셋(C1 크게 · C2 시계 · C3 왼쪽 아래) 중 C1을 고름.
+- 예전: 유리 카드(380px) 안에 40px 표식 · 22px 제목 · 48px 입력칸 · `--acc` 채움 '확인' 버튼. 지금: 카드 판 없음, 88px 표식, 인사말, `--fs-hero` 제목, 64px 둥근 유리 입력칸 + 안쪽 → 버튼(`--kpi-hi-*`).
+- 인증 흐름(`attemptLogin`·`_loginFadeOut`)·비밀번호 보기·Caps Lock·등장 순서는 그대로. 버튼이 아이콘이 되어 확인 중 표시는 `aria-label` 로만 바꾼다.
+
 ## 2026-12-08 기능 그대로 코드 정리(3차)
 Eddie '기능을 건드리지 않는 선에서 코드 정리'. 12-02 점검 뒤 PR #146~#166 에서 새로 생긴 잔재를 찾아 지웠다(화면·계산 그대로).
 - 안 쓰는 이름 4개: `CB_PERF_TF_LABEL`(cobalt.js), `MNV_SCOPE`·`TRD_EXAMPLES`(pages/minervini.js), `CF_IMP_ACCTS`(pages/bank-import.js). `cbEscWrap`·`cbSentenceHtml` 은 부르는 곳이 없지만 `docs/rules/ui-common.md` 가 쓰라고 권하는 도구라 남겼다.

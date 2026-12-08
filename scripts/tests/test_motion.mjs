@@ -54,7 +54,9 @@ assert.equal((cobalt.match(/cbMarkEntering\(id\);/g) || []).length, 2, '코발�
 assert.match(script, /loginToggleReveal\(false\);\n\s*await _loginFadeOut\(\);\n\s*_startDashboardAfterAuth\(\);/, '성공 시 숨김 → 페이드 → 대시보드');
 const loginCss = style.slice(style.indexOf('/* 로그인 오버레이'), style.indexOf('=== 반응형 위생'));
 assert.doesNotMatch(loginCss, /#1f5fbf/, '버튼 색 하드코딩 제거');
-assert.match(loginCss, /\.login-btn \{[\s\S]*?background: var\(--acc\);\s*color: var\(--on-acc\);/);
+assert.match(loginCss, /\.login-btn \{[\s\S]*?background: var\(--kpi-hi-bg\);\s*color: var\(--kpi-hi-tx\);/, '확인 버튼은 표식과 같은 색(C1)');
+assert.match(html, /<button class=\"login-btn\" type=\"submit\" aria-label=\"확인\">/, '아이콘 버튼이라 이름은 aria-label');
+assert.doesNotMatch(script, /btn\.textContent = '확인/, '버튼 글자를 덮어쓰면 아이콘이 사라진다');
 assert.match(html, /<button type="button" class="login-reveal" id="login-reveal" aria-label="비밀번호 보기" aria-pressed="false" onclick="loginToggleReveal\(\)">/);
 assert.match(html, /<p id="login-caps" class="login-caps" aria-live="polite" hidden>/);
 assert.match(html, /<span class="login-mark" aria-hidden="true">/, '표식은 장식이라 읽지 않는다');
@@ -70,9 +72,12 @@ lctx.loginCapsCheck({ getModifierState: () => false }); assert.equal(caps.hidden
 
 // 로그인 화면 등장(2026-11-20, 시안 1 마크 그리기): 막대 셋이 차례로 자라고 글자·입력칸·버튼이 순서대로 — 자식은 backwards 로(버튼 눌림 보존)
 assert.match(style, /\.login-mark rect \{ transform-box: fill-box; transform-origin: 50% 100%; animation: cbLoginGrow 460ms var\(--ease-out\) backwards; \}/);
-const dl = ['rect:nth-child\\(1\\) \\{ animation-delay: (\\d+)ms', 'rect:nth-child\\(2\\) \\{ animation-delay: (\\d+)ms', 'rect:nth-child\\(3\\) \\{ animation-delay: (\\d+)ms', 'login-title \\{ animation-delay: (\\d+)ms', 'login-btn \\{ animation-delay: (\\d+)ms'].map(r => Number(style.match(new RegExp(r))[1]));
+const dl = ['rect:nth-child\\(1\\) \\{ animation-delay: (\\d+)ms', 'rect:nth-child\\(2\\) \\{ animation-delay: (\\d+)ms', 'rect:nth-child\\(3\\) \\{ animation-delay: (\\d+)ms', 'login-greet \\{ animation-delay: (\\d+)ms', 'login-title \\{ animation-delay: (\\d+)ms', 'login-input-wrap \\{ animation-delay: (\\d+)ms'].map(r => Number(style.match(new RegExp(r))[1]));
 assert.ok(dl.every((v, i) => i === 0 || v > dl[i - 1]), '막대 → 글자 순서');
 assert.doesNotMatch(style, /\.login-btn[^{]*\{[^}]*animation:[^}]*\bboth\b/, '버튼 등장은 끝난 뒤 transform 을 쥐지 않는다');
+const greetFn = script.match(/function loginGreeting\(hour\)\{[\s\S]*?\n\}/)[0];
+const gctx = vm.createContext({}); vm.runInContext(greetFn, gctx);
+assert.deepEqual([4, 5, 10, 11, 16, 17, 21, 22, 0].map(h => gctx.loginGreeting(h)), ['편안한 밤이에요', '좋은 아침이에요', '좋은 아침이에요', '좋은 오후예요', '좋은 오후예요', '좋은 저녁이에요', '좋은 저녁이에요', '편안한 밤이에요', '편안한 밤이에요']);
 console.log('ok - motion');
 
 // 숫자 카운트업(2026-11-10): 기호·부호·단위는 그대로 두고 숫자만 0 → 최종값. 들어갈 때만, 금액 가리기·움직임 줄이기에서는 돌지 않는다.
