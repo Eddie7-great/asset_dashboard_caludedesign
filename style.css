@@ -986,28 +986,20 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-fam-card-val{margin-top:8px;font:800 var(--fs-title) var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .cb-fam-card-gain{margin-top:1px;font-size:var(--fs-micro);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .cb-fam-card-track{height:var(--bar-h);border-radius:var(--r-sm);background:var(--inner);margin-top:8px;overflow:hidden}
-    .cb-fam-card-track>i{display:block;height:100%}
+    .cb-fam-card-track{display:flex}
+    .cb-fam-card-track>i{display:block;height:100%;min-width:1px}
     .cb-fam-card-foot{margin-top:4px;font-size:var(--fs-micro);color:var(--lab);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     /* 표 제목 줄과 옆 카드 제목 줄은 같은 높이(내용 34px)로 둔다 — 검색칸이 있는 줄만 키가 커져 제목이 5~7px 내려가던 것을 막는다. */
     .cb-family-table-toolbar,.cb-div-table-toolbar,.cb-dca-table-toolbar{min-height:43px;box-sizing:border-box;margin:0 -16px;padding:0 16px 9px;background:var(--panelSolid)}
     .cb-dca-table-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
     /* 표 옆 카드의 제목 줄을 표 제목 줄(36px − 아래 여백 9px)과 같은 높이로 맞춰 두 제목이 한 줄에 선다. */
-    .cb-family-mix-card>.cb-insight-title,.cb-dca-allocation-card>.cb-insight-title{display:flex;align-items:center;min-height:34px}
-    .cb-family-mix-card,.cb-dca-allocation-card{padding:14px 15px;min-width:0}
+    .cb-dca-allocation-card>.cb-insight-title{display:flex;align-items:center;min-height:34px}
+    .cb-dca-allocation-card{padding:14px 15px;min-width:0}
     .cb-dca-timing-cell{display:flex;flex-direction:column;justify-content:center;gap:1px;box-sizing:border-box;padding-left:8px;color:var(--mut);white-space:nowrap;line-height:1.2}
     .cb-dca-timing-cell b{font-size:var(--fs-micro);color:var(--txt);font-weight:700}
     .cb-dca-timing-cell small{font-size:var(--fs-micro);color:var(--dim);font-weight:600}
-    .cb-family-mix-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-    .cb-family-mix-owner{appearance:none;border:1px solid transparent;background:transparent;color:var(--tx);border-radius:var(--r-md);padding:7px 8px;cursor:pointer;text-align:left;font-family:inherit;transition:background .15s,border-color .15s}
-    .cb-family-mix-owner:hover{background:var(--hover)}
-    .cb-family-mix-owner.is-active{background:var(--accSoft);border-color:var(--bd2)}
-    .cb-family-mix-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-micro)}
-    .cb-family-mix-head>b{display:flex;align-items:center;gap:6px;font-size:var(--fs-cap)}
-    .cb-family-mix-head i{width:7px;height:7px;border-radius:50%;flex-shrink:0}
-    .cb-family-mix-head>span{color:var(--mut);font-family:var(--font-num);font-size:var(--fs-micro)}
-    .cb-family-mix-track{display:flex;height:var(--bar-h);border-radius:var(--r-md);background:var(--inner);overflow:hidden;margin-top:6px}
-    .cb-family-mix-track>i{display:block;height:100%;min-width:1px}
-    .cb-family-mix-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--bd);font-size:var(--fs-micro);color:var(--mut)}
+    /* 카드 막대(자산군 구성)의 범례 — 표 제목 줄 안, 검색 칸 앞(2026-12-08 옆 카드를 카드 막대로 합침). */
+    .cb-family-mix-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:var(--fs-micro);color:var(--mut)}
     .cb-family-mix-legend span{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap}
     .cb-family-mix-legend i{width:7px;height:7px;border-radius:var(--r-sm);flex-shrink:0}
     .cb-dca-allocation-list{display:flex;flex-direction:column;gap:11px;margin-top:11px}
@@ -1075,12 +1067,6 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     }
     @media (min-width:1420px){
       .cb-dca-detail-grid{grid-template-columns:minmax(0,1fr) 280px}
-    }
-    /* 구성원 비교 표(9칸)는 1440px 에서 옆 카드와 나란히 두면 수익률 칸이 잘렸다(2026-11-23) — 1600px 부터 옆에 둔다. */
-    @media (min-width:1600px){
-      .cb-family-detail-grid{grid-template-columns:minmax(0,1fr) 280px}
-      /* 넓은 화면에서는 긴 표를 따라 내려오도록 sticky — sticky 는 행 높이로 늘어나면 동작하지 않으므로 위쪽 정렬을 유지한다. */
-      .cb-family-mix-card{position:sticky;top:0;align-self:start}
     }
     @media (min-width:1440px){
       /* 표(9칸)가 한 줄에 다 들어가는 폭에서 일정 카드를 오른쪽에 둔다 — 그보다 좁으면 표 위 가로 띠(workspace-ui.css).
