@@ -152,7 +152,7 @@ function cbTaxOwnerDeductionHtml(rows){
         <div class="cb-tax-od-msg">${msg}</div>
       </div>`;
   }).join('');
-  const depTip='연말정산 부양가족 기본공제는 그 사람의 연간 소득금액 합계가 기준 이하일 때만 됩니다. 해외주식을 팔아 생긴 양도소득금액(이익)이 여기에 들어갑니다. 이자·배당 등 다른 소득과 근로소득 기준(총급여)은 이 앱이 모르므로 함께 확인하세요.';
+  const depTip='부양가족 기본공제는 그 사람의 연간 소득금액이 기준 이하일 때만 됩니다. 해외주식 양도차익도 여기에 들어갑니다. 이자·배당·근로소득은 이 앱이 모르니 함께 확인하세요.';
   return `<div class="cb-panel cb-tax-owner-ded">
       <div class="cb-panel-title">소유주별 해외 기본공제</div>
       <div class="cb-tax-od-sub">기본공제는 사람마다 따로 · 가족끼리 나눠 쓸 수 없음${(rows||[]).some(r=>r.dependent)?` · <span data-tip="${cbEsc(depTip)}">자녀는 부양가족 소득 기준으로</span>`:''}</div>
@@ -492,7 +492,7 @@ function cbRenderTax(){
     {quiet:isaNet===0, html:cbTaxCardHtml({tone:'var(--acct-isa)', title:'ISA 계좌', sub:'만기 정산 전 연간 참고',
         heroLab:'연간 현금흐름 참고세액', hero:cbKrw(isaDue), heroTone:isaDue>0?'var(--dn)':'var(--lab)',
         rows:[['<span data-tip="이 화면에 입력한 ISA 계좌의 올해 실현손익 합계">순소득</span>', (isaNet>0?'+':'')+cbKrw(isaNet), cbUpDn(isaNet)],
-          [`<span data-tip="실제 일반형 비과세 한도 ${cbKrw(taxSummary.isaExemption)}는 계좌 유지기간 전체 최종 순소득에 한 번 적용됩니다. 이 화면은 연간 참고 가정입니다.${taxSummary.deductionGroups>1?` 인별 ${cbKrw(taxSummary.isaExemption)} × ${taxSummary.deductionGroups}명.`:''}">${taxSummary.deductionGroups>1?`비과세 ×${taxSummary.deductionGroups}`:'비과세 가정'}</span>`, '−'+cbKrw(taxSummary.isaExemption*Math.max(1,taxSummary.deductionGroups))],
+          [`<span data-tip="일반형 비과세 한도 ${cbKrw(taxSummary.isaExemption)}는 계좌 유지기간 전체 순소득에 한 번 적용됩니다. 여기서는 연간 참고 가정입니다.${taxSummary.deductionGroups>1?` 인별 ${cbKrw(taxSummary.isaExemption)} × ${taxSummary.deductionGroups}명.`:''}">${taxSummary.deductionGroups>1?`비과세 ×${taxSummary.deductionGroups}`:'비과세 가정'}</span>`, '−'+cbKrw(taxSummary.isaExemption*Math.max(1,taxSummary.deductionGroups))],
           ['과세표준', cbKrw(isaBase)],
           ['<span data-tip="분리과세 9% + 지방소득세 0.9%">참고율</span>', pct(taxSummary.isaRate)]]})},
     {quiet:penNet===0, html:cbTaxCardHtml({tone:'var(--acct-pen)', title:'연금저축 계좌', sub:'과세이연',
@@ -629,7 +629,7 @@ function cbTaxSavingPanelHtml(year){
   const mobile=typeof isMobileLayout==='function'&&isMobileLayout();
   const money=v=>cbKrw(v);
   const status=mobile?'':`<span class="cb-tax-ts-status" id="cb-tax-ts-status" role="status" aria-live="polite">입력하면 자동으로 저장됩니다</span>`;
-  const head=`<div class="cb-tax-ts-head"><span class="cb-panel-title"><span data-tip="연금저축은 연 ${capP!=null?money(capP):'—'}까지, 연금저축과 퇴직연금(IRP 등)을 합쳐 연 ${capT!=null?money(capT):'—'}까지 세액공제 대상입니다. 그해 12월 31일까지 넣은 돈만 칩니다. 납입액은 증권사 앱에서 확인해 적어 주세요.">연말 절세 체크 · 연금계좌 세액공제</span></span><span class="cb-tax-ts-side">${status}${thisYear&&daysLeft>=0?`<b class="cb-tax-ts-dday">${daysLeft===0?'오늘 마감':`12월 31일까지 ${daysLeft}일`}</b>`:''}</span></div>`;
+  const head=`<div class="cb-tax-ts-head"><span class="cb-panel-title"><span data-tip="연금저축은 연 ${capP!=null?money(capP):'—'}까지, 연금저축과 퇴직연금(IRP 등)을 합쳐 연 ${capT!=null?money(capT):'—'}까지 세액공제 대상입니다. 그해 12월 31일까지 넣은 돈만 칩니다.">연말 절세 체크 · 연금계좌 세액공제</span></span><span class="cb-tax-ts-side">${status}${thisYear&&daysLeft>=0?`<b class="cb-tax-ts-dday">${daysLeft===0?'오늘 마감':`12월 31일까지 ${daysLeft}일`}</b>`:''}</span></div>`;
   if(capP==null||capT==null) return `<div class="cb-panel cb-tax-ts">${head}<p class="cb-tax-ts-note">${cbEsc(year)}년은 검증된 한도 규칙이 없어 표시하지 않습니다.</p></div>`;
   // 머리줄 한 번 + 사람마다 한 줄(입력 칸 위 작은 이름표를 줄마다 되풀이하지 않는다). 휴대폰은 조회 전용이라 이름표를 값 옆에 둔다.
   const colHead=`<div class="cb-tax-ts-row cb-tax-ts-colhead" aria-hidden="true"><span>소유주</span><span>연금저축</span><span>퇴직연금(IRP)</span><span>ISA(참고)</span><span>세액공제 대상 · 막대 끝 = 합산 한도 ${money(capT)}</span></div>`;

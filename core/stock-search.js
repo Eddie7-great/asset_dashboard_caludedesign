@@ -777,7 +777,7 @@ function holdingsMixHtml(items, showOwner){
   const ownParts=showOwner?OWNERS.map(o=>({l:o,c:ownerColors[o]||'var(--lab)',v:items.filter(i=>i.owner===o).reduce((s,i)=>s+val(i),0)})).filter(x=>x.v>0):[];
   const two=ownParts.length>1, note=typeof cbCountryNote==='function'?cbCountryNote(items):'';
   return `<div class="holdings-mix${two?'':' is-one'}">`
-    +`<section class="cb-panel pro-p holdings-mix-card">${cbProHead('어디에 담겨 있나',`<span>${topTxt}</span>`,'자산군별 평가액 비중입니다. '+(typeof CB_CTY_TIP!=='undefined'?CB_CTY_TIP+' ':'')+'1위·상위 5는 같은 종목을 소유주·계좌와 상관없이 합친 값입니다(현금 제외).')}${holdingsStackHtml(clsParts)}${note?`<p class="pro-note">${note}</p>`:''}</section>`
+    +`<section class="cb-panel pro-p holdings-mix-card">${cbProHead('어디에 담겨 있나',`<span>${topTxt}</span>`,'자산군별 평가액 비중입니다. '+(typeof CB_CTY_TIP!=='undefined'?CB_CTY_TIP+' ':'')+'1위·상위 5는 소유주·계좌 구분 없이 같은 종목을 합친 값입니다(현금 제외).')}${holdingsStackHtml(clsParts)}${note?`<p class="pro-note">${note}</p>`:''}</section>`
     +(two?`<section class="cb-panel pro-p holdings-mix-card">${cbProHead('누구 몫인가','<span>소유주별 평가액</span>')}${holdingsStackHtml(ownParts,clsParts.length)}</section>`:'')
     +`</div>`;
 }
@@ -820,6 +820,8 @@ function formatTableFloatTipText(text){
     const before = source.slice(Math.max(0, offset - 12), offset + 1);
     // 회사명·영문 약어 안의 마침표는 문장 경계로 취급하지 않는다.
     if (/(?:Inc|Corp|Co|Ltd|L\.P|S\.A|U\.S|e\.g|i\.e)\.$/i.test(before)) return all;
+    // '1. 아내 · SCHD' 같은 번호 매김은 번호 뒤에서 끊지 않는다(번호만 한 줄에 남았다).
+    if (/(?:^|[\s(])\d{1,2}\.$/.test(before)) return all;
     return mark + '\n';
   });
 }
@@ -831,6 +833,8 @@ function tipBounds(el){
   const left = Math.max(12, r ? r.left + m : 0), right = Math.min(window.innerWidth - 12, r ? r.right - m : window.innerWidth);
   return {left, right: Math.max(right, left + 80)};
 }
+// 숫자 카드(이름표 → 큰 숫자) 한 칸 — 설명 상자가 아래로 갈 때 이 칸 전체를 피한다.
+const TIP_TILE_SEL = '.pro-kpi,.holdings-kpi,.cal-sum-card,.cf-fixed-summary-card,.cb-tax-summary-card';
 function positionTableFloatTip(tip, anchor){
   if (!tip || !anchor) return;
   const gap = 8;
@@ -840,7 +844,13 @@ function positionTableFloatTip(tip, anchor){
   let left = ar.left + Math.min(ar.width/2, 90) - tr.width/2;
   left = Math.max(bnd.left, Math.min(left, bnd.right - tr.width));
   let top = ar.top - tr.height - gap;
-  if (top < 12) top = Math.min(window.innerHeight - tr.height - 12, ar.bottom + gap);
+  if (top < 12){
+    // 위에 자리가 없으면 아래로 — 숫자 카드의 이름표면 그 카드의 큰 숫자를 덮지 않게 카드 아래로 내린다
+    // (2026-12-08 소연 '텍스트 박스가 글자를 가린다': 맨 위 지표 줄의 긴 설명이 바로 아래 숫자를 가렸다).
+    const tile = anchor.closest ? anchor.closest(TIP_TILE_SEL) : null;
+    const below = tile ? Math.max(ar.bottom, tile.getBoundingClientRect().bottom) : ar.bottom;
+    top = Math.min(window.innerHeight - tr.height - 12, below + gap);
+  }
   tip.style.left = `${Math.round(left)}px`;
   tip.style.top = `${Math.round(Math.max(12,Math.min(top,window.innerHeight-tr.height-12)))}px`;
 }
