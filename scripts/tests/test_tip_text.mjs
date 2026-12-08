@@ -69,7 +69,7 @@ assert.match(cobaltSource, /const histNames=l=>[^\n]*외 \$\{n\.length-3\}종목
 
 // ── 4) 설명 글자 수 상한 ──
 // 고정 글(따옴표 안 글자, 변수 자리 ${…} 는 뺀 길이)이 너무 길면 상자가 4~8줄로 길어져 화면을 덮는다.
-// 현금 흐름 흐름 그림 설명은 송금 계산을 바꾸는 작업이 따로 있어 그 작업에서 함께 줄인다(아래 예외).
+// 현금 흐름 흐름 그림 설명은 송금·추정 규칙을 함께 적어야 해 예외로 둔다(아래).
 {
   const files = ['cobalt.js', 'finance.js', 'workspace-pages.js', 'script.js'].map(readSource).join('\n')
   const pat = /data-tip=\\?"([^"\\]*)\\?"|\btip\s*:\s*(['"`])(.*?)\2|[A-Za-z]*Tip\s*=\s*(['"`])(.*?)\4/gs
