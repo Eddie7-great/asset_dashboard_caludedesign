@@ -171,11 +171,11 @@
 /* ===== 프로 대시보드 공통 틀(2026-12-06 사용자 결정 '전 화면에 같은 규칙으로') =====
    머리줄 한 줄(소유주·기준) → 지표 한 줄(칸을 선으로만 나눈 한 판) → 큰 그래프 → 표. 12칸 격자, 짧은 제목, 설명은 말풍선.
    cobalt.js cbProKpis·cbProHead·cbProSeg·cbProHover. 판(유리)은 그대로 — 색은 그래프·막대·칩에만. */
-#cb-cdash.pro,#cb-perf2.pro,#cb-divm.pro,#cb-risk2.pro{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-content:start;align-items:stretch;grid-auto-rows:max-content}
+#cb-cdash.pro,#cb-perf2.pro,#cb-divm.pro,#cb-risk2.pro{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;align-content:start;align-items:stretch;grid-auto-rows:max-content}
 .pro>*{min-width:0}
 .pro .pro-c12,.pro>.pro-kpis{grid-column:span 12}
 .pro .pro-c8{grid-column:span 8}.pro .pro-c4{grid-column:span 4}.pro .pro-c7{grid-column:span 7}.pro .pro-c5{grid-column:span 5}.pro .pro-c6{grid-column:span 6}
-.pro .pro-col{display:flex;flex-direction:column;gap:14px;align-self:stretch}
+.pro .pro-col{display:flex;flex-direction:column;gap:12px;align-self:stretch}
 .pro .pro-p{padding:16px 18px 14px}
 .pro-h{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:28px;margin:0 0 10px}
 .pro-h>b{font-size:var(--fs-card);font-weight:800;color:var(--tx);white-space:nowrap}
@@ -1260,12 +1260,12 @@ button,input,select,textarea{font-family:var(--font-ui)}
    화면 자체는 높이를 고정하지 않는다(생키가 가로를 다 쓰므로 한 화면에 다 들어가지 않는다). */
 #view-cashflow.active:has(>#cf-monthly-section:not(.cf-section-hidden)){height:auto}
 /* 2026-12-06 시안3: 1행 지표 한 줄(#cf-kpis) · 2행 생키 · 3행 상세 내역 | 6개월 막대(예전 월 요약 카드는 지표 줄로) */
-#cf-monthly-section.cf-grid{grid-template-rows:auto auto auto;height:auto;flex:none;align-items:stretch;gap:14px}
+#cf-monthly-section.cf-grid{grid-template-rows:auto auto auto;height:auto;flex:none;align-items:stretch;gap:12px}
 #cf-monthly-section .cf-kpis-slot{grid-column:1/-1;grid-row:1;min-width:0}
 #cf-monthly-section .cf-kpis-slot:empty{display:none}
 #cf-monthly-section .cf-flow-panel{grid-column:1/-1;grid-row:2;min-width:0;padding:16px 18px 14px}
 #cf-monthly-section .cf-detail-panel{grid-column:1;grid-row:3;min-width:0;min-height:420px;contain:size;overflow:hidden;padding:16px 18px 14px}
-#cf-monthly-section .cf-chart-column{grid-column:2;grid-row:3;min-width:0;gap:14px;overflow:visible}
+#cf-monthly-section .cf-chart-column{grid-column:2;grid-row:3;min-width:0;gap:12px;overflow:visible}
 .cf-month-extra{flex:none;gap:8px;padding:14px 16px}
 .cf-month-extra[hidden]{display:none}
 .cf-flow-name{font-size:var(--fs-card);font-weight:800;color:var(--tx);white-space:nowrap}
