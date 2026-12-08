@@ -50,7 +50,7 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 - **포커스 테두리는 키보드로 다닐 때만(사용자 결정 2026-12-07)** — 전역 `:focus-visible` 3px `--acc` 테두리는 그대로 두되 `body.using-mouse`(`core/startup.js`: mousemove·mousedown·touchstart 로 달고 Tab·방향키·Enter·Space 로 뗀다) 동안에는 `outline:none!important`(style.css). 사이드바 선택 메뉴·카드 바깥에 하늘색 선이 남지 않게. 새 포커스 스타일을 만들 때도 마우스 중에는 안 보이게.
 
 - **글 설명 상자(`.table-float-tip`, ⓘ·data-tip)도 같은 톤·폭 400px 이하, 화면 본문(`.content-area`) 안에 가둔다** — `tipBounds()`(core/stock-search.js)가 좌우 범위를 주고 `positionTableFloatTip`·배당 막대 `cbDivBarHover` 가 쓴다. 사이드바 위로 번지지 않는다(2026-12-07 전 화면 마우스 올림 검수).
-- **차트 설명 상자는 카드 유리판 톤(사용자 결정 2026-12-07)** — `.cb-chart-tip`·`.pro-xh-tip`·`.cb-trend-tip`·`.cf-sk-tip`·`.chs-tip` 은 `--tipbg` 66% 투명 + `backdrop-filter` 흐림(workspace-ui.css 맨 끝), 안쪽 여백 7px 10px. 마우스를 따라다니는 상자(`cbPerfHover`)는 차트 카드 안쪽으로 가둔다 — 카드 밖으로 나오지 않는다. 새 차트 설명 상자도 같은 틀로.
+- **차트 설명 상자는 카드 유리판 톤(사용자 결정 2026-12-07)** — `.cb-chart-tip`·`.pro-xh-tip`·`.cb-trend-tip`·`.cf-sk-tip`·`.chs-tip` ·`.table-float-tip` 은 `--tipbg` 92% 바탕, **`backdrop-filter` 금지**(2026-12-08 — 생겼다 사라지는 상자에 흐림을 걸면 크롬이 다른 유리판 흐림을 다시 그려 사이드바·배경에 큰 사각 판이 드러난다; 화면 전체 입자 `body::after` 에도 `mix-blend-mode` 금지. test_no_hover_plates.mjs)(workspace-ui.css 맨 끝), 안쪽 여백 7px 10px. 마우스를 따라다니는 상자(`cbPerfHover`)는 차트 카드 안쪽으로 가둔다 — 카드 밖으로 나오지 않는다. 새 차트 설명 상자도 같은 틀로.
 
 ## 공통 표·입력
 

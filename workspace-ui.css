@@ -2620,7 +2620,7 @@ i.real{background:var(--acc)}
 /* 총액 카드도 색을 채우지 않고 조금 더 밝은 유리 */
 .side-rates{background:var(--side-inner);box-shadow:inset 0 1px 0 var(--glass-hi)}
 /* 미세한 입자(그레인) — 유리판이 플라스틱처럼 매끈해 보이지 않게. 본문 뒤(z-index:-1)에 깐다 */
-body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.04;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 /* 로그인·로딩 — 같은 배경 빛 위에 유리 카드 */
 #login-overlay,.boot-splash{background:var(--app-mesh),var(--app-base)}
@@ -2875,10 +2875,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .chs-show-btns{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
 .chs-legend .chs-legend-br{flex-basis:100%;height:0}
 .chs-show-btns>span{font-size:var(--fs-cap);color:var(--lab)}
-/* 차트 설명 상자(2026-12-07 Eddie '카드보다 크고 색이 튄다') — 카드 유리판처럼 반투명 + 뒤 흐림, 그림자는 옅게. 색 토큰(--tipbg)은 그대로 쓰고 투명도만 준다. */
-.cb-chart-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14)}
-.pro-xh-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
-.cb-trend-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
-.cf-sk-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14)}
-.chs-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
-.table-float-tip{background:color-mix(in srgb,var(--tipbg) 66%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+/* 설명 상자(2026-12-07 Eddie '카드보다 크고 색이 튄다', 12-08 '마우스 올리면 사이드바·배경에 큰 사각 판이 드러난다') — 뒤 흐림(backdrop-filter)은 쓰지 않는다: 설명 상자는 마우스를 올릴 때마다 생겼다 사라지는데, 크롬은 흐림 층이 새로 생기면 화면 전체의 다른 유리판 흐림까지 다시 그려 판처럼 보이게 한다. 색 토큰(--tipbg)에 투명도만 준다. */
+.cb-chart-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.pro-xh-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.cb-trend-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.cf-sk-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.chs-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.table-float-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
