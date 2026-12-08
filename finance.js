@@ -47,6 +47,9 @@ function finRows(ownerF){
   const rows=typeof cbAllRows==='function'?cbAllRows():[];
   return ownerF?rows.filter(r=>r.i.owner===ownerF):rows;
 }
+// 비중·자산군 연결용 줄 — ETF 를 실제 투자 국가로 나눈 몫 줄(cbCountryRows, 2026-12-08). 합계는 finRows 와 같다.
+// 계좌·내보내기·일정처럼 종목 한 줄이 필요한 곳은 finRows 그대로 쓴다.
+function finClsRows(ownerF){ const rows=finRows(ownerF); return typeof cbCountryRows==='function'?cbCountryRows(rows):rows; }
 function finSum(list,ownerF){ return (list||[]).filter(x=>!ownerF||x.owner===ownerF).reduce((s,x)=>s+(Number(x.amount)||0),0); }
 function finBalanceTotals(ownerF){
   finEnsureState();
@@ -91,7 +94,7 @@ function finCashSafety(ownerF){
 }
 function finTargetAnalysis(ownerF){
   finEnsureState();
-  const rows=finRows(ownerF);
+  const rows=finClsRows(ownerF);
   const total=rows.reduce((s,r)=>s+r.val,0);
   const current={}; rows.forEach(r=>{current[r.cls]=(current[r.cls]||0)+r.val;});
   const groups=window._targetAlloc.groups;
@@ -106,7 +109,8 @@ function finTargetAnalysis(ownerF){
   const deficits=result.filter(x=>x.diff>0); const deficitTotal=deficits.reduce((s,x)=>s+x.diff,0);
   result.forEach(x=>{x.dcaSuggestion=x.diff>0&&deficitTotal>0?monthlyDca*x.diff/deficitTotal:0;});
   const max=total>0?(result.slice().sort((a,b)=>Math.abs(b.drift)-Math.abs(a.drift))[0]||null):null;
-  return {total,monthlyDca,result,max,threshold:window._targetAlloc.threshold};
+  const note=typeof cbCountryNote==='function'?cbCountryNote(finRows(ownerF).map(r=>r.i),true):'';
+  return {total,monthlyDca,result,max,threshold:window._targetAlloc.threshold,note};
 }
 // 순현금흐름은 순자산 변화를 설명하기 위한 값이므로 '저축/투자'는 제외한다.
 // 통장에서 증권계좌로 옮긴 돈은 지출이 아니라 자산 이동이라 순자산이 줄지 않는다.
@@ -430,7 +434,7 @@ function finGoalCurrent(g){
   const link=g.linkClass||'investment'; const t=finBalanceTotals();
   if(link==='net')return t.net; if(link==='investment')return t.investment;
   if(link==='manual')return Number(g.currentAmount)||0;
-  return finRows().filter(r=>r.cls===link).reduce((s,r)=>s+r.val,0);
+  return finClsRows().filter(r=>r.cls===link).reduce((s,r)=>s+r.val,0);
 }
 // 같은 자산에 연결된 목표끼리 돈을 나눠 갖는다(2026-11-23, 사용자 결정: 기한 순서로 배정).
 // 연결 대상(투자자산·순자산·자산군)이 같은 목표들은 기한이 가까운 것부터 목표 금액만큼 가져가고 남은 돈이 다음 목표로 간다
@@ -600,15 +604,15 @@ function finAccountTreeHtml(tree,total){
 }
 function finPortfolioReferences(){
   const models=[['전통적 균형형 · 60/40',60,'글로벌 주식 60% · 채권 40%','성장과 채권 소득을 함께 추구하는 구성.','https://workplace.vanguard.com/assets/corp/fund_communications/pdf_publish/us-products/fact-sheet/F0914.pdf'],['Vanguard 성장형 · 80/20',80,'글로벌 주식 80% · 채권 20%','주식 비중을 높여 장기 성장에 무게를 둔 구성.','https://advisors.vanguard.com/investments/products/vasgx/vanguard-lifestrategy-8020-fund'],['Buffett의 신탁 지침 · 90/10',90,'S&P 500 90% · 단기 국채 10%','2013년 주주서한의 가족 신탁 지침. 주식 변동에 크게 노출됩니다.','https://www.berkshirehathaway.com/letters/2013ltr.pdf']];
-  return `<aside class="fin-reference"><h4>대표 자산 배분 비교</h4>${models.map(([name,w,mix,desc,url])=>`<article><b>${name}</b><div class="sim-stack" role="img" aria-label="${mix}"><span style="width:${w}%;background:var(--acc)"></span><span style="width:${100-w}%;background:var(--acc2)"></span></div><p>${mix}<br>${desc}</p><a href="${url}" target="_blank" rel="noopener noreferrer">원문 기준 ↗</a></article>`).join('')}<p>비교용 예시이며 맞춤 추천이 아닙니다.<br>왼쪽은 상장시장별 자산 분류로, 채권 ETF도 포함될 수 있어 이 배분을 목표값에 자동 대입하지 않습니다.</p></aside>`;
+  return `<aside class="fin-reference"><h4>대표 자산 배분 비교</h4>${models.map(([name,w,mix,desc,url])=>`<article><b>${name}</b><div class="sim-stack" role="img" aria-label="${mix}"><span style="width:${w}%;background:var(--acc)"></span><span style="width:${100-w}%;background:var(--acc2)"></span></div><p>${mix}<br>${desc}</p><a href="${url}" target="_blank" rel="noopener noreferrer">원문 기준 ↗</a></article>`).join('')}<p>비교용 예시이며 맞춤 추천이 아닙니다.<br>왼쪽은 실제 투자 국가별 분류이고 채권 ETF도 주식 칸에 들어갈 수 있어, 이 배분을 목표값에 자동 대입하지 않습니다.</p></aside>`;
 }
 // 목표에 연결된 자산으로 들어가는 월 적립식 매수액. 적립식 규칙이 닿지 않는 연결(직접 입력·현금)은
 // 비교할 값이 없으므로 null 이다 — 0 으로 돌려주면 '적립이 부족하다'는 틀린 판정이 된다.
 function finGoalMonthlyDca(goal){
   const link=goal.linkClass||'investment';
   if(link==='manual'||link==='cash')return null;
-  return finRows().filter(r=>r&&r.i&&r.i.dca&&(link==='investment'||link==='net'||r.cls===link))
-    .reduce((s,r)=>s+(typeof cbDcaPerMonthKRW==='function'?cbDcaPerMonthKRW(r.i):0),0);
+  return finClsRows().filter(r=>r&&r.i&&r.i.dca&&(link==='investment'||link==='net'||r.cls===link))
+    .reduce((s,r)=>s+(typeof cbDcaPerMonthKRW==='function'?cbDcaPerMonthKRW(r.i)*(r.frac==null?1:r.frac):0),0);
 }
 // 목표 속도 판정 — 새 계산이 아니라 '남은 금액 ÷ 남은 개월'(수익률 0% 가정)과 위의 월 적립액을 견줄 뿐이다.
 // 여러 목표가 같은 자산·같은 적립액에 연결될 수 있어 목표마다 따로 본 참고값이다(합쳐서 배분하지 않는다).
@@ -769,7 +773,7 @@ function finGoalMonteCarlo(o){
 function finGoalVol(goal){
   const link=goal.linkClass||'investment';
   if(link==='manual')return null; if(link==='cash')return 0;
-  const rows=finRows().filter(r=>link==='investment'||link==='net'||r.cls===link);
+  const rows=finClsRows().filter(r=>link==='investment'||link==='net'||r.cls===link);
   const tot=rows.reduce((s,r)=>s+r.val,0); if(!(tot>0))return null;
   const vol=rows.reduce((s,r)=>{ const lev=typeof cbLeveragedInverseMeta==='function'?cbLeveragedInverseMeta(r.i):null; return s+r.val/tot*((typeof CB_VOL!=='undefined'&&CB_VOL[r.cls])||0)*(lev?lev.mult:1); },0);
   // 전체 순자산 연결은 부동산 등 투자 밖 자산이 흔들리지 않는다고 보고 투자자산 몫만큼만 흔든다.
@@ -944,7 +948,8 @@ function finTaxAwareSellHtml(ta, ownerF){
   const ctx={rate:sum?sum.foreignRate:0, deduction:sum?sum.foreignDeduction:0, excess:sum?sum.buckets.filter(b=>!b.isLegacy).map(b=>[b.label,b.genFgn-sum.foreignDeduction]):[],
     depLimit:_taxRuleValue('dependent.basicDeductionIncomeLimitKrw',null,year), dependents:typeof CB_TAX_DEPENDENT_OWNERS!=='undefined'?CB_TAX_DEPENDENT_OWNERS:[]};
   const label={shelter:'ISA·연금 안 — 지금 세금 없음','kr-exempt':'국내 주식 — 비과세',foreign:'해외 주식 — 양도세 대상',unknown:'세금 판단 안 함'};
-  const rows=finRows(ownerF).filter(r=>r.cls!=='cash').map(r=>({i:r.i,val:r.val,gain:r.i.costUnknown?0:assetGainKRW(r.i),cls:r.cls}));
+  // 자산군 = 실제 투자 국가 몫(finClsRows) — 섞인 ETF 는 그 나라 몫만큼만 판다. 세금 종류는 상장된 곳(finSellKind).
+  const rows=finClsRows(ownerF).filter(r=>r.cls!=='cash').map(r=>({i:r.i,val:r.val,gain:r.i.costUnknown?0:assetGainKRW(r.i)*(r.frac==null?1:r.frac),cls:r.cls}));
   const blocks=reduce.map(x=>{
     const plan=finTaxAwareSellPlan(rows.filter(r=>r.cls===x.key), -x.diff, ctx);
     return `<details class="fin-tsell-block" data-tsell="${cbEsc(x.key)}"${_finTsellOpen.has(x.key)?' open':''} ontoggle="finTsellToggle(this)"><summary class="fin-tsell-title"><i style="background:${x.color}"></i><b>${cbEsc(x.label)}</b> ${cbDisp(-x.diff)} 줄이기 <em class="fin-tsell-count">${plan.rows.length}종목</em><span>예상 세금 <b class="${plan.tax>0?'is-tax':plan.tax<0?'is-save':''}">${plan.tax<0?'−'+cbDisp(-plan.tax)+' (줄어듦)':cbDisp(plan.tax)}</b>${plan.unknown?` · 판단 안 함 ${plan.unknown}종목`:''}</span><span class="fin-tsell-caret" aria-hidden="true"></span></summary>
@@ -976,7 +981,7 @@ function cbRenderPlan(){
   // 목표가 없으면 시간 길 대신 빈 화면 한 벌(목표가 없을 때는 입력 폼이 처음부터 펴져 있다)
   const goalEmpty='<div class="cb-panel">'+cbEmptyHtml('아직 목표가 없습니다','목표를 추가하면 지금 자산과 자동으로 연결해 진행률과 달성 속도를 보여 드립니다.',showGoalForm?[]:[{label:'＋ 첫 목표 추가하기',onclick:'finGoalOpenForm()'}])+'</div>';
   const acctTree=finAccountTree(accounts);
-  el.innerHTML=rebalance?`${finMobileNote('목표 비중')}    <div class="cb-panel fin-section"><div class="fin-section-head"><span>목표 비중과 리밸런싱 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>투자자산 ${cbDisp(ta.total)} · 월 DCA ${cbDisp(ta.monthlyDca)}${ownerF?' · 목표 비중값은 가구 공통':''}</small></div><div class="fin-target-inputs">${ta.result.map(x=>`<label><span><i style="background:${x.color}"></i>${cbEsc(x.label)}</span><input id="fin-target-${x.key}" type="number" min="0" max="100" step="1" value="${x.targetPct}"${ro}><em>%</em></label>`).join('')}<label class="threshold"><span>허용 편차</span><input id="fin-target-threshold" type="number" min="1" max="20" value="${ta.threshold}"${ro}><em>%p</em></label><button onclick="finSaveTarget()">목표 저장</button></div><div class="fin-rebal-comparison"><div class="fin-rebal-main">${finRebalBulletHtml(ta)}${finNewMoneyBarHtml(ta)}<div class="fin-rebal-table"><div class="head"><span>자산군</span><span>현재</span><span>목표</span><span>편차</span><span>필요 조정액</span><span>새 돈 배분</span></div>${ta.result.map(x=>{const out=Math.abs(x.drift)>ta.threshold;return `<div class="${out?'warn':''}"><span><i style="background:${x.color}"></i>${cbEsc(x.label)}${out?'<em class="fin-rebal-out">범위 밖</em>':''}</span><span>${x.currentPct.toFixed(1)}%</span><span>${x.targetPct.toFixed(1)}%</span><span>${x.drift>=0?'+':'−'}${Math.abs(x.drift).toFixed(1)}%p</span><span>${Math.abs(x.diff)<1?'—':cbDisp(Math.abs(x.diff))+(x.diff>0?' 늘리기':' 줄이기')}</span><span id="fin-nm-${x.key}">—</span></div>`;}).join('')}</div><small class="fin-disclaimer">조정액은 현재 평가액 기준의 단순 계산이며 매도·세금·거래비용을 반영하지 않습니다. 새 돈 배분은 팔지 않고 위에 적은 새 돈을 목표보다 모자란 자산군에 나눈 결과입니다(예전 투자 시뮬레이터의 '부족한 비중 우선' 계산 그대로 · 가격·환율 고정, 수익률 0% · 저장하지 않음).</small></div>${finPortfolioReferences()}</div></div>
+  el.innerHTML=rebalance?`${finMobileNote('목표 비중')}    <div class="cb-panel fin-section"><div class="fin-section-head"><span>목표 비중과 리밸런싱 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>투자자산 ${cbDisp(ta.total)} · 월 DCA ${cbDisp(ta.monthlyDca)}${ownerF?' · 목표 비중값은 가구 공통':''}</small></div><div class="fin-target-inputs">${ta.result.map(x=>`<label><span><i style="background:${x.color}"></i>${cbEsc(x.label)}</span><input id="fin-target-${x.key}" type="number" min="0" max="100" step="1" value="${x.targetPct}"${ro}><em>%</em></label>`).join('')}<label class="threshold"><span>허용 편차</span><input id="fin-target-threshold" type="number" min="1" max="20" value="${ta.threshold}"${ro}><em>%p</em></label><button onclick="finSaveTarget()">목표 저장</button></div><div class="fin-rebal-comparison"><div class="fin-rebal-main">${finRebalBulletHtml(ta)}${finNewMoneyBarHtml(ta)}<div class="fin-rebal-table"><div class="head"><span>자산군</span><span>현재</span><span>목표</span><span>편차</span><span>필요 조정액</span><span>새 돈 배분</span></div>${ta.result.map(x=>{const out=Math.abs(x.drift)>ta.threshold;return `<div class="${out?'warn':''}"><span><i style="background:${x.color}"></i>${cbEsc(x.label)}${out?'<em class="fin-rebal-out">범위 밖</em>':''}</span><span>${x.currentPct.toFixed(1)}%</span><span>${x.targetPct.toFixed(1)}%</span><span>${x.drift>=0?'+':'−'}${Math.abs(x.drift).toFixed(1)}%p</span><span>${Math.abs(x.diff)<1?'—':cbDisp(Math.abs(x.diff))+(x.diff>0?' 늘리기':' 줄이기')}</span><span id="fin-nm-${x.key}">—</span></div>`;}).join('')}</div><small class="fin-disclaimer">조정액은 현재 평가액 기준의 단순 계산이며 매도·세금·거래비용을 반영하지 않습니다. 새 돈 배분은 팔지 않고 위에 적은 새 돈을 목표보다 모자란 자산군에 나눈 결과입니다(예전 투자 시뮬레이터의 '부족한 비중 우선' 계산 그대로 · 가격·환율 고정, 수익률 0% · 저장하지 않음).${ta.note?`<br>${ta.note}.`:''}</small></div>${finPortfolioReferences()}</div></div>
     ${finTaxAwareSellHtml(ta,ownerF)}
     <div class="cb-panel fin-section"><div class="fin-section-head"><span>계좌 배치 진단 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>현재 규칙 버전 기준 · ISA 표시는 연간 현금흐름 참고 · 실행 전 증권사·세무 확인 필요</small></div>${finAccountTreeHtml(acctTree,accounts.reduce((sum,x)=>sum+x.value,0))}</div>`:`
     ${goalRows.length?finGoalHeroHtml(goalRows,showGoalForm):goalEmpty}${finGoalContext(ownerF)}${goalRows.length?finGoalMcHtml(goalRows):''}

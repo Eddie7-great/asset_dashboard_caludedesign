@@ -699,7 +699,7 @@ assert.match(workspaceSource, /\.fin-target-inputs>label>span\{[^}]*white-space:
 assert.doesNotMatch(workspaceSource, /\.fin-target-inputs>label>span\{[^}]*text-overflow:ellipsis/, "'가상화'·'미국 주'처럼 잘리던 말줄임을 되살리지 않는다")
 assert.match(workspaceSource, /@media\(max-width:768px\)\{[^@]*\.fin-target-inputs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/, '모바일에서는 2열 유지')
 assert.match(workspaceSource, /\.fin-rebal-table>div>span:not\(:first-child\)\{text-align:right\}/, '리밸런싱 표의 숫자 칼럼(현재·목표·편차·조정액·DCA)을 우측 정렬한다')
-assert.match(financeSource, /비교용 예시이며 맞춤 추천이 아닙니다\.<br>왼쪽은 상장시장별/, "'아닙니다.' 뒤에서 줄바꿈해 대표 자산 배분 비교 문장을 두 줄로 나눈다")
+assert.match(financeSource, /비교용 예시이며 맞춤 추천이 아닙니다\.<br>왼쪽은 실제 투자 국가별/, "'아닙니다.' 뒤에서 줄바꿈해 대표 자산 배분 비교 문장을 두 줄로 나눈다")
 // 고정비 등록 줄의 세로 정렬 — 세 값은 항상 같아야 한다
 {
   const h = [...styleSource.matchAll(/(?:\.btn-submit\{[^}]*|\.cf-fixed-form \.form-input\{[^}]*|\.cf-fixed-check\{[^}]*)height:(\d+)px/g)].map(m => m[1])

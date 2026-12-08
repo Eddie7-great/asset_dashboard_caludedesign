@@ -329,14 +329,17 @@ function reportYmNext(ym){ const [y,m]=ym.split('-').map(Number); return m===12?
 
 // 한 시점의 요약. 배치의 build_month_entry 와 같은 계산이다 — 한쪽만 고치면 지난 결산과 이번 달 화면의 기준이 갈린다
 // (scripts/tests/test_net_worth_snapshot.py 가 같은 입력으로 두 결과를 대조한다).
-function reportBuildEntry(items, balanceSheet, goals, dateStr){
+// 자산군 cls 의 주식은 실제 투자 국가(cbCountrySplitDoc, 2026-12-08 Eddie 결정) — 섞인 ETF 는 여러 칸에 나눠 담는다.
+// clsBasis:'country' 가 없는 지난 기록은 상장된 곳 기준이다(구성 장 캡션이 기준을 밝힌다). holdings.g 는 상장된 곳 그대로.
+function reportBuildEntry(items, balanceSheet, goals, dateStr, etfDoc){
   const num=v=>{ const n=Number(v); return Number.isFinite(n)?n:0; };
   const rows=(Array.isArray(items)?items:[]).filter(i=>i&&num(i.qty)>0).map(i=>({i,val:cbValKRW(i),cost:cbCostKRW(i)})).sort((a,b)=>b.val-a.val);
   let total=0; const byOwner={}, cls={'전체':{}}, pl={'전체':{cost:0,gain:0}}, holdings=[];
   rows.forEach(({i,val,cost})=>{
     const owner=i.owner||'본인', kind=cbCls(i);
     total+=val; byOwner[owner]=(byOwner[owner]||0)+val;
-    ['전체',owner].forEach(k=>{ (cls[k]=cls[k]||{})[kind]=(cls[k][kind]||0)+val; });
+    const parts=typeof cbCountrySplitDoc==='function'?cbCountrySplitDoc(i, etfDoc).parts:{[kind]:1};
+    Object.keys(parts).forEach(c=>{ ['전체',owner].forEach(k=>{ (cls[k]=cls[k]||{})[c]=(cls[k][c]||0)+val*parts[c]; }); });
     if(i.grp!=='현금'&&!i.costUnknown) ['전체',owner].forEach(k=>{ const a=(pl[k]=pl[k]||{cost:0,gain:0}); a.cost+=cost; a.gain+=val-cost; });
     holdings.push({o:owner,b:String(i.broker||''),a:String(i.acc||''),t:String(i.tkr||''),n:String(i.name||i.tkr||''),g:kind,q:num(i.qty),c:Math.round(cost),v:Math.round(val),u:!!i.costUnknown});
   });
@@ -352,7 +355,7 @@ function reportBuildEntry(items, balanceSheet, goals, dateStr){
   });
   const goalRows=goalList.map((g,k)=>({name:String(g.name||'목표'),now:Math.round(goalNow[k]),target:Math.round(num(g.targetAmount))}));
   const roundMap=m=>Object.fromEntries(Object.entries(m).map(([k,v])=>[k,Math.round(v)]));
-  return {ym:String(dateStr).slice(0,7),date:String(dateStr),schemaV:1,total:Math.round(total),byOwner:roundMap(byOwner),
+  return {ym:String(dateStr).slice(0,7),date:String(dateStr),schemaV:1,clsBasis:'country',total:Math.round(total),byOwner:roundMap(byOwner),
     cls:Object.fromEntries(Object.entries(cls).map(([k,m])=>[k,roundMap(m)])),
     pl:Object.fromEntries(Object.entries(pl).map(([k,v])=>[k,{cost:Math.round(v.cost),gain:Math.round(v.gain)}])),
     holdings,goals:goalRows};
@@ -382,7 +385,7 @@ function reportTimeline(ownerF, todayKey){
     const v=reportEntryValue(archive[ym],ownerF); if(v==null) return;
     map.set(ym,{ym,date:archive[ym].date,v,entry:archive[ym],src:'archive'});
   });
-  const live=reportBuildEntry(typeof pfolioData!=='undefined'?pfolioData:[],window._balanceSheet,typeof goalData!=='undefined'?goalData:[],todayKey);
+  const live=reportBuildEntry(typeof pfolioData!=='undefined'?pfolioData:[],window._balanceSheet,typeof goalData!=='undefined'?goalData:[],todayKey,typeof cbEtfDoc==='function'?cbEtfDoc():null);
   const liveV=reportEntryValue(live,ownerF);
   if(liveV!=null&&(live.holdings.length||map.size)) map.set(curYm,{ym:curYm,date:todayKey,v:liveV,entry:live,src:'live'});
   return Array.from(map.values()).sort((a,b)=>a.ym.localeCompare(b.ym));
@@ -666,7 +669,7 @@ function reportEntryChapters(id, startNo, entry, ownerF, basisBadge, flipStart){
     const owners=Object.entries(entry.byOwner||{}).map(([k,v])=>({k,p:entry.total>0?v/entry.total*100:0})).sort((a,b)=>b.p-a.p);
     out.push(reportChapter(id,no++,'어디에 있는가',basisBadge,'',
       `<p>${clsRows.slice(0,2).map(x=>`${cbEsc((CB_CLS[x.k]||{}).label||x.k)} <b>${x.p.toFixed(0)}%</b>`).join(', ')} 순으로 큽니다.${cash?` 현금은 <b>${cash.p.toFixed(0)}%</b>입니다.`:''}</p>${ownerF||!owners.length?'':`<p>소유주별로는 ${owners.map(o=>`${cbEsc(o.k)} <b>${o.p.toFixed(0)}%</b>`).join(', ')}입니다.</p>`}`,
-      `<div class="rep-bars">${clsRows.map(x=>reportBar((CB_CLS[x.k]||{}).label||x.k,x.p/mx*100,x.p.toFixed(1)+'%',(CB_CLS[x.k]||{}).color||'var(--acc)',cbDisp(x.v))).join('')}</div><p class="rep-cap">자산군별 비중과 평가액</p>`,flip)); flip=!flip;
+      `<div class="rep-bars">${clsRows.map(x=>reportBar((CB_CLS[x.k]||{}).label||x.k,x.p/mx*100,x.p.toFixed(1)+'%',(CB_CLS[x.k]||{}).color||'var(--acc)',cbDisp(x.v))).join('')}</div><p class="rep-cap">자산군별 비중과 평가액 · 주식은 ${entry.clsBasis==='country'?'실제 투자 국가':'상장된 곳'} 기준</p>`,flip)); flip=!flip;
   }
   return {html:out.join(''),count:out.length,flip};
 }

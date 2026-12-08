@@ -177,6 +177,8 @@ function cbPerfMonthTableHtml(rows){
 }
 // 손익 기여 — 자산군마다 '매입 이후 평가손익 ÷ 전체 매입금액'. 합 = 홈·보유 목록의 평가손익 %(현금·취득가 미상 제외, 같은 분모).
 function cbPerfAttribution(rows){
+  // 자산군의 주식은 실제 투자 국가 — 섞인 ETF 의 손익·매입금액은 담은 비율대로 나눈다(합은 그대로).
+  rows=typeof cbCountryRows==='function'?cbCountryRows(rows):rows;
   const cost=rows.reduce((s,r)=>s+(r.i.grp==='현금'||r.i.costUnknown?0:r.cost),0);
   if(!(cost>0)) return null;
   const by={}; rows.forEach(r=>{ if(r.i.grp==='현금'||r.i.costUnknown) return; const g=by[r.cls]||{key:r.cls,gain:0,cost:0}; g.gain+=r.gain; g.cost+=r.cost; by[r.cls]=g; });

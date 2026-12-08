@@ -7,6 +7,7 @@
 `updateNetWorthSnapshot` 양쪽에 넣고 결과 항목이 완전히 같은지 비교한다.
 """
 import json
+import re
 import os
 import subprocess
 import sys
@@ -257,7 +258,18 @@ REPORT_ASSETS = ASSETS + [
     {'owner': '아내', 'grp': '주식', 'tkr': '000660', 'cur': 'KRW', 'qty': 3, 'curP': 200000, 'avgP': 0, 'costUnknown': True},
     {'owner': '본인', 'grp': '주식', 'tkr': 'ZERO', 'cur': 'KRW', 'qty': 0, 'curP': 1, 'avgP': 1},
     {'owner': '본인', 'grp': '주식', 'tkr': 'HALF', 'cur': 'USD', 'qty': 3, 'curP': 10.5, 'avgP': 7.25},
+    # 실제 투자 국가(2026-12-08): 원화 S&P500 → 미국, 섞인 ETF → 비율대로, 자료 없는 원화 미국 ETF → 이름, 미국 상장 일본 ETF → 일본
+    {'owner': '본인', 'grp': '주식', 'tkr': '360750.KS', 'cur': 'KRW', 'qty': 7, 'curP': 22400, 'name': 'TIGER 미국S&P500'},
+    {'owner': '아내', 'grp': '주식', 'tkr': '442580', 'cur': 'KRW', 'qty': 11, 'curP': 31500, 'name': 'PLUS 글로벌HBM반도체'},
+    {'owner': '본인', 'grp': '주식', 'tkr': '133690', 'cur': 'KRW', 'qty': 3, 'curP': 141000, 'name': 'TIGER 미국나스닥100'},
+    {'owner': '아내', 'grp': '주식', 'tkr': 'EWJ', 'cur': 'USD', 'qty': 5, 'curP': 70.3, 'name': 'iShares MSCI Japan ETF'},
 ]
+REPORT_ETF_DOC = {'etfs': {
+    '360750': {'asOf': '2026-12-03', 'holdings': [{'t': 'AAPL', 'n': 'APPLE', 'w': 61.7}, {'t': 'BRK.B', 'n': 'BERKSHIRE', 'w': 38.65}]},
+    '442580': {'asOf': '2026-12-02', 'holdings': [{'t': '000660', 'n': 'SK하이닉스', 'w': 27.55}, {'t': 'MU', 'n': 'MICRON', 'w': 23.4},
+                                                  {'t': '285A', 'n': 'KIOXIA', 'w': 2.11}, {'t': 'KRW', 'n': '원화현금', 'w': 3.3},
+                                                  {'t': '0167A0', 'n': 'SOL 미국AI', 'w': 1.7}]},
+}}
 for row in REPORT_ASSETS:
     row.setdefault('avgP', row.get('curP', 0) * 0.8)
 REPORT_GOALS = [
@@ -271,16 +283,21 @@ REPORT_GOALS = [
 def js_month_entry():
     cobalt_js = open(os.path.join(ROOT, 'cobalt.js'), encoding='utf-8').read()
     pages_js = open(os.path.join(ROOT, 'workspace-pages.js'), encoding='utf-8').read()
-    parts = [asset_value_js()] + [extract_js_function(cobalt_js, n) for n in ('cbCls', 'cbRate', 'cbAvgNative', 'cbValKRW', 'cbCostKRW')]
+    etf_js = open(os.path.join(ROOT, 'etf-explorer.js'), encoding='utf-8').read()
+    consts = re.findall(r'^const CB_CTY_(?:US|JP) = [^\n]*$', cobalt_js, re.M)
+    parts = [asset_value_js()] + consts + [extract_js_function(cobalt_js, n) for n in (
+        'cbCls', 'cbRate', 'cbAvgNative', 'cbValKRW', 'cbCostKRW', 'cbStrip', 'cbNameCountry', 'cbTickerCountry', 'cbCountrySplitDoc')]
+    parts.append(extract_js_function(etf_js, 'etfStockRows'))
     finance_js = open(os.path.join(ROOT, 'finance.js'), encoding='utf-8').read()
     parts.append(extract_js_function(finance_js, 'finGoalAllocate'))
     parts.append(extract_js_function(pages_js, 'reportBuildEntry'))
     harness = """
 const RATES = %s;
 %s
-console.log(JSON.stringify(reportBuildEntry(%s, %s, %s, %s)));
+console.log(JSON.stringify(reportBuildEntry(%s, %s, %s, %s, %s)));
 """ % (json.dumps(RATES), '\n'.join(parts), json.dumps(REPORT_ASSETS, ensure_ascii=False),
-       json.dumps(BALANCE_SHEET, ensure_ascii=False), json.dumps(REPORT_GOALS, ensure_ascii=False), json.dumps(DATE))
+       json.dumps(BALANCE_SHEET, ensure_ascii=False), json.dumps(REPORT_GOALS, ensure_ascii=False), json.dumps(DATE),
+       json.dumps(REPORT_ETF_DOC, ensure_ascii=False))
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
         f.write(harness)
         path = f.name
@@ -299,7 +316,7 @@ def _norm(entry):
     return e
 
 
-py_month = batch.build_month_entry(REPORT_ASSETS, BALANCE_SHEET, REPORT_GOALS, RATES, DATE)
+py_month = batch.build_month_entry(REPORT_ASSETS, BALANCE_SHEET, REPORT_GOALS, RATES, DATE, REPORT_ETF_DOC)
 try:
     js_month = js_month_entry()
 except (FileNotFoundError, subprocess.CalledProcessError) as e:
@@ -315,6 +332,15 @@ check('수량 0 종목은 빼고, 평가액 큰 순', [h['t'] for h in py_month[
 check('현금·취득가 미상은 손익에서 뺀다',
       sorted(h['t'] for h in py_month['holdings'] if h['u']), ['000660'])
 check('목표: 직접 입력은 그 값', py_month['goals'][3]['now'], 3500000)
+check('결산 자산군은 실제 투자 국가 기준 표시', py_month.get('clsBasis'), 'country')
+_sp = batch.country_split({'grp': '주식', 'cur': 'KRW', 'tkr': '360750.KS', 'name': 'TIGER 미국S&P500'}, REPORT_ETF_DOC)
+check('원화 S&P500 ETF 는 전부 미국(비중 합 100 초과는 합으로 나눔)', round(_sp.get('us', 0), 9), 1.0)
+_hbm = batch.country_split({'grp': '주식', 'cur': 'KRW', 'tkr': '442580', 'name': 'PLUS 글로벌HBM반도체'}, REPORT_ETF_DOC)
+check('섞인 ETF 는 비율대로·현금 몫은 상장된 곳', sorted(_hbm), ['jp', 'kr', 'us'])
+check('국내 코드로 담은 미국 ETF 는 이름으로 미국', round(_hbm['us'], 6), round(0.234 + 0.017, 6))
+check('자료 없으면 이름 → 상장된 곳', [batch.country_split({'grp': '주식', 'cur': 'KRW', 'tkr': '133690', 'name': 'TIGER 미국나스닥100'}, None),
+                                    batch.country_split({'grp': '주식', 'cur': 'KRW', 'tkr': '069500', 'name': 'KODEX 200'}, None)], [{'us': 1}, {'kr': 1}])
+check('저장소 ETF 구성 파일을 읽는다', isinstance((batch.load_etf_doc() or {}).get('etfs'), dict), True)
 check('JS Math.round 와 같은 반올림(.5 올림)', batch._round(2.5), 3)
 
 print('\n[월간 결산 보관 병합]')

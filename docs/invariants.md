@@ -1,5 +1,6 @@
 # 건드리면 안 되는 것
 
+- 2026-12-08 실제 투자 국가: `finSellKind`·국기를 `cbCountrySplit` 로 바꾸지 않는다 — 국내 상장 해외 ETF 는 세법상 국내 상품이다. 비중 표시는 `finRows` 가 아니라 `finClsRows` 로(합계는 같다). 결산 `cls` 는 앱 `cbCountrySplitDoc` 과 배치 `country_split` 이 같은 파일(`data/etf_holdings.json`)로 같은 값을 내야 한다 — 한쪽에만 규칙(이름 목록·티커 모양·`etfStockRows` 제외 목록)을 더하지 않는다.
 - 2026-12-07 웹 점검표: 작은 누름 글자(`.cb-sort-btn`·`.table-sort-btn`·`.pro-link`·`.cb-home-link`·`.scr-tkr`·`.editable-val-button`·`.btn-action` 등)의 `::before` 는 누름 범위 확장용이다 — 다른 장식으로 덮어쓰면 18px 짜리 칸을 다시 정확히 눌러야 한다. 세그먼트 안 선택 버튼 모서리를 바깥과 같은 `--r-md` 로 되돌리지 않는다.
 - 2026-12-07 글 설명 상자: `positionTableFloatTip`·`cbDivBarHover` 의 `tipBounds` 가둠을 빼지 않는다 — 왼쪽 항목의 ⓘ 설명이 사이드바 위로 번진다.
 - 2026-12-07 포커스 테두리: 마우스 쓰는 동안 `body.using-mouse :focus-visible{outline:none}` 을 풀거나 `core/startup.js` 의 입력 구분을 빼지 않는다 — 사이드바·카드에 하늘색 선이 마우스 이동에도 남는다(키보드 사용자는 Tab 으로 다시 나온다).

@@ -766,16 +766,18 @@ function holdingsMixHtml(items, showOwner){
   const val=i=>assetValueKRW(i)||0;
   const tot=items.reduce((s,i)=>s+val(i),0); if(!(tot>0)) return '';
   const byCls={};
-  items.forEach(i=>{ const c=typeof cbCls==='function'?cbCls(i):i.grp; const m=(typeof CB_CLS!=='undefined'&&CB_CLS[c])||{label:i.grp,color:'var(--lab)'}; (byCls[c]=byCls[c]||{l:m.label,c:m.color,v:0}).v+=val(i); });
+  // 자산군 = 실제 투자 국가(cbCountrySplit, 2026-12-08) — 섞인 ETF 는 담은 비율대로 여러 칸에 나눠 담는다.
+  items.forEach(i=>{ const parts=typeof cbCountrySplit==='function'?cbCountrySplit(i).parts:{[typeof cbCls==='function'?cbCls(i):i.grp]:1};
+    Object.keys(parts).forEach(c=>{ const m=(typeof CB_CLS!=='undefined'&&CB_CLS[c])||{label:i.grp,color:'var(--lab)'}; (byCls[c]=byCls[c]||{l:m.label,c:m.color,v:0}).v+=val(i)*parts[c]; }); });
   const clsParts=Object.values(byCls).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   const byTkr=new Map();
   items.filter(i=>i.grp!=='현금').forEach(i=>{ const k=normTkr(i.tkr)||i.name||''; const e=byTkr.get(k)||{name:i.name||i.tkr||'',v:0}; e.v+=val(i); byTkr.set(k,e); });
   const top=[...byTkr.values()].sort((a,b)=>b.v-a.v), t5=top.slice(0,5).reduce((s,x)=>s+x.v,0);
   const topTxt=top.length?`1위 ${holdingsEsc(top[0].name)} ${(top[0].v/tot*100).toFixed(1)}% · 상위 ${Math.min(5,top.length)} ${(t5/tot*100).toFixed(0)}%`:'';
   const ownParts=showOwner?OWNERS.map(o=>({l:o,c:ownerColors[o]||'var(--lab)',v:items.filter(i=>i.owner===o).reduce((s,i)=>s+val(i),0)})).filter(x=>x.v>0):[];
-  const two=ownParts.length>1;
+  const two=ownParts.length>1, note=typeof cbCountryNote==='function'?cbCountryNote(items):'';
   return `<div class="holdings-mix${two?'':' is-one'}">`
-    +`<section class="cb-panel pro-p holdings-mix-card">${cbProHead('어디에 담겨 있나',`<span>${topTxt}</span>`,'자산군별 평가액 비중입니다. 1위·상위 5는 같은 종목을 소유주·계좌와 상관없이 합친 값입니다(현금 제외).')}${holdingsStackHtml(clsParts)}</section>`
+    +`<section class="cb-panel pro-p holdings-mix-card">${cbProHead('어디에 담겨 있나',`<span>${topTxt}</span>`,'자산군별 평가액 비중입니다. '+(typeof CB_CTY_TIP!=='undefined'?CB_CTY_TIP+' ':'')+'1위·상위 5는 같은 종목을 소유주·계좌와 상관없이 합친 값입니다(현금 제외).')}${holdingsStackHtml(clsParts)}${note?`<p class="pro-note">${note}</p>`:''}</section>`
     +(two?`<section class="cb-panel pro-p holdings-mix-card">${cbProHead('누구 몫인가','<span>소유주별 평가액</span>')}${holdingsStackHtml(ownParts,clsParts.length)}</section>`:'')
     +`</div>`;
 }

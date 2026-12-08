@@ -69,7 +69,7 @@ function simLoadTargets(){
 }
 function simUpdate(){
   const current=Object.fromEntries(Object.keys(FIN_DEFAULT_TARGET).map(k=>[k,0]));
-  const rows=finRows(finOwnerF(_simOwner));rows.forEach(r=>{current[r.cls]+=r.val;});
+  const rows=finClsRows(finOwnerF(_simOwner));rows.forEach(r=>{current[r.cls]+=r.val;});
   const s=_simState,r=simCalculate(current,s.weights,s.monthly*10000,s.months,s.mode);
   const sum=Object.values(s.weights).reduce((a,b)=>a+b,0);
   document.getElementById('sim-weight-total').textContent=`목표 합계 ${Number.isFinite(sum)?Number(sum.toFixed(2)):'—'}% / 100%`;

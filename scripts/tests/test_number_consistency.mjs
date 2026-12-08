@@ -105,7 +105,8 @@ ctx.curSymbol = c => ctx.curMeta(c).symbol
 vm.runInContext(assetValueSource(), ctx)
 for (const n of ['filterByOwner', 'getFilteredAssets', 'fmtMoney', 'calcProfit', 'portfolioSortData', 'portfolioSortKeys', 'renderPortfolio', '_bubbleItemValueKRW', 'updateNetWorthSnapshot', '_splitRowKey', 'liveKeyOf'])
   vm.runInContext(extractFunction(script, n), ctx)
-for (const n of ['cbStrip', 'cbCls', 'cbRate', 'cbAvgNative', 'cbValKRW', 'cbCostKRW', 'cbGainKRW']) vm.runInContext(extractFunction(cobalt, n), ctx)
+vm.runInContext(cobalt.match(/^const CB_CTY_US = [^\n]*\nconst CB_CTY_JP = [^\n]*$/m)[0].replace(/^const /gm, 'var '), ctx)
+for (const n of ['cbStrip', 'cbCls', 'cbRate', 'cbAvgNative', 'cbValKRW', 'cbCostKRW', 'cbGainKRW', 'cbNameCountry', 'cbTickerCountry', 'cbCountrySplitDoc']) vm.runInContext(extractFunction(cobalt, n), ctx)
 vm.runInContext(extractFunction(finance, 'finGoalAllocate'), ctx)
 vm.runInContext(extractFunction(workspace, 'reportBuildEntry'), ctx)
 ctx.window._balanceSheet = {}
