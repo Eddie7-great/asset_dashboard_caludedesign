@@ -123,8 +123,8 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
 .fin-section-head>small{font-size:var(--fs-micro);color:var(--dim);text-align:right}
 
 .fin-row-actions{display:flex!important;gap:4px;overflow:visible!important}
-.fin-row-actions button,.fin-form-actions button,.fin-target-inputs>button,.fin-data-hero button,.fin-data-card button{border:1px solid var(--bd2);background:var(--inner);color:var(--tx);border-radius:var(--r-md);min-height:28px;padding:0 10px;font:700 var(--fs-cap) var(--font-ui);cursor:pointer;white-space:nowrap}
-.fin-row-actions button:hover,.fin-form-actions button:hover,.fin-target-inputs>button:hover,.fin-data-hero button:hover,.fin-data-card button:hover{background:var(--hover-bg);border-color:var(--mut)}
+.fin-row-actions button,.fin-form-actions button,.fin-data-hero button,.fin-data-card button{border:1px solid var(--bd2);background:var(--inner);color:var(--tx);border-radius:var(--r-md);min-height:28px;padding:0 10px;font:700 var(--fs-cap) var(--font-ui);cursor:pointer;white-space:nowrap}
+.fin-row-actions button:hover,.fin-form-actions button:hover,.fin-data-hero button:hover,.fin-data-card button:hover{background:var(--hover-bg);border-color:var(--mut)}
 .fin-empty{text-align:center;color:var(--dim);font-size:var(--fs-cap)}
 .fin-callout{display:block;margin-top:10px;padding:8px 10px;border-radius:var(--r-md);background:var(--inner);color:var(--mut)}.fin-callout.warn{color:var(--dn);background:var(--dnSoft)}.fin-callout.ok{color:var(--up);background:var(--upSoft)}
 /* 입력란은 트랙 상한(208px)까지만 늘어난다 — 1fr 3열이면 FHD에서 한 칸이 530px가 된다 */
@@ -144,7 +144,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
 @media (max-width:1100px){.fin-data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fin-data-support-grid{grid-template-columns:1fr}}
 @media (max-width:768px){.fin-data-grid{grid-template-columns:1fr}.fin-form-grid{grid-template-columns:1fr}.fin-data-hero{align-items:flex-start;flex-direction:column}.fin-data-card{grid-template-columns:minmax(0,1fr) auto}.fin-guidance,.fin-price-steps,.fin-price-bottom{grid-template-columns:1fr}.fin-price-actions{flex-wrap:wrap}.fin-section{padding:14px}.fin-nw-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fin-nw-stats>div:nth-child(3){grid-column:1/-1}
   /* 모바일은 조회 전용 — 폼과 편집 버튼을 감추는 대신 왜 안 보이는지 안내를 띄운다 */
-  #fin-goal-form,.fin-goal-add-btn,.fin-form-actions,.fin-row-actions,.fin-target-inputs>button,.cb-tax-import{display:none!important}
+  #fin-goal-form,.fin-goal-add-btn,.fin-form-actions,.fin-row-actions,.fin-target-status,.cb-tax-import{display:none!important}
   .fin-mobile-note{display:block}}
     /* ── 디자인 토큰 ─ 다크 · 네이비(공통: 어두운 바탕) ──────────
        네이비는 다크 토큰을 이어받고 바탕·유리·글자 톤만 남색으로 덮어쓴다. */
