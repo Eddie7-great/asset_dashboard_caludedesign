@@ -687,7 +687,7 @@ assert.match(cobaltSource, /<label class="cb-tax-memo-field"><span class="sr-onl
 assert.doesNotMatch(workspaceSource, /cb-tax-entry-form\{grid-template-columns:65px/, '고정 그리드 템플릿은 flex 로 대체했다')
 assert.match(styleSource, /\.cb-gift-field\{max-width:216px\}/, '증여 페이지 입력 라벨 폭 상한')
 assert.match(styleSource, /@media \(max-width: 768px\) \{[\s\S]*\.cb-gift-field\{max-width:none\}/, '모바일에서는 증여 입력 라벨 폭 상한 해제')
-assert.match(cobaltSource, /const field = \(label, input\) => `<label class="cb-gift-field"/, '증여 입력 라벨이 폭 상한 클래스를 단다')
+assert.match(cobaltSource, /const field = \(label, input, cls\) => `<label class="cb-gift-field\$\{cls\?' '\+cls:''\}" style="display:flex;flex-direction:column;gap:5px">/, '증여 입력 라벨이 폭 상한 클래스를 달고, 폭은 인라인 style 에 두지 않는다')
 assert.match(styleSource, /\.cb-scroll\{[^}]*padding:0 6px 24px 0\}/, '본문 하단 데드 스페이스 축소')
 assert.match(styleSource, /\.fin-section\{padding:13px 16px;margin-top:9px/, '재무 카드 내부·바깥 여백 압축')
 assert.match(financeSource, /<div class="fin-target-inputs">[\s\S]*label class="threshold"[\s\S]*finSaveTarget\(\)">목표 저장<\/button><\/div><div class="fin-rebal-comparison"><div class="fin-rebal-main">\$\{finRebalBulletHtml\(ta\)\}\$\{finNewMoneyBarHtml\(ta\)\}<div class="fin-rebal-table"[\s\S]*finPortfolioReferences/, '자산군·허용 편차·목표 저장을 카드 전체 폭 한 줄에 두고, 그 아래 좌측에 조정표를 배치')
@@ -759,6 +759,16 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
   assert.match(cobaltSource, /const priorAmountField=\(kind,prior\)=>prior\.fromLedger&&prior\.count>0\?'':/, '수기 합계 칸은 기록장이 비었을 때만(기록장 합계는 위 표에 있다)')
   assert.doesNotMatch(cobaltSource, /cbGiftSetPrior\('\$\{kind\}','(confirmed|asOf)'|cb-gift-prior-check|giftEditState/, '확인 체크·기준일 칸을 다시 두지 않는다(2026-12-08 소연)')
   assert.match(cobaltSource, /\$\{spouseT>0\?`<div class="cb-gift-detail">\$\{spouseBody\}<\/div>`:giftEmptyNote\}/, '금액이 0 인 부부 계획은 빈 그래프 대신 안내')
+  // 계획 수정 입력칸은 한 줄(2026-12-08 소연 '입력칸이 두 줄이라 보기 싫다') — 설정 칸과 금액 칸이 한 줄(cb-gift-plan-row 하나)
+  for (const name of ['childSettings', 'spouseSettings']) {
+    const src = cobaltSource.match(new RegExp('const ' + name + '=`[\\s\\S]*?`;\\n'))[0]
+    assert.equal((src.match(/<div /g) || []).length, 1, name + ': 입력칸을 두 줄로 나누지 않는다')
+    assert.match(src, /^const \w+=`\s*<div class="cb-gift-plan-row"/, name + ': 한 줄 칸')
+    assert.doesNotMatch(src, /공제 자동 갱신일이 아닙니다/, name + ': 같은 안내는 탭 위 설명줄에만')
+  }
+  assert.match(workspaceSource, /\.cb-gift-plan-row\{display:flex;flex-wrap:wrap;/, '좁으면 금액 칸이 다음 줄로(줄바꿈), 넓으면 한 줄')
+  assert.match(cobaltSource, /연령대는 공제 자동 갱신일이 아닙니다 · \$\{years\}년 계획/, '탭 설명줄이 연령대 = 공제 갱신일 아님을 밝힌다')
+  assert.doesNotMatch(workspaceSource + styleSource, /\.cb-gift-settings/, '예전 설정 칸 격자는 지웠다')
   assert.match(cobaltSource, /ontoggle="_cbGiftEditOpen\.\$\{kind\}=this\.open"/, "'계획 수정' 펼침 상태는 재렌더에도 유지")
 }
 

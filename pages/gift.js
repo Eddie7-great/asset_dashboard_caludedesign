@@ -536,7 +536,8 @@ function cbRenderGift(){
     cbOwnerBtns(_cbTaxOwner,'cbTaxOwner'));
 
   // 입력 필드 (라벨 + 인풋)
-  const field = (label, input) => `<label class="cb-gift-field" style="flex:1;min-width:132px;display:flex;flex-direction:column;gap:5px">
+  // 칸 폭은 workspace-ui.css(.cb-gift-field·.cb-gift-plan-row) — 인라인 style 에 폭을 두지 않는다. cls = 'is-date'(날짜·월) / 'is-num'(짧은 숫자)
+  const field = (label, input, cls) => `<label class="cb-gift-field${cls?' '+cls:''}" style="display:flex;flex-direction:column;gap:5px">
       <span style="font-size:var(--fs-cap);color:var(--lab);font-weight:600">${label}</span>${input}</label>`;
   const moneyInput = (val, onch) => `<input class="cb-input cb-num" value="${val?Number(val).toLocaleString('ko-KR'):''}" placeholder="0"
       inputmode="numeric" oninput="cbGiftFmtInput(this)" onchange="${onch}" style="padding:7px 9px;width:100%;box-sizing:border-box;text-align:right" />`;
@@ -568,16 +569,14 @@ function cbRenderGift(){
   // 남은 공제는 기록장 합계(오늘 기준, 기록이 없으면 0원)로 바로 계산하고, 기록장이 비었을 때만 수기 합계 칸을 이 안에 둔다.
   const giftEditBox=(kind,inner,empty,prior)=>`<details class="cb-gift-edit"${(_cbGiftEditOpen[kind]||empty)?' open':''} ontoggle="_cbGiftEditOpen.${kind}=this.open"><summary>계획 수정 <small>기간·금액을 바꾸면 위 결과가 바로 다시 계산됩니다</small></summary>${inner}${priorAmountField(kind,prior)}</details>`;
   const giftEmptyNote='<div class="cb-gift-empty-plan" role="status">아직 입력한 계획 금액이 없습니다. 아래 \'계획 수정\'에서 금액을 넣으면 구간별 규모와 그래프가 나타납니다.</div>';
+  // 계획 수정 입력칸은 한 줄(2026-12-08 소연 '입력칸이 두 줄이라 보기 싫다') — 설정 3칸 + 연령대 금액 4칸. 같은 안내는 탭 위 설명줄에 있다.
   const childSettings=`
-        <div class="cb-gift-settings" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:13px">
-          ${field('자녀 출생 연월', `<input type="month" class="cb-input cb-num" value="${cbGiftBirth()}" onchange="cbGiftSetBirth(this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`)}
-          ${field('표시 기간(년)', `<input type="number" class="cb-input cb-num" value="${years}" min="5" max="60" onchange="cbGiftSetYears(this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`)}
-          ${field('<span data-tip="상속세 및 증여세법 시행규칙의 현재 유기정기금 평가 이자율입니다. 규칙 버전에서 자동 적용됩니다.">법정 할인율(%)</span>', `<input type="number" class="cb-input cb-num" value="${rate}" readonly aria-readonly="true" style="padding:7px 9px;width:100%;box-sizing:border-box" />`)}
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+        <div class="cb-gift-plan-row" role="group" aria-label="자녀 증여 계획">
+          ${field('자녀 출생 연월', `<input type="month" class="cb-input cb-num" value="${cbGiftBirth()}" onchange="cbGiftSetBirth(this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`, 'is-date')}
+          ${field('표시 기간(년)', `<input type="number" class="cb-input cb-num" value="${years}" min="5" max="60" onchange="cbGiftSetYears(this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`, 'is-num')}
+          ${field('<span data-tip="상속세 및 증여세법 시행규칙의 현재 유기정기금 평가 이자율입니다. 규칙 버전에서 자동 적용됩니다.">법정 할인율(%)</span>', `<input type="number" class="cb-input cb-num" value="${rate}" readonly aria-readonly="true" style="padding:7px 9px;width:100%;box-sizing:border-box" />`, 'is-num')}
           ${child.map(g=>field(`${g.label} (${g.ages})`, moneyInput(g.monthly, `cbGiftSetChild(${g.idx}, this.value)`))).join('')}
         </div>
-        <div style="font-size:var(--fs-cap);color:var(--dim);margin-top:6px">연령대는 월 이체액 시나리오를 나누기 위한 표시일 뿐 <b>공제 자동 갱신일이 아닙니다.</b> 각 금액은 10년 계약을 가정한 현재가치(PV)입니다.</div>
 `;
   const childBody=`
         <div class="cb-gift-seg-list">
@@ -595,14 +594,11 @@ function cbRenderGift(){
         </div>
 `;
   const spouseSettings=`
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:13px">
-          ${field('차트 계획 기준일', `<input type="date" class="cb-input cb-num" value="${cbGiftMarriage()}" onchange="cbGiftSetMarriage(this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`)}
-          ${field('표시 기간(년)', `<input type="number" class="cb-input cb-num" value="${years}" min="5" max="60" onchange="cbGiftSetYears(this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`)}
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+        <div class="cb-gift-plan-row" role="group" aria-label="부부 증여 계획">
+          ${field('차트 계획 기준일', `<input type="date" class="cb-input cb-num" value="${cbGiftMarriage()}" onchange="cbGiftSetMarriage(this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`, 'is-date')}
+          ${field('표시 기간(년)', `<input type="number" class="cb-input cb-num" value="${years}" min="5" max="60" onchange="cbGiftSetYears(this.value)" style="padding:7px 9px;width:100%;box-sizing:border-box" />`, 'is-num')}
           ${spouse.map(g=>field(`${g.idx*10+1}-${(g.idx+1)*10}년 계획 총액`, moneyInput(g.total, `cbGiftSetSpouse(${g.idx}, this.value)`))).join('')}
         </div>
-        <div style="font-size:var(--fs-cap);color:var(--dim);margin-top:6px">계획 구간은 차트 구분일 뿐 <b>공제 자동 갱신일이 아닙니다.</b> 실제 공제는 증여일마다 직전 10년 누계로 판단합니다.</div>
 `;
   const spouseBody=`
         <div class="cb-gift-seg-list">
@@ -629,12 +625,12 @@ function cbRenderGift(){
   const tabs=kinds.length>1?`<div class="sim-view-tabs cb-gift-tabs" role="group" aria-label="자세히 볼 증여">${kinds.map(k=>`<button type="button" class="cb-btn" data-gift-tab="${k}" aria-pressed="${k===tab}" onclick="cbGiftTab('${k}')">${TAB_LABEL[k]}</button>`).join('')}</div>`
     :`<div class="cb-gift-detail-title">${TAB_LABEL[tab]||''}</div>`;
   const detail=tab==='child'?`
-      <div class="cb-gift-detail-sub">연령대별 월 이체 계획 · 각 금액은 10년 계약을 가정한 현재가치(PV) · 연령대는 공제 갱신일이 아닙니다 · ${years}년 계획</div>
+      <div class="cb-gift-detail-sub">연령대별 월 이체 계획 · 각 금액은 10년 계약을 가정한 현재가치(PV) · 연령대는 공제 자동 갱신일이 아닙니다 · ${years}년 계획</div>
       ${childPvT>0?`<div class="cb-gift-detail">${childBody}</div>`:giftEmptyNote}
       <div class="cb-gift-detail-total">전체 계획 PV 단순합계 <b class="cb-num">${cbKrw(childPvT)}</b> <span data-tip="서로 다른 시점의 계획 현재가치를 합한 참고값이며 최근 10년 과세가액이 아닙니다.">(세액 판정 아님)</span></div>
       ${giftEditBox('child',childSettings,!(childPvT>0),childPrior)}`
     :tab==='spouse'?`
-      <div class="cb-gift-detail-sub">10년 구간별 계획 총액 · 배우자 공제액 6억원 참고 · 계획 구간은 공제 갱신일이 아닙니다 · ${years}년 계획</div>
+      <div class="cb-gift-detail-sub">10년 구간별 계획 총액 · 배우자 공제액 6억원 참고 · 계획 구간은 공제 자동 갱신일이 아닙니다 · ${years}년 계획</div>
       ${spouseT>0?`<div class="cb-gift-detail">${spouseBody}</div>`:giftEmptyNote}
       <div class="cb-gift-detail-total">전체 계획 총액 <b class="cb-num">${cbKrw(spouseT)}</b> <span class="cb-gift-sum-desc">(여러 10년 구간 단순합계)</span></div>
       ${giftEditBox('spouse',spouseSettings,!(spouseT>0),spousePrior)}`:'';
