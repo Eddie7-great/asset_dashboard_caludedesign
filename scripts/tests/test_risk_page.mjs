@@ -151,7 +151,7 @@ const plainVol = context.cbRisk('본인').vol
 rows = volRowsLev
 const levVol = context.cbRisk('본인').vol
 assert.ok(Math.abs(levVol - plainVol * 2) < 1e-9, `2배 상품의 변동성 기여는 두 배 (${plainVol} → ${levVol})`)
-assert.match(source, /레버리지·인버스 상품은 노출 배수만큼 키워 반영합니다/, '변동성 툴팁이 근거를 밝힌다')
+assert.match(source, /레버리지·인버스는 배수만큼/, '변동성 툴팁이 근거를 밝힌다')
 
 // ── ETF 간 중복도 ──────────────────────────────────────────────────────
 // cbLookThrough 는 '직접 보유와 겹치는 부분'만 센다. 직접 보유가 없으면 0 으로 보이므로

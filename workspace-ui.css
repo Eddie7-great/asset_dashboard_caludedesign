@@ -2840,9 +2840,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .chs-show-btns{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
 .chs-legend .chs-legend-br{flex-basis:100%;height:0}
 .chs-show-btns>span{font-size:var(--fs-cap);color:var(--lab)}
-/* 설명 상자(2026-12-07 Eddie '카드보다 크고 색이 튄다', 12-08 '마우스 올리면 사이드바·배경에 큰 사각 판이 드러난다') — 뒤 흐림(backdrop-filter)은 쓰지 않는다: 설명 상자는 마우스를 올릴 때마다 생겼다 사라지는데, 크롬은 흐림 층이 새로 생기면 화면 전체의 다른 유리판 흐림까지 다시 그려 판처럼 보이게 한다. 색 토큰(--tipbg)에 투명도만 준다. */
-.cb-chart-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14)}
-.pro-xh-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
-.cf-sk-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14)}
-.chs-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
-.table-float-tip{background:color-mix(in srgb,var(--tipbg) 92%,transparent);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+/* 설명 상자(2026-12-07 Eddie '카드보다 크고 색이 튄다', 12-08 '마우스 올리면 사이드바·배경에 큰 사각 판이 드러난다') — 뒤 흐림(backdrop-filter)은 쓰지 않는다: 설명 상자는 마우스를 올릴 때마다 생겼다 사라지는데, 크롬은 흐림 층이 새로 생기면 화면 전체의 다른 유리판 흐림까지 다시 그려 판처럼 보이게 한다. 색 토큰(--tipbg)을 불투명 바탕(--bg2) 위에 깐다 — 흐림을 뺀 뒤 92% 바탕으로는 뒤 카드의 큰 숫자·제목이 설명 글자 사이로 비쳐 겹쳐 읽혔다(2026-12-08 소연 '텍스트 박스가 글자를 가린다'). */
+.cb-chart-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.pro-xh-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.cf-sk-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.chs-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.table-float-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}

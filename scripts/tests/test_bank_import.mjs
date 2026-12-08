@@ -289,7 +289,7 @@ assert.match(src, /integrity = sri/, 'pdf.js 는 SRI 로 고정')
 assert.doesNotMatch(src, /fetch\(|authFetch\(|setKV\(/, '파일 내용을 서버로 보내지 않는다(저장은 saveExtDataToKV 의 묶은 줄뿐)')
 assert.doesNotMatch(src, /localStorage/, '파일 내용을 브라우저에 남기지 않는다')
 assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /우리은행|토스/, '화면에 은행 이름을 쓰지 않는다')
-assert.match(css, /\.cf-sk-tip\{[^}]*background:color-mix\(in srgb,var\(--tipbg\)/, '생키 설명 상자는 공통 설명 상자 토큰')
+assert.match(css, /\.cf-sk-tip\{[^}]*background:linear-gradient\(var\(--tipbg\),var\(--tipbg\)\),var\(--bg2\)/, '생키 설명 상자는 공통 설명 상자 토큰')
 assert.match(fs.readFileSync(new URL('../../core/startup.js', import.meta.url), 'utf8'), /cfImportClose\(\)/, 'Esc 로 닫는다')
 
 // 창 그리기(메모리 상태) — 단계·카드 탭

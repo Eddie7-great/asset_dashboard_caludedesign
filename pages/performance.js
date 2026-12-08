@@ -262,7 +262,7 @@ function cbRenderPerf(){
   const volOk=real.mode==='daily'&&st&&st.vol!=null;
   const volWait=`기록 ${real.costDays||0}일 · ${CB_PERF_VOL_MIN}일부터`;
   const kpis=cbProKpis([
-    {key:'twr',label:'수익률',tip:"넣은 돈을 뺀 시간가중 수익률입니다. 매일 기록의 매입원가가 20일 이상 쌓이면 일별로, 그 전에는 월말 기록으로 잽니다(달마다 '값 변동 ÷ (월초 + 넣은 돈의 절반)'을 이어 곱함).",
+    {key:'twr',label:'수익률',tip:"넣은 돈을 뺀 시간가중 수익률입니다. 매일 기록이 20일 이상 쌓이면 일별로, 그 전에는 월말 기록으로 잽니다.",
       value:has?cbPerfPct(st.cum):'—',tone:has?cbGainStyle(st.cum,false):grey,countUp:has,left:basis,right:has?`${cbPerfKeyLab(real.from)}부터`:''},
     {key:'sp',label:'S&amp;P 500',tip:'같은 기간 S&P 500(^GSPC) 수익률입니다.',value:cbPerfPct(sp),tone:sp==null?grey:cbGainStyle(sp,false),countUp:sp!=null,left:'초과',right:has&&sp!=null?`<b class="cb-num" style="${cbGainStyle(st.cum-sp,false)}">${cbPerfPp(st.cum-sp)}</b>`:'—'},
     {key:'ks',label:'KOSPI',tip:'같은 기간 KOSPI(^KS11) 수익률입니다.',value:cbPerfPct(ks),tone:ks==null?grey:cbGainStyle(ks,false),countUp:ks!=null,left:'초과',right:has&&ks!=null?`<b class="cb-num" style="${cbGainStyle(st.cum-ks,false)}">${cbPerfPp(st.cum-ks)}</b>`:'—'},
@@ -368,7 +368,7 @@ function cbFxEffectCardHtml(){
   const max=Math.max(1,...known.map(r=>Math.abs(r.gain)+Math.abs(r.fx)));
   const seg=(v,cls)=>v?`<i class="${cls}${v<0?' is-neg':''}" style="width:${(Math.abs(v)/max*100).toFixed(1)}%"></i>`:'';
   return `<div class="cb-panel cb-fx-card">
-    <div class="cb-fx-head"><div class="cb-panel-title"><span data-tip="보유 목록의 평가손익은 매입금액도 오늘 환율로 바꿔 계산하므로 환율이 오르내려 생긴 손익이 빠져 있습니다. 매수 평균 환율을 적은 종목만 그 몫을 따로 셉니다. 보유 목록 숫자는 바꾸지 않습니다.">환율 효과</span> <small>· 외화 주식 · 원화로 본 손익 = 평가손익 + 환율 효과</small></div></div>
+    <div class="cb-fx-head"><div class="cb-panel-title"><span data-tip="보유 목록 평가손익은 매입금액도 오늘 환율로 바꿔 환율 몫이 빠져 있습니다. 매수 평균 환율을 적은 종목만 그 몫을 따로 셉니다.">환율 효과</span> <small>· 외화 주식 · 원화로 본 손익 = 평가손익 + 환율 효과</small></div></div>
     ${known.length?`<div class="cb-fx-sum">
       <div><small>평가손익 <em>보유 목록과 같은 값</em></small><b style="${cbGainStyle(g)}">${sgn(g)}</b></div>
       <span class="cb-fx-op">+</span>

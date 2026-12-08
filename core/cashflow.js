@@ -1135,7 +1135,7 @@ function cfStackHtml(rows){
     return `<div class="cf-stack-col${last?' is-on':''}${r.rate!=null&&r.rate<0?' is-neg':''}" title="${tip}"><b>${label}</b><span class="cf-stack-bar">${bars}</span><small>${r.m}월</small><em class="${r.left<0?'c-dn':''}">${net}</em></div>`;
   }).join('');
   const aria=rows.map(r=>`${r.m}월 ${r.rate==null?'수입 없음':r.rate<0?'적자':'저축률 '+Math.round(r.rate)+'%'}`).join(', ');
-  return `<div class="cf-stack-head"><b data-tip="막대 하나가 그 달 수입 100%입니다(지출이 수입보다 많으면 지출 100%). 위 숫자는 저축률(저축/투자 + 남은 돈 ÷ 수입) — 저축/투자는 자산으로 옮겨 간 돈이라 소비에서 빼고 셉니다. 아래 숫자는 그 달 남은 돈(순현금흐름)입니다.">달마다 수입을 어떻게 나눴나</b><span>최근 6개월</span></div>`
+  return `<div class="cf-stack-head"><b data-tip="막대 하나 = 그 달 수입 100%입니다(지출이 더 많으면 지출 100%). 위 숫자는 저축률((저축/투자 + 남은 돈) ÷ 수입), 아래 숫자는 그 달 남은 돈입니다.">달마다 수입을 어떻게 나눴나</b><span>최근 6개월</span></div>`
     +`<div class="cf-stack-chart" role="img" aria-label="최근 6개월 수입 나눔 — ${aria}">${cols}</div>`
     +`<div class="cf-stack-legend">${used.map(([,l,c,hatch])=>`<span><i class="${hatch?'is-saving':''}" style="background:${c}"></i>${_cfEsc(l)}</span>`).join('')}</div>`
     ;

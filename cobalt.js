@@ -129,7 +129,7 @@ function cbCountryNote(items, short){
   return `<span>ETF ${n}개는 담은 회사의 나라로 나눔 · 상장된 곳과 달라진 금액 <b class="cb-num">${shortWon(moved)}</b>`
     +(dates.length?` · 구성 ${dates[0].slice(5).replace('-','/')} 기준`:'')+(byName?` · 자료 없는 ${byName}개는 이름으로`:'')+'</span>';
 }
-const CB_CTY_TIP = '미국·한국·일본 주식 = 실제로 담은 회사의 나라. 원화로 산 S&P500 ETF 는 미국 주식, 한국·미국 회사가 섞인 ETF 는 담은 비율대로 나눕니다. 채권·현금 몫과 구성 자료가 없는 ETF 는 이름(미국·S&P·나스닥·일본…)으로, 그것도 없으면 상장된 곳으로 셉니다.';
+const CB_CTY_TIP = '주식 나라는 실제로 담은 회사 기준입니다(섞인 ETF 는 비율대로, 구성 자료가 없으면 이름·상장된 곳으로).';
 // 환율·평가액·매입금액의 단일 출처는 core/data.js(curRate·assetValueKRW·assetCostKRW·assetGainKRW·assetAvgNative)다.
 // 여기 cb* 는 이름만 남긴 별칭 — 식을 다시 적지 않는다(2026-11-25 숫자 일관성 점검).
 function cbRate(cur){ return curRate(cur); }
@@ -863,7 +863,7 @@ function cbRisk(ownerFilter){
           ]),
   ];
   // 항목 이름 말풍선 — 예전 점수 카드 아래 세 줄(변동성·환노출·현금)이 하던 설명을 그 항목 이름에 붙인다(2026-12-02 재설계에서 세 줄은 목록과 같은 숫자라 없앴다).
-  const tipOf={'추정 연 변동성':'자산군별 역사적 변동성의 보유비중 가중평균이며, 레버리지·인버스 상품은 노출 배수만큼 키워 반영합니다. 1년간 수익률이 오르내리는 폭의 추정치입니다. 종목별 실제 변동성이나 종목 간 상관관계는 반영하지 않습니다.',
+  const tipOf={'추정 연 변동성':'자산군별 역사적 변동성을 보유 비중으로 가중평균한 1년 추정치입니다(레버리지·인버스는 배수만큼). 종목별 실제 변동성·상관관계는 반영하지 않습니다.',
     '환노출 (원화 기준)':'원화가 아닌 통화(USD·JPY·AUD)로 표시된 자산의 비중. 환율 변동에 노출됩니다.'};
   cards.forEach(c=>{ if(tipOf[c.title]) c.tip=tipOf[c.title]; });
   const fxCard=cards.find(c=>c.title.startsWith('환노출'));
@@ -964,7 +964,7 @@ function cbRiskInsights(ownerFilter, baseRisk){
       detail:overlapUnknown?(overlapPending?'구성종목 확인 중…':'구성종목을 받지 못함 · 확인 필요'):(overlapPct>0?`간접 중복 ${cbDisp(overlapVal)}`:'직접·간접 중복 없음'),
       tone:overlapUnknown?(overlapPending?'var(--lab)':warn):toneHigh(overlapPct,5,15),
       meter:overlapUnknown?null:{value:overlapPct,warnAt:5,badAt:15,max:30},
-      tip:'직접 보유한 개별 회사와 보유 ETF 구성종목이 겹쳐 추가된 간접 보유분을 투자자산으로 나눈 비중입니다. 직접 보유가 없는 회사는 여기에 잡히지 않으므로 ETF 간 중복도를 함께 보세요.',
+      tip:'직접 보유한 회사가 ETF 안에도 있어 더해진 간접 보유분 ÷ 투자자산입니다. ETF끼리 겹치는 몫은 ETF 간 중복도에서 봅니다.',
     },
     {
       // 위 카드가 못 보는 부분 — 직접 보유가 없어도 여러 ETF 가 같은 회사를 담고 있으면 편중이다.
@@ -977,7 +977,7 @@ function cbRiskInsights(ownerFilter, baseRisk){
         :crossOverlap.provisional&&crossOverlap.count===0?'var(--lab)'
         :toneHigh(crossOverlap.pct,15,30),
       meter:crossOverlap.etfCount===0||(crossOverlap.provisional&&crossOverlap.count===0)?null:{value:crossOverlap.pct,warnAt:15,badAt:30,max:60},
-      tip:'같은 소유주가 가진 서로 다른 ETF 가 동시에 담고 있는 회사의 간접 보유분 합계를 투자자산으로 나눈 비중입니다. 직접 보유 여부와 무관하게 셉니다 — 테마가 몰린 포트폴리오는 섹터 분류가 흩어져 있어도 실제로는 같은 회사에 겹쳐 노출됩니다. 구성종목을 확인하지 못한 ETF 는 합산에서 빼고 그 사실을 함께 표시합니다.',
+      tip:'같은 소유주의 서로 다른 ETF 가 함께 담은 회사의 간접 보유분 ÷ 투자자산입니다(직접 보유와 상관없이). 구성종목을 못 받은 ETF 는 빼고 그 사실을 표시합니다.',
     },
     {
       id:'effective-holdings', title:'실효 종목 수', value:effectiveCount.toFixed(1)+'개',
@@ -1400,7 +1400,7 @@ function cbRenderDash(){
       left:dayBase>0?`<b class="cb-num" style="${cbGainStyle(dayAbs,false)}">${cbPct(dayAbs/dayBase)}</b>`:'시세 연동 종목 없음',right:dayN?`${dayN}종목 연동`:''},
     {key:'gain',label:'평가손익',tip:'현재 평가액 − 매입금액. 현금과 취득가 미상 자산은 빼고 계산합니다(보유 목록과 같은 기준).',value:cbSignDisp(gainAbs),tone:cbGainStyle(gainAbs,false),countUp:true,
       left:`<b class="cb-num" style="${cbGainStyle(gainAbs,false)}">${cbPct(gainAbs/costTot)}</b>`,right:`매입 ${shortWon(costTot)}`},
-    {key:'ytd',label:'올해 수익률',tip:"넣은 돈을 뺀 수익률(시간가중)입니다 — 달마다 '값이 오르내린 몫 ÷ (월초 금액 + 넣은 돈의 절반)'을 이어 곱했습니다. 성과 화면 '진짜 내 수익률'과 같은 계산이고, 월말 기록이 있는 달만 셉니다.",
+    {key:'ytd',label:'올해 수익률',tip:"넣은 돈을 뺀 시간가중 수익률입니다(성과 화면과 같은 계산). 달마다 '값 변동 ÷ (월초 + 넣은 돈의 절반)'을 이어 곱했고, 월말 기록이 있는 달만 셉니다.",
       value:ytd?cbPct(ytd.cum):'—',tone:ytd?cbGainStyle(ytd.cum,false):'color:var(--lab)',countUp:!!ytd,go:"switchView('perf2')",
       left:ytd?`S&amp;P <b class="cb-num">${ytd.sp!=null?cbPct(ytd.sp):'—'}</b>`:'월말 기록 2달부터',
       right:ytd?`${Number(ytd.from.slice(5))}월부터`:''},
