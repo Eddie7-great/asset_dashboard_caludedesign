@@ -120,7 +120,8 @@ function retCalculate(input){
   return {fv,withdraw,contributed,growth:fv-contributed,realRate:real*100,months:n,drawMonths:m,series};
 }
 // 은퇴 자금 예상은 목표 화면 아래로 옮겼다(2026-12-05) — 처음 값은 그 화면의 소유주 범위에서
-function retOwner(){ return typeof _finPlanOwner!=='undefined'?_finPlanOwner:_simOwner; }
+// 은퇴 자금 예상은 목표 화면 맨 아래 카드다 — 목표 화면은 가구 공통이라(2026-12-08 소유주 탭 없앰) 처음 값도 가구 전체에서 가져온다.
+function retOwner(){ return '전체'; }
 function retDefaults(){
   const rows=finRows(finOwnerF(retOwner()));
   const current=rows.reduce((s,r)=>s+r.val,0), monthly=rows.reduce((s,r)=>s+cbDcaPerMonthKRW(r.i),0);

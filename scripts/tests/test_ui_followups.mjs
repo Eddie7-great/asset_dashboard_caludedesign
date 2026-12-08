@@ -282,7 +282,9 @@ assert.match(scriptSource, /textfont: \{[\s\S]{0,120}color: textColor\s*\}/, '�
   const tones = scriptSource.match(/const _BUBBLE_THEME_TONES = \{[\s\S]*?\n\};/)[0];
   for (const a of [...tones.matchAll(/(?:leaf|grp)Alpha:([.\d]+)/g)].map(m => Number(m[1]))) assert.ok(a > 0 && a <= 0.6, '유리 타일 투명도는 0.6 이하');
 }
-assert.match(scriptSource, /const trace = \{\n\s*type: 'treemap',[\s\S]*tiling: \{ packing: 'squarify'[\s\S]*pathbar: \{ visible: true[\s\S]*textinfo: 'label\+percent root',[\s\S]*text: labels\.map\(\(label, i\) => customdata\[i\]\.kind === 'leaf' \? _bubbleWrapLabel\(label\) : label\),\n\s*texttemplate: customdata\.map\(d => \(d\.kind === 'leaf' && d\.weight < 2\) \? '<b>%\{text\}<\/b>' : '<b>%\{text\}<\/b><br>%\{percentRoot:\.1%\}'\)[\s\S]*size: 16,/, '비중 분석은 트리맵 — 경로 막대로 드릴다운 위치를 보여 주고 칸 안에 굵은 이름·비중을 16px 로 쓴다(작은 칸은 이름만)')
+assert.match(scriptSource, /const trace = \{\n\s*type: 'treemap',[\s\S]*tiling: \{ packing: 'squarify'[\s\S]*pathbar: \{ visible: true, side: 'top', thickness: 30, textfont: \{ family: fontUi, size: 13, color: subColor \} \},[\s\S]*textinfo: 'label\+percent root',[\s\S]*text: labels\.map\(\(label, i\) => customdata\[i\]\.kind === 'leaf' \? _bubbleWrapLabel\(label\) : label\),[\s\S]{0,80}\n\s*texttemplate: customdata\.map\(d => d\.kind !== 'leaf' \? `<span style="color:\$\{subColor\}">%\{text\}<\/span>` : d\.weight < 2 \? '<b>%\{text\}<\/b>' : '<b>%\{text\}<\/b><br>%\{percentRoot:\.1%\}'\)[\s\S]*textfont: \{\s*family: fontUi,\s*size: 13,\s*color: textColor\s*\}/, '비중 분석은 트리맵 — 경로 막대로 드릴다운 위치를 보여 주고, 칸 글자는 앱 글꼴·본문 13px(종목 이름 굵게·비중 보통 굵기, 소유주·섹터 머리글과 경로 막대는 보조 글자색; 2026-12-08 사용자 결정 글꼴 A안, 작은 칸은 이름만)')
+assert.match(scriptSource, /const subColor = cssVar\('--t2',[^)]*\);\n\s*const fontUi = cssVar\('--font-ui',/, '트리맵 글꼴·보조색은 테마 토큰에서 꺼낸다(Plotly 는 CSS 변수를 못 읽는다)')
+assert.equal((scriptSource.match(/family: "'Manrope'/g) || []).length, 0, '트리맵 글꼴 이름을 칸마다 직접 적지 않는다(--font-ui 한 곳)')
 {
   const wrapContext = {}
   vm.createContext(wrapContext)
@@ -421,9 +423,11 @@ assert.equal(upcomingAnnual[0].amount, 120_000, '연 1회 지급은 회차 금�
 assert.match(cobaltSource, /세액 참고 합계[\s\S]*일반 · 해외주식[\s\S]*'해외 기본공제'[\s\S]*일반 · 국내주식[\s\S]*ISA 계좌[\s\S]*연금저축 계좌/, '양도소득세 상단 위젯을 참고합계·해외·공제·국내·ISA·연금 순으로 배치')
 {
   // 여섯 장 모두 같은 뼈대 — 대표 숫자·세부 줄이 같은 높이에서 시작한다(2026-11-25)
-  // 2026-12-06: 카드 여섯 장은 taxCards 배열로 만들고, 올해 기록 없는 계좌는 아래 접힌 줄(.cb-tax-quiet)로 내린다
+  // 2026-12-06: 카드 여섯 장은 taxCards 배열로 만들고, 올해 기록 없는 계좌는 아래 한 줄(.cb-tax-quiet)로 내린다
+  // 2026-12-08: 그 줄은 카드 대신 이름 단추 + 말풍선(시안 B) — 여섯 장의 값(card)은 같은 뼈대 cbTaxCardHtml 에 그대로 넘긴다
   const top = cobaltSource.slice(cobaltSource.indexOf('const taxCards = ['), cobaltSource.indexOf('${taxSummary.legacy?'))
-  assert.equal((top.match(/html:cbTaxCardHtml\(\{/g) || []).length, 6, '세금 상단 카드는 cbTaxCardHtml 6장')
+  assert.equal((top.match(/\{quiet:[^,]+, card:\{tone:/g) || []).length, 6, '세금 상단 카드 값은 6장')
+  assert.match(top, /taxLive\.map\(c=>cbTaxCardHtml\(c\.card\)\)/, '위 격자 카드는 모두 cbTaxCardHtml 한 뼈대')
   assert.doesNotMatch(top, /cb-tax-ded-col|cb-tax-half-card|style="display:flex;justify-content:space-between/, '반 높이 카드·인라인 줄 스타일을 다시 쓰지 않는다')
   assert.match(cobaltSource, /heroLab:'연간 현금흐름 참고세액'/, "ISA '연간 현금흐름 참고' 표기는 줄이지 않는다")
   assert.match(workspaceSource, /\.cb-tax-card-row>b\{[^}]*white-space:nowrap/, '세부 줄 값은 줄바꿈하지 않는다')

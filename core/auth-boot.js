@@ -3,8 +3,17 @@
 // =============================================
 // 인증 (로그인)
 // =============================================
+// 로그인 화면 인사말(2026-12-08 사용자 결정 C1) — 지금 시각(로컬)으로 고른다
+function loginGreeting(hour){
+  if(hour>=5&&hour<11) return '좋은 아침이에요';
+  if(hour>=11&&hour<17) return '좋은 오후예요';
+  if(hour>=17&&hour<22) return '좋은 저녁이에요';
+  return '편안한 밤이에요';
+}
 function _setAuthenticatedUi(authenticated){
   const overlay=document.getElementById('login-overlay');
+  const greet=document.getElementById('login-greet');
+  if(greet&&!authenticated) greet.textContent=loginGreeting(new Date().getHours());
   const layout=document.querySelector('.layout');
   if(overlay){
     overlay.style.display=authenticated?'none':'flex';
@@ -135,7 +144,7 @@ async function attemptLogin() {
   errEl.textContent = '';
   const btn = document.querySelector('.login-btn');
   btn.disabled = true;
-  btn.textContent = '확인 중…';
+  btn.setAttribute('aria-label','확인 중…');   // 버튼은 → 아이콘이라 글자 대신 이름만 바꾼다
   btn.setAttribute('aria-busy','true');
   document.getElementById('login-form')?.setAttribute('aria-busy','true');
   try {
@@ -168,7 +177,7 @@ async function attemptLogin() {
     pwEl?.setAttribute('aria-invalid','true');
   }
   btn.disabled = false;
-  btn.textContent = '확인';
+  btn.setAttribute('aria-label','확인');
   btn.removeAttribute('aria-busy');
   document.getElementById('login-form')?.removeAttribute('aria-busy');
 }

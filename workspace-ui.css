@@ -493,36 +493,39 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .fin-road-pin{position:absolute;top:36px;width:18px;height:18px;box-sizing:border-box;transform:translate(-50%,-50%);border:4px solid var(--panelSolid);border-radius:50%;background:var(--c);box-shadow:0 0 0 1px var(--c)}
 .fin-road-stem{position:absolute;top:46px;bottom:-12px;width:2px;transform:translateX(-50%);background:var(--c);opacity:.45}
 .fin-road-num{position:absolute;top:calc(36px - var(--s)*26px);display:flex;align-items:center;justify-content:center;width:24px;height:24px;box-sizing:border-box;transform:translate(-50%,-50%);border:2px solid var(--panelSolid);border-radius:50%;background:var(--c);color:var(--on-acc);font-size:var(--fs-cap);font-weight:800}
-.fin-goal-track{margin-top:12px}
-.fin-goal-track.is-few{display:flex;align-items:stretch}
-.fin-goal-track>.fin-goal-ti{display:flex}
-.fin-goal-track>.fin-goal-ti>.fin-goal-card{flex:1 1 auto;width:100%}
-.fin-goal-track.is-few>.fin-goal-ti{flex:none;width:24%}
-.fin-goal-track.is-many,.fin-goal-track.is-rest{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.fin-goal-ti>time{display:none}
+/* 목표 한 줄 목록(2026-12-08 사용자 결정 A안) — 길 아래 카드 대신 목표마다 한 줄. 줄마다 같은 열 틀이라 칸이 위아래로 맞는다. */
+.fin-goal-list{margin-top:26px}
+.fin-goal-row{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(140px,1fr) minmax(150px,1.1fr) minmax(170px,1.4fr) minmax(130px,.9fr) 104px;align-items:center;column-gap:16px;padding:12px 4px;border-bottom:1px solid var(--bd);font-size:var(--fs-body);color:var(--tx)}
+.fin-goal-row.is-head{padding:6px 4px;font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
+.fin-goal-row>*{min-width:0}
+.fin-goal-row .r,.fin-goal-row-amt,.fin-goal-row-need{text-align:right}
+.fin-goal-row small{display:block;margin-top:2px;font-size:var(--fs-cap);color:var(--lab)}
+.fin-goal-row-name>b{display:flex;align-items:center;gap:6px;font-weight:700}
+.fin-goal-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.fin-goal-row-due{display:none}
+.fin-goal-row-pct{display:flex;align-items:center;gap:10px}
+.fin-goal-row-pct>.fin-meter{flex:1 1 auto;margin-top:0}
+.fin-goal-row-pct>.fin-meter>i.is-done{background:var(--up)}
+.fin-goal-row-pct>b{flex:none;min-width:40px;text-align:right;font-weight:700}
+.fin-goal-row-amt>i{font-style:normal;white-space:nowrap}
+.fin-goal-row>.fin-row-actions{justify-content:flex-end;opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
+/* 수정·삭제는 줄에 마우스를 올리거나 키보드 포커스가 들어올 때만(2026-12-06). 터치 화면은 늘 보인다 */
+.fin-goal-row:hover>.fin-row-actions,.fin-goal-row:focus-within>.fin-row-actions{opacity:1}
+@media(hover:none){.fin-goal-row>.fin-row-actions{opacity:1}}
 .fin-goal-n{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:20px;height:20px;border:1px solid var(--bd2);border-radius:50%;background:none;color:var(--lab);font-size:var(--fs-cap);font-style:normal;font-weight:700}
-.fin-goal-sub{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:20px 0 0;font-size:var(--fs-body);color:var(--mut)}
-.fin-goal-sub>b{font-weight:800;color:var(--tx)}
-.fin-goal-sub+.fin-goal-track{margin-top:10px}
-@media(max-width:1280px){.fin-goal-track.is-many,.fin-goal-track.is-rest{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* 1100px 이하: 길을 숨기고 줄 하나를 '이름·버튼 / 막대 / 금액·매달 필요' 세 층으로 쌓는다. 기한은 이름 아래 한 줄로 옮긴다. */
 @media(max-width:1100px){
   .fin-road{display:none}
-  .fin-goal-track.is-few{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  .fin-goal-track.is-few>.fin-goal-ti{width:auto;margin-left:0!important}
-  .fin-goal-track.is-many,.fin-goal-track.is-rest{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fin-goal-list{margin-top:16px}
+  .fin-goal-row.is-head{display:none}
+  .fin-goal-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name act" "pct pct" "amt need";row-gap:8px;padding:12px 2px}
+  .fin-goal-row-name{grid-area:name}.fin-goal-row-when{display:none}.fin-goal-row-pct{grid-area:pct}
+  .fin-goal-row-amt{grid-area:amt;text-align:left}.fin-goal-row-need{grid-area:need}.fin-goal-row>.fin-row-actions{grid-area:act;align-self:start}
+  .fin-goal-row-due{display:inline}
 }
 @media(max-width:768px){
   #cb-plan2 .fin-goal-hero{padding:20px 16px 18px}
   .fin-goal-hero-say{font-size:var(--fs-sub)}
-  .fin-goal-track.is-few,.fin-goal-track.is-many,.fin-goal-track.is-rest{position:relative;display:flex;flex-direction:column;gap:10px}
-  .fin-goal-track::before{content:"";position:absolute;left:55px;top:12px;bottom:12px;width:2px;background:var(--bd2)}
-  .fin-goal-track>.fin-goal-ti{display:grid;grid-template-columns:48px minmax(0,1fr);gap:16px;width:auto}
-  .fin-goal-ti>time{position:relative;display:block;padding-top:14px;text-align:right;font-size:var(--fs-body);font-weight:800;line-height:1.2;color:var(--tx);font-variant-numeric:tabular-nums}
-  .fin-goal-ti>time>small{display:block;font-size:var(--fs-cap);font-weight:500;color:var(--lab)}
-  .fin-goal-ti>time::after{content:"";position:absolute;right:-13px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--panelSolid)}
-  .fin-goal-ti .fin-goal-card{padding:12px 14px}
-  .fin-goal-card-pct>b{font-size:var(--fs-title)}
-  .fin-goal-sub{flex-direction:column;gap:2px}
 }
 
 /* 비중 막대(보유 목록 비중 칸 holdingsWeightHtml) */
@@ -681,21 +684,26 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cal-list{display:flex;flex-direction:column;margin-top:8px;flex:1 1 auto;min-height:160px;contain:size;position:relative;overflow-y:auto}
 .cal-list-row{display:grid;grid-template-columns:104px 96px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;border-bottom:1px solid var(--bd);font-size:var(--fs-body)}
 .cal-list-when{color:var(--mut);font-size:var(--fs-cap)}
-/* 모든 줄이 좌우 8px 를 같이 비워야 매일 적립 줄(바탕색)과 아래 줄의 칸이 같은 x 에 선다 */
-.cal-daily-row{background:var(--acc-soft);border-radius:var(--r-md);border-bottom:0;margin-bottom:4px}
-/* '매일 적립' 묶음(2026-12-08) — 머리줄(summary)을 누르면 종목별 줄이 펼쳐진다. 화살표는 금액 오른쪽. */
-.cal-daily-group{margin-bottom:4px}
-.cal-daily-group>summary{list-style:none;cursor:pointer}
-.cal-daily-group>summary::-webkit-details-marker{display:none}
-.cal-daily-group>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.cal-daily-group[open]>summary{margin-bottom:0}
-.cal-daily-caret{display:inline-block;width:6px;height:6px;margin-left:8px;border-right:1.5px solid var(--lab);border-bottom:1.5px solid var(--lab);transform:translateY(-2px) rotate(45deg);transition:transform var(--dur-fast) var(--ease-out)}
-.cal-daily-group[open] .cal-daily-caret{transform:translateY(1px) rotate(-135deg)}
-.cal-daily-item{font-size:var(--fs-cap)}
-.cal-daily-per{color:var(--mut);font-size:var(--fs-cap);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cal-daily-item>.cb-num{font-weight:600}
+/* '이 달의 일정' 묶음(2026-12-08 사용자 결정 A안) — 종류마다 한 줄(이름 · 건수 · 합계 · 꺾쇠), 누르면 그 자리에서 날짜별 줄이 펼쳐진다.
+   묶음 안 줄은 종류를 다시 쓰지 않는다(날짜 · 이름 · 금액 세 칸). 매일 적립 줄은 이름 아래 '회당 금액'. */
+.cal-group{border-bottom:1px solid var(--bd)}
+.cal-group>summary{list-style:none;cursor:pointer}
+.cal-group>summary::-webkit-details-marker{display:none}
+/* 목록이 스크롤 칸이라 바깥 테두리는 잘린다 — 키보드 포커스 테두리는 안쪽으로(#171 매일 적립 묶음과 같은 처리) */
+.cal-group>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.cal-group-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto 12px;gap:12px;align-items:center;padding:12px 8px;border-radius:var(--r-md)}
+.cal-group-row:hover{background:var(--hover-bg)}
+.cal-group-row>.cal-kind{font-size:var(--fs-body);font-weight:700;color:var(--tx)}
+.cal-group-n{font-size:var(--fs-cap);color:var(--lab)}
+.cal-group-row>b{font-weight:700}
+.cal-group-caret{justify-self:center;width:6px;height:6px;border-right:1.5px solid var(--lab);border-bottom:1.5px solid var(--lab);transform:rotate(-45deg);transition:transform var(--dur-fast) var(--ease-out)}
+.cal-group[open] .cal-group-caret{transform:rotate(45deg)}
+.cal-group-items{padding:0 0 8px 22px}
+.cal-list-row.cal-group-item{grid-template-columns:104px minmax(0,1fr) auto;padding:6px 8px;border-bottom:0}
+.cal-group-item>.cb-num{font-weight:500}
 .cal-list-title{min-width:0;overflow-wrap:anywhere}
 .cal-list-title>small{margin-left:6px;color:var(--lab)}
+.cal-list-title>small.cal-daily-per{display:block;margin:2px 0 0;white-space:nowrap}
 @media(max-width:1100px){.cal-layout{grid-template-columns:minmax(0,1fr)}.acct-kind-grid,.cal-sum-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cal-list{contain:none;max-height:520px}}
 @media(max-width:768px){
   .acct-kind-grid,.cal-sum-grid{gap:8px}
@@ -706,8 +714,11 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
   .cal-day{flex-basis:100%;text-align:center}
   .cal-list{max-height:none}
   .cal-list-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
-  .cal-list-when{grid-column:1}.cal-list-row>.cal-kind,.cal-list-row>.cal-daily-per{grid-column:2;justify-self:end}
+  .cal-list-when{grid-column:1}.cal-list-row>.cal-kind{grid-column:2;justify-self:end}
   .cal-list-title{grid-column:1}
+  .cal-group-items{padding-left:10px}
+  .cal-list-row.cal-group-item{grid-template-columns:76px minmax(0,1fr) auto}
+  .cal-group-item>.cal-list-when,.cal-group-item>.cal-list-title{grid-column:auto}
 }
 
 /* 증여 기록장 (2026-11-10) — 가족 증여 화면 하단. 입력 폼·삭제 버튼은 휴대폰에서 숨기고 finMobileNote 가 이유를 알린다 */
@@ -791,10 +802,10 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .is-entering .cb-risk-ln:nth-child(4){animation-delay:calc(var(--stagger)*6)}
 .is-entering .cb-risk-ln:nth-child(n+5){animation-delay:calc(var(--stagger)*8)}
 .is-entering .cb-risk-focus-item{animation:cbRise var(--dur) var(--ease-out) both;animation-delay:calc(var(--dur) + var(--stagger)*2)}
-/* 목표: 길이 왼쪽부터 그려지고 핀·카드가 날짜 순서로 뒤따른다 */
+/* 목표: 길이 왼쪽부터 그려지고 핀·목록 줄이 날짜 순서로 뒤따른다 */
 .is-entering .fin-road-line{transform-origin:left center;animation:cbGrow calc(var(--dur)*2) var(--ease-out) both}
 .is-entering :is(.fin-road-pin,.fin-road-stem,.fin-road-num){animation:cbFade var(--dur) var(--ease-out) both;animation-delay:calc(var(--dur) + var(--stagger)*var(--k))}
-.is-entering .fin-goal-track>.fin-goal-ti{animation:cbRise var(--dur) var(--ease-out) both;animation-delay:calc(var(--dur) + var(--stagger)*var(--k,0))}
+.is-entering .fin-goal-list>.fin-goal-row:not(.is-head){animation:cbRise var(--dur) var(--ease-out) both;animation-delay:calc(var(--dur) + var(--stagger)*var(--k,0))}
 /* 결산 표지: 넣은 돈 | 값 변동 막대가 왼쪽부터 자란다 */
 .is-entering .rep-cover-split>i{transform-origin:left center;animation:cbGrow calc(var(--dur)*2) var(--ease-out) both;animation-delay:var(--dur)}
 /* 오른쪽 수정 패널은 오른쪽에서 밀려 들어온다(넓은 화면). 좁은 화면 팝업은 페이드 */
@@ -1081,34 +1092,9 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-tax-month-sum>span{min-width:0}
 /* 목표 화면(2026-11-16) — 상단 3카드는 '라벨 줄 / 값 / 보조 문구' 같은 3층이다(현금 안전판의 목표 개월 입력은 라벨 줄 오른쪽). */
 .fin-goal-kpis em .warn{color:var(--warn-tx)}
-/* 줄마다 따로 격자를 잡으면 금액 글자 수에 따라 막대 길이 기준이 줄마다 달라진다 — 목록 전체가 한 격자다. */
-.fin-goal-card .fin-meter>i{display:block;height:100%;border-radius:var(--r-sm);background:var(--acc)}
-.fin-goal-card .fin-meter>i.is-done{background:var(--up)}
-/* 목표 카드 — 이름+판정 배지 / 날짜·연결 / 달성률·금액 / 굵은 막대 / 사실 4줄 / 수정·삭제. 줄 수가 달라도 버튼은 바닥에 선다. */
-.fin-goal-card{display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:14px 16px;min-width:0;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--inner-bg)}
-.fin-goal-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
-.fin-goal-card-head>strong{display:flex;align-items:center;gap:6px;font-size:var(--fs-card);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.fin-goal-card>small{font-size:var(--fs-cap);color:var(--lab);margin-top:-4px}
-.fin-goal-card-pct{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:4px}
-.fin-goal-card-pct>b{font:800 var(--fs-kpi)/1.1 var(--font-num);letter-spacing:-.02em;color:var(--tx)}
-.fin-goal-card-pct>span{font-size:var(--fs-cap);color:var(--mut);font-family:var(--font-num);font-variant-numeric:tabular-nums;text-align:right}
-.fin-goal-card-pct>span>i{font-style:normal;white-space:nowrap}
-.fin-goal-card .fin-meter{height:var(--bar-h-lg);margin-top:0}
-.fin-goal-facts{margin:4px 0 0;display:flex;flex-direction:column;gap:5px}
-.fin-goal-facts>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:var(--fs-cap)}
-.fin-goal-facts dt{color:var(--lab)}
-.fin-goal-facts dd{margin:0;font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:700;text-align:right;white-space:nowrap}
-.fin-goal-card>.fin-row-actions{margin-top:auto;padding-top:6px;justify-content:flex-end;opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
-/* 수정·삭제는 카드에 마우스를 올리거나 키보드 포커스가 들어올 때만(2026-12-06). 터치 화면은 늘 보인다 */
-.fin-goal-card:hover>.fin-row-actions,.fin-goal-card:focus-within>.fin-row-actions{opacity:1}
-@media(hover:none){.fin-goal-card>.fin-row-actions{opacity:1}}
-.fin-goal-done{margin:2px 0 0;font-size:var(--fs-cap);color:var(--lab)}
-/* 목표 판정은 알약 배지가 아니라 색 점 + 글자(2026-12-06 'AI 티' 점검) */
-.fin-goal-card .fin-goal-chip{display:inline-flex;align-items:center;gap:6px;padding:0;border-radius:0;background:none!important;font-size:var(--fs-cap);color:var(--c)}
-.fin-goal-card .fin-goal-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
-.fin-goal-chip,.fin-acct-chip{flex:none;font-style:normal;font-size:var(--fs-micro);font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:var(--seg-bg);color:var(--mut);white-space:nowrap}
-.fin-goal-chip.is-ok,.fin-goal-chip.is-done,.fin-acct-chip.is-ok{background:color-mix(in srgb,var(--up) 14%,transparent);color:var(--up)}
-.fin-goal-chip.is-short,.fin-goal-chip.is-over,.fin-acct-chip.is-warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn-tx)}
+.fin-acct-chip{flex:none;font-style:normal;font-size:var(--fs-micro);font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:var(--seg-bg);color:var(--mut);white-space:nowrap}
+.fin-acct-chip.is-ok{background:color-mix(in srgb,var(--up) 14%,transparent);color:var(--up)}
+.fin-acct-chip.is-warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn-tx)}
 .fin-acct-chip.is-info{background:var(--acc-soft);color:var(--acc)}
 /* 계좌 배치 진단 — 표(긴 진단 문장이 한 칸에 11px 로 들어가던) 대신 유형 구성 막대 + 계좌 카드. 점검 대상 계좌가 맨 앞이다. */
 .fin-acct-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:9px;font-size:var(--fs-cap);color:var(--mut)}
@@ -1961,16 +1947,17 @@ body{font-variant-numeric:tabular-nums}
 #cb-tax2 .cb-tax-summary-grid.is-n3{grid-template-columns:repeat(3,minmax(0,1fr))}
 #cb-tax2 .cb-tax-summary-grid.is-n4{grid-template-columns:repeat(4,minmax(0,1fr))}
 #cb-tax2 .cb-tax-summary-grid.is-n5{grid-template-columns:repeat(5,minmax(0,1fr))}
-.cb-tax-quiet{margin-top:8px}
-.cb-tax-quiet>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:9px 14px;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--panel);font-size:var(--fs-cap);color:var(--lab);cursor:pointer;list-style:none}
-.cb-tax-quiet>summary::-webkit-details-marker{display:none}
-.cb-tax-quiet>summary>b{font-size:var(--fs-body);font-weight:700;color:var(--tx)}
-.cb-tax-quiet>summary>em{margin-left:auto;font-style:normal;color:var(--mut)}
-.cb-tax-quiet>summary:hover>em{color:var(--tx)}
-.cb-tax-quiet>summary>em::after{content:"세율·공제 보기 ›"}
-.cb-tax-quiet[open]>summary>em::after{content:"접기"}
+/* 올해 실현 기록 없는 계좌는 이름 단추 한 줄(2026-12-08 사용자 결정 시안 B) — 세율·공제는 단추의 공통 말풍선(cbTaxQuietTip).
+   단추는 누르는 곳이 아니라 말풍선 자리라 button 이 아니다(터치 탭으로 말풍선이 열린다). 안내 글은 마우스/터치에 맞춰 하나만. */
+.cb-tax-quiet{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px;padding:8px 14px;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--panel);font-size:var(--fs-cap);color:var(--lab)}
+.cb-tax-quiet-lab{margin-right:4px}
+.cb-tax-quiet-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 11px;border:1px solid var(--bd2);border-radius:var(--r-md);background:var(--inner);color:var(--tx);font-weight:var(--fw-strong);white-space:nowrap}
+.cb-tax-quiet-chip:hover,.cb-tax-quiet-chip:focus-visible{background:var(--hover-bg);border-color:var(--mut)}
+.cb-tax-quiet-chip>i{flex-shrink:0;width:8px;height:8px;border-radius:50%;background:var(--card-tone,var(--acc))}
+.cb-tax-quiet-hint{margin-left:auto;color:var(--dim)}
+.cb-tax-quiet-hint.is-touch{display:none}
+@media(hover:none){.cb-tax-quiet-hint.is-hover{display:none}.cb-tax-quiet-hint.is-touch{display:inline}}
 @media(max-width:768px){#cb-tax2 .cb-tax-summary-grid[class*="is-n"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.cb-tax-quiet>.cb-tax-summary-grid{margin-top:8px}
 @media(min-width:769px) and (max-width:1439px){#cb-tax2>.cb-tax-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:769px) and (max-width:1439px){#cb-tax2 .cb-tax-summary-grid.is-n4,#cb-tax2 .cb-tax-summary-grid.is-n5{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #cb-tax2>.cb-tax-summary-grid>.cb-tax-summary-card{padding:14px;gap:10px;font-size:var(--fs-cap)}
@@ -2589,7 +2576,7 @@ i.real{background:var(--acc)}
    색·투명도는 style.css 테마 토큰에만 있고, 여기서는 효과만 건다. 유리판 목록을 늘리면 이 블록 한 곳에서 늘린다.
    선택자를 :is() 로 묶지 않는다 — 가장 강한 선택자(#view-holdings)의 우선순위가 전체에 붙어 선택·경고 테두리를 덮는다.
    표 머리줄처럼 위에 붙는 줄은 거의 불투명한 --panelSolid 그대로다(스크롤할 때 아래 줄이 비치지 않게). */
-.glass-panel,.cb-panel,.holdings-kpi,.holdings-card,#view-holdings .pt-group,.holdings-tabs-mobile,.login-card{
+.glass-panel,.cb-panel,.holdings-kpi,.holdings-card,#view-holdings .pt-group,.holdings-tabs-mobile,.login-input{
   background:var(--glass-sheen),var(--glass);
   -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
   border-color:var(--glass-edge);
@@ -2603,16 +2590,16 @@ i.real{background:var(--acc)}
 /* 미세한 입자(그레인) — 유리판이 플라스틱처럼 매끈해 보이지 않게. 본문 뒤(z-index:-1)에 깐다 */
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.04;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-/* 로그인·로딩 — 같은 배경 빛 위에 유리 카드 */
+/* 로그인·로딩 — 같은 배경 빛 위에. 로그인은 카드 판 없이 입력칸만 유리(2026-12-08 사용자 결정 C1) */
 #login-overlay,.boot-splash{background:var(--app-mesh),var(--app-base)}
-.login-card{position:relative;box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-rim),0 24px 60px rgba(10,20,45,.18)}
+.login-card{position:relative}
 .login-mark{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 16px rgba(10,20,45,.25)}
 /* 떠 있는 창도 뒤를 흐린다(바탕은 거의 불투명한 --modal-bg) */
 .modal-content{-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 /* 휴대폰: 흐림은 그리는 비용이 커서 낮춘다. '투명도 줄이기'를 켠 기기는 불투명 판 */
 @media(max-width:768px){:root,body{--glass-blur:10px;--glass-sat:140%}}
 @media(prefers-reduced-transparency:reduce){
-  .glass-panel,.cb-panel,.holdings-kpi,.holdings-card,#view-holdings .pt-group,.holdings-tabs-mobile,.login-card,.modal-content{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--panelSolid)}
+  .glass-panel,.cb-panel,.holdings-kpi,.holdings-card,#view-holdings .pt-group,.holdings-tabs-mobile,.login-input,.modal-content{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--panelSolid)}
   body::after{display:none}
 }
 

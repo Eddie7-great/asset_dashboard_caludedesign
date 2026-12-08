@@ -9,7 +9,8 @@ let _acctOpen=new Set(), _acctKeys=[];
 let _calOwner='전체', _calYm=null;
 // 달력에서 고른 날(1~31, 없으면 null). 고르면 오른쪽 목록이 그 날 일정만 보인다. 다시 누르거나 달·소유주·화면이 바뀌면 해제.
 let _calDay=null;
-let _calDailyOpen=false;   // '매일 적립' 묶음을 펼쳤나(메모리, 재렌더에도 유지)
+// '이 달의 일정'에서 펼친 묶음(매일 적립·적립 매수·배당 예상·자동이체 지출·수입). 재렌더에도 유지하고 화면을 옮기면 접는다(cbResetViewState).
+let _calOpen=new Set();
 
 // ───────────────────────── 계좌별 보기 ─────────────────────────
 const ACCT_KINDS=['일반','ISA','연금','증여계좌'];
@@ -224,6 +225,24 @@ function calDailyRules(data){
   }));
   return [...map.values()];
 }
+// '이 달의 일정' 묶음(2026-12-08 사용자 결정 A안 — '매일 적립만이 아니라 배당·적립 매수도 카테고리로 묶어라').
+// 종류마다 한 줄(이름 · 건수 · 합계)로 접고 누르면 그 자리에서 날짜별 줄이 펼쳐진다. 매일 적립은 규칙(종목·소유주)마다 한 줄(calDailyRules).
+// 묶음 합계는 calEvents 의 같은 항목을 더할 뿐이다 — 위 카드 합계(totals)와 같다(매일 적립 + 적립 매수 = 적립 매수 카드).
+const CAL_GROUPS=[
+  {key:'daily',kind:'dca',label:'매일 적립'},
+  {key:'dca',kind:'dca'},{key:'div',kind:'div'},{key:'out',kind:'out'},{key:'in',kind:'in'},
+];
+function calGroups(data){
+  const m0=(data&&data.month0)||0, items={daily:[],dca:[],div:[],out:[],in:[]};
+  calDailyRules(data).forEach(g=>items.daily.push({kind:'dca',title:g.title,owner:g.owner,amount:g.amount,count:g.count,per:g.per,when:`${g.count}회`}));
+  Object.keys((data&&data.days)||{}).map(Number).sort((a,b)=>a-b).forEach(day=>data.days[day].forEach(ev=>{
+    if(!ev.daily&&items[ev.kind]) items[ev.kind].push({...ev,count:1,when:`${m0+1}월 ${day}일`});
+  }));
+  ((data&&data.undated)||[]).forEach(ev=>items.div.push({...ev,count:1,when:`${m0+1}월 중 · 지급일 미정`}));
+  return CAL_GROUPS.map(g=>({...g,label:g.label||CAL_KINDS[g.kind].label,items:items[g.key],
+    count:items[g.key].reduce((n,x)=>n+x.count,0),amount:items[g.key].reduce((n,x)=>n+x.amount,0)})).filter(g=>g.items.length);
+}
+function calGroupToggle(key, open){ if(open) _calOpen.add(key); else _calOpen.delete(key); }
 // 이 달 예정 순현금 = 배당(세전 추정) + 수입 자동이체 − 자동이체 지출 − 적립 매수 — calEvents 의 합계만 쓴다.
 function calNetCash(data){ const t=(data&&data.totals)||{}; return (t.div||0)+(t.in||0)-(t.out||0)-(t.dca||0); }
 function calMove(delta){
@@ -257,42 +276,29 @@ function cbRenderCalendar(){
       ${list.slice(0,3).map(chip).join('')}${list.length>3?`<span class="cal-more">외 ${list.length-3}건</span>`:''}
     </div>`;
   }
-  const all=[], dailyRules=calDailyRules(data);
-  Object.keys(data.days).map(Number).sort((a,b)=>a-b).forEach(day=>data.days[day].forEach(ev=>{ if(!ev.daily) all.push({...ev,when:`${ym.m+1}월 ${day}일`}); }));
-  data.undated.forEach(ev=>all.push({...ev,when:`${ym.m+1}월 중 · 지급일 미정`}));
   // 고른 날이 이 달에 없으면(달을 넘겨 온 경우) 해제한다
   if(_calDay!=null&&(_calDay<1||_calDay>data.last)) _calDay=null;
-  const shown=_calDay==null?all:(data.days[_calDay]||[]).map(ev=>({...ev,when:`${ym.m+1}월 ${_calDay}일`}));
+  const sign=kind=>kind==='div'||kind==='in'?'+':'−';
   const row=ev=>`<div class="cal-list-row">
       <span class="cal-list-when">${ev.when}</span>
       <span class="cal-kind ${CAL_KINDS[ev.kind].cls}"><i></i>${CAL_KINDS[ev.kind].label}</span>
       <span class="cal-list-title">${cbEsc(ev.title)}<small>${cbEsc(ev.owner)}</small></span>
-      <b class="cb-num">${ev.kind==='div'||ev.kind==='in'?'+':'−'}${cbDisp(ev.amount)}</b>
+      <b class="cb-num">${sign(ev.kind)}${cbDisp(ev.amount)}</b>
     </div>`;
-  // 매일 적립은 '매일 적립' 한 묶음(2026-12-08 소연 '종목별 나열 말고 한 카테고리로') — 날짜를 고르지 않았을 때만 목록 맨 위.
-  // 머리줄 = 횟수·종목 수·합계, 누르면 종목별 줄(회당 금액·횟수·합계)이 펼쳐진다. 고른 날에는 그날 항목이 그대로 보인다.
-  const dailyRow=g=>`<div class="cal-list-row cal-daily-item">
-      <span class="cal-list-when">${g.count}회</span>
-      <span class="cal-daily-per">회당 ${cbDisp(g.per)}</span>
-      <span class="cal-list-title">${cbEsc(g.title)}<small>${cbEsc(g.owner)}</small></span>
-      <b class="cb-num">−${cbDisp(g.amount)}</b>
+  // 묶음 안 줄 — 종류는 묶음 머리가 말하므로 다시 쓰지 않는다. 매일 적립 줄은 '횟수 · 회당 금액'.
+  const itemRow=x=>`<div class="cal-list-row cal-group-item">
+      <span class="cal-list-when">${x.when}</span>
+      <span class="cal-list-title">${cbEsc(x.title)}<small>${cbEsc(x.owner)}</small>${x.per!=null?`<small class="cal-daily-per">회당 ${cbDisp(x.per)}</small>`:''}</span>
+      <b class="cb-num">${sign(x.kind)}${cbDisp(x.amount)}</b>
     </div>`;
-  const dailyGroup=list=>{
-    if(!list.length) return '';
-    const n=list.reduce((s,g)=>s+g.count,0), sum=list.reduce((s,g)=>s+g.amount,0);
-    const names=[...new Set(list.map(g=>g.title))];
-    return `<details class="cal-daily-group"${_calDailyOpen?' open':''} ontoggle="_calDailyOpen=this.open">
-      <summary class="cal-list-row cal-daily-row" aria-label="매일 적립 ${names.length}종목 · ${n}회 · 합계 ${cbEsc(cbDisp(sum))} — 누르면 종목별로 펼칩니다">
-        <span class="cal-list-when">매일 · ${n}회</span>
-        <span class="cal-kind dca"><i></i>매일 적립</span>
-        <span class="cal-list-title">${cbEsc(names.join(' · '))}</span>
-        <b class="cb-num">−${cbDisp(sum)}<i class="cal-daily-caret" aria-hidden="true"></i></b>
-      </summary>
-      ${list.map(dailyRow).join('')}
+  const groups=calGroups(data);
+  const groupHtml=g=>`<details class="cal-group"${_calOpen.has(g.key)?' open':''} ontoggle="calGroupToggle('${g.key}',this.open)">
+      <summary class="cal-group-row"><span class="cal-kind ${CAL_KINDS[g.kind].cls}"><i></i>${g.label}</span><span class="cal-group-n">${g.count}건</span><b class="cb-num">${sign(g.kind)}${cbDisp(g.amount)}</b><i class="cal-group-caret" aria-hidden="true"></i></summary>
+      <div class="cal-group-items">${g.items.map(itemRow).join('')}</div>
     </details>`;
-  };
-  const listRows=_calDay==null?dailyGroup(dailyRules)+shown.map(row).join(''):shown.map(row).join('');
-  const listCount=_calDay==null?shown.length+dailyRules.reduce((n,g)=>n+g.count,0):shown.length;
+  const dayRows=_calDay==null?'':(data.days[_calDay]||[]).map(ev=>row({...ev,when:`${ym.m+1}월 ${_calDay}일`})).join('');
+  const listRows=_calDay==null?groups.map(groupHtml).join(''):dayRows;
+  const listCount=_calDay==null?groups.reduce((n,g)=>n+g.count,0):(data.days[_calDay]||[]).length;
   const card=(kind,sub)=>`<div class="cb-panel cal-sum-card"><span class="cal-kind ${CAL_KINDS[kind].cls}"><i></i>${CAL_KINDS[kind].label}</span><b>${cbDisp(data.totals[kind])}</b><small>${sub}</small></div>`;
   // 4번째 카드 — 이 달 예정 순현금(2026-11-20 8차, 사용자 결정. 예전 '자동이체 수입' 카드는 수입 자동이체가 없으면 늘 ₩0 이었다).
   // 위 세 카드와 같은 일정 합계를 더하고 뺄 뿐이다(새 판정 없음). 현금 흐름 화면의 실제 순현금흐름이 아니라 일정 기준 추정이라 손익 색을 쓰지 않는다.
@@ -326,7 +332,7 @@ function cbRenderCalendar(){
         ${listRows?`<div class="cal-list">${listRows}</div>`:(_calDay!=null?`<div class="fin-empty">이 날 일정이 없습니다.</div>`:cbEmptyHtml(`${ownerF?cbEsc(ownerF)+' 소유의 ':''}이 달 일정이 없습니다`,'적립식 규칙·자동이체·배당 종목이 있으면 날짜별로 여기에 모입니다.',[{label:'자동이체 등록하기',onclick:"switchView('cashflow');setTimeout(()=>cfEntryOpen('out','auto'),0)"}],{compact:true}))}
       </div>
     </div>
-    <p class="cal-foot">배당은 과거 지급 패턴과 현재 보유 수량으로 추정한 세전 금액이며, 지급일을 모르는 종목은 날짜 칸에 넣지 않고 '지급일 미정'으로 둡니다. 적립 매수는 휴장일을 반영한 예정일이고 실제 체결 기록이 아닙니다. 매일 사는 적립식은 달력 칸에서 빼고 목록 맨 위 '매일 적립' 한 묶음으로 모았습니다(누르면 종목별) — 날짜를 누르면 그날 것도 함께 보입니다. 세금 신고 기한은 세금 규칙 자료에 등록돼 있지 않아 표시하지 않습니다.</p>`;
+    <p class="cal-foot">배당은 과거 지급 패턴과 현재 보유 수량으로 추정한 세전 금액이며, 지급일을 모르는 종목은 날짜 칸에 넣지 않고 '지급일 미정'으로 둡니다. 적립 매수는 휴장일을 반영한 예정일이고 실제 체결 기록이 아닙니다. 목록은 종류마다 한 줄로 묶었고 누르면 날짜별로 펼쳐집니다. 매일 사는 적립식은 달력 칸에서 빼고 '매일 적립' 묶음에 모았습니다 — 날짜를 누르면 그날 것도 함께 보입니다. 세금 신고 기한은 세금 규칙 자료에 등록돼 있지 않아 표시하지 않습니다.</p>`;
 }
 
 // ───────────────────────── 결산 리포트 (report2 월간 · reporty 연간) ─────────────────────────
