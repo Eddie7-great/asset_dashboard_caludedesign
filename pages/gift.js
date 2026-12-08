@@ -540,7 +540,7 @@ function cbRenderGift(){
     </div>`;
   // 구간 진행 행 (좌: 라벨/바, 우: 금액/부제)
   const segRow = (color, title, sub, mainVal, subVal, pct) => `
-    <div style="padding:9px 0;border-bottom:1px solid var(--bd)">
+    <div class="cb-gift-seg-row" style="padding:9px 0;border-bottom:1px solid var(--bd)">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
         <span style="font-size:var(--fs-cap);font-weight:700">${title} <span style="color:var(--lab);font-weight:500">${sub}</span></span>
         <span class="cb-num" style="font-size:var(--fs-body);font-weight:800;white-space:nowrap">${mainVal}</span>
@@ -570,7 +570,7 @@ function cbRenderGift(){
         <div style="font-size:var(--fs-cap);color:var(--dim);margin-top:6px">연령대는 월 이체액 시나리오를 나누기 위한 표시일 뿐 <b>공제 자동 갱신일이 아닙니다.</b> 각 금액은 10년 계약을 가정한 현재가치(PV)입니다.</div>
 `;
   const childBody=`
-        <div style="margin-top:10px">
+        <div class="cb-gift-seg-list">
           ${child.map(g=>segRow(g.color, g.label, '('+g.ages+')',
               cbKrw(g.pv)+' <span style="font-size:var(--fs-cap);color:var(--lab);font-weight:600">PV</span>',
               `명목 ${cbKrw(g.nominal)} · 공제액 대비 계획 규모 ${Math.min(100,g.usePct).toFixed(1)}% · 갱신 판정 아님`,
@@ -595,7 +595,7 @@ function cbRenderGift(){
         <div style="font-size:var(--fs-cap);color:var(--dim);margin-top:6px">계획 구간은 차트 구분일 뿐 <b>공제 자동 갱신일이 아닙니다.</b> 실제 공제는 증여일마다 직전 10년 누계로 판단합니다.</div>
 `;
   const spouseBody=`
-        <div style="margin-top:10px">
+        <div class="cb-gift-seg-list">
           ${spouse.map(g=>segRow(CB_GIFT_SPOUSE_COLOR, g.label, '('+g.years+')',
               cbKrw(g.total), `공제액 대비 계획 규모 ${g.usePct.toFixed(1)}% · 갱신 판정 아님`, g.usePct)).join('')}
         </div>

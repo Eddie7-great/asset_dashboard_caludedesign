@@ -1,5 +1,7 @@
 # 건드리면 안 되는 것
 
+- 2026-12-08 부부 송금: `cfRowCounts` 가 탭에 따라 송금 `in`·`out` 을 세게 되돌리지 않는다 — 아내 탭에서 보낸 돈이 지출로 잡혀 '아내 남은 돈'이 배당뿐으로 보이고, 본인 + 아내 탭 남은 돈이 부부 합계와 어긋난다(`test_cashflow_couple.mjs`).
+- 2026-12-08 증여 줄: `deleteCF` 가 `giftRecId` 줄만 지우고 기록장 기록을 남기지 않게 하지 않는다 — 증여 화면을 열 때 `cbGiftSyncCashflow` 가 다시 만들어 지워지지 않는다(`test_gift_ledger.mjs`).
 - 2026-12-08 실제 투자 국가: `finSellKind`·국기를 `cbCountrySplit` 로 바꾸지 않는다 — 국내 상장 해외 ETF 는 세법상 국내 상품이다. 비중 표시는 `finRows` 가 아니라 `finClsRows` 로(합계는 같다). 결산 `cls` 는 앱 `cbCountrySplitDoc` 과 배치 `country_split` 이 같은 파일(`data/etf_holdings.json`)로 같은 값을 내야 한다 — 한쪽에만 규칙(이름 목록·티커 모양·`etfStockRows` 제외 목록)을 더하지 않는다.
 - 2026-12-07 웹 점검표: 작은 누름 글자(`.cb-sort-btn`·`.table-sort-btn`·`.pro-link`·`.cb-home-link`·`.scr-tkr`·`.editable-val-button`·`.btn-action` 등)의 `::before` 는 누름 범위 확장용이다 — 다른 장식으로 덮어쓰면 18px 짜리 칸을 다시 정확히 눌러야 한다. 세그먼트 안 선택 버튼 모서리를 바깥과 같은 `--r-md` 로 되돌리지 않는다.
 - 2026-12-07 글 설명 상자: `positionTableFloatTip`·`cbDivBarHover` 의 `tipBounds` 가둠을 빼지 않는다 — 왼쪽 항목의 ⓘ 설명이 사이드바 위로 번진다.

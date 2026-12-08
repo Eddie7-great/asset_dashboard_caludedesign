@@ -87,8 +87,9 @@ function cbTickerCountry(t, n){
 // 한 종목 → { parts:{나라:몫(합 1)}, how:'holdings'|'name'|'listing', asOf }
 // 구성 자료(doc.etfs)에 있으면 ETF, 없으면 이름만 본다 — 결산 배치(country_split, scripts/net_worth_snapshot.py)가
 // 같은 파일(data/etf_holdings.json)로 똑같이 계산하도록 cbIsEtf(종목 사전·섹터 추정)에 기대지 않는다.
-function cbCountrySplitDoc(i, doc){
-  const base=cbCls(i);
+// listing = 상장된 곳을 이미 아는 경우(결산 보관 종목 h.g)에 넘긴다 — 없으면 cbCls(i).
+function cbCountrySplitDoc(i, doc, listing){
+  const base=listing||cbCls(i);
   if (base!=='us'&&base!=='kr'&&base!=='jp') return { parts:{[base]:1}, how:'listing' };
   const ent=doc&&doc.etfs?doc.etfs[cbStrip(i.tkr)]:null;
   const rows=ent?etfStockRows(ent):[];

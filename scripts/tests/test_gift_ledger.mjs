@@ -199,4 +199,16 @@ assert.match(cobalt, /\$\{cbGiftLedgerHtml\(giftScope\)\}/, '소유주 탭의 �
   assert.match(cobalt, /if \(typeof _cbGiftTab!=='undefined'\) _cbGiftTab='child';/, '화면을 옮기면 탭을 되돌린다');
   assert.doesNotMatch(cobalt, /cb-gift-ledger-sums/, '기록장의 10년 합계 카드는 한눈에 표로 옮겼다(같은 합계를 세 번 보이지 않는다)');
 }
+// 현금 흐름에서 기록장 줄(giftRecId)을 지우면 기록장 기록도 함께 지운다(2026-12-08 — 줄만 지우면 증여 화면이 다시 만들었다)
+{
+  const dctx = vm.createContext({ window: { _giftActual: { records: [{ id: 'g1', kind: 'child', date: '2026-11-01', amt: 1_000_000 }, { id: 'g2', kind: 'child', date: '2026-10-01', amt: 500_000 }] } },
+    localStorage: { setItem() {} }, isMobileLayout: () => false, confirm: () => true, rememberCfDeletion() {}, saveCfData() {}, renderCashFlow() {}, saveExtDataToKV: async () => ({ ok: true }),
+    cfData: [{ date: '2026-11-01', type: '지출', cat: '저축/투자', desc: '[증여] 자녀', amt: 1_000_000, owner: '본인', giftRecId: 'g1' }, { date: '2026-11-02', type: '지출', cat: '식비', desc: '밥', amt: 10_000, owner: '본인' }] });
+  vm.runInContext('async ' + pick(script, 'deleteCF'), dctx);
+  await dctx.deleteCF(0);
+  assert.deepEqual(plain(dctx.window._giftActual.records.map(r => r.id)), ['g2'], '증여 줄을 지우면 그 기록장 기록도 지운다');
+  assert.equal(dctx.cfData.length, 1);
+  await dctx.deleteCF(0);
+  assert.equal(dctx.window._giftActual.records.length, 1, '증여와 상관없는 줄은 기록장을 건드리지 않는다');
+}
 console.log('PASS 증여 기록장');

@@ -353,7 +353,8 @@ for (const [source,name] of [
 assert.equal(divGrowthContext.cbDivGrowthInfo({tkr:'READY'}).status,'ready','완결연도 2개 이상이면 배당성장률 산출')
 assert.equal(divGrowthContext.cbDivGrowthInfo({tkr:'SHORT'}).status,'insufficient','원본 이력은 있으나 완결연도가 짧으면 이력 부족으로 구분')
 assert.equal(divGrowthContext.cbDivGrowthInfo({tkr:'MISSING'}).status,'missing','원본 배당 이력 조회 실패를 별도 구분')
-assert.match(cobaltSource, /소유주별 자산군 구성[\s\S]*cb-family-mix-track/, '가족 자산 내역 옆에 소유주별 자산군 구성 위젯 추가')
+assert.match(cobaltSource, /cb-fam-card-track">\$\{famTrack\(f\)\}/, '구성원별 소유주 카드 막대 = 그 소유주의 자산군 구성(옆 카드와 합침, 2026-12-08)')
+assert.doesNotMatch(cobaltSource, /cb-family-mix-card|cb-family-mix-track/, '옆 \'소유주별 자산군 구성\' 카드를 다시 두지 않는다(카드 막대와 중복)')
 // 구성원 카드: 인라인 5열 그리드는 CSS 미디어쿼리로 덮을 수 없어 좁은 화면에서 금액이 잘렸다.
 assert.match(cobaltSource, /<div class="cb-fam-card-grid">/, '구성원 카드 그리드를 클래스로 노출')
 assert.doesNotMatch(cobaltSource, /style="display:grid;grid-template-columns:repeat\(\d,1fr\)/, '반응형이 필요한 다중 컬럼 그리드를 인라인 스타일로 두지 않는다')
@@ -379,7 +380,7 @@ assert.doesNotMatch(cobaltSource, /월 환산 매수 배분 TOP 5|dcaTopAlloc/, 
 }
 assert.match(cobaltSource, /배당 비중[\s\S]*x\.incomeKRW\/divAnnual\*100/, '배당 종목 내역에 종목별 배당 수입 비중 칼럼 추가')
 assert.match(cobaltSource, /const nextTip='과거 지급 패턴 × 현재 보유량 기준 세전 추정입니다\.[\s\S]*\{label:'다음 입금', tip:nextTip,/, '배당 지표 줄에 다음 입금(과거 지급 패턴 기준 추정임을 밝힌다) — 예전 90일 카드 대신(2026-12-02, 2026-12-06 지표 칸)')
-assert.match(styleSource, /@media \(min-width:1420px\)\{\s*\.cb-dca-detail-grid\{grid-template-columns:minmax\(0,1fr\) 280px\}[\s\S]*@media \(min-width:1600px\)\{\s*\.cb-family-detail-grid\{grid-template-columns:minmax\(0,1fr\) 280px\}/, '넓은 화면에서 가족 자산·DCA 표와 보조 위젯을 좌우 배치')
+assert.match(styleSource, /@media \(min-width:1420px\)\{\s*\.cb-dca-detail-grid\{grid-template-columns:minmax\(0,1fr\) 280px\}/, '넓은 화면에서 DCA 표와 보조 위젯을 좌우 배치')
 assert.doesNotMatch(workspaceSource + styleSource, /cb-div-detail-grid|cb-div-upcoming-card|cb-home-allocation-row|\.home-asset\b/, '배당 90일 카드 옆 배치·홈 자산 배분 목록·홈 보유 표 규칙은 화면과 함께 없앴다')
 // 좁은 폭(1280~1599px)에서 이름이 잘리던 곳: 배당 표(티커를 이름 아래로)
 assert.match(workspaceSource, /@media\(max-width:1599px\)\{\s*\.cb-div-row \.cb-asset-inline\{flex-direction:column;/, '배당 표: 1600px 미만에서는 티커를 이름 아래로')
@@ -396,7 +397,6 @@ assert.match(workspaceSource, /@media\(max-width:1599px\)\{\s*\.cb-div-row \.cb-
 assert.match(cobaltSource, /cb-family-table-toolbar[\s\S]*전체 투자자산[\s\S]*cb-family-head/, '가족 투자자산 표 제목·검색줄과 칼럼 헤더에 연속 고정 클래스 적용')
 assert.match(cobaltSource, /cb-div-table-toolbar[\s\S]*어느 종목에서 받나[\s\S]*cb-div-head/, '배당 내역 제목과 칼럼 헤더에 연속 고정 클래스 적용(2026-12-06 시안3 제목)')
 assert.match(styleSource, /\.cb-family-table-toolbar,\.cb-div-table-toolbar\{position:sticky;top:0[\s\S]*\.cb-family-table-panel \.cb-family-head,[\s\S]*top:43px/, '표 제목줄 아래 칼럼 헤더가 겹치지 않게 고정')
-assert.match(styleSource, /\.cb-family-mix-card\{position:sticky;top:0;align-self:start\}/, '가족 자산 우측 보조 위젯을 스크롤 중 고정(sticky 는 늘어나면 동작하지 않으므로 위쪽 정렬)')
 assert.match(styleSource, /\.cb-family-detail-grid,\.cb-dca-detail-grid\{[^}]*align-items:stretch\}/, '표와 보조 위젯 2열은 바닥선을 맞춘다')
 const upcomingContext = { cbStrip: ticker => String(ticker || '').toUpperCase() }
 vm.createContext(upcomingContext)

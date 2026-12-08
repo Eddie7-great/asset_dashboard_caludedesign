@@ -195,6 +195,8 @@ button.pro-kpi:hover::before{opacity:1}
 .pro-kpi-v{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;min-width:0}
 .pro-kpi-v>b{font-size:var(--fs-title);font-weight:800;line-height:1.25;letter-spacing:-.01em;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-kpi)}
+/* 현금 흐름 지표 줄은 여섯 칸 금액 글자 크기를 하나로(2026-12-08 소연 '들어온 돈과 같은 열 나머지 카드 금액 폰트 통일') — 넓은 칸은 폭만 넓다. */
+@media(min-width:769px){.pro-kpis.is-cf .pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-title)}}
 .pro-kpi-v>i{font-style:normal;font-size:var(--fs-body);font-weight:700;color:var(--lab);word-break:keep-all}
 .pro-kpi>em{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;min-height:26px;margin-top:auto;font-style:normal;font-size:var(--fs-cap);color:var(--mut);font-variant-numeric:tabular-nums}
 .pro-kpi>em:empty{display:none}
@@ -683,9 +685,19 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cal-list-when{color:var(--mut);font-size:var(--fs-cap)}
 /* 모든 줄이 좌우 8px 를 같이 비워야 매일 적립 줄(바탕색)과 아래 줄의 칸이 같은 x 에 선다 */
 .cal-daily-row{background:var(--acc-soft);border-radius:var(--r-md);border-bottom:0;margin-bottom:4px}
+/* '매일 적립' 묶음(2026-12-08) — 머리줄(summary)을 누르면 종목별 줄이 펼쳐진다. 화살표는 금액 오른쪽. */
+.cal-daily-group{margin-bottom:4px}
+.cal-daily-group>summary{list-style:none;cursor:pointer}
+.cal-daily-group>summary::-webkit-details-marker{display:none}
+.cal-daily-group>summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.cal-daily-group[open]>summary{margin-bottom:0}
+.cal-daily-caret{display:inline-block;width:6px;height:6px;margin-left:8px;border-right:1.5px solid var(--lab);border-bottom:1.5px solid var(--lab);transform:translateY(-2px) rotate(45deg);transition:transform var(--dur-fast) var(--ease-out)}
+.cal-daily-group[open] .cal-daily-caret{transform:translateY(1px) rotate(-135deg)}
+.cal-daily-item{font-size:var(--fs-cap)}
+.cal-daily-per{color:var(--mut);font-size:var(--fs-cap);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cal-daily-item>.cb-num{font-weight:600}
 .cal-list-title{min-width:0;overflow-wrap:anywhere}
 .cal-list-title>small{margin-left:6px;color:var(--lab)}
-.cal-list-title>small.cal-daily-per{display:block;margin:2px 0 0;white-space:nowrap}
 @media(max-width:1100px){.cal-layout{grid-template-columns:minmax(0,1fr)}.acct-kind-grid,.cal-sum-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cal-list{contain:none;max-height:520px}}
 @media(max-width:768px){
   .acct-kind-grid,.cal-sum-grid{gap:8px}
@@ -696,7 +708,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
   .cal-day{flex-basis:100%;text-align:center}
   .cal-list{max-height:none}
   .cal-list-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
-  .cal-list-when{grid-column:1}.cal-list-row>.cal-kind{grid-column:2;justify-self:end}
+  .cal-list-when{grid-column:1}.cal-list-row>.cal-kind,.cal-list-row>.cal-daily-per{grid-column:2;justify-self:end}
   .cal-list-title{grid-column:1}
 }
 
@@ -1550,8 +1562,8 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-acct-name{display:flex;align-items:center;font-size:var(--fs-cap);color:var(--lab)}
 .cb-acct-name>.fin-tree-kind{margin-right:5px}
 /* 구성원 비교 표 — 클래스 격자(인라인 고정 폭·flex:1 을 쓰지 않는다) */
-.cb-family-table{min-width:820px}
-.cb-family-head,.cb-family-row{display:grid;grid-template-columns:58px minmax(92px,.8fr) minmax(170px,2.4fr) minmax(60px,.55fr) minmax(76px,.65fr) minmax(76px,.65fr) minmax(96px,.85fr) minmax(92px,.8fr) minmax(58px,.5fr);column-gap:14px;align-items:center;padding:7px 9px}
+.cb-family-table{min-width:900px}
+.cb-family-head,.cb-family-row{display:grid;grid-template-columns:58px minmax(140px,1.2fr) minmax(220px,2.6fr) minmax(60px,.55fr) minmax(76px,.65fr) minmax(76px,.65fr) minmax(96px,.85fr) minmax(92px,.8fr) minmax(58px,.5fr);column-gap:14px;align-items:center;padding:7px 9px}
 .cb-family-head{border-bottom:1px solid var(--bd);font-size:var(--fs-cap);color:var(--dim)}
 .cb-family-head>*,.cb-family-row>*{min-width:0}
 .cb-family-head>.r,.cb-family-row>.r{text-align:right}
@@ -1559,16 +1571,10 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-family-row>.b{font-weight:700;font-size:var(--fs-body)}
 .cb-family-row>.sb{font-weight:600}
 .cb-family-asset{display:flex;align-items:center;gap:8px;min-width:0}
-/* 계좌 칸이 두 줄이므로 종목도 이름 / 티커 두 줄 — 한 줄이면 티커가 이름 폭을 먹어 긴 ETF 이름이 잘린다. */
-.cb-family-asset .cb-asset-inline{flex-direction:column;align-items:flex-start;gap:0;line-height:1.35}
-/* 구성원 비교(2026-11-18) — 표에 '계좌' 칸이 생겨 1420px 미만에서는 옆 카드(자산군 구성)와 나란히 두면 평가손익·수익률이
-   가로 스크롤로 밀린다. 그 폭에서는 카드를 표 위 가로 띠로 올린다(배당 '향후 90일 일정'과 같은 방식). 1600px 이상은 오른쪽 sticky(style.css). */
-@media(min-width:769px) and (max-width:1599px){
-  .cb-family-detail-grid{grid-template-columns:minmax(0,1fr)}
-  .cb-family-mix-card{order:-1}
-  .cb-family-mix-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
-  .cb-family-mix-legend{display:flex;flex-wrap:wrap;gap:5px 16px}
-}
+/* 구성원 비교는 계좌·종목을 한 줄로(2026-12-08 소연) — 옆 카드를 없애 넓어진 폭으로 계좌·종목 칸을 키웠다.
+   계좌 = 증권사 · 색 네모 + 계좌명, 종목 = 이름 + 티커. */
+.cb-family-row .cb-acct-cell{flex-direction:row;align-items:center;gap:8px}
+.cb-family-row .cb-acct-cell>.cb-acct-broker{flex-shrink:0}
 /* 표 정렬 머리글(2026-11-18, cbSortBtn) — 머리글 글자 그대로의 버튼 + 화살표. 켜진 칸만 강조색.
    화살표는 어느 칸이든 칼럼명 오른쪽이다(사용자 결정). 글자 폭에 들어가지 않고 칸 사이 여백에 걸린다(절대 위치)
    — 좁은 칸(배당 '주당 배당(연)')의 머리글이 화살표만큼 넓어져 옆 칸을 침범하지 않게. */
@@ -1660,7 +1666,10 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-gift-tabs{justify-content:flex-start}
 .cb-gift-detail-title{font-size:var(--fs-card);font-weight:700;margin-bottom:8px}
 .cb-gift-detail-sub{font-size:var(--fs-cap);color:var(--lab);margin-bottom:12px}
-.cb-gift-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+.cb-gift-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:stretch}
+/* 구간 막대 목록은 옆 그래프와 같은 높이(2026-12-08 소연 '그래프랑 PV 막대 높이 불일치') — 줄이 남는 높이를 나눠 갖는다. */
+.cb-gift-seg-list{display:flex;flex-direction:column;min-height:100%}
+.cb-gift-seg-row{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
 .cb-gift-detail>div{margin-top:0!important}
 .cb-gift-detail-total{margin-top:12px;font-size:var(--fs-cap);color:var(--lab)}
 .cb-gift-detail-total>b{color:var(--tx);font-size:var(--fs-body);margin-left:4px}
