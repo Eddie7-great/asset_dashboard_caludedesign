@@ -60,4 +60,9 @@ assert.match(fin, /function finTargetAnalysis[\s\S]{0,80}finClsRows\(ownerF\)/, 
 assert.match(fin, /function finSellKind\(i\)\{\n[^\n]*cbCls\(i\)/, '세금 종류는 상장된 곳 그대로');
 assert.match(readSource('core/stock-search.js'), /cbCountrySplit\(i\)\.parts/, "'어디에 담겨 있나'는 실제 투자 국가");
 assert.match(readSource('core/holdings.js'), /cbCountryMain\(x\)/, '보유 표 비중 막대 색도 같은 기준');
+const pages = readSource('workspace-pages.js');
+assert.match(pages, /function reportBuildEntry\(items, balanceSheet, goals, dateStr, etfDoc\)/, '결산도 실제 투자 국가(배치 country_split 과 대조는 test_net_worth_snapshot.py)');
+assert.match(pages, /clsBasis:'country'/); assert.match(pages, /주식은 \$\{entry\.clsBasis==='country'\?'실제 투자 국가':'상장된 곳'\} 기준/, '지난 기록은 캡션으로 기준을 밝힌다');
+assert.match(readSource('pages/family.js'), /cbCountryRows\(rows\.filter/, '구성원별 자산군 구성도 같은 기준');
+assert.match(readSource('pages/performance.js'), /function cbPerfAttribution\(rows\)\{[\s\S]{0,160}cbCountryRows\(rows\)/, '손익 기여도 같은 기준');
 console.log('PASS: 실제 투자 국가로 비중 나누기');

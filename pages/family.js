@@ -16,7 +16,8 @@ function cbRenderFam(){
   const filtered = q ? base.filter(r=>((r.i.tkr||'')+' '+(r.i.name||'')+' '+r.cl.label+' '+(r.i.owner||'')).toLowerCase().includes(q)) : base;
   const held = cbSortOwnerNameVal(filtered);
   const famMixOwners = OWNERS.filter(owner=>_famKey==='all'||owner===_famKey).map(owner=>{
-    const ownerRows=rows.filter(r=>r.i.owner===owner);
+    // 자산군 구성의 주식은 실제 투자 국가(cbCountryRows) — 자산 관리 '어디에 담겨 있나'와 같은 기준.
+    const ownerRows=cbCountryRows(rows.filter(r=>r.i.owner===owner));
     const total=ownerRows.reduce((s,r)=>s+r.val,0);
     const segments=Object.entries(CB_CLS).map(([key,meta])=>({
       key,label:meta.label,color:meta.color,
@@ -26,7 +27,7 @@ function cbRenderFam(){
   });
   const famMixClasses = Object.entries(CB_CLS).map(([key,meta])=>({
     key,label:meta.label,color:meta.color,
-    value:base.filter(r=>r.cls===key).reduce((s,r)=>s+r.val,0)
+    value:cbCountryRows(base).filter(r=>r.cls===key).reduce((s,r)=>s+r.val,0)
   })).filter(x=>x.value>0);
 
   // 조회 전용 페이지 — 수정은 "자산 내역"에서만 (내역 우측 수정 버튼 제거됨)

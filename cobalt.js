@@ -86,11 +86,13 @@ function cbTickerCountry(t, n){
   return null;
 }
 // 한 종목 → { parts:{나라:몫(합 1)}, how:'holdings'|'name'|'listing', asOf }
-function cbCountrySplit(i){
+// 구성 자료(doc.etfs)에 있으면 ETF, 없으면 이름만 본다 — 결산 배치(country_split, scripts/net_worth_snapshot.py)가
+// 같은 파일(data/etf_holdings.json)로 똑같이 계산하도록 cbIsEtf(종목 사전·섹터 추정)에 기대지 않는다.
+function cbCountrySplitDoc(i, doc){
   const base=cbCls(i);
-  if ((base!=='us'&&base!=='kr'&&base!=='jp') || !cbIsEtf(i)) return { parts:{[base]:1}, how:'listing' };
-  const doc=cbEtfDoc(), ent=doc&&doc.etfs?doc.etfs[cbStrip(i.tkr)]:null;
-  const rows=typeof etfStockRows==='function'?etfStockRows(ent):[];
+  if (base!=='us'&&base!=='kr'&&base!=='jp') return { parts:{[base]:1}, how:'listing' };
+  const ent=doc&&doc.etfs?doc.etfs[cbStrip(i.tkr)]:null;
+  const rows=ent?etfStockRows(ent):[];
   const byName=cbNameCountry(i.name);
   if (rows.length){
     // 주식 비중 합이 100% 를 넘는 공시도 있다(etfWeightSum) — 그때는 합으로 나눠 몫이 1 을 넘지 않게 한다.
@@ -100,8 +102,9 @@ function cbCountrySplit(i){
     if (known<1){ const rest=byName||base; parts[rest]=(parts[rest]||0)+(1-known); }
     return { parts, how:'holdings', asOf:ent.asOf||'' };
   }
-  return byName ? { parts:{[byName]:1}, how:'name' } : { parts:{[base]:1}, how:'listing' };
+  return byName&&byName!==base ? { parts:{[byName]:1}, how:'name' } : { parts:{[base]:1}, how:'listing' };
 }
+function cbCountrySplit(i){ return cbCountrySplitDoc(i, cbEtfDoc()); }
 // 가장 큰 몫의 나라 — 보유 표 평가액 칸 비중 막대 색
 function cbCountryMain(i){ const p=cbCountrySplit(i).parts; return Object.keys(p).sort((a,b)=>p[b]-p[a])[0]; }
 // 종목 줄(cbRow 모양) → 나라별 몫 줄. 금액은 몫만큼 나누고 frac 에 몫을 남긴다(합치면 원래 금액).

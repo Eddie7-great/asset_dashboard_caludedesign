@@ -378,6 +378,87 @@ def cls_of(item):
     return 'kr'
 
 
+# ── 실제 투자 국가(앱 cobalt.js cbCountrySplitDoc 과 같은 규칙, 2026-12-08) ──
+# 결산의 자산군 cls 에서 주식은 ETF 가 담은 회사의 나라 비율대로 나눈다. 한쪽만 고치면 지난 결산과 이번 달 화면이 갈린다
+# (scripts/tests/test_net_worth_snapshot.py 가 같은 입력으로 대조한다).
+ETF_HOLDINGS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'etf_holdings.json')
+_CTY_US = re.compile(r'미국|S&P|나스닥|NASDAQ|다우존스|필라델피아', re.I)
+_CTY_JP = re.compile(r'일본|닛케이|니케이|TOPIX|JAPAN', re.I)
+# etf-explorer.js etfStockRows 의 제외 목록(선물·스왑·현금·채권 등) 그대로
+_ETF_NON_STOCK = re.compile(r'선물|\bFUT(?:URES?)?\b|E[ -]?MINI|스왑|\bSWAP\b|옵션|\bOPTION\b|MONEY\s*MARKET|GOVERNMENT\s*OBLIG|TREASURY|현금|예금|국고채|통안채|회사채|국채|\bBONDS?\b|머니마켓', re.I)
+
+
+def load_etf_doc(path=ETF_HOLDINGS_PATH):
+    """저장소의 ETF 구성 스냅샷. 없거나 깨졌으면 None — 그때는 이름·상장된 곳으로만 나눈다."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+        return doc if isinstance(doc, dict) and isinstance(doc.get('etfs'), dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _strip_tkr(t):
+    s = re.sub(r'\.(KS|KQ|T)$', '', str(t or '').upper())
+    return 'BRK.B' if re.fullmatch(r'BRK[/.-]?B', s) else s
+
+
+def _name_country(name):
+    n = str(name or '')
+    return 'us' if _CTY_US.search(n) else 'jp' if _CTY_JP.search(n) else None
+
+
+def _ticker_country(t, n):
+    s = re.sub(r'\.(KS|KQ|T)$', '', str(t or '').upper())
+    if re.fullmatch(r'[0-9][0-9A-Z]{5}', s):
+        return _name_country(n) or 'kr'
+    if re.fullmatch(r'[0-9]{3}[0-9A-Z]', s):
+        return 'jp'
+    if re.fullmatch(r'[A-Z][A-Z.\-]*', s):
+        return 'us'
+    return None
+
+
+def _etf_stock_rows(entry):
+    out = []
+    for h in (entry.get('holdings') if isinstance(entry, dict) and isinstance(entry.get('holdings'), list) else []):
+        if not isinstance(h, dict) or not h.get('t'):
+            continue
+        w = h.get('w')
+        if isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or not w > 0:
+            continue
+        if _ETF_NON_STOCK.search(str(h.get('n') or '')):
+            continue
+        out.append(h)
+    return out
+
+
+def country_split(item, doc):
+    """한 종목 → {나라: 몫(합 1)}. 구성 자료 → 이름 → 상장된 곳."""
+    base = cls_of(item)
+    if base not in ('us', 'kr', 'jp'):
+        return {base: 1}
+    etfs = doc.get('etfs') if isinstance(doc, dict) else None
+    ent = etfs.get(_strip_tkr(item.get('tkr'))) if isinstance(etfs, dict) else None
+    rows = _etf_stock_rows(ent) if ent else []
+    by_name = _name_country(item.get('name'))
+    if rows:
+        den = max(100, sum(float(h['w']) for h in rows))
+        parts, known = {}, 0.0
+        for h in rows:
+            c = _ticker_country(h.get('t'), h.get('n'))
+            if not c:
+                continue
+            f = float(h['w']) / den
+            parts[c] = parts.get(c, 0) + f
+            known += f
+        if known < 1:
+            rest = by_name or base
+            parts[rest] = parts.get(rest, 0) + (1 - known)
+        return parts
+    return {by_name: 1} if by_name and by_name != base else {base: 1}
+
+
 def _rate(item, rates):
     rate = rates.get(item.get('cur'))
     return 1.0 if rate is None else float(rate)
@@ -424,7 +505,7 @@ def allocate_goals(goals, pool_of):
     return out
 
 
-def build_month_entry(assets, balance_sheet, goals, rates, date_str):
+def build_month_entry(assets, balance_sheet, goals, rates, date_str, etf_doc=None):
     """그날 기준 한 달 요약. 달의 마지막 실행분이 월말 결산으로 남는다."""
     rows = []
     for item in assets:
@@ -440,9 +521,11 @@ def build_month_entry(assets, balance_sheet, goals, rates, date_str):
         owner, kind = owner_of(item), cls_of(item)
         total += val
         by_owner[owner] = by_owner.get(owner, 0.0) + val
-        for key in ('전체', owner):
-            bucket = cls.setdefault(key, {})
-            bucket[kind] = bucket.get(kind, 0.0) + val
+        parts = country_split(item, etf_doc)
+        for c, f in parts.items():
+            for key in ('전체', owner):
+                bucket = cls.setdefault(key, {})
+                bucket[c] = bucket.get(c, 0.0) + val * f
         counted = item.get('grp') != '현금' and not item.get('costUnknown')
         if counted:
             for key in ('전체', owner):
@@ -475,7 +558,7 @@ def build_month_entry(assets, balance_sheet, goals, rates, date_str):
                   'target': _round(_num(g.get('targetAmount')))} for k, g in enumerate(goal_list)]
 
     return {
-        'ym': date_str[:7], 'date': date_str, 'schemaV': 1,
+        'ym': date_str[:7], 'date': date_str, 'schemaV': 1, 'clsBasis': 'country',
         'total': _round(total),
         'byOwner': {k: _round(v) for k, v in by_owner.items()},
         'cls': {k: {c: _round(v) for c, v in b.items()} for k, b in cls.items()},
@@ -516,6 +599,9 @@ def run_once(api, date_str, dry_run=False):
     if missing:
         raise RuntimeError('환율 조회 실패(%s) — 1:1로 환산된 값을 기록하지 않습니다' % ', '.join(missing))
     gold_per_gram = fetch_gold_per_gram(api)
+    etf_doc = load_etf_doc()
+    if etf_doc is None:
+        log('ETF 구성 자료 없음 — 결산 자산군은 이름·상장된 곳으로만 나눕니다')
     stale = refresh_prices(api, assets, rates, gold_per_gram)
     if stale:
         log('시세 미확보 %d종목(저장된 직전 값 사용): %s' % (len(stale), ', '.join(stale[:8])))
@@ -527,7 +613,7 @@ def run_once(api, date_str, dry_run=False):
             raise RuntimeError('KV ext_data 형식 오류 — 스냅샷을 남기지 않습니다')
         entry = build_entry(assets, ext.get('balanceSheet'), rates, date_str)
         ext['netWorthHistory'] = merge_history(ext.get('netWorthHistory'), entry)
-        month = build_month_entry(assets, ext.get('balanceSheet'), ext.get('goalData'), rates, date_str)
+        month = build_month_entry(assets, ext.get('balanceSheet'), ext.get('goalData'), rates, date_str, etf_doc)
         ext['reportArchive'] = merge_archive(ext.get('reportArchive'), month)
         if dry_run:
             log('[dry-run] 기록하지 않음 · %s 순자산 %s원' % (entry['date'], f"{entry['total']:,}"))
