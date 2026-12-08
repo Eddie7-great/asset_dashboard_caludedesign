@@ -14,7 +14,7 @@
 @media(max-width:768px){.etf-layout{gap:10px}.etf-visual-card,.etf-list-card,.etf-overlap-card{padding:12px}.etf-rank-row{grid-template-columns:minmax(0,1.15fr) minmax(35px,.85fr) 46px;gap:6px;min-height:32px;padding:5px 3px}.etf-company{gap:4px}.etf-company b{font-size:var(--fs-micro)}.etf-company small{font-size:var(--fs-micro)}.etf-table-head,.etf-table-row{gap:5px;grid-template-columns:minmax(0,1fr) 52px 46px;font-size:var(--fs-micro)}.etf-table-identity{align-items:start;flex-direction:column;gap:2px}.etf-table .etf-company{width:100%}.etf-exposure-grid{grid-template-columns:1fr}.etf-network{padding:12px}.etf-owner-exposure{padding:11px}.etf-caption{font-size:var(--fs-micro)}.etf-exposure-total>strong{font-size:var(--fs-kpi)}}
 .etf-owner-toggle{display:block;margin-top:9px;font-size:var(--fs-micro);color:var(--lab)}
 /* 소유주 카드 = 창을 여는 버튼(2026-11-25). 이웃 카드는 같은 높이, 누르면 #etf-exp-pop 창 */
-button.etf-owner-exposure{display:block;width:100%;text-align:left;font:inherit;color:var(--tx);cursor:pointer;align-self:stretch;transition:border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out)}
+button.etf-owner-exposure{display:flex;flex-direction:column;justify-content:flex-start;width:100%;text-align:left;font:inherit;color:var(--tx);cursor:pointer;align-self:stretch;transition:border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out)}
 button.etf-owner-exposure:hover{border-color:var(--acc);background:var(--glass-hover,var(--inner))}
 button.etf-owner-exposure:hover .etf-owner-toggle{color:var(--acc)}
 .etf-exp-pop{width:min(520px,92vw);max-height:min(640px,86vh);display:flex;flex-direction:column;padding:18px 20px 14px}

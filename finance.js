@@ -475,10 +475,88 @@ function finNumInput(id){ return Number(String(document.getElementById(id)?.valu
 // 기한 미정 — 날짜 칸은 한 번 채우면 비우기 어려워 체크칸으로 받는다. 저장값은 빈 targetDate 다.
 function finGoalNoDateToggle(){ const on=!!document.getElementById('fin-goal-nodate')?.checked, d=document.getElementById('fin-goal-date'); if(!d)return; d.disabled=on; if(on)d.value=''; }
 function finGoalLinkChange(){ const manual=document.getElementById('fin-goal-link')?.value==='manual'; const f=document.getElementById('fin-goal-current-wrap'); if(f)f.style.display=manual?'flex':'none'; }
-function finSaveTarget(){
-  const groups={}; Object.keys(FIN_DEFAULT_TARGET).forEach(k=>groups[k]=Math.max(0,Number(document.getElementById('fin-target-'+k)?.value)||0));
-  const sum=Object.values(groups).reduce((s,x)=>s+x,0); if(Math.abs(sum-100)>.01){alert(`목표 비중 합계를 100%로 맞춰 주세요. 현재 ${sum.toFixed(1)}%입니다.`);return;}
-  window._targetAlloc={...(window._targetAlloc||{}),groups,threshold:Math.max(1,Math.min(20,Number(document.getElementById('fin-target-threshold')?.value)||5))};finSaveAndRender(cbRenderPlan);
+// 목표 비중 자동 저장(2026-12-08 소연 '목표 저장 누르지 않아도') — 칸을 고치면 잠깐(FIN_TARGET_SAVE_MS) 쉰 뒤 저장한다.
+// 빈 칸·범위 밖 값·합계가 100%가 아닐 때는 저장하지 않는다(맞춰지는 순간 저장). 칸을 떠나면(change) 기다리지 않고 바로.
+// 입력 중에 다시 그리면 커서가 맨 앞으로 가므로 칸은 type=text 이고, 다시 그린 뒤 같은 칸·같은 커서 자리로 돌려놓는다.
+// 저장하는 동안 또 고치면 그 저장 뒤에 다시 그리지 않는다(새로 친 글자를 저장값으로 덮지 않게) — 다음 저장이 그린다.
+const FIN_TARGET_SAVE_MS=700;
+let _finTargetTimer=null,_finTargetSaving=false,_finTargetAgain=false,_finTargetMsg='',_finTargetMsgTimer=null;
+// 아직 저장하지 못한 칸 글자(합계가 100%가 아닐 때 등, 메모리) — 시세 갱신·화면 이동으로 다시 그려도 친 값을 지우지 않는다.
+let _finTargetDraft=null;
+function finTargetDraftVal(key,saved){ return _finTargetDraft&&key in _finTargetDraft?_finTargetDraft[key]:saved; }
+function finTargetKeepDraft(){
+  const d={}; [...Object.keys(FIN_DEFAULT_TARGET),'threshold'].forEach(k=>{ const el=document.getElementById('fin-target-'+k); if(el) d[k]=String(el.value); });
+  _finTargetDraft=d;
+}
+// src = {키: 칸 글자} — 없으면 화면의 칸에서 읽는다
+function finTargetRead(src){
+  const num=k=>{ const t=String((src?src[k]:document.getElementById('fin-target-'+k)?.value)??'').trim(); return t===''?NaN:Number(t); };
+  const groups={}, badKeys=[]; let empty=false;
+  Object.keys(FIN_DEFAULT_TARGET).forEach(k=>{ const v=num(k); if(Number.isNaN(v)&&String((src?src[k]:document.getElementById('fin-target-'+k)?.value)??'').trim()==='') empty=true; if(!Number.isFinite(v)||v<0||v>100) badKeys.push(k); groups[k]=Number.isFinite(v)?v:0; });
+  const th=num('threshold'); if(!Number.isFinite(th)||th<1||th>20){ badKeys.push('threshold'); if(Number.isNaN(th)&&String((src?src.threshold:document.getElementById('fin-target-threshold')?.value)??'').trim()==='') empty=true; }
+  const sum=Math.round(Object.values(groups).reduce((s,x)=>s+x,0)*100)/100, bad=badKeys.length>0;
+  return {groups,threshold:th,sum,bad,badKeys,empty,ok:!bad&&Math.abs(sum-100)<=.01};
+}
+// 지금 칸 값이 이미 저장된 값과 같은가(같으면 저장하지 않는다)
+function finTargetSame(r){
+  const t=window._targetAlloc||{}; if(Number(t.threshold)!==r.threshold) return false;
+  return Object.keys(FIN_DEFAULT_TARGET).every(k=>Number(t.groups?.[k])===r.groups[k]);
+}
+// 저장하지 못한 초안의 검사 결과(없으면 null) — 상태 칩·칸 테두리가 같은 것을 본다
+function finTargetWarn(){
+  if(_finTargetMsg!=='wait'||!_finTargetDraft) return null;
+  const r=finTargetRead(_finTargetDraft); return r.ok?null:r;
+}
+// 합계가 100%가 아니면 입력 줄 끝에 주황 칩(사용자 결정 2026-12-08 A안) — '합계 95% · 5%p 모자람' / '… 넘침'
+function finTargetStatus(){
+  const m=_finTargetMsg; if(m==='saving') return {html:'저장 중…'}; if(m==='saved') return {html:'저장됨'}; if(m==='fail') return {html:'<b class="is-fail">저장 안 됨</b>'};
+  const r=finTargetWarn(); if(!r) return {html:'자동 저장'};
+  if(r.empty) return {warn:true,html:'빈 칸이 있어요'};
+  if(r.badKeys.some(k=>k!=='threshold')) return {warn:true,html:'0~100% 사이로 적어 주세요'};
+  if(r.bad) return {warn:true,html:'허용 편차는 1~20%p'};
+  const d=Math.round(Math.abs(100-r.sum)*100)/100;
+  return {warn:true,html:`합계 ${r.sum}% · ${d}%p ${r.sum<100?'모자람':'넘침'}`};
+}
+const FIN_TARGET_WARN_TITLE='맞추면 자동으로 저장합니다 · 그때까지 아래 막대와 표는 마지막으로 저장한 비중';
+function finTargetStatusHtml(){ const st=finTargetStatus(); return `<span class="fin-target-status${st.warn?' is-warn':''}" id="fin-target-status" role="status" aria-live="polite"${st.warn?` title="${FIN_TARGET_WARN_TITLE}"`:''}>${st.html}</span>`; }
+// 칸 테두리 — 합계가 틀리면 자산군 여섯 칸, 값이 틀리면 그 칸만
+function finTargetRowCls(){ const w=finTargetWarn(); return w&&!w.bad?' is-off':''; }
+function finTargetBadCls(key){ const w=finTargetWarn(); return w&&w.badKeys.includes(key)?' is-bad':''; }
+function finTargetPaintStatus(){
+  const el=document.getElementById('fin-target-status'); if(!el) return;
+  const st=finTargetStatus(); el.innerHTML=st.html; el.classList.toggle('is-warn',!!st.warn);
+  if(st.warn) el.setAttribute('title',FIN_TARGET_WARN_TITLE); else el.removeAttribute('title');
+  const row=el.closest&&el.closest('.fin-target-inputs'); if(!row) return;
+  row.classList.toggle('is-off',!!finTargetRowCls());
+  [...Object.keys(FIN_DEFAULT_TARGET),'threshold'].forEach(k=>{ const lab=document.getElementById('fin-target-'+k)?.closest('label'); if(lab) lab.classList.toggle('is-bad',!!finTargetBadCls(k)); });
+}
+// '저장됨'은 잠깐만 — 뒤에는 다시 '자동 저장'
+function finTargetMsgSoon(){ if(_finTargetMsgTimer) clearTimeout(_finTargetMsgTimer); _finTargetMsgTimer=setTimeout(()=>{ _finTargetMsgTimer=null; if(_finTargetMsg==='saved'){ _finTargetMsg=''; finTargetPaintStatus(); } },2500); }
+function finTargetInput(){
+  if(_finTargetTimer) clearTimeout(_finTargetTimer);
+  const r=finTargetRead(); _finTargetMsg=r.ok?'':'wait';
+  if(r.ok&&finTargetSame(r)) _finTargetDraft=null; else finTargetKeepDraft();
+  finTargetPaintStatus();
+  _finTargetTimer=r.ok&&!finTargetSame(r)?setTimeout(finTargetAutoSave,FIN_TARGET_SAVE_MS):null;
+}
+function finTargetFlush(){ if(_finTargetTimer){ clearTimeout(_finTargetTimer); finTargetAutoSave(); } }
+async function finTargetAutoSave(){
+  _finTargetTimer=null;
+  const r=finTargetRead(); if(!r.ok){ _finTargetMsg='wait'; finTargetPaintStatus(); return; }
+  if(finTargetSame(r)){ _finTargetDraft=null; return; }
+  if(_finTargetSaving){ _finTargetAgain=true; return; }
+  _finTargetSaving=true; _finTargetMsg='saving'; finTargetPaintStatus();
+  window._targetAlloc={...(window._targetAlloc||{}),groups:r.groups,threshold:r.threshold};
+  let res={ok:false};
+  try{ res=await saveExtDataToKV(); }catch(e){ console.error('[target autosave]',e); }
+  _finTargetSaving=false; _finTargetMsg=res&&res.ok?'saved':'fail'; if(res&&res.ok) finTargetMsgSoon();
+  if(!_finTargetTimer&&!_finTargetAgain) _finTargetDraft=null;   // 저장했거나(성공) 되돌렸다(실패) — 칸은 저장값으로
+  if(_finTargetAgain){ _finTargetAgain=false; finTargetAutoSave(); return; }
+  if(_finTargetTimer){ finTargetPaintStatus(); return; }   // 저장하는 동안 또 고쳤다 — 다음 저장이 그린다
+  // 실패해 되돌렸으면(_extRestore) 칸도 되돌린 값으로 다시 그린다
+  const a=document.activeElement, keep=a&&a.closest&&a.closest('.fin-target-inputs')?{id:a.id,s:a.selectionStart,e:a.selectionEnd}:null;
+  cbRenderPlan();
+  if(keep){ const el=document.getElementById(keep.id); if(el){ el.focus(); try{ el.setSelectionRange(keep.s,keep.e); }catch(_){} } }
 }
 function finPlanOwner(o){ _finPlanOwner=o; _finGoalEdit=null; if(typeof _retState!=='undefined'&&_retState&&_retState.currentAuto) _retState=null; cbRenderPlan(); if(typeof cbRestoreFilterFocus==='function') cbRestoreFilterFocus('cb-head-widgets','data-owner',o); }
 
@@ -981,7 +1059,7 @@ function cbRenderPlan(){
   // 목표가 없으면 시간 길 대신 빈 화면 한 벌(목표가 없을 때는 입력 폼이 처음부터 펴져 있다)
   const goalEmpty='<div class="cb-panel">'+cbEmptyHtml('아직 목표가 없습니다','목표를 추가하면 지금 자산과 자동으로 연결해 진행률과 달성 속도를 보여 드립니다.',showGoalForm?[]:[{label:'＋ 첫 목표 추가하기',onclick:'finGoalOpenForm()'}])+'</div>';
   const acctTree=finAccountTree(accounts);
-  el.innerHTML=rebalance?`${finMobileNote('목표 비중')}    <div class="cb-panel fin-section"><div class="fin-section-head"><span>목표 비중과 리밸런싱 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>투자자산 ${cbDisp(ta.total)} · 월 DCA ${cbDisp(ta.monthlyDca)}${ownerF?' · 목표 비중값은 가구 공통':''}</small></div><div class="fin-target-inputs">${ta.result.map(x=>`<label><span><i style="background:${x.color}"></i>${cbEsc(x.label)}</span><input id="fin-target-${x.key}" type="number" min="0" max="100" step="1" value="${x.targetPct}"${ro}><em>%</em></label>`).join('')}<label class="threshold"><span>허용 편차</span><input id="fin-target-threshold" type="number" min="1" max="20" value="${ta.threshold}"${ro}><em>%p</em></label><button onclick="finSaveTarget()">목표 저장</button></div><div class="fin-rebal-comparison"><div class="fin-rebal-main">${finRebalBulletHtml(ta)}${finNewMoneyBarHtml(ta)}<div class="fin-rebal-table"><div class="head"><span>자산군</span><span>현재</span><span>목표</span><span>편차</span><span>필요 조정액</span><span>새 돈 배분</span></div>${ta.result.map(x=>{const out=Math.abs(x.drift)>ta.threshold;return `<div class="${out?'warn':''}"><span><i style="background:${x.color}"></i>${cbEsc(x.label)}${out?'<em class="fin-rebal-out">범위 밖</em>':''}</span><span>${x.currentPct.toFixed(1)}%</span><span>${x.targetPct.toFixed(1)}%</span><span>${x.drift>=0?'+':'−'}${Math.abs(x.drift).toFixed(1)}%p</span><span>${Math.abs(x.diff)<1?'—':cbDisp(Math.abs(x.diff))+(x.diff>0?' 늘리기':' 줄이기')}</span><span id="fin-nm-${x.key}">—</span></div>`;}).join('')}</div><small class="fin-disclaimer">조정액은 현재 평가액 기준의 단순 계산이며 매도·세금·거래비용을 반영하지 않습니다. 새 돈 배분은 팔지 않고 위에 적은 새 돈을 목표보다 모자란 자산군에 나눈 결과입니다(예전 투자 시뮬레이터의 '부족한 비중 우선' 계산 그대로 · 가격·환율 고정, 수익률 0% · 저장하지 않음).${ta.note?`<br>${ta.note}.`:''}</small></div>${finPortfolioReferences()}</div></div>
+  el.innerHTML=rebalance?`${finMobileNote('목표 비중')}    <div class="cb-panel fin-section"><div class="fin-section-head"><span>목표 비중과 리밸런싱 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>투자자산 ${cbDisp(ta.total)} · 월 DCA ${cbDisp(ta.monthlyDca)}${ownerF?' · 목표 비중값은 가구 공통':''}</small></div><div class="fin-target-inputs${finTargetRowCls()}">${ta.result.map(x=>`<label class="fin-target-field${finTargetBadCls(x.key)}"><span><i style="background:${x.color}"></i>${cbEsc(x.label)}</span><input id="fin-target-${x.key}" type="text" inputmode="decimal" data-no-comma="1" value="${cbEsc(finTargetDraftVal(x.key,x.targetPct))}" oninput="finTargetInput()" onchange="finTargetFlush()"${ro}><em>%</em></label>`).join('')}<label class="threshold${finTargetBadCls('threshold')}"><span>허용 편차</span><input id="fin-target-threshold" type="text" inputmode="decimal" data-no-comma="1" value="${cbEsc(finTargetDraftVal('threshold',ta.threshold))}" oninput="finTargetInput()" onchange="finTargetFlush()"${ro}><em>%p</em></label>${finTargetStatusHtml()}</div><div class="fin-rebal-comparison"><div class="fin-rebal-main">${finRebalBulletHtml(ta)}${finNewMoneyBarHtml(ta)}<div class="fin-rebal-table"><div class="head"><span>자산군</span><span>현재</span><span>목표</span><span>편차</span><span>필요 조정액</span><span>새 돈 배분</span></div>${ta.result.map(x=>{const out=Math.abs(x.drift)>ta.threshold;return `<div class="${out?'warn':''}"><span><i style="background:${x.color}"></i>${cbEsc(x.label)}${out?'<em class="fin-rebal-out">범위 밖</em>':''}</span><span>${x.currentPct.toFixed(1)}%</span><span>${x.targetPct.toFixed(1)}%</span><span>${x.drift>=0?'+':'−'}${Math.abs(x.drift).toFixed(1)}%p</span><span>${Math.abs(x.diff)<1?'—':cbDisp(Math.abs(x.diff))+(x.diff>0?' 늘리기':' 줄이기')}</span><span id="fin-nm-${x.key}">—</span></div>`;}).join('')}</div><small class="fin-disclaimer">조정액은 현재 평가액 기준의 단순 계산이며 매도·세금·거래비용을 반영하지 않습니다. 새 돈 배분은 팔지 않고 위에 적은 새 돈을 목표보다 모자란 자산군에 나눈 결과입니다(예전 투자 시뮬레이터의 '부족한 비중 우선' 계산 그대로 · 가격·환율 고정, 수익률 0% · 저장하지 않음).${ta.note?`<br>${ta.note}.`:''}</small></div>${finPortfolioReferences()}</div></div>
     ${finTaxAwareSellHtml(ta,ownerF)}
     <div class="cb-panel fin-section"><div class="fin-section-head"><span>계좌 배치 진단 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>현재 규칙 버전 기준 · ISA 표시는 연간 현금흐름 참고 · 실행 전 증권사·세무 확인 필요</small></div>${finAccountTreeHtml(acctTree,accounts.reduce((sum,x)=>sum+x.value,0))}</div>`:`
     ${goalRows.length?finGoalHeroHtml(goalRows,showGoalForm):goalEmpty}${finGoalContext(ownerF)}${goalRows.length?finGoalMcHtml(goalRows):''}
