@@ -154,7 +154,8 @@ function renderPortfolio(owner, opts) {
     else{
       grpItems.forEach(i=>{
         const _rowStart=rowsHtml.length;
-        const _wCls=x=>typeof cbCls==='function'?cbCls(x):'';
+        // 비중 막대 색 = 가장 큰 몫의 실제 투자 국가(cbCountryMain) — 위 '어디에 담겨 있나'와 같은 기준. 국기는 거래 통화 그대로.
+        const _wCls=x=>typeof cbCountryMain==='function'?cbCountryMain(x):typeof cbCls==='function'?cbCls(x):'';
         const pIdx=pfolioData.indexOf(i); // 중복 티커 대비 인덱스 기반
         let ownerTag=showOwner?`<td class="text-left holdings-owner-cell"><span class="holdings-owner"><span class="holdings-owner-dot" style="background:${ownerColors[i.owner]||'#8a97b0'}"></span>${holdingsEsc(i.owner||'미지정')}</span></td>`:'';
         const brokerCell=getHoldingsBrokerCellHtml(i);

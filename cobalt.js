@@ -68,6 +68,66 @@ function cbCls(i){
   if (i.cur === 'USD') return 'us';
   return 'kr';
 }
+// ── 실제 투자 국가(2026-12-08 Eddie 결정) ──
+// 비중을 보여 주는 곳(자산 관리 '어디에 담겨 있나'·홈 자산 배분·리밸런싱·목표의 자산군 연결·시뮬레이터)은
+// 상장된 곳(cbCls)이 아니라 ETF 가 실제로 담은 회사의 나라로 나눈다. 원화로 산 S&P500 ETF 는 미국 주식.
+// 국기(거래 통화)·세금(finSellKind — 국내 상장 해외 ETF 는 세법상 국내 상품)·결산 기록(reportBuildEntry ↔ build_month_entry)·
+// 스트레스 테스트는 cbCls 그대로다.
+// 순서: ① 구성 자료가 있으면 담은 종목 비율대로(티커 모양 6자리=한국, 4자리=일본, 영문=미국 — 미국 상장 ADR 은 미국)
+//       ② 채권·현금·못 정한 몫과 자료 없는 ETF 는 이름(미국·S&P·나스닥 / 일본·닛케이·TOPIX) ③ 그래도 모르면 상장된 곳.
+const CB_CTY_US = /미국|S&P|나스닥|NASDAQ|다우존스|필라델피아/i;
+const CB_CTY_JP = /일본|닛케이|니케이|TOPIX|JAPAN/i;
+function cbNameCountry(name){ const n=String(name||''); return CB_CTY_US.test(n)?'us':CB_CTY_JP.test(n)?'jp':null; }
+function cbTickerCountry(t, n){
+  const s=String(t||'').toUpperCase().replace(/\.(KS|KQ|T)$/,'');
+  if (/^[0-9][0-9A-Z]{5}$/.test(s)) return cbNameCountry(n)||'kr';   // 국내 코드 — 국내 상장 해외 ETF 를 담았으면 그 이름으로
+  if (/^[0-9]{3}[0-9A-Z]$/.test(s)) return 'jp';
+  if (/^[A-Z][A-Z.\-]*$/.test(s)) return 'us';
+  return null;
+}
+// 한 종목 → { parts:{나라:몫(합 1)}, how:'holdings'|'name'|'listing', asOf }
+function cbCountrySplit(i){
+  const base=cbCls(i);
+  if ((base!=='us'&&base!=='kr'&&base!=='jp') || !cbIsEtf(i)) return { parts:{[base]:1}, how:'listing' };
+  const doc=cbEtfDoc(), ent=doc&&doc.etfs?doc.etfs[cbStrip(i.tkr)]:null;
+  const rows=typeof etfStockRows==='function'?etfStockRows(ent):[];
+  const byName=cbNameCountry(i.name);
+  if (rows.length){
+    // 주식 비중 합이 100% 를 넘는 공시도 있다(etfWeightSum) — 그때는 합으로 나눠 몫이 1 을 넘지 않게 한다.
+    const den=Math.max(100, rows.reduce((s,h)=>s+(Number(h.w)||0),0)), parts={};
+    let known=0;
+    rows.forEach(h=>{ const c=cbTickerCountry(h.t,h.n); if(!c) return; const f=(Number(h.w)||0)/den; parts[c]=(parts[c]||0)+f; known+=f; });
+    if (known<1){ const rest=byName||base; parts[rest]=(parts[rest]||0)+(1-known); }
+    return { parts, how:'holdings', asOf:ent.asOf||'' };
+  }
+  return byName ? { parts:{[byName]:1}, how:'name' } : { parts:{[base]:1}, how:'listing' };
+}
+// 가장 큰 몫의 나라 — 보유 표 평가액 칸 비중 막대 색
+function cbCountryMain(i){ const p=cbCountrySplit(i).parts; return Object.keys(p).sort((a,b)=>p[b]-p[a])[0]; }
+// 종목 줄(cbRow 모양) → 나라별 몫 줄. 금액은 몫만큼 나누고 frac 에 몫을 남긴다(합치면 원래 금액).
+function cbCountryRows(rows){
+  const out=[];
+  (rows||[]).forEach(r=>{
+    const parts=cbCountrySplit(r.i).parts;
+    Object.keys(parts).forEach(c=>{ const f=parts[c]; if(!(f>0)) return;
+      out.push(f===1?{...r,cls:c,frac:1}:{...r,cls:c,frac:f,val:r.val*f,cost:(r.cost||0)*f,gain:(r.gain||0)*f}); });
+  });
+  return out;
+}
+// 상장된 곳과 달라진 몫 요약 한 줄(없으면 ''). short = 좁은 카드(홈)용.
+function cbCountryNote(items, short){
+  let moved=0, n=0, byName=0; const dates=[];
+  (items||[]).forEach(i=>{ const s=cbCountrySplit(i); if(s.how==='listing') return;
+    const m=(assetValueKRW(i)||0)*(1-(s.parts[cbCls(i)]||0)); if(!(m>0)) return;
+    moved+=m; n++; if(s.how==='name') byName++; if(s.asOf) dates.push(s.asOf); });
+  if (!n) return '';
+  // 한 덩어리 <span> — .pro-note 는 flex 라 글자와 <b> 사이가 벌어진다.
+  if (short) return `<span>ETF ${n}개는 담은 회사의 나라로 나눔 · <b class="cb-num">${shortWon(moved)}</b> 이동</span>`;
+  dates.sort();
+  return `<span>ETF ${n}개는 담은 회사의 나라로 나눔 · 상장된 곳과 달라진 금액 <b class="cb-num">${shortWon(moved)}</b>`
+    +(dates.length?` · 구성 ${dates[0].slice(5).replace('-','/')} 기준`:'')+(byName?` · 자료 없는 ${byName}개는 이름으로`:'')+'</span>';
+}
+const CB_CTY_TIP = '미국·한국·일본 주식 = 실제로 담은 회사의 나라. 원화로 산 S&P500 ETF 는 미국 주식, 한국·미국 회사가 섞인 ETF 는 담은 비율대로 나눕니다. 채권·현금 몫과 구성 자료가 없는 ETF 는 이름(미국·S&P·나스닥·일본…)으로, 그것도 없으면 상장된 곳으로 셉니다.';
 // 환율·평가액·매입금액의 단일 출처는 core/data.js(curRate·assetValueKRW·assetCostKRW·assetGainKRW·assetAvgNative)다.
 // 여기 cb* 는 이름만 남긴 별칭 — 식을 다시 적지 않는다(2026-11-25 숫자 일관성 점검).
 function cbRate(cur){ return curRate(cur); }
@@ -1283,7 +1343,7 @@ function cbDashAllocHtml(ta){
       return `<tr title="${cbEsc(r.label)} · 지금 ${r.currentPct.toFixed(1)}% · 목표 ${r.targetPct}%"><td><span class="pro-nm"><i style="background:${r.color}"></i>${cbEsc(r.label)}</span></td>`
         +`<td class="pro-wcell"><div class="pro-wbar" style="--k:${k}"><i style="width:${(r.currentPct/mx*100).toFixed(1)}%;background:${r.color}"></i>${r.targetPct>0?`<b style="left:${(r.targetPct/mx*100).toFixed(1)}%"></b>`:''}</div></td>`
         +`<td class="cb-num">${r.currentPct.toFixed(1)}%</td><td><span class="pro-chip${bad?' is-warn':''}">${dr}</span><span class="sr-only">${bad?' 허용 범위 밖':''} 목표 ${r.targetPct}%</span></td></tr>`; }).join('')
-    +`</tbody></table><p class="pro-note">세로선 = 목표 · 허용 ±${th}%p · 범위 밖 ${out}개 <button type="button" class="pro-link" onclick="switchView('rebal2')">리밸런싱 ›</button></p>`;
+    +`</tbody></table>${ta.note?`<p class="pro-note">${ta.note}</p>`:''}<p class="pro-note">세로선 = 목표 · 허용 ±${th}%p · 범위 밖 ${out}개 <button type="button" class="pro-link" onclick="switchView('rebal2')">리밸런싱 ›</button></p>`;
 }
 // 보유 상위 8 — 같은 사람의 같은 종목은 계좌를 합친 한 줄(cbMergeRows). 현금은 뺀다. '오늘' = 시세 연동 주식·코인의 전일 대비(시세 미조회면 —).
 function cbDashTopHtml(merged, nw, ownerF){
