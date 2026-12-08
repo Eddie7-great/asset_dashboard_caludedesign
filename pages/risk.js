@@ -72,7 +72,7 @@ function cbLookThroughPanel(ownerFilter){
 
   return `
     <div class="cb-panel pro-p pro-c12 cb-risk-lt-panel">
-      ${cbProHead('ETF 속까지 합친 회사별 비중',`<span>${ownerFilter?cbEsc(ownerFilter)+' 투자자산 대비':'전체 투자자산 대비'}</span><span class="cb-risk-lt-key"><i style="background:${C_DIR}"></i>직접 보유</span><span class="cb-risk-lt-key"><i style="background:${C_VIA}"></i>ETF 간접 보유</span>`,'보유 ETF의 구성종목 비중을 풀어서(룩스루) ETF 평가액 × 편입 비중으로 간접 보유분을 계산하고, 직접 보유분과 합산한 실질 종목 비중입니다. 개별 주식으로 직접 보유한 종목만 계산합니다.')}
+      ${cbProHead('ETF 속까지 합친 회사별 비중',`<span>${ownerFilter?cbEsc(ownerFilter)+' 투자자산 대비':'전체 투자자산 대비'}</span><span class="cb-risk-lt-key"><i style="background:${C_DIR}"></i>직접 보유</span><span class="cb-risk-lt-key"><i style="background:${C_VIA}"></i>ETF 간접 보유</span>`,'ETF 평가액 × 편입 비중으로 푼 간접 보유분(룩스루)을 직접 보유분과 합친 비중입니다. 개별 주식으로 직접 보유한 종목만 셉니다.')}
       ${body}
       ${notes.length?`<div style="font-size:var(--fs-cap);color:var(--dim);margin-top:8px;line-height:1.6">${notes.map(t=>'※ '+t).join('<br>')}</div>`:''}
     </div>`;
@@ -386,7 +386,7 @@ function cbDrawdownCardHtml(ownerF){
   const key=ownerF||'전체', sel=benchData['1Y']||{labels:[],data:{}};
   const own=cbDrawdownSeries(sel.data[key]);
   const st=cbDrawdownStats(own);
-  const head=cbProHead('가장 높았던 때보다 얼마나 빠졌나','<span>지금 보유 그대로 지난 1년</span>','성과 화면의 1년 그래프와 같은 가정입니다 — 지금 보유 종목·비중을 1년 내내 들고 있었다고 보고, 가장 높았던 때에서 몇 % 아래였는지를 날마다 그렸습니다. 넣고 뺀 돈은 섞이지 않습니다(실제 계좌 기록 아님). 1년 안의 고점 기준입니다.');
+  const head=cbProHead('가장 높았던 때보다 얼마나 빠졌나','<span>지금 보유 그대로 지난 1년</span>','지금 보유 종목·비중을 1년 내내 들고 있었다고 보고(성과 화면 1년 그래프와 같은 가정), 1년 안 고점에서 몇 % 아래였는지 날마다 그렸습니다. 넣고 뺀 돈은 섞이지 않습니다.');
   if(!st) return `<div class="cb-panel pro-p pro-c7 cb-dd-card">${head}<p class="cb-dd-empty">성과 자료(1년)를 받은 뒤에 그립니다. 사이드바의 새로고침을 눌러 보세요.</p></div>`;
   const bench=[['S&P 500',false],['KOSPI',true]].map(([k,dash])=>({k,dash,dd:cbDrawdownSeries(sel.data[k])})).filter(b=>b.dd.some(v=>v!=null));
   const W=560,H=200,pl=44,pr=12,pt=10,pb=24, n=own.length;
@@ -457,7 +457,7 @@ function cbStressResultHtml(){
 }
 function cbStressCardHtml(){
   return `<div class="cb-panel pro-p pro-c5 cb-stress-card">
-    ${cbProHead('이런 일이 생기면','<span>예측이 아니라 가정의 산수</span>','자산군마다 가정한 변화율을 지금 평가액에 곱한 결과입니다. 레버리지·인버스는 배수만큼 키우고, 환율 가정은 외화 자산·가상화폐·금에 함께 곱합니다. 예측이 아닙니다.')}
+    ${cbProHead('이런 일이 생기면','<span>예측이 아니라 가정의 산수</span>','자산군마다 가정한 변화율을 지금 평가액에 곱했습니다. 레버리지·인버스는 배수만큼 키우고, 환율 가정은 외화 자산·가상화폐·금에 함께 곱합니다.')}
     <div class="owner-tabs cb-stress-presets" role="group" aria-label="가정 고르기">${CB_STRESS_PRESETS.map(p=>`<button class="owner-btn${_cbStress.id===p.id?' active':''}" data-stress-preset="${p.id}" aria-pressed="${_cbStress.id===p.id}" onclick="cbStressPreset('${p.id}')">${p.label}</button>`).join('')}</div>
     <div class="cb-stress-inputs">${CB_STRESS_KEYS.map(([k,l])=>`<label><span>${l}</span><span class="cb-stress-in"><input class="cb-input" inputmode="decimal" data-neg="1" data-no-comma="1" value="${_cbStress.s[k]}" oninput="cbStressSet('${k}',this.value)"><em>%</em></span></label>`).join('')}</div>
     <div id="cb-stress-result" aria-live="polite">${cbStressResultHtml()}</div>

@@ -50,7 +50,7 @@ vm.runInContext('var _cfSkSeq = 0;', ctx)
 for (const n of ['cfInScope', 'cfScopeLabel', 'cfIsXferMove', 'cfRowCounts', '_cfRowYm', 'shortWon', 'cfShortWon',
   '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfPersonMonth', 'cfSpouseEstimate', 'cfSpouseSync',
   '_cfPersonByCat', 'cfSankeyItems', 'cfSkTipHtml', '_cfIncomeLabel', 'cfSankeyData', '_cfSpreadLabels', 'cfSankeySvg', 'cfSankeyListHtml',
-  'cfMonthTotals', 'cfSavingRate', 'cfStackRows', 'cfStackHtml', 'cfWifePaySources', '_cfMaterializeAutoTransfer', 'cfWifeSave'])
+  'cfMonthTotals', 'cfSavingRate', 'cfLeftSplitText', 'cfStackRows', 'cfStackHtml', 'cfWifePaySources', '_cfMaterializeAutoTransfer', 'cfWifeSave'])
   vm.runInContext(extractFunction(n), ctx)
 
 // 11월: 본인 월급 450만(기록) · 지출 300만, 아내 월급 320만(자동이체 예정) · 보험 10만(기록), 아내 배당 1만, 자녀1 배당 5만
@@ -79,7 +79,7 @@ assert.equal(ctx.cfSpouseSync(), true)
 assert.equal(ctx.cfData.find(c => c.xferRole === 'out').amt, 1_500_000)
 assert.equal(ctx.cfData.find(c => c.xferRole === 'est').amt, 1_600_000)
 
-// 합계 규칙: 부부 합계는 송금(in·out)을 빼고, 자녀1은 넣지 않는다
+// 합계 규칙: 송금(in·out)은 어느 탭에서도 세지 않고(2026-12-08 — 보낸 돈은 아내 몫의 남은 돈), 자녀1은 넣지 않는다
 const ym = r => r.date.slice(0, 7) === '2026-11'
 const sum = owner => {
   let tin = 0, tout = 0
@@ -87,16 +87,28 @@ const sum = owner => {
   return { tin, tout }
 }
 const all = sum('전체'), me = sum('본인'), wife = sum('아내')
-// 기록된 줄만(아내 월급 자동이체는 예정 금액이라 별도) — 부부 합계 = 본인 + 아내 − 송금 양쪽
-assert.equal(all.tin, me.tin + wife.tin - 1_500_000, '부부 합계 수입에서 받은 송금을 뺀다')
-assert.equal(all.tout, me.tout + wife.tout - 1_500_000, '부부 합계 지출에서 보낸 송금을 뺀다')
-assert.equal(all.tin - all.tout, (me.tin - me.tout) + (wife.tin - wife.tout), '송금 두 줄은 서로 상쇄 — 순현금흐름은 같다')
+// 기록된 줄만(아내 월급 자동이체는 예정 금액이라 별도) — 부부 합계 = 본인 + 아내(송금은 어느 쪽에도 없다)
+assert.equal(all.tin, me.tin + wife.tin, '부부 합계 수입 = 본인 + 아내')
+assert.equal(all.tout, me.tout + wife.tout, '부부 합계 지출 = 본인 + 아내')
+for (const o of ['전체', '본인', '아내']) for (const role of ['in', 'out'])
+  assert.equal(ctx.cfRowCounts(ctx.cfData.find(c => c.xferRole === role), o), false, `${o} 탭은 송금 ${role} 줄을 세지 않는다`)
+assert.equal(ctx.cfRowCounts(ctx.cfData.find(c => c.xferRole === 'est'), '아내'), true, '아내 지출(추정)은 아내 탭에서 센다')
 assert.equal(ctx.cfRowCounts({ owner: '자녀1', type: '수입', amt: 1 }, '전체'), false, '자녀1은 부부 합계에 없다')
 assert.equal(ctx.cfRowCounts({ owner: '아버지', type: '수입', amt: 1 }, '전체'), false, '아버지는 부부 합계에 없다')
 
 // 아내 쪽은 배당만 남는다(월급 − 보험 − 송금 − 추정 = 0)
 const w = ctx.cfPersonMonth('아내', '2026-11')
-assert.equal(w.income + w.dividend - w.expense - w.xferOut - w.est, 10_000, '아내 쪽에 남는 돈은 배당뿐')
+assert.equal(w.income + w.dividend - w.expense - w.xferOut - w.est, 10_000, '아내 통장에 남는 돈은 배당뿐')
+// 탭마다 남은 돈(2026-12-08 소연 '아내가 보낸 남은 돈이 지출로 잡혀 아내 남은 돈이 배당만큼만 보인다')
+{
+  const left = o => { ctx._cfOwner = o; const t = ctx.cfMonthTotals(2026, 11); return t.tIn - t.tOut }
+  const lAll = left('전체'), lMe = left('본인'), lWife = left('아내')
+  assert.equal(lWife, 1_500_000 + 10_000, '아내 탭 남은 돈 = 본인에게 보낸 돈 + 아내 통장에 남은 배당')
+  assert.equal(lMe, 4_500_000 - 3_000_000, '본인 탭 남은 돈 = 본인 수입 − 본인 지출(받은 송금은 아내 몫)')
+  assert.equal(lAll, lMe + lWife, '부부 합계 남은 돈 = 본인 탭 + 아내 탭')
+  ctx._cfOwner = '전체'; ctx.cfYear = 2026; ctx.cfMonth = 11
+  assert.equal(ctx.cfLeftSplitText(lAll), '본인 150만 + 아내 151만', '부부 합계의 나눔 = 두 탭의 남은 돈')
+}
 
 // 돈의 흐름(생키) — 통장마다 들어온 돈 = 나간 돈(띠 굵기가 맞아야 그림이 거짓말하지 않는다)
 ctx.cfYear = 2026; ctx.cfMonth = 11
@@ -149,13 +161,12 @@ ctx.cfData.push({ date: '2026-11-11', type: '지출', cat: '교통/차량', desc
 }
 ctx.cfData.splice(-2, 2)
 
-// 6개월 누적 막대 — 쓴 돈 + 아내 지출(추정) + 보낸 돈 + 저축/투자 + 남은 돈 = 수입(흑자 달)
+// 6개월 누적 막대 — 쓴 돈 + 아내 지출(추정) + 저축/투자 + 남은 돈 = 수입(흑자 달)
 {
   const rows = ctx.cfStackRows(2026, 11)
   assert.equal(rows.length, 6); assert.deepEqual([rows[0].m, rows[5].m], [6, 11], '6월~11월, 고른 달이 맨 오른쪽')
   const r = rows[5]
-  assert.equal(r.spend + r.est + r.xfer + r.sv + r.left, r.tIn, '막대 조각의 합 = 그 달 수입')
-  assert.equal(r.xfer, 0, '부부 합계에서는 송금을 빼고 센다')
+  assert.equal(r.spend + r.est + r.sv + r.left, r.tIn, '막대 조각의 합 = 그 달 수입')
   const html = ctx.cfStackHtml(rows)
   assert.match(html, /달마다 수입을 어떻게 나눴나/)
   assert.doesNotMatch(html, /6개월 저축률/, '6개월 저축률은 지표 줄에만(2026-12-06 시안3)')

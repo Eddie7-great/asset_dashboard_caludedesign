@@ -100,6 +100,26 @@ function cbTaxCardHtml({tone, title, sub='', heroLab='', hero='', heroTone='', b
         ${note?`<div class="cb-tax-card-note">${note}</div>`:''}
       </div>`;
 }
+// 올해 실현 기록 없는 계좌는 카드 대신 이름 단추 한 줄(2026-12-08 사용자 결정 시안 B) — 마우스를 올리거나(키보드 포커스·터치는 누르면)
+// 공통 말풍선(.table-float-tip)에 그 카드의 세율·공제 규칙값만 줄마다 적는다. 새 계산은 없다 — cbTaxCardHtml 에 넘기던 값 그대로.
+// 값이 ₩0·'—' 인 줄(실현손익·과세표준·순소득·평가손실·줄일 세금)은 '기록 없음'과 같은 말이라 뺀다.
+function cbTaxPlainText(v){
+  return String(v==null?'':v).replace(/<br\s*\/?>/gi,'\n').replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g,'')
+    .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&').trim();
+}
+function cbTaxQuietTip(card){
+  const rows=(card.rows||[]).map(([lab,val])=>[cbTaxPlainText(lab),cbTaxPlainText(val)])
+    .filter(([lab,val])=>lab&&val&&val!=='—'&&!/^[+−-]?₩0$/.test(val));
+  return [[cbTaxPlainText(card.sub),'올해 실현 기록 없음'].filter(Boolean).join(' · '), ...rows.map(([lab,val])=>`${lab} ${val}`), cbTaxPlainText(card.note)].filter(Boolean).join('\n');
+}
+function cbTaxQuietHtml(cards){
+  if(!cards||!cards.length) return '';
+  return `<div class="cb-tax-quiet" role="group" aria-label="올해 실현 기록 없는 계좌 ${cards.length}">
+      <span class="cb-tax-quiet-lab">올해 실현 기록 없는 계좌</span>
+      ${cards.map(c=>`<span class="cb-tax-quiet-chip cb-tip-block" tabindex="0" style="--card-tone:${c.tone}" data-tip="${cbEsc(cbTaxQuietTip(c))}"><i aria-hidden="true"></i>${c.title}</span>`).join('')}
+      <span class="cb-tax-quiet-hint is-hover">마우스를 올리면 세율·공제</span><span class="cb-tax-quiet-hint is-touch">누르면 세율·공제</span>
+    </div>`;
+}
 function cbTaxHarvestPlan(buckets, candidates, rate){
   const base=new Map((buckets||[]).filter(b=>!b.isLegacy).map(b=>[b.label,Number(b.genBase)||0]));
   const lossBy=new Map();
@@ -152,7 +172,7 @@ function cbTaxOwnerDeductionHtml(rows){
         <div class="cb-tax-od-msg">${msg}</div>
       </div>`;
   }).join('');
-  const depTip='연말정산 부양가족 기본공제는 그 사람의 연간 소득금액 합계가 기준 이하일 때만 됩니다. 해외주식을 팔아 생긴 양도소득금액(이익)이 여기에 들어갑니다. 이자·배당 등 다른 소득과 근로소득 기준(총급여)은 이 앱이 모르므로 함께 확인하세요.';
+  const depTip='부양가족 기본공제는 그 사람의 연간 소득금액이 기준 이하일 때만 됩니다. 해외주식 양도차익도 여기에 들어갑니다. 이자·배당·근로소득은 이 앱이 모르니 함께 확인하세요.';
   return `<div class="cb-panel cb-tax-owner-ded">
       <div class="cb-panel-title">소유주별 해외 기본공제</div>
       <div class="cb-tax-od-sub">기본공제는 사람마다 따로 · 가족끼리 나눠 쓸 수 없음${(rows||[]).some(r=>r.dependent)?` · <span data-tip="${cbEsc(depTip)}">자녀는 부양가족 소득 기준으로</span>`:''}</div>
@@ -463,51 +483,51 @@ function cbRenderTax(){
        <select class="cb-input" onchange="cbTaxYear(this.value)" style="padding:6px 9px">${years.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}년</option>`).join('')}</select>
      </label>`
   );
-  // 2026-12-06 'AI 티' 점검(Eddie '나머지도') — 같은 틀 카드 6장이 ₩0 을 크게 여섯 번 보이던 것: 올해 실현 기록이 없는 계좌 카드는
-  // 접힌 한 줄('올해 기록 없는 계좌 N')로 내리고, 펴면 같은 카드(세율·공제 규칙값)를 그대로 본다. 합계 카드는 늘 위에.
+  // 2026-12-06 'AI 티' 점검(Eddie '나머지도') — 같은 틀 카드 6장이 ₩0 을 크게 여섯 번 보이던 것: 올해 실현 기록이 없는 계좌는
+  // 카드 대신 아래 한 줄의 이름 단추로 내리고(2026-12-08 사용자 결정 시안 B), 세율·공제 규칙값은 단추 말풍선(cbTaxQuietTip)으로 본다. 합계 카드는 늘 위에.
+  // card = cbTaxCardHtml 에 넘기는 값 그대로 — 위 격자는 카드로, 기록 없는 계좌는 같은 값으로 말풍선을 만든다.
   const taxCards = [
-    {quiet:false, html:cbTaxCardHtml({tone:'var(--dn)', title:`${year}년 세액 참고 합계`, sub:ownerSuffix.replace(/^ · /,''),
+    {quiet:false, card:{tone:'var(--dn)', title:`${year}년 세액 참고 합계`, sub:ownerSuffix.replace(/^ · /,''),
         heroLab:'해외 양도세 + ISA 참고', hero:cbKrw(totalDue), heroTone:totalDue>0?'var(--dn)':'var(--lab)',
         rows:[['해외 양도세', cbKrw(genDue)], ['ISA 참고', cbKrw(isaDue)], ['해외주식 신고', `${parseInt(year)+1}년 5월`]],
-        note:_cbTaxOwner==='전체'&&taxBreakdown?taxBreakdown:''})},
-    {quiet:genFgn===0&&genDue===0, html:cbTaxCardHtml({tone:CB_CLS.us.color, title:'일반 · 해외주식', sub:'양도소득세',
+        note:_cbTaxOwner==='전체'&&taxBreakdown?taxBreakdown:''}},
+    {quiet:genFgn===0&&genDue===0, card:{tone:CB_CLS.us.color, title:'일반 · 해외주식', sub:'양도소득세',
         heroLab:'예상 세액', hero:cbKrw(genDue), heroTone:genDue>0?'var(--dn)':'var(--lab)',
         rows:[['실현손익', (genFgn>0?'+':'')+cbKrw(genFgn), cbUpDn(genFgn)],
           [`<span data-tip="일반적인 해외주식 양도차익에서 소유주별 연 ${cbKrw(taxSummary.foreignDeduction)} 공제${taxSummary.deductionGroups>1?` — 인별 ${cbKrw(taxSummary.foreignDeduction)} × ${taxSummary.deductionGroups}명`:''}">${taxSummary.deductionGroups>1?`기본공제 ×${taxSummary.deductionGroups}`:'기본공제'}</span>`, '−'+cbKrw(taxSummary.foreignDeduction*Math.max(1,taxSummary.deductionGroups))],
           ['<span data-tip="소유주별 실현손익에서 각자의 기본공제를 뺀 과세표준 합계">과세표준</span>', cbKrw(genBase)],
-          ['<span data-tip="양도소득세 20% + 지방소득세 2%">세율</span>', pct(taxSummary.foreignRate)]]})},
-    {quiet:!(deductionUsePct>0)&&!(harvest.loss>0), html:cbTaxCardHtml({tone:'var(--warn)', title:'해외 기본공제', sub:'사용률 · 손실 상계 여력',
+          ['<span data-tip="양도소득세 20% + 지방소득세 2%">세율</span>', pct(taxSummary.foreignRate)]]}},
+    {quiet:!(deductionUsePct>0)&&!(harvest.loss>0), card:{tone:'var(--warn)', title:'해외 기본공제', sub:'사용률 · 손실 상계 여력',
         heroLab:'공제 사용률', hero:`${deductionUsePct.toFixed(1)}%`, heroTone:'var(--warn)',
         bar:deductionUsePct,
         rows:[['남은 공제', cbKrw(deductionRoom)],
           [`<span data-tip="해외 일반계좌 종목의 지금 평가손실입니다(${harvest.count}종목). 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다.">평가손실</span>`, harvest.loss>0?'−'+cbKrw(harvest.loss):cbKrw(0), harvest.loss>0?'color:var(--dn)':'color:var(--lab)'],
           ['<span data-tip="연말 전에 평가손실 종목을 팔면 줄일 수 있는 세금의 최대치 — 소유주마다 \'손실\'과 \'공제를 넘은 과세표준\' 중 작은 쪽 × 세율. 같은 사람끼리만 상계됩니다.">줄일 세금</span>', harvest.save>0?'최대 '+cbKrw(harvest.save):'—', harvest.save>0?'color:var(--up)':'color:var(--lab)']],
-        note:[harvest.loss>0&&!(harvest.save>0)?'공제 안이라 팔아도 줄어드는 세금 없음':'', depRoomNote].filter(Boolean).join('<br>')})},
-    {quiet:genDom===0, html:cbTaxCardHtml({tone:CB_CLS.kr.color, title:'일반 · 국내주식', sub:'소액주주 비과세',
+        note:[harvest.loss>0&&!(harvest.save>0)?'공제 안이라 팔아도 줄어드는 세금 없음':'', depRoomNote].filter(Boolean).join('<br>')}},
+    {quiet:genDom===0, card:{tone:CB_CLS.kr.color, title:'일반 · 국내주식', sub:'소액주주 비과세',
         heroLab:'예상 양도세액', hero:cbKrw(0), heroTone:'var(--lab)',
         rows:[['실현손익', (genDom>0?'+':'')+cbKrw(genDom), cbUpDn(genDom)],
           ['<span data-tip="종목당 보유액 50억원 미만·지분율 기준 미만인 일반 투자자(소액주주)의 장내 양도차익">장내 차익</span>', '비과세', 'color:var(--up)'],
           [`<span data-tip="매도 대금에 부과되는 부담(손익과 무관). ${year}년 코스피 증권거래세 ${pct(kospiSecuritiesRate)} + 농어촌특별세 ${pct(kospiRuralRate)}">코스피 거래세</span>`, pct(kospiTotalRate)],
-          [`<span data-tip="코스닥 증권거래세 ${pct(kosdaqTotalRate)} (농어촌특별세 없음)">코스닥 거래세</span>`, pct(kosdaqTotalRate)]]})},
-    {quiet:isaNet===0, html:cbTaxCardHtml({tone:'var(--acct-isa)', title:'ISA 계좌', sub:'만기 정산 전 연간 참고',
+          [`<span data-tip="코스닥 증권거래세 ${pct(kosdaqTotalRate)} (농어촌특별세 없음)">코스닥 거래세</span>`, pct(kosdaqTotalRate)]]}},
+    {quiet:isaNet===0, card:{tone:'var(--acct-isa)', title:'ISA 계좌', sub:'만기 정산 전 연간 참고',
         heroLab:'연간 현금흐름 참고세액', hero:cbKrw(isaDue), heroTone:isaDue>0?'var(--dn)':'var(--lab)',
         rows:[['<span data-tip="이 화면에 입력한 ISA 계좌의 올해 실현손익 합계">순소득</span>', (isaNet>0?'+':'')+cbKrw(isaNet), cbUpDn(isaNet)],
-          [`<span data-tip="실제 일반형 비과세 한도 ${cbKrw(taxSummary.isaExemption)}는 계좌 유지기간 전체 최종 순소득에 한 번 적용됩니다. 이 화면은 연간 참고 가정입니다.${taxSummary.deductionGroups>1?` 인별 ${cbKrw(taxSummary.isaExemption)} × ${taxSummary.deductionGroups}명.`:''}">${taxSummary.deductionGroups>1?`비과세 ×${taxSummary.deductionGroups}`:'비과세 가정'}</span>`, '−'+cbKrw(taxSummary.isaExemption*Math.max(1,taxSummary.deductionGroups))],
+          [`<span data-tip="일반형 비과세 한도 ${cbKrw(taxSummary.isaExemption)}는 계좌 유지기간 전체 순소득에 한 번 적용됩니다. 여기서는 연간 참고 가정입니다.${taxSummary.deductionGroups>1?` 인별 ${cbKrw(taxSummary.isaExemption)} × ${taxSummary.deductionGroups}명.`:''}">${taxSummary.deductionGroups>1?`비과세 ×${taxSummary.deductionGroups}`:'비과세 가정'}</span>`, '−'+cbKrw(taxSummary.isaExemption*Math.max(1,taxSummary.deductionGroups))],
           ['과세표준', cbKrw(isaBase)],
-          ['<span data-tip="분리과세 9% + 지방소득세 0.9%">참고율</span>', pct(taxSummary.isaRate)]]})},
-    {quiet:penNet===0, html:cbTaxCardHtml({tone:'var(--acct-pen)', title:'연금저축 계좌', sub:'과세이연',
+          ['<span data-tip="분리과세 9% + 지방소득세 0.9%">참고율</span>', pct(taxSummary.isaRate)]]}},
+    {quiet:penNet===0, card:{tone:'var(--acct-pen)', title:'연금저축 계좌', sub:'과세이연',
         heroLab:'계좌 순이익', hero:(penNet>0?'+':'')+cbKrw(penNet), heroTone:penNet>0?'var(--up)':penNet<0?'var(--dn)':'var(--lab)',
         rows:[['매매차익', '과세 없음', 'color:var(--up)'],
           [`<span data-tip="연금으로 받을 때 연금소득세 ${pct(pensionMinRate)}~${pct(pensionMaxRate)}(나이에 따라)">연금 수령</span>`, `${pct(pensionMinRate)}~${pct(pensionMaxRate)}`],
-          [`<span data-tip="연금이 아닌 방법으로 꺼내면 기타소득세 ${pct(pensionWithdrawalRate)}. 중도 인출은 그해 양도세 계산에서 빠집니다.">중도 인출</span>`, pct(pensionWithdrawalRate)]]})}
+          [`<span data-tip="연금이 아닌 방법으로 꺼내면 기타소득세 ${pct(pensionWithdrawalRate)}. 중도 인출은 그해 양도세 계산에서 빠집니다.">중도 인출</span>`, pct(pensionWithdrawalRate)]]}}
   ];
   const taxLive = taxCards.filter(c=>!c.quiet), taxQuiet = taxCards.filter(c=>c.quiet);
-  const taxQuietNames = taxQuiet.map(c=>(c.html.match(/cb-tax-card-title">([^<]*)</)||[])[1]||'').filter(Boolean);
   el.innerHTML = `
-    <!-- 상단 요약(2026-11-25 정리, 2026-12-06 기록 없는 계좌는 아래 접힌 줄): 모두 같은 뼈대 — 머리(제목·보조 한 줄) → 대표 값 → 세부 줄(cbTaxCardHtml).
+    <!-- 상단 요약(2026-11-25 정리, 2026-12-08 기록 없는 계좌는 아래 이름 단추 한 줄): 모두 같은 뼈대 — 머리(제목·보조 한 줄) → 대표 값 → 세부 줄(cbTaxCardHtml).
          예전 '해외 기본공제 사용률'·'손실 상계 여력' 반 높이 두 장은 '해외 기본공제' 한 장으로 합쳤다. -->
-    <div class="cb-tax-summary-grid is-n${taxLive.length}">${taxLive.map(c=>c.html).join('')}</div>
-    ${taxQuiet.length?`<details class="cb-tax-quiet"><summary><b>올해 실현 기록 없는 계좌 ${taxQuiet.length}</b><span>${taxQuietNames.map(cbEsc).join(' · ')}</span><em aria-hidden="true"></em></summary><div class="cb-tax-summary-grid is-n${taxQuiet.length}">${taxQuiet.map(c=>c.html).join('')}</div></details>`:''}
+    <div class="cb-tax-summary-grid is-n${taxLive.length}">${taxLive.map(c=>cbTaxCardHtml(c.card)).join('')}</div>
+    ${cbTaxQuietHtml(taxQuiet.map(c=>c.card))}
     ${taxSummary.legacy?`<div class="cb-panel" role="note" style="margin-top:10px;padding:10px 13px;border-left:3px solid var(--warn);font-size:var(--fs-cap);color:var(--mut);line-height:1.55"><b style="color:var(--warn-tx)">소유주 미지정 기록 별도 추정</b> · 해외 일반 ${cbKrw(taxSummary.legacy.genFgn)}, ISA ${cbKrw(taxSummary.legacy.isaNet)}, 예상세액 ${cbKrw(taxSummary.legacyDue)}. 어느 사람의 공제를 사용했는지 알 수 없어 하나의 별도 버킷으로 계산했습니다. 기록을 수정해 실제 소유주를 지정하세요.</div>`:''}
     <!-- 월별 실현손익 + 누적 손익·예상 세액 추이 (마우스 오버 시 월별 상세) -->
     ${cbTaxSavingPanelHtml(year)}
@@ -629,7 +649,7 @@ function cbTaxSavingPanelHtml(year){
   const mobile=typeof isMobileLayout==='function'&&isMobileLayout();
   const money=v=>cbKrw(v);
   const status=mobile?'':`<span class="cb-tax-ts-status" id="cb-tax-ts-status" role="status" aria-live="polite">입력하면 자동으로 저장됩니다</span>`;
-  const head=`<div class="cb-tax-ts-head"><span class="cb-panel-title"><span data-tip="연금저축은 연 ${capP!=null?money(capP):'—'}까지, 연금저축과 퇴직연금(IRP 등)을 합쳐 연 ${capT!=null?money(capT):'—'}까지 세액공제 대상입니다. 그해 12월 31일까지 넣은 돈만 칩니다. 납입액은 증권사 앱에서 확인해 적어 주세요.">연말 절세 체크 · 연금계좌 세액공제</span></span><span class="cb-tax-ts-side">${status}${thisYear&&daysLeft>=0?`<b class="cb-tax-ts-dday">${daysLeft===0?'오늘 마감':`12월 31일까지 ${daysLeft}일`}</b>`:''}</span></div>`;
+  const head=`<div class="cb-tax-ts-head"><span class="cb-panel-title"><span data-tip="연금저축은 연 ${capP!=null?money(capP):'—'}까지, 연금저축과 퇴직연금(IRP 등)을 합쳐 연 ${capT!=null?money(capT):'—'}까지 세액공제 대상입니다. 그해 12월 31일까지 넣은 돈만 칩니다.">연말 절세 체크 · 연금계좌 세액공제</span></span><span class="cb-tax-ts-side">${status}${thisYear&&daysLeft>=0?`<b class="cb-tax-ts-dday">${daysLeft===0?'오늘 마감':`12월 31일까지 ${daysLeft}일`}</b>`:''}</span></div>`;
   if(capP==null||capT==null) return `<div class="cb-panel cb-tax-ts">${head}<p class="cb-tax-ts-note">${cbEsc(year)}년은 검증된 한도 규칙이 없어 표시하지 않습니다.</p></div>`;
   // 머리줄 한 번 + 사람마다 한 줄(입력 칸 위 작은 이름표를 줄마다 되풀이하지 않는다). 휴대폰은 조회 전용이라 이름표를 값 옆에 둔다.
   const colHead=`<div class="cb-tax-ts-row cb-tax-ts-colhead" aria-hidden="true"><span>소유주</span><span>연금저축</span><span>퇴직연금(IRP)</span><span>ISA(참고)</span><span>세액공제 대상 · 막대 끝 = 합산 한도 ${money(capT)}</span></div>`;

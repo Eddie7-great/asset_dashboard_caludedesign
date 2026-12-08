@@ -15,8 +15,9 @@ let _cfShowExcluded = false;
 //   in  — 본인 수입 '부부 송금' (사용자가 적은 금액·날짜, 이 묶음의 기준)
 //   out — 아내 지출 '부부 송금' (in 과 같은 금액·날짜)
 //   est — 아내 지출 '아내 지출(추정)' = 아내 수입(배당 제외) − 아내가 따로 기록한 지출 − 보낸 돈 (0 미만이면 줄 없음)
-// in·out 은 집 안에서 통장만 옮긴 돈이라 부부 합계에서는 세지 않고, 본인·아내 탭에서만 센다. 두 줄의 합이 0 이라
-// 순현금흐름을 쓰는 다른 계산(순자산 브리지 등)은 그대로 맞고, est 가 아내 월급만큼 남은 돈이 부풀지 않게 막는다.
+// in·out 은 집 안에서 통장만 옮긴 돈이라 어느 탭의 합계에도 세지 않는다(2026-12-08 소연 — 아내 탭에서 보낸 돈이 지출로 잡혀
+// '아내 남은 돈'이 배당만큼만 보였다). 보낸 돈은 아내가 쓰고 남긴 돈 = 아내 몫의 남은 돈이고, 본인 탭은 본인 수입·지출만 센다.
+// 그래서 본인 탭 남은 돈 + 아내 탭 남은 돈 = 부부 합계 남은 돈. est 가 아내 월급만큼 남은 돈이 부풀지 않게 막는다.
 const CF_OWNERS = ['본인','아내'];
 const CF_XFER_FROM = '아내', CF_XFER_TO = '본인';
 const CF_XFER_CAT = '부부 송금';
@@ -24,12 +25,12 @@ const CF_XFER_EST_CAT = '아내 지출(추정)';
 function cfInScope(owner){ return _cfOwner==='전체' ? CF_OWNERS.includes(owner) : owner===_cfOwner; }
 function cfScopeLabel(){ return _cfOwner==='전체' ? '부부 합계' : _cfOwner; }
 function cfIsXferMove(item){ return !!item && (item.xferRole==='in'||item.xferRole==='out'); }
-// 이 탭의 합계에 넣는 줄인가 — 소유주 범위 안이고, 부부 합계에서는 송금(in·out)을 뺀다
+// 이 탭의 합계에 넣는 줄인가 — 소유주 범위 안이고, 송금(in·out)은 어느 탭에서도 뺀다(통장만 옮긴 돈)
 function cfRowCounts(item, owner=_cfOwner){
   if(!item) return false;
   const inScope = owner==='전체' ? CF_OWNERS.includes(item.owner) : item.owner===owner;
   if(!inScope) return false;
-  return !(owner==='전체' && cfIsXferMove(item));
+  return !cfIsXferMove(item);
 }
 function _cfRowYm(item){
   if(!item) return '';
@@ -1080,9 +1081,17 @@ async function autoAddDividendCashFlow(silent=false) {
 async function deleteCF(idx){
   if (isMobileLayout()) return; // 모바일은 조회 전용
   if(cfData[idx]&&cfData[idx].xferRole) return cfXferDelete(cfData[idx].xferMonth);
-  if(confirm('내역을 삭제하시겠습니까?')){
+  // 증여 기록장에서 만든 줄(giftRecId)은 기록장 기록과 한 쌍이다 — 줄만 지우면 증여 화면을 열 때 기록에서 다시 만들어져
+  // '지워지지 않는' 것처럼 보였다(2026-12-08 소연). 그래서 기록장 기록도 함께 지운다.
+  const giftId=cfData[idx]&&cfData[idx].giftRecId;
+  const giftRecs=giftId&&window._giftActual&&Array.isArray(window._giftActual.records)?window._giftActual.records:null;
+  if(confirm(giftId?'이 내역은 증여 기록장에서 만든 줄입니다. 증여 기록장의 기록도 함께 삭제할까요?':'내역을 삭제하시겠습니까?')){
     const item=cfData[idx];
     rememberCfDeletion(item);
+    if(giftRecs){
+      const gi=giftRecs.findIndex(r=>r&&String(r.id)===String(giftId));
+      if(gi>-1){ giftRecs.splice(gi,1); try{ localStorage.setItem('giftActual',JSON.stringify(window._giftActual)); }catch(e){} }
+    }
     cfData.splice(idx,1);
     saveCfData();
     renderCashFlow();
@@ -1101,22 +1110,23 @@ function editCF(idx){
 
 // ── 수입이 어떻게 나뉘었나 — 6개월 누적 막대(2026-11-26 사용자 결정) ──
 // 예전 '순현금흐름 추이'(Chart.js 막대)와 '저축률 추이' 두 카드를 대신한다. 달마다 cfMonthTotals 한 곳의 값을
-// 쓴 돈 · 아내 지출(추정) · 보낸 돈(아내 탭) · 저축/투자 · 남은 돈으로 나눌 뿐 새 계산이 없다. 위 숫자는 cfSavingRate 의 저축률,
+// 쓴 돈 · 아내 지출(추정) · 저축/투자 · 남은 돈으로 나눌 뿐 새 계산이 없다. 위 숫자는 cfSavingRate 의 저축률,
 // 아래 숫자는 순현금흐름(수입 − 지출)이다 — 선택 달 요약과 같은 값.
 function cfStackRows(y, m){
   const rows=[];
   for(let i=5;i>=0;i--){
     const d=new Date(y,m-1-i,1), yy=d.getFullYear(), mm=d.getMonth()+1;
     const t=cfMonthTotals(yy,mm), r=cfSavingRate(t);
-    const est=t.expByCat[CF_XFER_EST_CAT]||0, xfer=t.expByCat[CF_XFER_CAT]||0;
-    rows.push({y:yy,m:mm,tIn:t.tIn,tOut:t.tOut,sv:r.savingOut,est,xfer,spend:Math.max(0,t.tOut-r.savingOut-est-xfer),
+    const est=t.expByCat[CF_XFER_EST_CAT]||0;
+    rows.push({y:yy,m:mm,tIn:t.tIn,tOut:t.tOut,sv:r.savingOut,est,spend:Math.max(0,t.tOut-r.savingOut-est),
       left:t.tIn-t.tOut,kept:r.kept,rate:r.rate});
   }
   return rows;
 }
 function cfStackHtml(rows){
+  // 아내 탭의 '본인에게 보낸 돈'은 따로 조각을 두지 않는다 — 송금은 합계에 세지 않아 남은 돈 조각에 들어 있다(2026-12-08).
   const segs=[['spend','쓴 돈',cfColors['기타']],['est',CF_XFER_EST_CAT,cfColors[CF_XFER_EST_CAT]],
-    ['xfer',`${CF_XFER_TO}에게 보낸 돈`,ownerColors[CF_XFER_TO]],['sv','저축/투자',cfColors['저축/투자'],true],['left','남은 돈',CF_FLOW_REST_COLOR]];
+    ['sv','저축/투자',cfColors['저축/투자'],true],['left','남은 돈',CF_FLOW_REST_COLOR]];
   const used=segs.filter(([k])=>rows.some(r=>(k==='left'?r.left:r[k])>0));
   const won=v=>'₩'+Math.round(v).toLocaleString();
   // 6개월 저축률은 지표 줄(cfMonthKpisHtml) 한 칸에만 — 여기서 다시 쓰지 않는다(같은 숫자 두 번 금지).
@@ -1135,7 +1145,7 @@ function cfStackHtml(rows){
     return `<div class="cf-stack-col${last?' is-on':''}${r.rate!=null&&r.rate<0?' is-neg':''}" title="${tip}"><b>${label}</b><span class="cf-stack-bar">${bars}</span><small>${r.m}월</small><em class="${r.left<0?'c-dn':''}">${net}</em></div>`;
   }).join('');
   const aria=rows.map(r=>`${r.m}월 ${r.rate==null?'수입 없음':r.rate<0?'적자':'저축률 '+Math.round(r.rate)+'%'}`).join(', ');
-  return `<div class="cf-stack-head"><b data-tip="막대 하나가 그 달 수입 100%입니다(지출이 수입보다 많으면 지출 100%). 위 숫자는 저축률(저축/투자 + 남은 돈 ÷ 수입) — 저축/투자는 자산으로 옮겨 간 돈이라 소비에서 빼고 셉니다. 아래 숫자는 그 달 남은 돈(순현금흐름)입니다.">달마다 수입을 어떻게 나눴나</b><span>최근 6개월</span></div>`
+  return `<div class="cf-stack-head"><b data-tip="막대 하나 = 그 달 수입 100%입니다(지출이 더 많으면 지출 100%). 위 숫자는 저축률((저축/투자 + 남은 돈) ÷ 수입), 아래 숫자는 그 달 남은 돈입니다.">달마다 수입을 어떻게 나눴나</b><span>최근 6개월</span></div>`
     +`<div class="cf-stack-chart" role="img" aria-label="최근 6개월 수입 나눔 — ${aria}">${cols}</div>`
     +`<div class="cf-stack-legend">${used.map(([,l,c,hatch])=>`<span><i class="${hatch?'is-saving':''}" style="background:${c}"></i>${_cfEsc(l)}</span>`).join('')}</div>`
     ;
@@ -1219,11 +1229,14 @@ function cfShortWon(v){ return shortWon(v); }
 // 남은 돈 카드 아랫줄 — 부부 합계일 때 통장별로 나눠 적는다(2026-12-07 Eddie '남은 돈 카드와 흐름 그림 금액이 다르다').
 // 흐름 그림(cfSankeyData)은 남은 돈을 '본인 통장'·'아내 통장' 두 줄로 나눠 그려, 카드(둘의 합)와 숫자가 달라 보였다.
 // 두 통장 몫을 더한 값이 카드 숫자와 같을 때만 적는다(어긋나면 예전 설명 그대로) — 새 계산은 없다.
+// 부부 합계 남은 돈 = 본인 몫(본인 수입 − 본인 지출) + 아내 몫(본인에게 보낸 돈 + 아내 통장에 남은 돈) — 본인·아내 탭의 남은 돈과 같다.
 function cfLeftSplitText(net){
   if(typeof cfSankeyData!=='function'||_cfOwner!=='전체') return '';
   const d=cfSankeyData(`${cfYear}-${String(cfMonth).padStart(2,'0')}`);
-  if(!d||!(d.wLeft>0)||!(d.meLeft>0)||Math.abs(d.meLeft+d.wLeft-net)>1) return '';
-  return `${CF_XFER_TO} ${cfShortWon(d.meLeft)} + ${CF_XFER_FROM} ${cfShortWon(d.wLeft)}`;
+  if(!d) return '';
+  const me=d.meLeft-d.me.xferIn, wife=d.wLeft+d.wf.xferOut;
+  if(!(wife>0)||Math.abs(me+wife-net)>1) return '';
+  return `${CF_XFER_TO} ${me<0?'−':''}${cfShortWon(Math.abs(me))} + ${CF_XFER_FROM} ${cfShortWon(wife)}`;
 }
 // 선택한 달의 지표 한 줄(2026-12-06 시안3 — 예전 오른쪽 '월 요약' 카드를 대신한다). 이미 계산된 값만 쓴다(새 계산 없음).
 // 저축률은 '저축/투자' 지출을 소비에서 되돌린다. 그 카테고리는 자산 이동이라 순자산을
@@ -1244,7 +1257,7 @@ function cfMonthKpisHtml(tIn, tOut, expByCat, rows, incomeByCat){
   const cells=[
     {label:`${m}월 들어온 돈`, value:won(tIn), wide:true, countUp:true, left:inMix||'수입 기록 없음'},
     {label:'나간 돈', value:won(tOut), left:savingOut>0?`저축/투자 ${cfShortWon(savingOut)} 포함`:'이 달 지출 합계'},
-    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈에 들어 있어 저축률과는 다른 숫자입니다. 부부 합계에서는 위 흐름 그림의 \'남은 돈\'(본인 통장)과 \'아내 남은 돈\'(아내 통장)을 더한 값입니다.', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'', left:(typeof cfLeftSplitText==='function'&&cfLeftSplitText(net))||'들어온 돈 − 나간 돈'},
+    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈이라 저축률과 다릅니다. 아내가 보낸 남은 돈은 지출·수입이 아니라 아내 몫의 남은 돈입니다(부부 합계 = 본인 + 아내).', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'', left:(typeof cfLeftSplitText==='function'&&cfLeftSplitText(net))||'들어온 돈 − 나간 돈'},
     {label:'이번 달 저축률', tip:"소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다. 수입이 없는 달은 내지 않습니다.", value:rateTxt(rate), unit:rate!=null&&rate>=0?'%':'', tone:rate==null?'color:var(--lab)':rate<0?'color:var(--dn)':'color:var(--up)', left:rate==null?'수입이 없는 달':`저축·투자 + 남은 돈 ${cfShortWon(kept)} ÷ 들어온 돈`},
     {label:'6개월 저축률', value:rateTxt(six), unit:six!=null&&six>=0?'%':'', tone:six==null?'color:var(--lab)':six<0?'color:var(--dn)':'', left:'최근 6개월을 합쳐서'},
     {label:'가장 큰 지출', value:exp[0]?cfShortWon(exp[0][1]):'—', tone:exp[0]?'':'color:var(--lab)', left:exp[0]?_cfEsc(exp[0][0]):'지출 기록 없음', right:exp[1]?`다음 ${_cfEsc(exp[1][0])}`:null},

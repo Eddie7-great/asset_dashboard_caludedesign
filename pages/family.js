@@ -15,20 +15,18 @@ function cbRenderFam(){
   const q=(_famQ||'').trim().toLowerCase();
   const filtered = q ? base.filter(r=>((r.i.tkr||'')+' '+(r.i.name||'')+' '+r.cl.label+' '+(r.i.owner||'')).toLowerCase().includes(q)) : base;
   const held = cbSortOwnerNameVal(filtered);
-  const famMixOwners = OWNERS.filter(owner=>_famKey==='all'||owner===_famKey).map(owner=>{
-    // 자산군 구성의 주식은 실제 투자 국가(cbCountryRows) — 자산 관리 '어디에 담겨 있나'와 같은 기준.
-    const ownerRows=cbCountryRows(rows.filter(r=>r.i.owner===owner));
-    const total=ownerRows.reduce((s,r)=>s+r.val,0);
-    const segments=Object.entries(CB_CLS).map(([key,meta])=>({
-      key,label:meta.label,color:meta.color,
-      value:ownerRows.filter(r=>r.cls===key).reduce((s,r)=>s+r.val,0)
-    })).filter(x=>x.value>0);
-    return {owner,total,segments};
-  });
-  const famMixClasses = Object.entries(CB_CLS).map(([key,meta])=>({
-    key,label:meta.label,color:meta.color,
-    value:cbCountryRows(base).filter(r=>r.cls===key).reduce((s,r)=>s+r.val,0)
-  })).filter(x=>x.value>0);
+  // 소유주 카드의 막대 = 그 소유주의 자산군 구성(2026-12-08 소연 '상단 카드와 우측 카드가 중복' — 옆 '소유주별 자산군 구성' 카드를 카드 막대로 합쳤다).
+  // 자산군 구성의 주식은 실제 투자 국가(cbCountryRows) — 자산 관리 '어디에 담겨 있나'와 같은 기준.
+  const famMix = src=>{
+    const cr=cbCountryRows(src); const total=cr.reduce((s,r)=>s+r.val,0);
+    return {total,segments:Object.entries(CB_CLS).map(([key,meta])=>({key,label:meta.label,color:meta.color,
+      value:cr.filter(r=>r.cls===key).reduce((s,r)=>s+r.val,0)})).filter(x=>x.value>0)};
+  };
+  cards.forEach(f=>{ f.mix=famMix(f.key==='all'?rows:rows.filter(r=>r.i.owner===f.key)); });
+  const famMixClasses = famMix(rows).segments;
+  const famTrack = f => f.mix.total>0
+    ? f.mix.segments.map(seg=>`<i data-tip="${cbEsc(f.name+' · '+seg.label+' '+(seg.value/f.mix.total*100).toFixed(1)+'%')}" style="width:${(seg.value/f.mix.total*100).toFixed(2)}%;background:${seg.color}"></i>`).join('')
+    : '';
 
   // 조회 전용 페이지 — 수정은 "자산 내역"에서만 (내역 우측 수정 버튼 제거됨)
   cbSetHead('소유주별 보유 내역 · 자산군 구성',cbOwnerBtns(_famKey==='all'?'전체':_famKey,'cbFamOwner'));
@@ -42,7 +40,7 @@ function cbRenderFam(){
           </div>
           <div class="cb-fam-card-val">${cbDisp(f.v)}</div>
           <div class="cb-fam-card-gain" style="${cbUpDn(f.g)}">${cbSignDisp(f.g)}</div>
-          <div class="cb-fam-card-track"><i style="background:${f.color};width:${Math.round(f.v/nw*100)}%"></i></div>
+          <div class="cb-fam-card-track">${famTrack(f)}</div>
           <div class="cb-fam-card-foot">전체 ${(f.v/nw*100).toFixed(1)}% · ${f.n}종목</div>
         </div>`).join('')}
     </div>
@@ -50,6 +48,9 @@ function cbRenderFam(){
     <div class="cb-panel cb-table-panel cb-family-table-panel" style="padding:14px 16px">
       <div class="cb-family-table-toolbar" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <div class="cb-panel-title">${_famKey==='all'?'전체 투자자산':cbEsc(_famKey)+' 투자자산'} · ${held.length}종목</div>
+        <div class="cb-family-mix-legend" aria-label="카드 막대 = 자산군 구성">
+          ${famMixClasses.map(seg=>`<span><i style="background:${seg.color}"></i>${cbEsc(seg.label)}</span>`).join('')}
+        </div>
         <label class="cb-fam-search">
           <span aria-hidden="true">⌕</span>
           <input type="search" aria-label="보유 종목 검색" autocomplete="off" data-no-comma="1" value="${cbEsc(_famQ)}" oninput="cbFamSearch(this.value)" placeholder="티커·종목명 검색…" />
@@ -82,22 +83,6 @@ function cbRenderFam(){
           <span class="cb-num r cap sb" style="${cbGainStyle(r.gainPct,r.gainPct==null)}">${r.gainPct==null?'—':cbPct(r.gainPct)}</span>
         </div>`).join('')}
       </div></div>
-    </div>
-    <div class="cb-panel cb-family-mix-card">
-      <div class="cb-insight-title">소유주별 자산군 구성</div>
-      <div style="font-size:var(--fs-cap);color:var(--dim);line-height:1.5;margin-top:3px">소유주마다 자산군이 차지하는 비중</div>
-      <div class="cb-family-mix-list">
-        ${famMixOwners.map(m=>`
-          <button type="button" class="cb-family-mix-owner${_famKey===m.owner?' is-active':''}" onclick="cbFamPick('${cbEsc(m.owner)}')">
-            <span class="cb-family-mix-head"><b><i style="background:${cbOwnerColor(m.owner)}"></i>${cbEsc(m.owner)}</b><span>${m.total>0?cbDisp(m.total):'—'}</span></span>
-            <span class="cb-family-mix-track">
-              ${m.total>0?m.segments.map(seg=>`<i data-tip="${cbEsc(`${m.owner} · ${seg.label} ${(seg.value/m.total*100).toFixed(1)}%`)}" style="width:${(seg.value/m.total*100).toFixed(2)}%;background:${seg.color}"></i>`).join(''):'<i style="width:100%;background:var(--bd)"></i>'}
-            </span>
-          </button>`).join('')}
-      </div>
-      <div class="cb-family-mix-legend">
-        ${famMixClasses.map(seg=>`<span><i style="background:${seg.color}"></i>${cbEsc(seg.label)}</span>`).join('')}
-      </div>
     </div>
     </div>`;
 }

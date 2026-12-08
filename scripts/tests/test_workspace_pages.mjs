@@ -209,6 +209,18 @@ assert.equal(ctx.calNetCash({ totals: { div: 180000, dca: 600000, out: 320000, i
   assert.match(h, /<div class="cb-panel cal-sum-card cal-net-card"><span class="cal-kind"><span data-tip="[^"]*일정 기준 추정이며 현금 흐름 화면의 실제 순현금흐름과 다릅니다\.">이 달 예정 순현금<\/span><\/span><b class="cb-num">-40000<\/b><small>배당 \+ 수입 − 지출 − 적립 매수<\/small><\/div>/, '손익 색(style) 없이 부호만');
   assert.doesNotMatch(h, /cal-kind in"><i><\/i>자동이체 수입<\/span><b>/, "예전 '자동이체 수입' 카드는 없다");
   assert.match(h, /cal-chip in/, '수입 자동이체는 달력·목록에 그대로 남는다');
+  // '이 달의 일정'은 종류마다 접힌 한 줄(2026-12-08 사용자 결정 A안) — 머리 = 종류 · 건수 · 합계, 누르면 날짜별 줄
+  assert.deepEqual([...h.matchAll(/<details class="cal-group"[^>]*>\s*<summary class="cal-group-row"><span class="cal-kind (\w+)"><i><\/i>([^<]+)<\/span><span class="cal-group-n">(\d+)건<\/span><b class="cb-num">([^<]+)<\/b>/g)].map(m => m.slice(1)),
+    [['dca', '적립 매수', '2', '−₩600,000'], ['div', '배당 예상', '2', '+₩180,000'], ['out', '자동이체 지출', '1', '−₩320,000'], ['in', '자동이체 수입', '1', '+₩700,000']], '묶음 합계 = 위 카드 합계(지급일 미정 배당 포함)');
+  assert.doesNotMatch(h, /<details class="cal-group" open/, '처음에는 모두 접혀 있다');
+  assert.match(h, /<span class="cal-list-when">11월 중 · 지급일 미정<\/span>\s*<span class="cal-list-title">배당주B<small>본인<\/small><\/span>/, '묶음 안 줄은 날짜 · 이름(종류는 머리가 말한다)');
+  assert.match(h, /이 달의 일정 <span style="color:var\(--dim\)">· 6건<\/span>/, '목록 건수 = 묶음 건수 합');
+  vm.runInContext("calGroupToggle('div',true);cbRenderCalendar();", ctx);
+  assert.match(els['cb-cal2'].innerHTML, /<details class="cal-group" open ontoggle="calGroupToggle\('div',this\.open\)">/, '펼친 묶음은 다시 그려도 펼친 채');
+  vm.runInContext("_calDay=20;cbRenderCalendar();", ctx);
+  assert.doesNotMatch(els['cb-cal2'].innerHTML, /class="cal-group"/, '날짜를 고르면 묶음 대신 그날 줄');
+  assert.match(els['cb-cal2'].innerHTML, /<span class="cal-list-when">11월 20일<\/span>\s*<span class="cal-kind div">/, '그날 줄은 종류를 붙여 그대로');
+  vm.runInContext("_calDay=null;calGroupToggle('div',false);", ctx);
   vm.runInContext("autoTransferData=[{owner:'본인',type:'지출',cat:'저축/투자',desc:'자녀 증여',amt:500000,dayOfMonth:10}];cbRenderCalendar();", ctx);
   h = els['cb-cal2'].innerHTML;
   assert.doesNotMatch(h, /수입 자동이체가 없어 수입은 0원입니다/, '2026-11-24: 수입 0원 안내 문장은 뺐다');
@@ -236,6 +248,7 @@ assert.equal(vm.runInContext('_calDay', ctx), null, '소유주를 바꾸면 해�
 assert.match(src, /role="button" tabindex="0" data-cal-day="\$\{day\}" aria-pressed="\$\{picked\}"/, '날짜 칸은 키보드로도 누를 수 있는 버튼');
 assert.match(src, /class="cal-grid" role="group"/, '눌리는 칸이 있으므로 달력 묶음은 그림(img)이 아니라 group');
 assert.match(cobalt, /function cbResetViewState\(\)\{[\s\S]*?_calDay=null/, '다른 화면으로 옮기면 고른 날을 해제');
+assert.match(cobalt, /function cbResetViewState\(\)\{[\s\S]*?_calOpen\.clear\(\)/, '다른 화면으로 옮기면 펼친 일정 묶음을 접는다');
 // 문구: 추정·예정임을 밝힌다, 세금 기한은 지어내지 않는다
 assert.match(src, /세전 추정 · 확정 지급액 아님/);
 assert.match(src, /실제 체결 아님/);

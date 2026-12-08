@@ -101,7 +101,7 @@ function cbDivMonthlyForYear(list, year, netBasis=false){
 function cbDivOwnerRowHtml(o, max, k){
   const tax=Number(o&&o.tax)||0, pct=Number(o&&o.comprehensivePct)||0, over=(o&&o.comprehensiveOver)>0, near=!over&&pct>=80;
   const mix=`일반 ${cbDisp(o.general||0)}${o.isa>0?` · ISA ${cbDisp(o.isa)}`:''}${o.pension>0?` · 연금 ${cbDisp(o.pension)}`:''}`;
-  const tip=`세전 연간 추정 배당에 계좌별 세율을 적용한 값입니다(${mix}).${o.isa>0?' ISA 몫은 만기 정산 전 연간 현금흐름 참고입니다.':''}${o.pension>0?' 연금계좌는 과세이연이라 0원입니다.':''}`;
+  const tip=`세전 배당에 계좌별 세율을 적용했습니다(${mix}).${o.isa>0?' ISA 몫은 만기 정산 전 연간 현금흐름 참고입니다.':''}${o.pension>0?' 연금은 과세이연이라 0원입니다.':''}`;
   const warn=over?`<span class="cb-divo-warn">입력 배당만으로 기준 초과 ${cbDisp(o.comprehensiveOver)} — 전체 금융소득 확인 필요</span>`:near?'<span class="cb-divo-warn">기준에 근접 — 전체 금융소득을 확인하세요</span>':'';
   return `<div class="cb-divo${over?' is-over':near?' is-near':''}"><span>${cbOwnerTag(o.owner)}</span><span class="pro-wbar"><i style="width:${(max>0?(o.gross||0)/max*100:0).toFixed(1)}%;background:${cbOwnerColor(o.owner)};--k:${k||0}"></i></span><b class="cb-num">${cbDisp(o.gross||0)}</b>
     <small><span><span data-tip="${cbEsc(tip)}">배당세</span> <b class="cb-num${tax>0?' is-tax':''}">${tax>0?'−'+cbDisp(tax):cbDisp(0)}</b></span> <span>세후 <b class="cb-num">${cbDisp(o.net||0)}</b></span> <span>2천만 기준 <b class="cb-num">${pct.toFixed(0)}%</b></span>${warn}</small></div>`;
@@ -252,8 +252,8 @@ function cbDivKpis(o){
   const {divAnnual,divCost,avgG,basisLabel,next,ownerF}=o;
   // '지금 가격 대비' 분모 = 소유주 필터의 투자자산 평가액(현금 제외, 배당 없는 종목 포함) — 새 계산이 아니라 assetValueKRW 합.
   const valueAll=cbAllRows().filter(r=>r.i.grp!=='현금'&&(!ownerF||r.i.owner===ownerF)).reduce((s,r)=>s+(r.val||0),0);
-  const growTip='지급 종목들의 주당 배당금 연평균 성장률(CAGR)을 배당수입 비중으로 가중평균한 값. 완결 연도 2개 이상이면 연평균, 모자라면 최근 12개월 vs 직전 12개월로 냅니다. 상장 2년 미만·지급 이력 없는 종목은 빠집니다. '+o.growthHistoryTip;
-  const nextTip='과거 지급 패턴 × 현재 보유량 기준 세전 추정입니다. 진한 날짜는 회사가 발표한 지급일(미국 날짜 — 국내 계좌 입금은 하루쯤 늦을 수 있음), ‘경’은 과거 지급일로 잡은 추정입니다.';
+  const growTip='주당 배당의 연평균 성장률(CAGR)을 배당수입 비중으로 가중평균했습니다. 완결 연도가 2개 미만이면 최근 12개월과 직전 12개월을 비교합니다. '+o.growthHistoryTip;
+  const nextTip='과거 지급 패턴 × 현재 보유량 기준 세전 추정입니다. 진한 날짜는 회사 발표일(미국 날짜라 국내 입금은 하루쯤 늦을 수 있음), ‘경’은 추정일입니다.';
   const nextName=next?((next.us?next.ticker:next.title)||next.ticker||next.title):'';
   return cbProKpis([
     {label:'1년 배당 예상', value:cbDisp(divAnnual), wide:true, countUp:true, left:`${basisLabel} · 지금 보유 기준`},
@@ -323,16 +323,18 @@ function cbRenderDiv(){
   const noneHistoryList = list.filter(x=>x.growth.status==='none');
   const gBase = gList.reduce((s,x)=>s+x.incomeKRW,0);
   const avgG = gBase>0 ? gList.reduce((s,x)=>s+x.g*x.incomeKRW,0)/gBase : null;
+  // 종목 이름은 세 개까지만 적고 나머지는 '외 N종목' — 이름을 다 늘어놓으면 설명 상자가 8줄까지 길어졌다(2026-12-08 소연 '설명 요약').
+  const histNames=l=>{ const n=l.map(x=>x.title||x.tkr); return n.length>3?`${n.slice(0,3).join(', ')} 외 ${n.length-3}종목`:n.join(', '); };
   const growthHistoryTip = [
-    `성장률 산출 ${gList.length}종목.`,
+    `계산한 종목 ${gList.length}개.`,
     insufficientHistoryList.length
-      ? `상장 2년 미만이라 1년 전과 비교할 수 없음: ${insufficientHistoryList.map(x=>x.title||x.tkr).join(', ')}.`
+      ? `상장 2년 미만: ${histNames(insufficientHistoryList)}.`
       : '',
     noneHistoryList.length
-      ? `지급 이력 없음: ${noneHistoryList.map(x=>x.title||x.tkr).join(', ')}.`
+      ? `지급 이력 없음: ${histNames(noneHistoryList)}.`
       : '',
     missingHistoryList.length
-      ? `원본 이력 조회 미확보: ${missingHistoryList.map(x=>x.title||x.tkr).join(', ')}.`
+      ? `이력 못 받음: ${histNames(missingHistoryList)}.`
       : ''
   ].filter(Boolean).join(' ');
   const top3Div = [...list].sort((a,b)=>b.incomeKRW-a.incomeKRW).slice(0,3);
@@ -364,7 +366,7 @@ function cbRenderDiv(){
   const divRuleRate=_taxRuleValue('dividend.generalWithholdingCombinedRate',0.154,year);
   const isaRuleRate=_taxRuleValue('isa.separateTaxCombinedRate',0.099,year);
   const isaRuleExempt=_taxRuleValue('isa.generalExemptionKrw',2_000_000,year);
-  const divTaxTip=`${year}년 규칙 기준입니다. 일반계좌 원천징수 ${(divRuleRate*100).toFixed(1)}%, ISA는 유지기간 전체 순소득에서 ${Math.round(isaRuleExempt).toLocaleString()}원 공제 후 초과분 ${(isaRuleRate*100).toFixed(1)}%를 정산합니다. 화면 ISA 세액은 연간 현금흐름 참고치이며, 연금·IRP는 계좌 안에서 과세이연으로 계산합니다.`;
+  const divTaxTip=`${year}년 규칙: 일반계좌 원천징수 ${(divRuleRate*100).toFixed(1)}%. ISA는 순소득에서 ${Math.round(isaRuleExempt).toLocaleString()}원 공제 후 ${(isaRuleRate*100).toFixed(1)}%(화면 값은 연간 참고치). 연금·IRP는 과세이연입니다.`;
   cbSetHead(
     `지금 보유 기준 · <span data-tip="Yield on Cost(YoC) — 내 평단가 대비 연간 배당금 비율. 배당성장 + 장기보유의 효과를 보여줍니다. 평단가는 가중평균입니다.">내 매입가는 평단가</span>`,
     `<div class="owner-tabs cb-div-basis" style="display:inline-flex;gap:3px">
@@ -380,8 +382,8 @@ function cbRenderDiv(){
   const owners = alloc.owners.filter(o=>o.gross>0).sort((a,b)=>OWNERS.indexOf(a.owner)-OWNERS.indexOf(b.owner));
   const ownerMax = Math.max(1,...owners.map(o=>o.gross||0));
   const taxSum = alloc.owners.reduce((s,o)=>s+(o.tax||0),0);
-  const topTip='연간 예상 배당 수입 중 큰 3종목의 몫입니다. 낮을수록 배당원이 잘 나뉘어 있습니다. '+top3Div.map((x,k)=>`${k+1}. ${[ownerF?'':x.i.owner,x.title||'종목명 미확인'].filter(Boolean).join(' · ')} ${cbDisp(x.incomeKRW)}`).join(' / ');
-  const ownersTip=`소유주별 세전 연간 배당과 계좌 세제를 적용한 예상 배당세입니다. 소유주 버튼과 무관하게 가족 전체를 보여 줍니다. '2천만 기준'은 입력된 일반계좌 배당 기준 금융소득 근접도입니다 — 실제 기준은 개인별 과세대상 이자·배당 합계 ${cbDisp(CB_FIN_INCOME_THRESHOLD)}인데, 앱에 입력된 일반계좌 배당만 본 부분 집계(예적금 이자 미포함)라 종합과세 판정이 아닙니다.`;
+  const topTip='연간 예상 배당 수입 중 큰 3종목의 몫입니다. 낮을수록 배당원이 잘 나뉘어 있습니다.\n'+top3Div.map((x,k)=>`${k+1}. ${[ownerF?'':x.i.owner,x.title||'종목명 미확인'].filter(Boolean).join(' · ')} ${cbDisp(x.incomeKRW)}`).join('\n');
+  const ownersTip=`소유주별 세전 연간 배당과 예상 배당세입니다(소유주 버튼과 상관없이 가족 전체). '2천만 기준'은 입력된 일반계좌 배당 기준 금융소득 근접도(${cbDisp(CB_FIN_INCOME_THRESHOLD)} 대비)라 종합과세 판정이 아닙니다(예적금 이자 빠짐).`;
   el.classList.add('pro','pro-div');
   el.innerHTML = `
     ${cbDivKpis(heroArg)}
