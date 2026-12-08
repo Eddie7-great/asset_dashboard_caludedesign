@@ -69,17 +69,16 @@ assert.match(cobaltSource, /const histNames=l=>[^\n]*외 \$\{n\.length-3\}종목
 
 // ── 4) 설명 글자 수 상한 ──
 // 고정 글(따옴표 안 글자, 변수 자리 ${…} 는 뺀 길이)이 너무 길면 상자가 4~8줄로 길어져 화면을 덮는다.
-// 현금 흐름 흐름 그림 설명은 송금·추정 규칙을 함께 적어야 해 예외로 둔다(아래).
+// 예외 없음 — 현금 흐름 흐름 그림 설명도 규칙 하나에 한 줄로 줄였다(2026-12-08 송금 계산 바로잡은 뒤).
 {
   const files = ['cobalt.js', 'finance.js', 'workspace-pages.js', 'script.js'].map(readSource).join('\n')
   const pat = /data-tip=\\?"([^"\\]*)\\?"|\btip\s*:\s*(['"`])(.*?)\2|[A-Za-z]*Tip\s*=\s*(['"`])(.*?)\4/gs
   const LIMIT = 120
-  const SKIP = [/^띠 굵기 = 금액/]
   const long = []
   for (const m of files.matchAll(pat)) {
     const raw = m[1] ?? m[3] ?? m[5] ?? ''
     const text = raw.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '')
-    if (text.length > LIMIT && !SKIP.some(r => r.test(raw))) long.push(`${text.length}자: ${text.slice(0, 60)}…`)
+    if (text.length > LIMIT) long.push(`${text.length}자: ${text.slice(0, 60)}…`)
   }
   assert.deepEqual(long, [], `설명 상자 글은 ${LIMIT}자 이하로 — 기준만 짧게`)
 }

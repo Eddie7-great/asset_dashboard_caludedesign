@@ -1,5 +1,6 @@
 # 건드리면 안 되는 것
 
+- 2026-12-08 현금 흐름 지표 줄: 넓은 칸(들어온 돈) 금액만 크게 두지 않는다 — 1600px 아래(휴대폰 포함)에서 보통 칸이 `--fs-sub` 로 줄 때 넓은 칸도 함께 준다(`.pro-kpis.is-cf.is-six`, `test_ui_followups.mjs`). `.is-six` 를 빼면 `.pro-kpis.is-six .pro-kpi.is-wide`(1280px 아래)에 져서 다시 커진다.
 - 2026-12-08 로그인 C1: `attemptLogin` 에서 `.login-btn` 의 `textContent` 를 바꾸지 않는다(→ 아이콘이 지워진다 — `aria-label` 만). 로그인 폼에 `glass-panel` 클래스를 다시 붙이거나 `.login-card` 를 유리판 목록에 넣지 않는다 — C1은 판 없이 입력칸만 유리다.
 - 2026-12-08 일정 묶음·기록 없는 계좌 단추: '이 달의 일정' 묶음 합계는 `calEvents` 항목을 더한 값이라 위 카드 합계와 같아야 한다(매일 적립 + 적립 매수 = 적립 매수 카드) — 묶음 쪽에서 따로 다시 세지 않는다. 세금 '기록 없는 계좌' 단추를 `button`·`role="button"` 으로 바꾸면 터치에서 설명 상자가 열리지 않는다(공통 설명 상자는 누르는 요소에 설명을 띄우지 않는다). 목표 화면에 소유주 탭을 다시 달지 않는다 — 목표 금액·판정은 가구 공통이다.
 - 2026-12-08 설명 상자: 설명 상자 5종(`.table-float-tip`·`.cb-chart-tip`·`.pro-xh-tip`·`.cf-sk-tip`·`.chs-tip`) 바탕을 `color-mix(…transparent)` 반투명으로 되돌리지 않는다 — 흐림이 없어 뒤 카드의 큰 숫자가 설명 글자 사이로 비친다. `positionTableFloatTip` 의 숫자 카드 피하기(`TIP_TILE_SEL`)·`formatTableFloatTipText` 의 번호 예외를 빼지 않는다(`test_tip_text.mjs`).

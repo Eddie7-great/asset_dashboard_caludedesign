@@ -424,7 +424,7 @@ function cfFlowCardHtml(y, m, W){
   const mobile=isMobileLayout();
   const btns=mobile?'':`<div class="cf-flow-actions"><button type="button" class="cf-entry-open" onclick="cfEntryOpen('in')">＋ 수입</button><button type="button" class="cf-entry-open" onclick="cfEntryOpen('out')">－ 지출</button><button type="button" class="cf-entry-open cf-import-open" onclick="cfImportOpen('bank')">거래내역 올리기</button></div>`;
   // 2026-12-06 시안3: 질문형 짧은 제목 + 설명은 말풍선. 달 이동 ◀ ▶ 는 예전 월 요약 카드에서 이 머리로 옮겼다(휴대폰도 여기서 넘긴다).
-  const flowTip=`띠 굵기 = 금액입니다. 오른쪽 띠에 마우스를 올리면 항목별 금액이 보입니다. ${CF_XFER_FROM} 지출은 기록이 없어 월급 − 보낸 돈으로 추정하고, 들어온 돈의 2.5% 미만 항목은 '그 밖'으로 묶습니다. 송금은 집 안에서 통장만 옮긴 돈이라 부부 합계에서는 빼고 셉니다.`;
+  const flowTip=`띠 굵기 = 금액이고, 오른쪽 띠에 마우스를 올리면 항목별 금액이 보입니다. ${CF_XFER_FROM} 지출은 월급 − 보낸 돈으로 추정합니다. 2.5% 미만 항목은 '그 밖'으로 묶습니다. 송금은 통장만 옮긴 돈이라 부부 합계에서 뺍니다.`;
   const nav=`<span class="tf-btns cf-month-nav"><button type="button" class="tf-btn nav-arrow-btn" onclick="prevCfMonth()" title="이전 달" aria-label="이전 달">◀</button><button type="button" class="tf-btn nav-arrow-btn" onclick="nextCfMonth()" title="다음 달" aria-label="다음 달">▶</button></span>`;
   const head=`<div class="cf-flow-head"><span class="cf-flow-title"><b class="cf-flow-name" data-tip="${_cfEsc(flowTip)}">${m}월 돈이 어디서 와서 어디로 갔나</b>${nav}${cfEarlyBadgeHtml(y,m,mobile)}</span>${btns}</div>`;
   if(!Object.keys(d.N).length) return head+(typeof cbEmptyHtml==='function'
