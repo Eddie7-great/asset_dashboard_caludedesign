@@ -10,7 +10,7 @@ description: 화면(CSS·렌더 함수·index.html)을 바꾼 뒤, 또는 시안
 ## 1. 무엇을 볼지 정하기
 
 - 바뀐 화면의 view id 를 모은다(`index.html` 의 `view-*`, 예: `cdash` 홈·`perf2` 성과·`divm` 배당·`holdings`·`cashflow`). 그 화면을 여는 다른 화면(홈 카드 등)도 넣는다.
-- 그 화면의 `docs/rules/*.md` 와 `docs/decisions.md` 를 먼저 읽는다. **'사용자 결정'은 검수에서 결함으로 보이더라도 바꾸지 않는다**(예: 소유주 보라·자산군 색 한 벌). 바꿔야겠으면 시안으로 묻는다.
+- 그 화면의 `docs/rules/*.md` 와 `docs/decisions.md` 를 먼저 읽는다. **'사용자 결정'은 검수에서 결함으로 보이더라도 바꾸지 않는다**(예: 자산군 색 한 벌·소유주 이름표). 바꿔야겠으면 시안으로 묻는다.
 
 ## 2. 전·후 캡처
 
@@ -38,7 +38,8 @@ node scripts/screen-review/review.mjs compare --before /tmp/sr/before --after /t
 - 머리줄·ⓘ 설명은 숫자를 읽는 '기준'만인가('~를 관리합니다' 같은 안내 문장 금지).
 
 색·테마
-- 세 테마 모두 글자가 읽히는가. 테마 색은 CSS 변수만(하드코딩 색 금지), 경고 글자는 `--warn-tx`.
+- 세 테마 모두 글자가 읽히는가. 테마 색은 CSS 변수만(하드코딩 색 금지), 경고 글자는 `--warn-tx`, 강조색 글자는 `--acc-tx`.
+- 글자 대비는 `node scripts/screen-review/review.mjs contrast --views cdash,cashflow`(세 테마, 실제 화면 픽셀 — 글자를 투명하게 한 화면의 같은 자리를 바탕으로 잰다)로 4.5:1 미달을 센다. 시안은 `--inject 시안.css` 로 같은 방법. `₿` 배지(9px 아이콘)는 예외.
 - 손익 색(`--up`/`--dn`)을 손익이 아닌 곳에 쓰지 않았는가. 못 받은 값은 지어내지 않고 회색 '—'.
 
 [Vercel Web Interface Guidelines](https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/README.md) · [Make Interfaces Feel Better](https://raw.githubusercontent.com/jakubkrehel/make-interfaces-feel-better/main/skills/make-interfaces-feel-better/SKILL.md) 기준(바뀐 부분만)
@@ -53,7 +54,7 @@ node scripts/screen-review/review.mjs shot --out /tmp/sr/imp --views cdash,perf2
   --impeccable /tmp/imp/crates/live/assets/detect-antipatterns-browser.js   # → /tmp/sr/imp/impeccable.json
 ```
 - 대비(low-contrast) 지적은 대부분 오탐이다 — 유리판 뒤 몸통 그라데이션을 배경으로 잘못 읽는다. 진짜인지 캡처 픽셀로 다시 잰다.
-- 제외: `ai-color-palette`(소유주 보라=사용자 결정), `repeating-stripes`(유리 그레인), `text-occlusion`, 대부분의 `nested-cards`.
+- 제외: `ai-color-palette`(자산군 색 한 벌=사용자 결정), `repeating-stripes`(유리 그레인), `text-occlusion`, 대부분의 `nested-cards`.
 
 ## 4. 고치고 보고하기
 

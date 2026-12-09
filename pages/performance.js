@@ -21,12 +21,16 @@ function cbVerifyPerfOwnersOnOpen(){
       if (_cobaltActive==='perf2') cbRenderPerf();
     });
 }
-// 비교 지수 색 — 테마와 상관없이 읽히는 회색 두 단계. 소유주 색(ownerColors)과 겹치지 않는다.
+// 비교 지수 색 — 테마와 상관없이 읽히는 회색 두 단계.
+// 소유주 선도 회색 단계(ownerColors, 2026-12-09 사용자 결정 A안)라 지수는 선 모양으로 가른다:
+// 사람 = 실선, S&P 500 = 점선(dash:'dot'), KOSPI = 파선(dash:true). 색만으로 가르지 않는다.
 const CB_PERF_BENCH_COLOR = { 'S&P 500':'#9aa3b5', 'KOSPI':'#7d8799' };
+// 그래프 선의 점선·파선 무늬 — 범례 견본(cbPerfSwatch)과 같은 모양
+const CB_PERF_DOT = 'stroke-dasharray="0.1 4.2" stroke-linecap="round"';
 // 범례·카드·설명 상자의 선 모양 견본(그래프의 선 종류와 같다)
 function cbPerfSwatch(e, w){
   return e.dash
-    ? `<span style="width:${w}px;height:0;border-top:2px dashed ${e.color};flex-shrink:0"></span>`
+    ? `<span style="width:${w}px;height:0;border-top:2px ${e.dash==='dot'?'dotted':'dashed'} ${e.color};flex-shrink:0"></span>`
     : `<span style="width:${w}px;height:${e.isBench?2:3}px;border-radius:2px;background:${e.color};flex-shrink:0"></span>`;
 }
 let _cbPerfMoreOpen=false;   // 기간별 표 펼침 — 다른 화면에 갔다 오면 접힌다(cbResetViewState)
@@ -109,7 +113,7 @@ function cbPerfPct(v){ return v==null||!Number.isFinite(v)?'—':(v>0?'+':v<0?'�
 function cbPerfPp(v){ return v==null||!Number.isFinite(v)?'—':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(1)+'%p'; }
 function cbPerfKeyLab(key){ return key.length===7?`${Number(key.slice(5))}월`:cbProMd(key); }
 function cbPerfKeyLong(key){ return key.length===7?`${key.slice(0,4)}년 ${Number(key.slice(5))}월 말`:cbProWhen(key); }
-// 누적 수익률 그래프(실제 기록) — 위: 가구(또는 고른 사람) 굵은 선 + S&P 실선 + KOSPI 점선, 끝 이름표. 아래: 고점 대비 낙폭(물에 잠긴 깊이).
+// 누적 수익률 그래프(실제 기록) — 위: 가구(또는 고른 사람) 굵은 강조색 선 + S&P 점선 + KOSPI 파선, 끝 이름표. 아래: 고점 대비 낙폭(물에 잠긴 깊이).
 function cbPerfRealSvg(real, color, who){
   const pts=real.pts, n=pts.length, W=1160, H1=226, H2=78, pt=12, pl=54, pr=104, gapY=30, H=H1+H2+gapY;
   const X=i=>pl+(n>1?i/(n-1):0)*(W-pl-pr);
@@ -137,10 +141,10 @@ function cbPerfRealSvg(real, color, who){
     +ticks.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--grid)"${Math.abs(v)<1e-9?' stroke-width="1.6"':''}/><text x="${pl-8}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" class="pro-ax">${v>0?'+':''}${Math.round(v*100)}%</text>`).join('')
     +xt
     +line(p=>p.b.KOSPI,`stroke="${CB_PERF_BENCH_COLOR.KOSPI}" stroke-width="1.4" stroke-dasharray="5 4"`)
-    +line(p=>p.b['S&P 500'],`stroke="${CB_PERF_BENCH_COLOR['S&P 500']}" stroke-width="1.4"`)
+    +line(p=>p.b['S&P 500'],`stroke="${CB_PERF_BENCH_COLOR['S&P 500']}" stroke-width="2.2" ${CB_PERF_DOT}`)
     +line(p=>p.c,`stroke="${color}" stroke-width="2.4" stroke-linejoin="round"`,'pro-draw')
     +`<circle class="pro-end" cx="${X(n-1).toFixed(1)}" cy="${Y(last.c).toFixed(1)}" r="3.5" fill="${color}"/>`
-    +endLab(0,cbEsc(who),`fill:${color};font-weight:800`)+endLab(1,'S&amp;P')+endLab(2,'KOSPI')
+    +endLab(0,cbEsc(who),'fill:var(--acc-tx);font-weight:800')+endLab(1,'S&amp;P')+endLab(2,'KOSPI')
     +`<line x1="${pl}" x2="${W-pr}" y1="${y0}" y2="${y0}" style="stroke:var(--bd2)"/><path class="pro-area" d="${dda}" style="fill:var(--dn);opacity:.26"/>`
     +`<text x="${pl-8}" y="${y0+4}" text-anchor="end" class="pro-ax">0%</text><text x="${pl-8}" y="${(Yd(ddMin)+4).toFixed(1)}" text-anchor="end" class="pro-ax">${Math.round(ddMin*100)}%</text>`
     +`<text x="${W-pr+8}" y="${y0+16}" class="pro-ax">고점 대비</text><text x="${W-pr+8}" y="${y0+32}" class="pro-ax">낙폭</text></svg>`
@@ -200,10 +204,10 @@ function cbRenderPerf(){
   const csR = v => v==null ? 'color:var(--lab)' : cbUpDn(v);
   if (CB_PERF_TFS.indexOf(_cbPerfTf)<0) _cbPerfTf='1Y';
   // 비교 기준(S&P 500·KOSPI)을 소유주보다 먼저 둔다(사용자 결정 2026-11-25) — 카드·범례·말풍선·표가 이 순서를 따른다.
-  // 색은 그대로: 소유주는 앱 공통 소유주 색의 굵은 실선, 비교 지수는 회색 가는 선(KOSPI 는 점선).
+  // 소유주는 앱 공통 소유주 색(회색 단계)의 굵은 실선, 비교 지수는 회색 가는 선 — S&P 500 은 점선, KOSPI 는 파선(2026-12-09 A안).
   // 그래프는 배열 순서대로 그리므로 지수 선이 먼저(아래) 깔리고 소유주 선이 위에 온다.
   const entities = [
-    {key:'S&P 500',label:'S&P 500',color:CB_PERF_BENCH_COLOR['S&P 500'],isBench:true,dash:false},
+    {key:'S&P 500',label:'S&P 500',color:CB_PERF_BENCH_COLOR['S&P 500'],isBench:true,dash:'dot'},
     {key:'KOSPI',label:'KOSPI',color:CB_PERF_BENCH_COLOR.KOSPI,isBench:true,dash:true},
     ...OWNERS.map(o=>({key:o,label:o,color:cbOwnerColor(o),isBench:false,dash:false})),
   ];
@@ -215,13 +219,13 @@ function cbRenderPerf(){
   const selKey = _cbPerfSel || (_cbTwrOwner!=='전체'?_cbTwrOwner:null);
   const cards = entities.map(e=>({ ...e, ret: cbLastVal(sel.data[e.key]) }));
   // 클릭 강조: 선택된 소유주/벤치마크 라인은 굵게, 나머지는 흐리게
-  // 선 종류: 소유주 = 굵은 실선, S&P 500 = 가는 회색 실선, KOSPI = 가는 회색 점선
+  // 선 종류: 소유주 = 굵은 실선, S&P 500 = 회색 점선, KOSPI = 회색 파선
   const seriesArr = entities.map(e=>({ data:(sel.data[e.key]||[]), color:e.color, isBench:!!e.isBench, label:e.label,
-    bold: !e.isBench || e.key===selKey, dash:!!e.dash, dim: !!(selKey && e.key!==selKey) }));
+    bold: !e.isBench || e.key===selKey, dash:e.dash||false, dim: !!(selKey && e.key!==selKey) }));
   // 범례·카드·표의 색 스와치도 선 종류를 그대로 반영
   const swatch = (e, w) => cbPerfSwatch(e, w);
   // 차트 hover 데이터 (body 레벨 고정 툴팁 — 위젯 overflow 로 잘리지 않음)
-  window._cbPerfHover = { labels: sel.labels||[], entities: entities.map(e=>({key:e.key,label:e.label,color:e.color,isBench:!!e.isBench,dash:!!e.dash})), data: sel.data||{} };
+  window._cbPerfHover = { labels: sel.labels||[], entities: entities.map(e=>({key:e.key,label:e.label,color:e.color,isBench:!!e.isBench,dash:e.dash||false})), data: sel.data||{} };
   // MDD (Max Drawdown): 선택 기간 시리즈에서 고점 대비 최대 낙폭
   const mddOf = arr => { let peak=1, mdd=0, seen=false;
     (arr||[]).forEach(v=>{ if(v==null) return; seen=true; const x=1+v/100; if(x>peak) peak=x; const dd=x/peak-1; if(dd<mdd) mdd=dd; });
@@ -255,7 +259,8 @@ function cbRenderPerf(){
   const ownerF=_cbTwrOwner==='전체'?null:_cbTwrOwner, todayKey=finLocalDateKey(new Date());
   const real=cbPerfReal(ownerF,todayKey), st=real.st||null, last=real.pts?real.pts[real.pts.length-1]:null;
   const mode=_cbPerfMode||(real.mode==='daily'?'real':'hold');
-  const who=ownerF||'가구', color=ownerF?cbOwnerColor(ownerF):'var(--acc)';
+  // 한 사람(또는 가구)만 그리는 그래프라 사람끼리 나누지 않는다 — 누구를 골라도 강조색 한 줄(2026-12-09 A안: 사람 색은 회색 단계라 주인공 선이 흐려진다)
+  const who=ownerF||'가구', color='var(--acc)';
   const has=real.mode!=='none', grey='color:var(--lab)';
   const basis=real.mode==='daily'?`매일 ${real.n}일`:real.mode==='monthly'?`월말 ${real.n}개월`:'기록 쌓는 중';
   const sp=last?last.b['S&P 500']:null, ks=last?last.b.KOSPI:null;
@@ -277,7 +282,7 @@ function cbRenderPerf(){
   ],'is-perf');
   // 누적 수익률 칸 — 실제 기록(넣은 돈 뺀 시간가중) | 지금 보유 가정(백캐스트, 예전 그래프·기간별 표 그대로)
   const modeSeg=cbProSeg([['real','실제 기록'],['hold','지금 보유 가정']],mode,'cbPerfMode','perf-mode','그래프 기준');
-  const legend=`<span class="pro-legend"><span><i style="background:${color}"></i>${cbEsc(ownerF||'가구 전체')}</span><span>${cbPerfSwatch({color:CB_PERF_BENCH_COLOR['S&P 500'],isBench:true,dash:false},14)}S&amp;P 500</span><span>${cbPerfSwatch({color:CB_PERF_BENCH_COLOR.KOSPI,isBench:true,dash:true},14)}KOSPI</span></span>`;
+  const legend=`<span class="pro-legend"><span><i style="background:${color}"></i>${cbEsc(ownerF||'가구 전체')}</span><span>${cbPerfSwatch({color:CB_PERF_BENCH_COLOR['S&P 500'],isBench:true,dash:'dot'},14)}S&amp;P 500</span><span>${cbPerfSwatch({color:CB_PERF_BENCH_COLOR.KOSPI,isBench:true,dash:true},14)}KOSPI</span></span>`;
   const tfSeg=cbProSeg(CB_PERF_TFS.map(t=>[t]),tf,'cbPerfTf','perf-tf','기간');
   const holdBody=`
     <div class="cb-perf-chart-panel">
@@ -310,7 +315,7 @@ function cbRenderPerf(){
           <div class="cb-perf-detail-head">
             <span>구분</span>
             <span class="cb-perf-bar-head">${tf} 수익률</span>
-            ${CB_PERF_TFS.map(t=>`<span style="${t===tf?'color:var(--acc);font-weight:800':''}">${t}</span>`).join('')}
+            ${CB_PERF_TFS.map(t=>`<span style="${t===tf?'color:var(--acc-tx);font-weight:800':''}">${t}</span>`).join('')}
             <span><span data-tip="같은 기간 S&P 500 수익률과의 차이 (이 줄 − S&P 500). KOSPI 줄은 두 지수의 차이입니다.">S&amp;P 500 대비</span></span>
             <span><span data-tip="Max Drawdown — 선택 기간 중 고점 대비 최대 하락폭. 낙폭이 작을수록 하락장 방어력이 좋았다는 뜻입니다.">MDD</span></span>
           </div>

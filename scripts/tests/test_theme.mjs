@@ -44,11 +44,11 @@ assert.match(script, /function isDarkTheme\(\) \{\s*const t = document\.body\.ge
 assert.match(style, /:root \{[\s\S]*--side-bg:var\(--glass\);[\s\S]*--fs-title:22px;[\s\S]*--seg-bg:/, '라이트에 사이드바·크기·세그먼트 토큰');
 assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--side-bg:/, '다크·네이비 공통 토큰');
 assert.match(style, /\[data-theme="navy"\] \{[^}]*--glass:rgba\(255,255,255,/, '네이비 유리판은 색 없는 흰 투명(2026-11-25)');
-assert.match(style, /\[data-theme="navy"\] \{[^}]*--app-mesh:/, '네이비는 자기 배경 빛');
-assert.match(style, /body\{[^}]*background:var\(--app-mesh\),var\(--app-base\)/, '바탕 = 빛 덩어리 + 기본 그라데이션');
+assert.match(style, /\[data-theme="navy"\] \{[^}]*--app-base:/, '네이비는 자기 바탕');
+assert.match(style, /body\{[^}]*background:var\(--app-base\);background-attachment:fixed/, '바탕 = 민무늬 하나(2026-12-09 F)');
 assert.doesNotMatch(style, /\[data-theme="light"\]/, '사이드바만 밝던 라이트 블록은 없앴다');
 // 유리 토큰은 세 테마 모두 정의하고, 카드는 반투명 바탕 + 옅은 그림자
-for (const tok of ['--glass:rgba(', '--glass-edge:', '--glass-hi:', '--glass-rim:', '--app-mesh:', '--app-base:', '--glass-sheen:', '--gshadow:0 1px 2px']) {
+for (const tok of ['--glass:rgba(', '--glass-edge:', '--glass-hi:', '--glass-side:', '--glass-rim:', '--glass-glow:', '--glass-shadow:', '--app-base:', '--glass-sheen:', '--gshadow:0 1px 2px']) {
   assert.ok(style.slice(style.indexOf(':root {'), style.indexOf('}', style.indexOf(':root {'))).includes(tok), '라이트 ' + tok);
 }
 assert.match(style, /\.glass-panel\.menu-col\{background:var\(--side-bg\)/, '사이드바는 --side-* 토큰으로만 칠한다');
@@ -59,7 +59,7 @@ assert.match(glass, /backdrop-filter:blur\(var\(--glass-blur\)\) saturate\(var\(
 assert.doesNotMatch(glass.split('@media')[0], /:is\(\.glass-panel/, '유리판 선택자를 :is() 로 묶지 않는다');
 assert.match(glass, /@media\(max-width:768px\)\{:root,body\{--glass-blur:10px/, '휴대폰은 흐림을 낮춘다');
 assert.match(glass, /@media\(prefers-reduced-transparency:reduce\)\{[\s\S]*backdrop-filter:none;background:var\(--panelSolid\)/, '투명도 줄이기는 불투명 판');
-assert.match(glass, /#login-overlay,\.boot-splash\{background:var\(--app-mesh\),var\(--app-base\)/, '로그인·로딩도 같은 배경');
+assert.match(glass, /#login-overlay,\.boot-splash\{background:var\(--app-base\)\}/, '로그인·로딩도 같은 배경');
 assert.match(glass, /background:var\(--glass-sheen\),var\(--glass\)/, '유리판 = 빛 반사 + 색 없는 투명');
 for (const th of ['', '[data-theme="dark"],[data-theme="navy"] {', '[data-theme="navy"] {']) {
   const blk = th ? style.slice(style.indexOf(th), style.indexOf('}', style.indexOf(th))) : style.slice(style.indexOf(':root {'), style.indexOf('}', style.indexOf(':root {')));
@@ -91,6 +91,52 @@ assert.match(style, /:root \{[^}]*--nav-on:#1a52ad;/);
 assert.match(style, /:root \{[^}]*--warn:#d97706;--warn-tx:#8f4504;/);
 assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--warn-tx:var\(--warn\);/);
 for (const [name, src] of [['style.css', style], ['workspace-ui.css', ws]]) assert.doesNotMatch(src, /(^|[^-\w])color:var\(--warn\)/m, `${name}: 경고 글자색은 --warn-tx`);
+// 강조색 글자는 --acc-tx(2026-12-09 '제안대로') — 라이트 #2a6fdb 글자는 파란 빛 위에서 3.6:1 이라 --nav-on 과 같은 진한 파랑,
+// 다크는 한 단계 밝은 파랑, 네이비는 --acc 그대로. 막대·테두리·바탕·포커스 선은 --acc. 경고 주황(--warn-tx)과 같은 짝.
+assert.match(style, /:root \{[^}]*--acc:#2a6fdb;--on-acc:#ffffff;[^}]*--acc-tx:#1a52ad;/);
+assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--acc-tx:#93b4ff;/);
+assert.match(style, /\[data-theme="navy"\] \{[^}]*--acc:#5cceea;--on-acc:#03222c;--acc-tx:var\(--acc\);/);
+{
+  const all = { 'style.css': style, 'workspace-ui.css': ws, 'etf-explorer.css': fs.readFileSync(new URL('etf-explorer.css', root), 'utf8'), 'index.html': fs.readFileSync(new URL('index.html', root), 'utf8') };
+  for (const f of ['script.js', 'cobalt.js', 'finance.js', 'workspace-pages.js', 'navigation.js', 'simulator.js', 'etf-explorer.js']) all[f] = readSource(f);
+  for (const f of fs.readdirSync(new URL('pages/', root))) if (f.endsWith('.js')) all['pages/' + f] = fs.readFileSync(new URL('pages/' + f, root), 'utf8');
+  for (const [name, src] of Object.entries(all)) {
+    assert.doesNotMatch(src, /(^|[^-\w])color:\s*var\(--acc\)/m, `${name}: 강조색 글자는 --acc-tx`);
+    assert.doesNotMatch(src, /color:\$\{[^}]*'var\(--(acc|warn)\)'/, `${name}: 글자색 삼항식에도 --acc-tx·--warn-tx`);
+  }
+}
+// 라이트 손실 빨강 글자도 파란 빛 위에서 4.5:1(#b8304e 는 4.3:1 인 곳이 있었다), 네이비는 남색 위라 밝은 빨강
+assert.match(style, /:root \{[^}]*--dn:#b02c4a;/);
+assert.match(style, /\[data-theme="navy"\] \{[^}]*--dn:#ff9696;/);
+// 네이비 유리 바탕·왼쪽 위 반사는 낮게(2026-12-09) — 카드 왼쪽 위 제목·이름표 자리가 밝아지면 글자가 묻힌다
+{
+  const navy = style.slice(style.indexOf('    [data-theme="navy"] {'));
+  const block = navy.slice(0, navy.indexOf('}'));
+  assert.match(block, /--glass:rgba\(255,255,255,\.06\);/);
+  const sheen = Number((block.match(/--glass-sheen:linear-gradient\(135deg,rgba\(255,255,255,([.\d]+)\)/) || [])[1]);
+  assert.ok(sheen > 0 && sheen <= 0.1, `네이비 왼쪽 위 반사는 .10 이하 (${sheen})`);
+}
+// 민무늬 배경 + 카드 유리 질감(2026-12-09 사용자 선택 'F 민무늬로 하되 카드의 유리질감 살리고 싶어').
+// 배경은 테마마다 바탕 하나 — 빛 덩어리(--app-mesh)·등고선(--app-contour, img/bg-contour.svg)·움직임을 다시 두지 않는다.
+// 뒤에 비칠 무늬가 없으니 유리는 판의 빛 신호로 읽힌다: 위·왼쪽 빛줄 + 위 안쪽 빛 + 두 겹 그림자 + 대각선 반사(오른쪽 아래에 한 번 더).
+{
+  const blockOf = (sel) => { const i = style.indexOf(sel); assert.ok(i >= 0, sel); return style.slice(i, style.indexOf('}', i)); };
+  for (const sel of [':root {', '[data-theme="dark"],[data-theme="navy"] {', '    [data-theme="navy"] {']) {
+    const b = blockOf(sel);
+    assert.match(b, /--app-base:linear-gradient\(180deg,#[0-9a-f]{6},#[0-9a-f]{6}\);/, `${sel.trim()} 바탕은 위→아래 두 색 민무늬`);
+    for (const tok of ['--glass-side:', '--glass-glow:inset ', '--glass-shadow:', '--glass-sheen:']) assert.ok(b.includes(tok), `${sel.trim()} ${tok}`);
+    // 반사는 왼쪽 위가 가장 밝고 가운데는 비고 오른쪽 아래에 한 번 더 — 납작한 판이 되지 않게
+    const stops = [...(b.match(/--glass-sheen:linear-gradient\(135deg,([^;]*)\);/) || [, ''])[1].matchAll(/rgba\(255,255,255,([.\d]+)\)/g)].map(m => Number(m[1]));
+    assert.ok(stops.length >= 4 && stops[0] === Math.max(...stops) && stops.at(-1) > stops.at(-2), `${sel.trim()} 반사 모양 ${stops}`);
+  }
+  assert.doesNotMatch(style + ws, /--app-mesh|--app-contour|bg-contour/, '빛 덩어리·등고선 토큰과 그림은 없앴다');
+  assert.ok(!fs.existsSync(new URL('img/bg-contour.svg', root)), '등고선 그림 파일도 없앴다');
+  assert.doesNotMatch(ws, /body::before,#login-overlay::before/, '배경 무늬 층(::before)은 없다');
+  const rule = glass.match(/\.glass-panel,\.cb-panel,[^{]*\{[^}]*\}/);
+  assert.ok(rule, '유리판 규칙');
+  assert.match(rule[0], /box-shadow:inset 0 1px 0 var\(--glass-hi\),inset 1px 0 0 var\(--glass-side\),inset 0 -1px 0 var\(--glass-rim\),var\(--glass-glow\),var\(--glass-shadow\)/, '유리판 빛 신호 한 벌');
+  assert.doesNotMatch(style.match(/body\{[^}]*\}/)[0], /animation/, '배경은 움직이지 않는다(테마 바꿀 때 색 옮겨 가기 transition 만 있다)');
+}
 assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--nav-on:#f2f4f7;/);
 assert.match(style, /\[data-theme="navy"\] \{[^}]*--acc:#5cceea;[^}]*--nav-on:var\(--acc\);/);
 assert.match(ws, /#page-sections a\[aria-current\]\{color:var\(--nav-on\);box-shadow:inset 0 -2px 0 var\(--nav-on\)\}/);

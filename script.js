@@ -52,20 +52,17 @@ async function getKV(key){
   return data.result;
 }
 
-// KV 저장 실패 시 사용자에게 보이는 자동 소멸 토스트 (재호출 시 타이머만 리셋 — 중복 방지)
+// KV 저장 실패 알림 — 알림 쌓기(showToast, core/ui-shell.js)의 경고 한 장(key 'kv-save' 라 연달아 실패해도 하나).
+// 첫 문장은 제목, 나머지는 설명 줄. 실패를 '원격 상태로 되돌린' 경우엔 열려 있는 '되돌리기' 알림을 닫는다(지운 것이 이미 돌아왔다).
+function saveErrorParts(msg){
+  const text=String(msg||'⚠️ 저장하지 못했어요. 바꾼 내용이 저장되지 않았습니다. 네트워크 상태를 확인해 주세요.').replace(/^⚠️\s*/,'').trim();
+  const m=text.match(/^(.+?)[.。]\s+(.+)$/);
+  return m?{title:m[1],sub:m[2]}:{title:text.replace(/[.。]$/,''),sub:''};
+}
 function showSaveError(msg){
-  let el=document.getElementById('kv-save-toast');
-  if(!el){
-    el=document.createElement('div');
-    el.id='kv-save-toast';
-    el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;background:#EF4444;color:#fff;padding:11px 18px;border-radius:10px;font-size:var(--fs-body);font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.28);max-width:90vw;text-align:center;transition:opacity .3s';
-    document.body.appendChild(el);
-  }
-  el.textContent=msg||'⚠️ 저장 실패 — 변경사항이 저장되지 않았습니다. 네트워크 상태를 확인해 주세요.';
-  el.style.display='block';
-  el.style.opacity='1';
-  clearTimeout(window._kvSaveToastT);
-  window._kvSaveToastT=setTimeout(()=>{ el.style.opacity='0'; setTimeout(()=>{ if(el)el.style.display='none'; },350); },4500);
+  if(typeof KV_REVERT_MSG!=='undefined'&&msg===KV_REVERT_MSG) toastCloseAll('undo');
+  const p=saveErrorParts(msg);
+  return showToast(p.title,{kind:'warn',sub:p.sub,key:'kv-save'});
 }
 async function saveAssetsToKV(){
   if(window._kvLoadState?.assets!=='ready'){

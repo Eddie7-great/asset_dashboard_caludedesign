@@ -170,7 +170,7 @@ function cbDivBarHover(ev, monthIndex){
     ? details.map(d=>{
         const ticker=d.ticker&&d.ticker!==d.title?` <span class="cb-div-tip-ticker">(${cbEsc(d.ticker)})</span>`:'';
         const owner=showOwner
-          ? `<span class="cb-div-tip-owner"><i style="background:${cbOwnerColor(d.owner)}"></i>${cbEsc(d.owner||'미지정')}</span>`
+          ? `<span class="cb-div-tip-owner">${cbEsc(d.owner||'미지정')}</span>`
           : '';
         return `<div class="cb-div-tip-row${showOwner?' has-owner':''}">${owner}<span class="cb-div-tip-name">${cbEsc(d.title)}${ticker}</span><b>${cbKrw(d.amount)}</b></div>`;
       }).join('')
@@ -216,7 +216,7 @@ function cbDivMonthsHtml(cal, nowMonth, prev){
   // 작년 막대가 더 높으면 금액 글자를 그 위로 올린다(점선과 겹치지 않게)
   const lift=m=>{ if(!pa||!(pa[m]>0)) return ''; const d=Math.round(pa[m]/mx*96)-Math.round(amt[m]/mx*96); return d>0?` style="margin-bottom:${d+6}px"`:''; };
   const yoy=m=>pa&&prev.cmp&&pa[m]>0&&amt[m]>0?(()=>{ const r=(amt[m]/pa[m]-1)*100; return `<small class="cb-divm-yoy ${r>=0?'is-up':'is-dn'}">${r>=0?'▲':'▼'}${Math.abs(Math.round(r))}%</small>`; })():'';
-  const who=(d,n)=>d.slice(0,n).map(x=>`<span class="cb-divm-who" title="${cbEsc(x.title||x.ticker||'')}"><i style="background:${cbOwnerColor(x.owner)}"></i>${cbEsc(cbDivMonthName(x))}</span>`).join('')+(d.length>n?`<span class="cb-divm-who is-more">그 밖 ${d.length-n}</span>`:'');
+  const who=(d,n)=>d.slice(0,n).map(x=>`<span class="cb-divm-who" title="${cbEsc(x.title||x.ticker||'')}">${cbEsc(cbDivMonthName(x))}</span>`).join('')+(d.length>n?`<span class="cb-divm-who is-more">그 밖 ${d.length-n}</span>`:'');
   const cls=m=>`${nowMonth>=0&&m>=nowMonth?' is-future':''}${m===nowMonth?' is-now':''}${sel===m?' is-sel':sel!=null?' is-dim':''}`;
   const lab=m=>`${m+1}월 ${amt[m]>0?'배당 '+cbKrw(amt[m]):'배당 없음'}${pa?`, 작년 실제 ${pa[m]>0?cbKrw(pa[m]):'없음'}`:''}${sel===m?', 선택됨':''}. 누르면 아래 표가 그 달 종목만 보입니다.`;
   const desk=`<div class="cb-divm-cal" role="group" aria-label="월별 배당 달력 — 막대는 그 달 받는 배당, 이름은 받는 종목. 달을 누르면 아래 표가 그 달 종목만 보입니다.">${amt.map((v,m)=>`<button type="button" class="cb-divm-m${cls(m)}" style="--k:${m}" data-div-month="${m}" aria-pressed="${sel===m}" aria-label="${cbEsc(lab(m))}"${v>0?` onclick="cbDivMonthPick(${m})" onmousemove="cbDivBarHover(event,${m})" onmouseleave="cbDivBarHide()"`:' disabled'}>

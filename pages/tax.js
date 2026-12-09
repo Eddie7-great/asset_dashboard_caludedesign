@@ -498,7 +498,7 @@ function cbRenderTax(){
           ['<span data-tip="소유주별 실현손익에서 각자의 기본공제를 뺀 과세표준 합계">과세표준</span>', cbKrw(genBase)],
           ['<span data-tip="양도소득세 20% + 지방소득세 2%">세율</span>', pct(taxSummary.foreignRate)]]}},
     {quiet:!(deductionUsePct>0)&&!(harvest.loss>0), card:{tone:'var(--warn)', title:'해외 기본공제', sub:'사용률 · 손실 상계 여력',
-        heroLab:'공제 사용률', hero:`${deductionUsePct.toFixed(1)}%`, heroTone:'var(--warn)',
+        heroLab:'공제 사용률', hero:`${deductionUsePct.toFixed(1)}%`, heroTone:'var(--warn-tx)',
         bar:deductionUsePct,
         rows:[['남은 공제', cbKrw(deductionRoom)],
           [`<span data-tip="해외 일반계좌 종목의 지금 평가손실입니다(${harvest.count}종목). 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다.">평가손실</span>`, harvest.loss>0?'−'+cbKrw(harvest.loss):cbKrw(0), harvest.loss>0?'color:var(--dn)':'color:var(--lab)'],
@@ -583,7 +583,7 @@ function cbRenderTax(){
             <div class="cb-tax-hist-row">
               <span style="color:var(--mut)">${parseInt(String(t.month).split('-')[1]||'0')}월</span>
               <span>${cbOwnerTag(ownerOf(t))}</span>
-              <span style="font-weight:800;color:${t.category==='domestic'?'var(--acc2)':'var(--warn)'}">${t.category==='domestic'?'국내':'해외'}</span>
+              <span style="font-weight:800;color:${t.category==='domestic'?'var(--acc2)':'var(--warn-tx)'}">${t.category==='domestic'?'국내':'해외'}</span>
               <span style="color:var(--mut)">${cbEsc(cbTaxAcctOf(t))}</span>
               <span><span class="cb-tax-treatment is-${treatment.tone}" data-tip="${cbEsc(treatment.tip)}">${cbEsc(treatment.label)}</span></span>
               <span class="cb-tax-memo-cell" data-overflow-tip="${cbEsc(t.memo||'')}" data-overflow-watch>${cbEsc(t.memo||'—')}</span>
@@ -988,12 +988,20 @@ async function cbTaxImportFile(input){
   if(_cbTaxOwner!=='전체'&&_cbTaxOwner!==plan.owner) _cbTaxOwner=plan.owner;
   cbRenderTax();
 }
+// 확인창 없이 바로 지우고 '되돌리기'(2026-12-09 사용자 결정 — 인터랙션 시안)
 function cbTaxDel(id){
   if (typeof isMobileLayout==='function' && isMobileLayout()) return;
-  if(!confirm('삭제하시겠습니까?')) return;
   try{ loadMonthlyPL(); }catch(e){}
+  const k=monthlyPLData.findIndex(r=>Number(r.id)===Number(id)), rec=k>-1?monthlyPLData[k]:null;
   monthlyPLData = monthlyPLData.filter(r=>Number(r.id)!==Number(id));
   if(Number(_cbTaxEditId)===Number(id)) _cbTaxEditId=null;
   saveMonthlyPL();
   cbRenderTax();
+  if(!rec||typeof toastUndo!=='function') return;
+  const amt=Number(rec.amt)||0;
+  toastUndo('실현손익 기록을 지웠어요',[rec.month,rec.memo||(rec.category==='domestic'?'국내':'해외'),(amt>0?'+':'')+cbKrw(amt)].filter(Boolean).join(' · '),()=>{
+    if(monthlyPLData.some(r=>Number(r.id)===Number(id))) return;   // 저장 실패로 이미 되돌아왔다
+    monthlyPLData.splice(Math.min(k,monthlyPLData.length),0,rec);
+    saveMonthlyPL(); cbRenderTax();
+  });
 }

@@ -292,7 +292,7 @@ function _renderBubbleMobileWeights(container, itemsAug, totalVal) {
   const html = rows.map((x, idx) => {
     const w = (x.val / totalVal) * 100;
     const color = _bubbleSectorColor(x.sector);
-    const ownerTag = showOwner ? `<span style="font-size:var(--fs-cap);color:var(--acc);font-weight:700;background:var(--inner-bg);padding:1px 6px;border-radius:8px;flex-shrink:0">${_cfEsc(x.raw.owner || '-')}</span>` : '';
+    const ownerTag = showOwner ? `<span style="font-size:var(--fs-cap);color:var(--acc-tx);font-weight:700;background:var(--inner-bg);padding:1px 6px;border-radius:8px;flex-shrink:0">${_cfEsc(x.raw.owner || '-')}</span>` : '';
     const name = _cfEsc(x.raw.name || x.raw.tkr || '-');
     return `<div class="bubble-weight-item" style="padding:5px 2px;border-bottom:1px solid var(--border-light)">
       <div style="display:flex;align-items:center;gap:6px;min-width:0">

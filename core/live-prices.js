@@ -150,6 +150,13 @@ function flash(el,dir){if(!el)return;el.classList.remove('flash-up','flash-down'
 // 시세 새로고침 — 버튼(manualRefresh)과 자동 새로고침(autoRefreshIfStale, 아래)이 같은 경로를 쓴다
 // =============================================
 let _manualRefreshRunning=false;
+// 새로고침 버튼(사람이 누른 'all')만 끝을 알린다 — 자동 새로고침(출처 배열)은 조용히(2026-12-09 알림 쌓기)
+function _manualRefreshToast(out){
+  if(typeof showToast!=='function') return;
+  const d=new Date(), hm=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  if(out.ok) showToast('시세를 새로 받았어요',{sub:`시세·환율·배당·지수 · ${hm}`,key:'refresh'});
+  else showToast('일부를 받지 못했어요',{kind:'warn',sub:'어느 출처인지는 데이터 상태에서 볼 수 있어요',key:'refresh',action:{label:'데이터 상태',run:()=>switchView('data2')}});
+}
 async function manualRefresh(source='all') {
   if(_manualRefreshRunning) return {ok:false,busy:true};
   _manualRefreshRunning=true;
@@ -202,10 +209,14 @@ async function manualRefresh(source='all') {
     changeOwner(currentOwner, null);
     if(typeof cbRerender==='function') cbRerender();
     const attempted=Object.values(results);
-    return {ok:attempted.length>0&&attempted.every(r=>r?.ok===true),results};
+    const out={ok:attempted.length>0&&attempted.every(r=>r?.ok===true),results};
+    if(source==='all') _manualRefreshToast(out);
+    return out;
   }catch(e){
     console.error('[manualRefresh]',e);
-    return {ok:false,error:e?.message||'새로고침 실패',results};
+    const out={ok:false,error:e?.message||'새로고침 실패',results};
+    if(source==='all') _manualRefreshToast(out);
+    return out;
   }finally{
     _manualRefreshRunning=false;
     if(btn) btn.style.opacity='1';

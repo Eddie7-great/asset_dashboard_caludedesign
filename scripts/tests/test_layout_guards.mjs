@@ -151,4 +151,26 @@ const RENDER_FILES = ['cobalt.js', 'finance.js', 'script.js']
   assert.ok(css.indexOf('위에 붙는 표 머리줄이 있는 유리판') > css.indexOf('===== 리퀴드 글래스'), '리퀴드 글래스 블록보다 뒤에 있어야 덮어쓴다')
 }
 
+// ── 휴대폰에서 옆 칸 묶음(.pro-col)을 풀면 그 안 카드는 한 줄 전체를 쓴다(2026-12-09) ──────────────
+// display:contents 만 두면 카드가 12칸 격자의 한 칸(약 30px)에 끼어 홈 '확인할 것'·'앞으로 2주' 글자가 단어마다 꺾였다.
+{
+  const css = read('workspace-ui.css')
+  const i = css.indexOf('.pro .pro-col{display:contents}')
+  assert.ok(i > 0, '휴대폰 옆 칸 풀기 규칙이 없다')
+  const block = css.slice(css.lastIndexOf('@media(max-width:768px){', i), css.indexOf('\n}', i))
+  assert.ok(block.includes('.pro .pro-col>*{grid-column:1/-1}'), '풀린 옆 칸 카드가 한 칸에 낀다 — grid-column:1/-1')
+}
+
+// ── 휴대폰 보유 지표는 두 칸(2026-12-09) ──────────────
+// 1100px 아래 보유 세 칸 규칙(.pro-kpis.holdings-kpis)이 .is-wrap 두 칸보다 뒤에 있어 이겼다 — 두 칸을 숨긴 휴대폰에서
+// 셋째 칸이 비고 '번 돈' 금액이 옆 '오늘 변동' 칸으로 넘쳐 대시(—)와 겹쳤다.
+{
+  const css = read('workspace-ui.css')
+  const phone = css.slice(css.indexOf('/* ===== 휴대폰 핵심만'))
+  const i = phone.indexOf('#view-holdings .pro-kpis.holdings-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}')
+  assert.ok(i > 0, '휴대폰 보유 지표 두 칸 규칙이 없다')
+  assert.ok(i < phone.indexOf('\n}'), '휴대폰(≤768px) 블록 안에 있어야 한다')
+  assert.ok(phone.includes('#view-holdings .pro-kpis.holdings-kpis>.pro-kpi[data-k="day"]{border-left:1px solid var(--bd)}'), '두 칸 사이 세로선')
+}
+
 console.log('PASS: 레이아웃 폭 제약·CDN 가드·키보드 활성화 정적 검사')

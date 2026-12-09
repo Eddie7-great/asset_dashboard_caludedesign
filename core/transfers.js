@@ -32,6 +32,21 @@ function rememberCfDeletion(item){
   }
   return key;
 }
+// 지운 줄을 되돌릴 때(되돌리기 알림) rememberCfDeletion 이 남긴 표시를 거둔다 — 그 지우기가 새로 남긴 것만(지우기 전에 cfDeletionMarks 로 잰다)
+function cfDeletionMarks(item){
+  const key = cfDeletionKey(item);
+  const ym = item && item.atId && item.date && item.date!=='미정' ? String(item.date).slice(0,7) : '';
+  const at = ym ? autoTransferData.find(x=>x.id===item.atId) : null;
+  return { key: key && !cfDeletedKeys.includes(key) ? key : '', skip: at && !(Array.isArray(at.skipMonths) && at.skipMonths.includes(ym)) ? { id: at.id, ym } : null };
+}
+function forgetCfDeletion(marks){
+  if (!marks) return;
+  if (marks.key){ cfDeletedKeys = cfDeletedKeys.filter(k=>k!==marks.key); saveCfDeletedKeys(); }
+  if (marks.skip){
+    const at = autoTransferData.find(x=>x.id===marks.skip.id);
+    if (at && Array.isArray(at.skipMonths)){ at.skipMonths = at.skipMonths.filter(m=>m!==marks.skip.ym); saveAutoTransfers(false); }
+  }
+}
 const cfColors = {'교통/차량':'#4ecdc4','교육':'#f472b6','급여':'#5b9bff','기타':'#94a3c8','문화/생활':'#c084fc','식비':'#f2a33c','의료/건강':'#fb7185','저축/투자':'#56c596','주거/통신':'#e8875a','배당금':'#4ade80','대출납입금':'#fb7185','관리비':'#e8875a','세금':'#e05572','부부 송금':'#94a3c8','아내 지출(추정)':'#f2a33c','적립식':'#3f63c9','카드값':'#8a94a8'};
 // 자동이체 등록 데이터: {id, owner, type, cat, desc, amt, cycle, dayOfWeek, dayOfMonth,
 // isFixedCost:true|false|undefined(기존 데이터 검토 필요), startMonth, endMonth, lastApplied}
@@ -210,25 +225,32 @@ function addAutoTransfer(v) {
 
 function deleteAutoTransfer(id) {
   if (isMobileLayout()) return; // 모바일은 조회 전용
-
-  if (!confirm('해당 자동이체 설정을 삭제하시겠습니까?\n(연결된 [자동] 내역도 리스트에서 함께 사라집니다.)')) return;
-  // 자동이체에 연결된 id(Date.now())가 있는 cfData [자동] 항목 제거
-  const at = autoTransferData.find(a => a.id === id);
+  // 확인창 없이 바로 지우고 알림의 '되돌리기'로 되살린다(2026-12-09 사용자 결정 — 인터랙션 시안).
+  // 연결된 [자동] 내역도 함께 사라진다는 것은 알림 설명 줄에 적는다.
+  const atIdx = autoTransferData.findIndex(a => a.id === id);
+  const at = atIdx > -1 ? autoTransferData[atIdx] : null;
   autoTransferData = autoTransferData.filter(a => a.id !== id);
+  const removed = [];
   if (at) {
     // desc/cat/type이 일치하는 [자동] cfData 제거 (동일 설명으로 생성된 과거 자동 기록 제거)
-    cfData = cfData.filter(c => !(
-      c.isAuto === true &&
-      c.type === at.type &&
-      c.cat === at.cat &&
-      typeof c.desc === 'string' &&
-      c.desc.includes(at.desc)
-    ));
+    const linked = c => c.isAuto === true && c.type === at.type && c.cat === at.cat && typeof c.desc === 'string' && c.desc.includes(at.desc);
+    cfData.forEach((c, k) => { if (linked(c)) removed.push([k, c]); });
+    cfData = cfData.filter(c => !linked(c));
     saveCfData();
   }
   saveAutoTransfers(false);
   saveExtDataToKV();
   if (typeof renderCashFlow === 'function') renderCashFlow();
+  if (!at || typeof toastUndo !== 'function') return;
+  toastUndo(`'${at.desc || at.cat || '자동이체'}' 자동이체를 지웠어요`, removed.length ? `[자동] 내역 ${removed.length}줄도 함께` : '', () => {
+    if (autoTransferData.some(a => a.id === id)) return;   // 저장 실패로 이미 되돌아왔다
+    autoTransferData.splice(Math.min(atIdx, autoTransferData.length), 0, at);
+    removed.forEach(([k, c]) => cfData.splice(Math.min(k, cfData.length), 0, c));
+    saveCfData();
+    saveAutoTransfers(false);
+    saveExtDataToKV();
+    if (typeof renderCashFlow === 'function') renderCashFlow();
+  });
 }
 
 /** 자동이체 취소 (현재 달까지는 유지, 다음 달부터 중단) */
@@ -305,7 +327,7 @@ function editAutoTransferFromMonth(atId, y, m) {
   saveCfData();
   saveExtDataToKV();
   renderCashFlow();
-  alert(`${y}년 ${m}월부터 ₩${newAmt.toLocaleString()} 로 변경되었습니다.`);
+  showToast(`${y}년 ${m}월부터 ₩${newAmt.toLocaleString()}로 바꿨어요`);   // 끝났다는 알림은 알림 쌓기로(2026-12-09)
 }
 
 /** 특정 달만 자동이체 적용 건너뛰기 (skipMonths) */
@@ -360,7 +382,7 @@ function deleteAutoTransferFromMonth(atId, y, m) {
   saveCfData();
   saveExtDataToKV();
   renderCashFlow();
-  alert(`${y}년 ${m}월부터 이 자동이체가 중단됩니다.`);
+  showToast(`${y}년 ${m}월부터 이 자동이체를 멈춰요`);   // 끝났다는 알림은 알림 쌓기로(2026-12-09)
 }
 
 function renderAutoTransfers() {
@@ -401,6 +423,7 @@ function switchCashFlowSection(section, btn) {
   });
   if (_cfSection === 'fixed') renderFixedCostView();
   else requestAnimationFrame(()=>{ if(typeof cfFlowRender==='function') cfFlowRender(); });   // 숨어 있던 동안 폭이 0 이었다
+  if (typeof navSideSync === 'function') navSideSync();   // PC 사이드바 하위 메뉴(월별·고정비)의 지금 표시
 }
 
 function _autoTransferActiveInMonth(at, y, m) {
@@ -595,7 +618,7 @@ function _fixedCostDcaGroup(ownerF){
 function _fixedCostDcaRowHtml(r){
   const owner=r.owner||'미지정';
   const edit=Number.isSafeInteger(r.idx)?`<button class="btn-action" onclick="cbDcaEdit(${r.idx})" title="적립식 설정 수정">✎</button>`:'';
-  return `<tr class="cf-fixed-row-dca"><td class="text-left"><span class="cf-fixed-owner"><i style="background:${ownerColors[owner]||'#8a97b0'}"></i>${_cfEsc(owner)}</span></td><td class="text-left cf-fixed-secondary">적립식</td><td class="text-left"><span class="cf-fixed-item"><span class="cf-fixed-item-name" title="${_cfEsc(r.name)}">${_cfEsc(r.name)}</span></span></td><td class="text-left">${_cfEsc(r.label)}</td><td class="text-right">₩${Math.round(r.monthly).toLocaleString()}</td><td class="text-right cf-fixed-secondary">₩${Math.round(r.monthly*12).toLocaleString()}</td><td class="text-right cf-fixed-actions">${edit}</td></tr>`;
+  return `<tr class="cf-fixed-row-dca"><td class="text-left"><span class="cf-fixed-owner">${_cfEsc(owner)}</span></td><td class="text-left cf-fixed-secondary">적립식</td><td class="text-left"><span class="cf-fixed-item"><span class="cf-fixed-item-name" title="${_cfEsc(r.name)}">${_cfEsc(r.name)}</span></span></td><td class="text-left">${_cfEsc(r.label)}</td><td class="text-right">₩${Math.round(r.monthly).toLocaleString()}</td><td class="text-right cf-fixed-secondary">₩${Math.round(r.monthly*12).toLocaleString()}</td><td class="text-right cf-fixed-actions">${edit}</td></tr>`;
 }
 function renderFixedCostView() {
   const body=document.getElementById('cf-fixed-table-body');
@@ -624,6 +647,8 @@ function renderFixedCostView() {
   const monthNote=document.getElementById('cf-fixed-monthly-note');if(monthNote)monthNote.textContent=`${cfScopeLabel()} · ${included.length+dcaGroup.rows.length}개 항목`;
   const review=document.getElementById('cf-fixed-review-note');if(review)review.textContent=pending.length?`기존 자동이체 ${pending.length}건은 소유주와 고정비 여부를 확인해야 합계에 반영됩니다.`:'분류가 완료된 고정비만 합산합니다.';
   const badge=document.getElementById('cf-fixed-pending-badge');if(badge){badge.style.display=pending.length?'inline-flex':'none';badge.textContent=String(pending.length);}
+  // PC 사이드바 하위 메뉴 '고정비 관리' 옆 같은 숫자(navSideHtml 이 그릴 때는 위 배지를 읽는다)
+  document.querySelectorAll('.side-sub-badge[data-cf-pending]').forEach(b=>{b.hidden=!pending.length;b.textContent=String(pending.length);});
   const excludedToggle=document.getElementById('cf-fixed-excluded-toggle');if(excludedToggle){excludedToggle.style.display=excluded.length?'':'none';excludedToggle.textContent=_cfShowExcluded?`제외 항목 숨기기`:`제외 항목 ${excluded.length}건`;excludedToggle.classList.toggle('active',_cfShowExcluded);}
   const distEl=document.getElementById('cf-fixed-dist');if(distEl)distEl.innerHTML=_fixedCostDistributionHtml(included,y,m,dcaGroup.total);
   const whenEl=document.getElementById('cf-fixed-when');if(whenEl)whenEl.innerHTML=_fixedCostWhenHtml(included,dcaGroup.rows,y,m);
@@ -654,7 +679,7 @@ function renderFixedCostView() {
     const safeId=Number.isSafeInteger(Number(at.id))?Number(at.id):0;
     const ownerCell=isPending&&!OWNERS.includes(at.owner)
       ?`<select class="cf-fixed-inline-owner" aria-label="${_cfEsc(at.desc)} 소유주" onchange="setAutoTransferOwner(${safeId},this.value)"><option value="">미지정</option>${OWNERS.map(o=>`<option value="${o}">${o}</option>`).join('')}</select>`
-      :`<span class="cf-fixed-owner"><i style="background:${ownerColors[owner]||'#8a97b0'}"></i>${_cfEsc(owner)}</span>`;
+      :`<span class="cf-fixed-owner">${_cfEsc(owner)}</span>`;
     const state=isExcluded?'<span class="cf-fixed-state is-ended">제외</span>':(isPending?'<span class="cf-fixed-state is-pending">분류 필요</span>':(!active?'<span class="cf-fixed-state is-ended">종료</span>':'<span class="cf-fixed-state is-included">합산</span>'));
     // 증여 이체 표식은 그 줄에만 작은 글자로 보인다(2026-11-24, 사용자 요청) — 표에서 켜고 끄는 버튼은 없앴다.
     // 표식은 고정비 등록·수정 폼의 '증여 이체' 체크로 붙이고 뗀다(✎ 수정).

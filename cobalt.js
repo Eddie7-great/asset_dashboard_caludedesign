@@ -34,7 +34,7 @@ const CB_PERF_TFS = ['5D','1M','3M','6M','YTD','1Y'];
 // ───────────────────────── 상수 (시안 팔레트) ─────────────────────────
 // 자산군 색(2026-11-23 개편) — 다섯 색이 라이트·다크 모두에서 서로 구별되도록 색 차이 검증 도구로 맞춘 한 벌이다.
 // 예전 금(#d4b24a)↔가상화폐(#f2a33c), 한국 주식(#4ecdc4)↔현금(#56c596)은 색이 정상인 사람도 헷갈리는 수준이었다.
-// 소유주 색(ownerColors, core/data.js)과 함께 바꿀 때는 docs/invariants.md 의 색 절을 같이 고친다.
+// 소유주(ownerColors, core/data.js)는 2026-12-09 부터 회색 단계 토큰이라 자산군 색과 겹치지 않는다. 바꿀 때는 docs/invariants.md 의 색 절을 같이 고친다.
 const CB_CLS = {
   crypto:{label:'가상화폐', color:'#ea5a2a'},
   us:    {label:'미국 주식', color:'#2a78d6'},
@@ -158,18 +158,19 @@ function cbEsc(s){ return escHtml(s); }   // 단일 구현은 script.js 의 escH
 function cbEscWrap(s){ return cbEsc(s).replace(/([가-힣])(?=[A-Za-z0-9])|([A-Za-z0-9;])(?=[가-힣])/g,'$1$2<wbr>'); }
 // 0 은 이익도 손실도 아니라 회색이다(2026-11-23) — 예전엔 0 도 초록이라 세금 요약에 '+₩0' 이 초록으로 칠해졌다.
 function cbUpDn(v){ return 'color:' + (v>0 ? 'var(--up)' : v<0 ? 'var(--dn)' : 'var(--lab)'); }
-// 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 '색 점 + 이름', 손익은 이익·손실만 색이고
-// 0·취득가 미상·현금은 회색이다. 화면마다 점을 인라인으로 복사하거나 0 을 초록으로 칠하지 않는다.
+// 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 같은 모양, 손익은 이익·손실만 색이고
+// 0·취득가 미상·현금은 회색이다. 화면마다 소유주 표시를 따로 만들거나 0 을 초록으로 칠하지 않는다.
+// 소유주는 색 없이 테두리 이름표(2026-12-09 사용자 결정 A안 — 예전 '색 점 + 이름'의 네 색이 자산군 색과 같았다).
 function cbOwnerTag(owner, fallback){
   const name = owner || fallback || '미지정';
-  return `<span class="cb-owner-tag${owner?'':' is-none'}"><i style="background:${owner?cbOwnerColor(owner):'var(--dim)'}"></i>${cbEsc(name)}</span>`;
+  return `<span class="cb-owner-tag${owner?'':' is-none'}">${cbEsc(name)}</span>`;
 }
 function cbGainStyle(v, unknown){
   const n = Number(v);
   if (unknown || !Number.isFinite(n) || n === 0) return 'color:var(--lab)';
   return 'color:' + (n > 0 ? 'var(--up)' : 'var(--dn)');
 }
-function cbOwnerColor(o){ return (typeof ownerColors!=='undefined' && ownerColors[o]) || '#8a97b0'; }
+function cbOwnerColor(o){ return (typeof ownerColors!=='undefined' && ownerColors[o]) || 'var(--lab)'; }
 
 // 배당 정보 (script.js의 _divDataCache 사용)
 function cbDivOf(i){
@@ -1151,16 +1152,19 @@ function cbMultiLineSvg(seriesArr, w, h){
     s._end = { x:xy[xy.length-1].x, y:xy[xy.length-1].y };
     const dimmed = !!s.dim;
     const op = dimmed ? 0.16 : (s.bold ? 1 : 0.85);
-    // 렌더 애니메이션: 실선은 드로잉, 점선(KOSPI)은 목표 불투명도까지 페이드 인(드로잉이 점선 간격을 덮어쓰므로)
+    // 렌더 애니메이션: 실선은 드로잉, 점선(S&P 500)·파선(KOSPI)은 목표 불투명도까지 페이드 인(드로잉이 무늬 간격을 덮어쓰므로)
+    // 점선은 둥근 끝 점이라 조금 굵게 그려야 파선만큼 보인다(2026-12-09 A안 — 사람 선이 회색 단계라 지수는 선 모양으로 가른다)
     const anim = !s.dash ? 'class="cb-line-draw" pathLength="1"' : `class="cb-line-fade" style="--o:${op}"`;
-    out+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.bold?2.6:1.6}" stroke-linejoin="round" stroke-linecap="round" opacity="${op}" ${s.dash?'stroke-dasharray="5 5"':''} ${anim}></path>`;
+    const sw = s.dash==='dot' ? (s.bold?3:2.2) : (s.bold?2.6:1.6);
+    out+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" opacity="${op}" ${s.dash==='dot'?'stroke-dasharray="0.1 4.2"':s.dash?'stroke-dasharray="5 5"':''} ${anim}></path>`;
   });
   // 선 끝 이름표 — 범례를 오가며 색을 맞춰 보지 않아도 어느 선이 누구인지 바로 읽힌다.
   const ends = valid.filter(s=>s._end && s.label);
   const ly = cbSpreadLabels(ends.map(s=>s._end.y), 14, 10, h-6);
   ends.forEach((s,k)=>{
     const op = s.dim ? 0.3 : 1;
-    out+=`<text class="cb-perf-end-label" x="${(s._end.x+6).toFixed(1)}" y="${(ly[k]+4).toFixed(1)}" font-size="12" font-weight="700" style="fill:${s.color}" opacity="${op}">${cbEsc(s.label)}</text>`;
+    // 이름 글자는 글자 색(선 색 아님) — 사람 선이 회색 단계라 옅은 단계 글자는 바탕과 대비가 모자란다(2026-12-09). 어느 선인지는 끝 위치로 읽는다.
+    out+=`<text class="cb-perf-end-label" x="${(s._end.x+6).toFixed(1)}" y="${(ly[k]+4).toFixed(1)}" font-size="12" font-weight="700" style="fill:${s.isBench?'var(--lab)':'var(--t2)'}" opacity="${op}">${cbEsc(s.label)}</text>`;
   });
   // 균일 스케일(meet) + width:100%/height:auto 로 종횡비 유지 → 텍스트가 가로로 늘어나지 않는다.
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto">${out}</svg>`;
@@ -1214,7 +1218,7 @@ function cbHomeSoonHtml(soon, ownerF){
   const dRow=g=>row('매일',`${cbEsc(g.owner)} 적립 · 2주 ${g.count}회 · 회당 ${shortWon(g.per)}`,g);
   // 매일 적립이 둘 이상이면 한 줄로 합친다(사용자 결정 2026-12-03) — 누르면 펼치고, 마우스를 올리면 같은 내역을 설명 상자로.
   const dTot=soon.daily.reduce((s,g)=>s+g.amount,0), dDay=soon.daily.reduce((s,g)=>s+g.per,0);
-  const dSub=g=>`<li class="cb-home-soon-sub"><span><i class="cb-owner-dot" style="background:${cbOwnerColor(g.owner)}"></i><b title="${cbEsc(g.title)}">${cbEsc(g.title)}</b><small>${cbEsc(g.owner)} · ${g.count}회 · 회당 ${shortWon(g.per)}</small></span><em class="cb-num">${shortWon(g.amount)}</em></li>`;
+  const dSub=g=>`<li class="cb-home-soon-sub"><span><b title="${cbEsc(g.title)}">${cbEsc(g.title)}</b><small>${cbEsc(g.owner)} · ${g.count}회 · 회당 ${shortWon(g.per)}</small></span><em class="cb-num">${shortWon(g.amount)}</em></li>`;
   const daily=soon.daily.length<2?soon.daily.map(dRow):[`<li class="cb-home-soon-daily${_cdashDailyOpen?' is-open':''}"><button type="button" class="cb-home-soon-row" aria-expanded="${_cdashDailyOpen}" onclick="cbDashDailyToggle()"><span class="cb-home-soon-when">매일</span><span class="cb-home-soon-what"><b>매일 적립 ${soon.daily.length}종목<i class="cb-home-soon-caret" aria-hidden="true">▾</i></b><small>하루 약 ${shortWon(dDay)} · 2주 합계</small></span><em class="cb-num">${shortWon(dTot)}</em></button>`
     +`<ul class="cb-home-soon-subs">${soon.daily.slice().sort((a,b)=>b.amount-a.amount).map(dSub).join('')}</ul></li>`];
   const evs=soon.events.slice(0,HOME_SOON_MAX).map(e=>row(`${e.date.getMonth()+1}/${e.date.getDate()}<small>${WD[e.date.getDay()]}</small>`,
@@ -1805,4 +1809,72 @@ function cbTipIconSweep(){
   cbTipIconSweep();
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } })
     .observe(document.body, { subtree:true, childList:true });
+})();
+// ── 미끄러지는 선택 표시(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') ──
+// 기간·보기 버튼(.pro-seg)과 머리줄 소유주 버튼(.owner-tabs·#cf-owner-bar·#bubble-owner-bar)의 선택 판이 누른 버튼으로 미끄러진다(--dur, --ease-out, 튕김 없음).
+// 선택 판은 묶음의 첫 자식 <i class="seg-ind"> 하나이고, 묶음에 .seg-slide 가 붙으면 선택 버튼 자신의 바탕은 지운다(workspace-ui.css).
+// 화면은 innerHTML 로 통째로 다시 그려지므로 누르는 순간(클릭 캡처) 판이 있던 자리를 적어 두었다가, 다시 그린 묶음에서 그 자리 → 새 자리로 옮긴다(FLIP).
+// 움직이는 건 누를 때만이다 — 화면 들어가기·시세 갱신·소유주 잇기(navPrepare)처럼 누르지 않은 변화는 그 자리에 바로 놓는다.
+// 숨은 묶음(코발트 화면의 #owner-tabs-container 등)은 재지 않고 판을 걷는다(다시 보일 때 버튼 자신의 바탕이 그대로 보이게).
+const CB_SEG_SEL = '.pro-seg,#page-head .owner-tabs,#cf-owner-bar,#bubble-owner-bar';
+let _cbSegPress = null;   // {key, from:{x,y,w,h}, t} — 누른 순간 판(없으면 선택 버튼)의 자리
+// 묶음 이름 — 같은 화면의 같은 자리(머리줄/본문 · 화면 id · id · 이름표 · 몇째 묶음)면 다시 그려도 같은 묶음으로 본다
+function cbSegKey(host){
+  const view = document.querySelector('.view-section.active')?.id || '';
+  const sib = host.parentElement ? [...host.parentElement.children].filter(c => c.matches(CB_SEG_SEL)).indexOf(host) : 0;
+  return [host.closest('#page-head') ? 'head' : 'body', view, host.id || '', host.getAttribute('aria-label') || '', sib].join('|');
+}
+function cbSegOn(host){ return host.querySelector(':scope>.on,:scope>.active'); }
+// 묶음 안쪽(테두리 안) 기준 자리 — 변형(움직이는 중의 판)도 보이는 그대로 잰다
+function cbSegPos(el, host){
+  const r = el.getBoundingClientRect(), h = host.getBoundingClientRect();
+  return { x: r.left - h.left - host.clientLeft + host.scrollLeft, y: r.top - h.top - host.clientTop + host.scrollTop, w: r.width, h: r.height };
+}
+function cbSegPlace(ind, p){ ind.style.transform = `translate(${p.x}px,${p.y}px)`; ind.style.width = p.w + 'px'; ind.style.height = p.h + 'px'; ind._p = p; }
+// 1단계(자리를 재지 않는다): 선택 버튼이 있는 묶음에 .seg-slide — 선택 버튼 자신의 바탕을 그리기 전에 붙여 판이 두 겹으로 보이지 않게
+function cbSegMark(){
+  document.querySelectorAll(CB_SEG_SEL).forEach(host => { if (cbSegOn(host) && !host.classList.contains('seg-slide')) host.classList.add('seg-slide'); });
+}
+// 2단계: 판을 선택 버튼 자리로. 누른 묶음이면 누르기 전 자리에서 미끄러지고, 아니면 바로 놓는다
+function cbSegSync(){
+  cbSegMark();
+  const press = _cbSegPress && Date.now() - _cbSegPress.t < 1500 ? _cbSegPress : null;
+  document.querySelectorAll(CB_SEG_SEL).forEach(host => {
+    const on = cbSegOn(host);
+    let ind = host.querySelector(':scope>.seg-ind');
+    if (!on || !on.getClientRects().length) {   // 숨은 묶음 — 판을 걷어 다시 보일 때 버튼 자신의 바탕이 보이게
+      if (ind) ind.remove();
+      if (host.classList.contains('seg-slide')) host.classList.remove('seg-slide');
+      return;
+    }
+    const to = cbSegPos(on, host), slide = !!press && press.key === cbSegKey(host);
+    if (!ind) { ind = document.createElement('i'); ind.className = 'seg-ind'; ind.setAttribute('aria-hidden', 'true'); host.prepend(ind); cbSegPlace(ind, slide ? press.from : to); }
+    const p = ind._p, same = p && Math.abs(p.x - to.x) < .5 && Math.abs(p.y - to.y) < .5 && Math.abs(p.w - to.w) < .5 && Math.abs(p.h - to.h) < .5;
+    if (same) return;   // 아직 다시 그리기 전이면 누른 기록은 남겨 둔다
+    if (slide) { _cbSegPress = null; ind.classList.remove('is-moving'); void ind.offsetWidth; ind.classList.add('is-moving'); }
+    else ind.classList.remove('is-moving');
+    cbSegPlace(ind, to);
+  });
+}
+(function cbSegWatch(){
+  if (typeof MutationObserver === 'undefined' || !document.body) return;
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; cbSegSync(); mo.takeRecords(); }); } };
+  const mo = new MutationObserver(() => {
+    // 누른 직후면 바로(다시 그린 묶음이 한 번도 그려지기 전에), 아니면 표시만 먼저 붙이고 자리는 한 프레임에 한 번
+    if (_cbSegPress) cbSegSync(); else { cbSegMark(); later(); }
+    mo.takeRecords();
+  });
+  mo.observe(document.body, { subtree:true, childList:true, attributes:true, attributeFilter:['class'] });
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('button'), host = b?.parentElement;
+    if (!host || !host.matches(CB_SEG_SEL) || b.matches('.on,.active')) return;
+    const on = cbSegOn(host); if (!on) return;
+    const ind = host.querySelector(':scope>.seg-ind');
+    _cbSegPress = { key: cbSegKey(host), from: cbSegPos(ind || on, host), t: Date.now() };
+  }, true);
+  // 창 폭·글꼴이 바뀌면 버튼 자리가 바뀐다 — 그 자리에 바로 다시 놓는다
+  window.addEventListener('resize', later);
+  document.fonts?.ready?.then(() => cbSegSync());
+  cbSegSync();
 })();

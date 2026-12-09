@@ -388,7 +388,8 @@ function cbDrawdownCardHtml(ownerF){
   const st=cbDrawdownStats(own);
   const head=cbProHead('가장 높았던 때보다 얼마나 빠졌나','<span>지금 보유 그대로 지난 1년</span>','지금 보유 종목·비중을 1년 내내 들고 있었다고 보고(성과 화면 1년 그래프와 같은 가정), 1년 안 고점에서 몇 % 아래였는지 날마다 그렸습니다. 넣고 뺀 돈은 섞이지 않습니다.');
   if(!st) return `<div class="cb-panel pro-p pro-c7 cb-dd-card">${head}<p class="cb-dd-empty">성과 자료(1년)를 받은 뒤에 그립니다. 사이드바의 새로고침을 눌러 보세요.</p></div>`;
-  const bench=[['S&P 500',false],['KOSPI',true]].map(([k,dash])=>({k,dash,dd:cbDrawdownSeries(sel.data[k])})).filter(b=>b.dd.some(v=>v!=null));
+  // 지수는 선 모양으로 가른다 — S&P 500 점선, KOSPI 파선(성과 그래프와 같다, 2026-12-09 A안)
+  const bench=[['S&P 500','dot'],['KOSPI',true]].map(([k,dash])=>({k,dash,dd:cbDrawdownSeries(sel.data[k])})).filter(b=>b.dd.some(v=>v!=null));
   const W=560,H=200,pl=44,pr=12,pt=10,pb=24, n=own.length;
   const lo=Math.min(-5,...own.filter(v=>v!=null),...bench.flatMap(b=>b.dd.filter(v=>v!=null)));
   const step=lo<-40?20:lo<-20?10:5, bottom=Math.floor(lo/step)*step;
@@ -396,7 +397,8 @@ function cbDrawdownCardHtml(ownerF){
   const path=dd=>dd.map((v,i)=>v==null?'':`${i&&dd[i-1]!=null?'L':'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
   const ticks=[]; for(let v=0;v>=bottom;v-=step) ticks.push(v);
   const labels=sel.labels||[], lastM={}; const xt=labels.map((l,i)=>{ const m=String(l).slice(0,2); if(lastM.m===m||i===0) {lastM.m=m;return '';} lastM.m=m; return Number(m)%3===1?`<text x="${X(i).toFixed(1)}" y="${H-6}" class="cb-dd-ax" text-anchor="middle">${Number(m)}월</text>`:''; }).join('');
-  const color=key==='전체'?'var(--acc)':cbOwnerColor(key);
+  // 한 사람(또는 가구)만 그리는 그래프 — 누구를 골라도 강조색(사람 색은 회색 단계라 사람끼리 나누는 그래프에만, 2026-12-09 A안)
+  const color='var(--acc)';
   const area=`M${X(0)},${Y(0)} `+own.map((v,i)=>v==null?'':`L${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('')+` L${X(n-1)},${Y(0)} Z`;
   const bst=bench.map(b=>({k:b.k,dash:b.dash,st:cbDrawdownStats(b.dd)}));
   const fmt=v=>v==null?'—':`${v.toFixed(1)}%`;
@@ -405,7 +407,7 @@ function cbDrawdownCardHtml(ownerF){
     <svg viewBox="0 0 ${W} ${H}" class="cb-dd-svg" role="img" aria-label="고점 대비 하락 그래프 — 가장 깊은 하락 ${fmt(st.max)}">
       ${ticks.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--grid)"/><text x="${pl-6}" y="${(Y(v)+4).toFixed(1)}" class="cb-dd-ax" text-anchor="end">${v}%</text>`).join('')}
       ${xt}
-      ${bench.map(b=>`<path d="${path(b.dd)}" fill="none" stroke="${CB_PERF_BENCH_COLOR[b.k]}" stroke-width="1.4"${b.dash?' stroke-dasharray="5 4"':''}/>`).join('')}
+      ${bench.map(b=>`<path d="${path(b.dd)}" fill="none" stroke="${CB_PERF_BENCH_COLOR[b.k]}" ${b.dash==='dot'?`stroke-width="2.2" ${CB_PERF_DOT}`:`stroke-width="1.4"${b.dash?' stroke-dasharray="5 4"':''}`}/>`).join('')}
       <path d="${area}" fill="${color}" fill-opacity=".16"/>
       <path d="${path(own)}" fill="none" stroke="${color}" stroke-width="2"/>
       <circle cx="${X(st.at).toFixed(1)}" cy="${Y(st.max).toFixed(1)}" r="4" fill="${color}" stroke="var(--modal-bg)" stroke-width="2"/>
