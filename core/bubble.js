@@ -83,7 +83,7 @@ function _bubbleWrapLabel(name){
   if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].slice(0, 7) + '…'; }
   return lines.join('<br>');
 }
-// 색 뜻은 두 테마가 같다(2026-12-10 사용자 결정 '숲·밤과 호박'): 개별 주식 섹터 = 강조색 계열 진하기 3단계,
+// 색 뜻은 두 테마가 같다(2026-12-10 사용자 결정 '라이트·다크'): 개별 주식 섹터 = 강조색 계열 진하기 3단계,
 // ETF = 회색 두 단계, 코인·현금·금 = 자산군 색(CB_CLS). 섹터끼리는 색보다 칸 이름으로 읽는다.
 const _BUBBLE_THEME_TONES = {
   light: { stock:['#1f4d38','#3f7f62','#5e9479'], etf:{'Index ETF':'#5b6660','Sector ETF':'#8a948e'}, leafAlpha:.30, leafStep:.04, grpAlpha:.08 },

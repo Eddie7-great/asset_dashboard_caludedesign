@@ -205,7 +205,7 @@ async function cfXferDelete(ym){
 // 값은 cfPersonMonth(기록 + 자동이체 예정)와 같은 줄들을 카테고리로 나눈 것뿐이고 새 계산이 없다. 아내 지출은 기록이 없어
 // '월급 − 보낸 돈'(cfSpouseEstimate)으로 추정한 한 덩어리다. 소유주 탭과 상관없이 늘 부부 둘을 그린다(흐름 자체가 두 사람 사이다).
 // 휴대폰은 좁아 띠를 읽을 수 없으므로 같은 값을 목록으로 보인다(cfSankeyListHtml).
-// 남은 돈 — 지출 카테고리 색(cfColors)과 겹치지 않는 진한 회색(테마마다, 2026-12-10 '숲·밤과 호박'). SVG 속성에 들어가 hex 로 둔다
+// 남은 돈 — 지출 카테고리 색(cfColors)과 겹치지 않는 진한 회색(테마마다, 2026-12-10 '라이트·다크'). SVG 속성에 들어가 hex 로 둔다
 const CF_FLOW_REST_COLOR={light:'#46524b',dark:'#c8c5be'};
 function cfRestColor(){ return (typeof isDarkTheme==='function' && isDarkTheme()) ? CF_FLOW_REST_COLOR.dark : CF_FLOW_REST_COLOR.light; }
 const CF_FLOW_SMALL_SHARE=0.025;      // 들어온 돈의 2.5% 미만인 본인 지출 카테고리는 '그 밖 N개'로 묶는다(두 개 이상일 때만)

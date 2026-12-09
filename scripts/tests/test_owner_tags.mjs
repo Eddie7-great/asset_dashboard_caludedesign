@@ -16,7 +16,7 @@ const script = readSource('script.js')
 const perf = read('pages/performance.js')
 const risk = read('pages/risk.js')
 
-// ── 회색 단계 토큰: 두 테마(숲·밤과 호박)에 네 단계씩 ──
+// ── 회색 단계 토큰: 두 테마(라이트·다크)에 네 단계씩 ──
 {
   const blockOf = (sel) => { const i = style.indexOf(sel); assert.ok(i >= 0, sel); return style.slice(i, style.indexOf('}', i)) }
   const want = {

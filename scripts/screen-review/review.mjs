@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url)
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO_DEFAULT = path.resolve(HERE, '../..')
 const CACHE = path.join(os.homedir(), '.cache', 'screen-review')
-// 앱의 테마 이름은 default/dark — 사람에게는 숲(라이트)/밤과 호박(다크)으로 부른다.
+// 앱의 테마 이름은 default/dark — 사람에게는 라이트/다크으로 부른다.
 const THEME_KEY = { light: 'default', dark: 'dark' }
 const MIME = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' }
 const PKGS = {
@@ -203,7 +203,7 @@ async function contrast(o) {
   if (o.out) fs.writeFileSync(path.resolve(o.out), JSON.stringify(rows, null, 1))
 }
 
-// 전(위)·후(아래) × 숲·밤과 호박(가로) 한 장. 이미지 파일 이름은 shot 이 만든 `<view>-<theme>-<width>.png`.
+// 전(위)·후(아래) × 라이트·다크(가로) 한 장. 이미지 파일 이름은 shot 이 만든 `<view>-<theme>-<width>.png`.
 async function compare(o) {
   const { chromium } = require('playwright')
   const view = o.view || 'cdash', width = o.width || '1440'
@@ -212,7 +212,7 @@ async function compare(o) {
     const f = path.resolve(dir, `${view}-${t}-${width}.png`)
     return fs.existsSync(f) ? `<img src="data:image/png;base64,${fs.readFileSync(f).toString('base64')}">` : '<div class="none">없음</div>'
   }
-  const NAME = { light: '숲(라이트)', dark: '밤과 호박(다크)' }
+  const NAME = { light: '라이트', dark: '다크' }
   const row = (label, dir) => `<div class="lab">${label}</div>` + themes.map(t => `<figure>${img(dir, t)}<figcaption>${NAME[t] || t}</figcaption></figure>`).join('')
   const html = `<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:24px;background:#fff;font:600 22px sans-serif;color:#222}
     .g{display:grid;grid-template-columns:repeat(${themes.length},1fr);gap:16px}.lab{grid-column:1/-1;margin-top:8px}

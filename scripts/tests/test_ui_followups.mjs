@@ -154,7 +154,7 @@ assert.match(divMonths, /data-div-month="1" aria-pressed="false"[^>]*disabled>/,
   assert.match(noCmp, /cb-divm-ghost/)
 }
 assert.match(workspaceSource, /\.cb-divm-bar>i\{[^}]*background:var\(--div-bar\)\}/, '배당 막대는 손익색(--up)이 아닌 배당 전용 색')
-assert.match(fs.readFileSync(new URL('../../style.css', import.meta.url), 'utf8'), /--div-bar:#3f7f62[\s\S]*--div-bar:#d8d6d0/, '숲·밤과 호박 배당 막대 색 토큰')
+assert.match(fs.readFileSync(new URL('../../style.css', import.meta.url), 'utf8'), /--div-bar:#3f7f62[\s\S]*--div-bar:#d8d6d0/, '라이트·다크 배당 막대 색 토큰')
 
 const cashContext = {
   cfDeletedKeys: [],
@@ -291,7 +291,7 @@ assert.match(cobaltSource, /const harvestRows = cbTaxHarvestRows\(taxSummary\.bu
 assert.match(cobaltSource, /남은 공제 중 \$\{CB_TAX_DEPENDENT_OWNERS\.map\(cbEsc\)\.join\('·'\)\} 몫/, "'남은 공제'에 든 부양가족 몫을 밝힌다")
 assert.match(scriptSource, /holdings-owner-head/, '자산 내역 소유주 열 전용 정렬 클래스 적용')
 assert.match(styleSource, /#view-holdings \.pt-table th\.holdings-owner-head,[\s\S]*padding-left:14px!important/, '자산 내역 소유주·관리 열 여백 재균형')
-assert.match(scriptSource, /const _BUBBLE_THEME_TONES = \{[\s\S]*light:[\s\S]*dark:/, '비중 차트 색은 숲·밤과 호박 두 벌')
+assert.match(scriptSource, /const _BUBBLE_THEME_TONES = \{[\s\S]*light:[\s\S]*dark:/, '비중 차트 색은 라이트·다크 두 벌')
 assert.doesNotMatch(scriptSource, /_SECTOR_HUES|_bubbleHsla|_bubbleHslHex/, '섹터마다 다른 색상(hue) 규칙은 없앴다(2026-12-10 — 색 뜻을 단순하게)')
 assert.match(scriptSource, /function _bubbleSectorColor\(sector\)\{[\s\S]*sector==='Crypto'\) return CB_CLS\.crypto\.color;[\s\S]*tone\.etf\[sector\][\s\S]*tone\.stock\[i%tone\.stock\.length\]/, '섹터 색: 코인·현금·금 = 자산군 색, ETF = 회색, 개별 주식 = 강조색 계열 단계')
 assert.match(scriptSource, /function _bubbleLeafColor\(sector,key\)\{[\s\S]*_bubbleRgba\(_bubbleSectorColor\(sector\),\(tone\.leafAlpha\+\(hash%4\)\*tone\.leafStep\)/, '종목 칸은 섹터 색을 유지한 반투명 유리 타일')

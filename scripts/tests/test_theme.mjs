@@ -1,4 +1,4 @@
-// 테마: 숲(라이트, 기본) / 밤과 호박(다크) — 모두 리퀴드 글래스(2026-12-10 사용자 결정, 예전 라이트·네이비·다크를 갈아 끼움). 예전 판의 저장값은 한 번만 옮긴다(themeV 4).
+// 테마: 라이트(기본) / 다크 — 모두 리퀴드 글래스(2026-12-10 사용자 결정, 예전 라이트·네이비·다크를 갈아 끼움). 예전 판의 저장값은 한 번만 옮긴다(themeV 4).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -24,35 +24,35 @@ function run(initial) {
 }
 
 // 예전 저장값 이전
-assert.match(themes, /const THEMES = \['default','dark'\];/, '테마는 두 개(숲·밤과 호박)');
-assert.equal(run({}).theme, 'default', '저장값이 없으면 숲(기본)');
-assert.equal(run({ theme: 'light' }).theme, 'default', '그 전 판 라이트는 숲으로');
-assert.equal(run({ theme: 'navy', themeV: '3' }).theme, 'dark', '예전 네이비(어두운 바탕)는 밤과 호박으로');
-assert.equal(run({ theme: 'dark', themeV: '3' }).theme, 'dark', '예전 다크는 밤과 호박으로');
-assert.equal(run({ theme: 'default', themeV: '3' }).theme, 'default', '예전 라이트는 숲으로');
+assert.match(themes, /const THEMES = \['default','dark'\];/, '테마는 두 개(라이트·다크)');
+assert.equal(run({}).theme, 'default', '저장값이 없으면 라이트(기본)');
+assert.equal(run({ theme: 'light' }).theme, 'default', '그 전 판 라이트는 라이트으로');
+assert.equal(run({ theme: 'navy', themeV: '3' }).theme, 'dark', '예전 네이비(어두운 바탕)는 다크으로');
+assert.equal(run({ theme: 'dark', themeV: '3' }).theme, 'dark', '예전 다크는 다크으로');
+assert.equal(run({ theme: 'default', themeV: '3' }).theme, 'default', '예전 라이트는 라이트으로');
 assert.equal(run({ theme: 'navy' }).store.themeV, '4', '이전은 한 번만 — 버전 표식을 남긴다');
 assert.equal(run({ theme: 'navy' }).store.theme, 'dark', '옮긴 값을 저장한다');
 // 이전 후에는 고른 값을 그대로 쓴다
 assert.equal(run({ theme: 'dark', themeV: '4' }).theme, 'dark');
-assert.equal(run({ theme: 'navy', themeV: '4' }).theme, 'default', '알 수 없는 값은 숲(기본)');
+assert.equal(run({ theme: 'navy', themeV: '4' }).theme, 'default', '알 수 없는 값은 라이트(기본)');
 
-// 밤과 호박이 어두운 바탕이다 (차트 색 분기)
+// 다크이 어두운 바탕이다 (차트 색 분기)
 assert.match(script, /function isDarkTheme\(\) \{\s*return document\.body\.getAttribute\('data-theme'\) === 'dark';/);
 // 테마 버튼은 사이드바·로그인 화면 두 곳 — 선택 표시는 _syncThemeButtons 한 곳에서 맞춘다
 assert.match(script, /function _syncThemeButtons\(mode\)\{[\s\S]*\['theme-seg-','login-theme-'\]/);
 {
   const html = fs.readFileSync(new URL('index.html', root), 'utf8');
   for (const pre of ['theme-seg-', 'login-theme-']) {
-    assert.match(html, new RegExp(`id="${pre}default" onclick="setTheme\\('default'\\)" aria-pressed="true">숲</button>[\\s\\S]*?id="${pre}dark" onclick="setTheme\\('dark'\\)" aria-pressed="false">밤과 호박</button>`), pre + ' 숲·밤과 호박 버튼');
+    assert.match(html, new RegExp(`id="${pre}default" onclick="setTheme\\('default'\\)" aria-pressed="true">라이트</button>[\\s\\S]*?id="${pre}dark" onclick="setTheme\\('dark'\\)" aria-pressed="false">다크</button>`), pre + ' 라이트·다크 버튼');
   }
   assert.match(html, /<div class="side-seg login-theme" role="group" aria-label="화면 테마">\s*<button type="button"/, '로그인 화면 테마 버튼은 폼 제출을 하지 않는다(type=button)');
   assert.doesNotMatch(html + style + ws, /data-theme="navy"|theme-seg-navy|>네이비</, '네이비 테마 블록·버튼은 남기지 않는다(옛 저장값 옮기기만 navy 를 안다)');
 }
 
-// CSS: 숲은 :root, 밤과 호박은 [data-theme="dark"] 한 블록. 예전 '라이트(사이드바만)' 블록은 없다
+// CSS: 라이트은 :root, 다크은 [data-theme="dark"] 한 블록. 예전 '라이트(사이드바만)' 블록은 없다
 assert.match(style, /:root \{[\s\S]*--side-bg:var\(--glass\);[\s\S]*--fs-title:22px;[\s\S]*--seg-bg:/, '라이트에 사이드바·크기·세그먼트 토큰');
-assert.match(style, /\[data-theme="dark"\] \{[^}]*--side-bg:/, '밤과 호박 토큰');
-assert.match(style, /\[data-theme="dark"\] \{[^}]*--glass:rgba\(255,255,255,/, '밤과 호박 유리판은 색 없는 흰 투명');
+assert.match(style, /\[data-theme="dark"\] \{[^}]*--side-bg:/, '다크 토큰');
+assert.match(style, /\[data-theme="dark"\] \{[^}]*--glass:rgba\(255,255,255,/, '다크 유리판은 색 없는 흰 투명');
 assert.match(style, /body\{[^}]*background:var\(--app-base\);background-attachment:fixed/, '바탕 = 민무늬 하나(2026-12-09 F)');
 assert.doesNotMatch(style, /\[data-theme="light"\]/, '사이드바만 밝던 라이트 블록은 없앴다');
 // 유리 토큰은 세 테마 모두 정의하고, 카드는 반투명 바탕 + 옅은 그림자
@@ -91,14 +91,14 @@ for (const sel of ['.holdings-add-btn', '.cf-entry-open', '.fin-goal-add-btn']) 
 assert.match(ws, /\.cf-section-tabs \.cf-section-tab\.active\{background:transparent;[^}]*box-shadow:inset 0 -2px 0 var\(--acc\)/);
 
 // 테마 맞춤 다듬기(2026-11-25 사용자 요청)
-// 지금 화면 표시(세부 메뉴·보기 전환·현금 흐름·자산군 탭)는 --nav-on — 숲 진한 초록·밤과 호박 호박색
-// 숲은 --acc 보다 한 단계 진한 초록 — 글자 대비 4.5:1(화면 픽셀로 잰 값)
+// 지금 화면 표시(세부 메뉴·보기 전환·현금 흐름·자산군 탭)는 --nav-on — 라이트 진한 초록·다크 호박색
+// 라이트은 --acc 보다 한 단계 진한 초록 — 글자 대비 4.5:1(화면 픽셀로 잰 값)
 assert.match(style, /:root \{[^}]*--nav-on:#245a42;/);
-// 경고 글자는 --warn-tx(숲 진한 황토 #86500f, 밤과 호박은 --warn 그대로) — 점·막대·바탕은 밝은 --warn
+// 경고 글자는 --warn-tx(라이트 진한 황토 #86500f, 다크은 --warn 그대로) — 점·막대·바탕은 밝은 --warn
 assert.match(style, /:root \{[^}]*--warn:#a8661a;--warn-tx:#86500f;/);
 assert.match(style, /\[data-theme="dark"\] \{[^}]*--warn-tx:var\(--warn\);/);
 for (const [name, src] of [['style.css', style], ['workspace-ui.css', ws]]) assert.doesNotMatch(src, /(^|[^-\w])color:var\(--warn\)/m, `${name}: 경고 글자색은 --warn-tx`);
-// 강조색 글자는 --acc-tx — 숲은 --nav-on 과 같은 한 단계 진한 초록, 밤과 호박은 한 단계 밝은 호박색.
+// 강조색 글자는 --acc-tx — 라이트은 --nav-on 과 같은 한 단계 진한 초록, 다크은 한 단계 밝은 호박색.
 // 막대·테두리·바탕·포커스 선은 --acc. 경고(--warn-tx)와 같은 짝.
 assert.match(style, /:root \{[^}]*--acc:#2d6a4f;--on-acc:#ffffff;[^}]*--acc-tx:#245a42;/);
 assert.match(style, /\[data-theme="dark"\] \{[^}]*--acc:#e0a44a;--on-acc:#1a1408;[^}]*--acc-tx:#ebb767;/);
@@ -111,7 +111,7 @@ assert.match(style, /\[data-theme="dark"\] \{[^}]*--acc:#e0a44a;--on-acc:#1a1408
     assert.doesNotMatch(src, /color:\$\{[^}]*'var\(--(acc|warn)\)'/, `${name}: 글자색 삼항식에도 --acc-tx·--warn-tx`);
   }
 }
-// 손익은 테마마다 두 색 — 숲 초록(= 강조색)·벽돌 빨강, 밤과 호박 옅은 초록·산호 빨강
+// 손익은 테마마다 두 색 — 라이트 초록(= 강조색)·벽돌 빨강, 다크 옅은 초록·산호 빨강
 assert.match(style, /:root \{[^}]*--up:#2d6a4f;[^}]*--dn:#a33a37;/);
 assert.match(style, /\[data-theme="dark"\] \{[^}]*--up:#7cc79a;[^}]*--dn:#f08a7a;/);
 // 민무늬 배경 + 카드 유리 질감(2026-12-09 사용자 선택 'F 민무늬로 하되 카드의 유리질감 살리고 싶어').

@@ -17,11 +17,11 @@ if (sideDate) sideDate.innerText = `${now.getFullYear()}.${String(now.getMonth()
 // =============================================
 // 테마
 // =============================================
-// 2-테마(2026-12-10 사용자 결정): 'default'(숲 — 라이트, 기본) | 'dark'(밤과 호박) — 모두 리퀴드 글래스.
-// 'default'만 data-theme 속성이 없다 — :root 토큰이 곧 숲 테마다.
+// 2-테마(2026-12-10 사용자 결정): 'default'(라이트 — 라이트, 기본) | 'dark'(다크) — 모두 리퀴드 글래스.
+// 'default'만 data-theme 속성이 없다 — :root 토큰이 곧 라이트 테마다.
 const THEMES = ['default','dark'];
 // 저장된 테마를 읽는다. 예전 판의 저장값은 한 번만 새 구성으로 옮긴다(themeV '4').
-//   예전 다크·네이비(어두운 바탕) → 밤과 호박(dark), 그 밖(라이트·기본·미저장) → 숲(default).
+//   예전 다크·네이비(어두운 바탕) → 다크(dark), 그 밖(라이트·기본·미저장) → 라이트(default).
 function _savedTheme(){
   try{
     let t=localStorage.getItem('theme');
@@ -47,7 +47,7 @@ function _syncThemeButtons(mode){
     b.setAttribute('aria-pressed', selected ? 'true' : 'false');
   }));
 }
-// 어두운 바탕(밤과 호박)인가 — 차트 색 분기
+// 어두운 바탕(다크)인가 — 차트 색 분기
 function isDarkTheme() {
   return document.body.getAttribute('data-theme') === 'dark';
 }
