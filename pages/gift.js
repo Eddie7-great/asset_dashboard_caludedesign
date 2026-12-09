@@ -232,8 +232,14 @@ function cbGiftDelRecord(id){
   if(typeof isMobileLayout==='function'&&isMobileLayout()) return;
   const cfg=cbGiftCfg(), list=Array.isArray(cfg.records)?cfg.records:[];
   const i=list.findIndex(r=>r&&String(r.id)===String(id)); if(i<0) return;
-  if(typeof confirm==='function'&&!confirm('이 증여 기록을 삭제할까요?')) return;
-  list.splice(i,1); cbGiftSyncCashflow(); cbGiftSave();
+  // 확인창 없이 바로 지우고 '되돌리기'(2026-12-09 사용자 결정 — 인터랙션 시안)
+  const rec=list.splice(i,1)[0]; cbGiftSyncCashflow(); cbGiftSave();
+  if(typeof toastUndo!=='function') return;
+  toastUndo('증여 기록을 지웠어요',[rec.date,rec.amt?cbKrw(rec.amt):'',rec.memo].filter(Boolean).join(' · '),()=>{
+    const cur=cbGiftCfg(), now=Array.isArray(cur.records)?cur.records:null;
+    if(!now||now.some(r=>r&&String(r.id)===String(id))) return;   // 저장 실패로 이미 되돌아왔다
+    now.splice(Math.min(i,now.length),0,rec); cbGiftSyncCashflow(); cbGiftSave();
+  });
 }
 // 기록장 표 — 해마다 접는 묶음(올해만 펼침)이고, 같은 자동이체가 한 해에 만든 줄은 한 줄로 접는다.
 // 금액은 기록을 그대로 더할 뿐이다(10년 합계는 위 cbGiftLedgerSum 이 따로 계산한다).

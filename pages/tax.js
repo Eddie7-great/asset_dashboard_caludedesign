@@ -988,12 +988,20 @@ async function cbTaxImportFile(input){
   if(_cbTaxOwner!=='전체'&&_cbTaxOwner!==plan.owner) _cbTaxOwner=plan.owner;
   cbRenderTax();
 }
+// 확인창 없이 바로 지우고 '되돌리기'(2026-12-09 사용자 결정 — 인터랙션 시안)
 function cbTaxDel(id){
   if (typeof isMobileLayout==='function' && isMobileLayout()) return;
-  if(!confirm('삭제하시겠습니까?')) return;
   try{ loadMonthlyPL(); }catch(e){}
+  const k=monthlyPLData.findIndex(r=>Number(r.id)===Number(id)), rec=k>-1?monthlyPLData[k]:null;
   monthlyPLData = monthlyPLData.filter(r=>Number(r.id)!==Number(id));
   if(Number(_cbTaxEditId)===Number(id)) _cbTaxEditId=null;
   saveMonthlyPL();
   cbRenderTax();
+  if(!rec||typeof toastUndo!=='function') return;
+  const amt=Number(rec.amt)||0;
+  toastUndo('실현손익 기록을 지웠어요',[rec.month,rec.memo||(rec.category==='domestic'?'국내':'해외'),(amt>0?'+':'')+cbKrw(amt)].filter(Boolean).join(' · '),()=>{
+    if(monthlyPLData.some(r=>Number(r.id)===Number(id))) return;   // 저장 실패로 이미 되돌아왔다
+    monthlyPLData.splice(Math.min(k,monthlyPLData.length),0,rec);
+    saveMonthlyPL(); cbRenderTax();
+  });
 }

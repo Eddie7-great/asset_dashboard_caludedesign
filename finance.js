@@ -459,10 +459,15 @@ function finGoalFind(id){ return (goalData||[]).findIndex(g=>String(g.id)===Stri
 function finGoalEdit(id){_finGoalEdit=id;cbRenderPlan();document.getElementById('fin-goal-form')?.scrollIntoView({behavior:'smooth',block:'center'});}
 function finGoalCancel(){_finGoalEdit=null;_finGoalFormOpen=false;cbRenderPlan();}
 function finGoalOpenForm(){_finGoalFormOpen=true;cbRenderPlan();document.getElementById('fin-goal-name')?.focus();}
+// 확인창 없이 바로 지우고 '되돌리기'(2026-12-09 사용자 결정 — 인터랙션 시안)
 function finGoalDelete(id){
   const idx=finGoalFind(id); if(idx<0) return;
-  if(!confirm(`'${goalData[idx].name}' 목표를 삭제할까요?`))return;
-  goalData.splice(idx,1);_finGoalEdit=null;finSaveAndRender(cbRenderPlan);
+  const g=goalData.splice(idx,1)[0], json=JSON.stringify(g);
+  _finGoalEdit=null;finSaveAndRender(cbRenderPlan);
+  if(typeof toastUndo==='function') toastUndo(`'${g.name}' 목표를 지웠어요`,'',()=>{
+    if((goalData||[]).some(x=>JSON.stringify(x)===json)) return;   // 저장 실패로 이미 되돌아왔다
+    goalData.splice(Math.min(idx,goalData.length),0,g);finSaveAndRender(cbRenderPlan);
+  });
 }
 function finGoalSubmit(){
   const idx=_finGoalEdit!=null?finGoalFind(_finGoalEdit):-1;

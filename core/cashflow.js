@@ -183,11 +183,20 @@ function cfSpouseSyncAndSave(){
     .catch(()=>{ _cfSpouseSaveFailed=true; }).finally(()=>{ _cfSpouseSaveBusy=false; });
   return true;
 }
+// 확인창 없이 바로 지우고 '되돌리기'(2026-12-09 사용자 결정 — 인터랙션 시안). 되돌리면 지운 줄들을 제자리에.
 async function cfXferDelete(ym){
   if (isMobileLayout()) return;
-  if(!confirm(`${Number(ym.slice(5))}월 부부 송금 기록을 지울까요? (아내 지출 추정 줄도 함께 지워집니다)`)) return false;
+  const removed=[];
+  for(let k=0;k<cfData.length;k++){ if(cfData[k].xferMonth===ym) removed.push([k,cfData[k]]); }
+  if(!removed.length) return false;
   for(let k=cfData.length-1;k>=0;k--){ if(cfData[k].xferMonth===ym) cfData.splice(k,1); }
-  saveCfData(); renderCashFlow(); await saveExtDataToKV();
+  saveCfData(); renderCashFlow();
+  if(typeof toastUndo==='function') toastUndo(`${Number(ym.slice(5))}월 부부 송금 기록을 지웠어요`,'아내 지출 추정 줄도 함께',()=>{
+    if(cfData.some(c=>c.xferMonth===ym)) return;   // 저장 실패로 이미 되돌아왔거나 새로 적었다
+    removed.forEach(([k,c])=>cfData.splice(Math.min(k,cfData.length),0,c));
+    saveCfData(); renderCashFlow(); saveExtDataToKV();
+  });
+  await saveExtDataToKV();
   return true;
 }
 
@@ -1072,7 +1081,7 @@ async function autoAddDividendCashFlow(silent=false) {
     // 실패 시 dirty를 유지해 다음 호출이 무변경이어도 원격 저장을 다시 시도한다.
     const saved=typeof saveExtDataToKV==='function'?await saveExtDataToKV():{ok:true,skipped:true};
     if(saved?.ok!==false) globalThis._cfRemoteDirty=false;
-    if(added>0&&!silent) alert(`${added}건의 배당 수입이 자동 등록되었습니다.`);
+    if(added>0&&!silent) showToast(`배당 수입 ${added}건을 자동으로 적었어요`);   // 끝났다는 알림은 알림 쌓기로(2026-12-09)
     return {ok:saved?.ok!==false,changed,added,enriched,saved,retried:!changed};
   }
   return {ok:true,changed:false,added:0,enriched:0};
@@ -1083,20 +1092,32 @@ async function deleteCF(idx){
   if(cfData[idx]&&cfData[idx].xferRole) return cfXferDelete(cfData[idx].xferMonth);
   // 증여 기록장에서 만든 줄(giftRecId)은 기록장 기록과 한 쌍이다 — 줄만 지우면 증여 화면을 열 때 기록에서 다시 만들어져
   // '지워지지 않는' 것처럼 보였다(2026-12-08 소연). 그래서 기록장 기록도 함께 지운다.
+  // 확인창 없이 바로 지우고 알림의 '되돌리기'로 되살린다(2026-12-09 사용자 결정 — 인터랙션 시안). 기록장 기록을 함께 지우는 것도 알림에 적는다.
   const giftId=cfData[idx]&&cfData[idx].giftRecId;
   const giftRecs=giftId&&window._giftActual&&Array.isArray(window._giftActual.records)?window._giftActual.records:null;
-  if(confirm(giftId?'이 내역은 증여 기록장에서 만든 줄입니다. 증여 기록장의 기록도 함께 삭제할까요?':'내역을 삭제하시겠습니까?')){
-    const item=cfData[idx];
-    rememberCfDeletion(item);
-    if(giftRecs){
-      const gi=giftRecs.findIndex(r=>r&&String(r.id)===String(giftId));
-      if(gi>-1){ giftRecs.splice(gi,1); try{ localStorage.setItem('giftActual',JSON.stringify(window._giftActual)); }catch(e){} }
-    }
-    cfData.splice(idx,1);
-    saveCfData();
-    renderCashFlow();
-    await saveExtDataToKV();
+  const item=cfData[idx]; if(!item) return;
+  const marks=typeof cfDeletionMarks==='function'?cfDeletionMarks(item):null, json=JSON.stringify(item);
+  rememberCfDeletion(item);
+  let gift=null;
+  if(giftRecs){
+    const gi=giftRecs.findIndex(r=>r&&String(r.id)===String(giftId));
+    if(gi>-1){ gift=[gi,giftRecs.splice(gi,1)[0]]; try{ localStorage.setItem('giftActual',JSON.stringify(window._giftActual)); }catch(e){} }
   }
+  cfData.splice(idx,1);
+  saveCfData();
+  renderCashFlow();
+  if(typeof toastUndo==='function'){
+    const amt=Number(item.amt)||0;
+    toastUndo('내역을 지웠어요',[String(item.date||'').slice(5).replace('-','/'),item.desc||item.cat,amt?'₩'+Math.round(amt).toLocaleString():'',gift?'증여 기록장 기록도 함께':''].filter(Boolean).join(' · '),()=>{
+      if(cfData.some(c=>JSON.stringify(c)===json)) return;   // 저장 실패로 이미 되돌아왔다
+      if(marks&&typeof forgetCfDeletion==='function') forgetCfDeletion(marks);
+      cfData.splice(Math.min(idx,cfData.length),0,item);
+      const recs=gift&&window._giftActual&&Array.isArray(window._giftActual.records)?window._giftActual.records:null;
+      if(recs&&!recs.some(r=>r&&String(r.id)===String(giftId))){ recs.splice(Math.min(gift[0],recs.length),0,gift[1]); try{ localStorage.setItem('giftActual',JSON.stringify(window._giftActual)); }catch(e){} }
+      saveCfData(); renderCashFlow(); saveExtDataToKV();
+    });
+  }
+  await saveExtDataToKV();
 }
 // 내역의 ✎ — 같은 기록 창을 수정 모드로 연다. 송금 묶음 줄(in·out·est)은 '아내 월급·송금' 탭으로 연다.
 function editCF(idx){

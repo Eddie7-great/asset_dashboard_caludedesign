@@ -170,6 +170,99 @@ function toggleSideCollapsed(){ applySideCollapsed(!document.body.classList.cont
 function toggleSidebar() {
   document.querySelector('.menu-col')?.classList.contains('open') ? closeSidebar() : openSidebar();
 }
+// ── 알림 쌓기(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') ──
+// 화면 오른쪽 아래 한 자리(#toast-stack)에 쌓는다. 종류: info(끝났다는 알림) · warn(저장 실패 등, 오래 둔다) · undo(지운 뒤 '되돌리기').
+// 한 번에 TOAST_MAX 개까지 — 넘으면 가장 오래된 것부터 닫는다. 마우스를 올리거나 초점이 안에 있는 동안은 시간이 멈춘다.
+// 지우기는 확인창(confirm) 대신 바로 지우고 toastUndo 의 '되돌리기'(또는 Ctrl·Cmd+Z)로 되살린다.
+// 글자는 textContent 로만 넣는다(종목·메모 이름이 들어간다).
+const TOAST_MS={info:4500,warn:8000,undo:6000};
+const TOAST_MAX=3;
+let _toastSeq=0;
+function _toastStack(){
+  let s=document.getElementById('toast-stack');
+  if(!s){
+    s=document.createElement('div'); s.id='toast-stack'; s.className='toast-stack';
+    s.setAttribute('role','region'); s.setAttribute('aria-label','알림'); s.setAttribute('aria-live','polite');
+    document.body.appendChild(s);
+  }
+  return s;
+}
+function showToast(msg,opts){
+  opts=opts||{};
+  const kind=TOAST_MS[opts.kind]?opts.kind:'info';
+  const ms=Math.max(1500,Number(opts.ms)||TOAST_MS[kind]);
+  const stack=_toastStack();
+  // 같은 key 는 새로 쌓지 않고 바꾼다(저장 실패가 연달아 나도 하나)
+  if(opts.key) [...stack.querySelectorAll('.toast')].filter(t=>t.dataset.key===String(opts.key)).forEach(t=>toastClose(t,true));
+  const el=document.createElement('div');
+  el.className='toast is-'+kind+' is-new'; el.id='toast-'+(++_toastSeq);
+  if(opts.key) el.dataset.key=String(opts.key);
+  el.setAttribute('role',kind==='warn'?'alert':'status');
+  el.style.setProperty('--toast-ms',ms+'ms');
+  el.innerHTML='<i class="toast-dot" aria-hidden="true"></i><div class="toast-body"><b></b><small></small></div>'
+    +(opts.action?'<button type="button" class="cb-btn toast-act"></button>':'')
+    +'<button type="button" class="toast-x" aria-label="알림 닫기">×</button>'
+    +(kind==='undo'?'<span class="toast-bar" aria-hidden="true"></span>':'');
+  el.querySelector('b').textContent=String(msg==null?'':msg);
+  const small=el.querySelector('small');
+  if(opts.sub) small.textContent=String(opts.sub); else small.remove();
+  el._toast={left:ms,start:0,timer:0,action:opts.action||null};
+  if(opts.action){
+    const act=el.querySelector('.toast-act'); act.textContent=opts.action.label||'확인';
+    act.addEventListener('click',()=>toastRunAction(el));
+  }
+  el.querySelector('.toast-x').addEventListener('click',()=>toastClose(el));
+  // 마우스·초점이 머무는 동안 멈춤(되돌리기 막대도 같이 멈춘다 — .is-paused)
+  const pause=()=>{ const t=el._toast; if(!t.timer) return; clearTimeout(t.timer); t.timer=0; t.left=Math.max(800,t.left-(Date.now()-t.start)); el.classList.add('is-paused'); };
+  const resume=()=>{ if(el._toast.timer||el.classList.contains('is-out')||el.matches(':hover')||el.contains(document.activeElement)) return; el.classList.remove('is-paused'); _toastRun(el); };
+  el.addEventListener('mouseenter',pause); el.addEventListener('mouseleave',resume);
+  el.addEventListener('focusin',pause); el.addEventListener('focusout',()=>setTimeout(resume,0));
+  stack.appendChild(el);
+  void el.offsetWidth; el.classList.remove('is-new');   // 나타날 때 한 번(--dur) — 화면 진입 움직임 규칙의 예외(알림)
+  const open=[...stack.querySelectorAll('.toast:not(.is-out)')];
+  open.slice(0,Math.max(0,open.length-TOAST_MAX)).forEach(t=>toastClose(t,true));
+  _toastRun(el);
+  return el;
+}
+function _toastRun(el){ const t=el._toast; t.start=Date.now(); t.timer=setTimeout(()=>toastClose(el),t.left); }
+function toastClose(el,now){
+  if(!el||el.classList.contains('is-out')) return;
+  clearTimeout(el._toast?.timer); if(el._toast) el._toast.timer=0;
+  el.classList.add('is-out');
+  const reduce=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(now||reduce) el.remove(); else setTimeout(()=>el.remove(),260);
+}
+function toastRunAction(el){
+  const a=el&&el._toast&&el._toast.action;
+  if(!a||el.classList.contains('is-out')) return;
+  el._toast.action=null; toastClose(el,true);
+  try{ a.run(); }catch(e){ console.error('[toast action]',e); }
+}
+// '을/를' — 끝 글자에 받침이 있으면 '을'. 숫자는 읽는 소리(0 영·1 일·3 삼·6 육·7 칠·8 팔), 영문은 글자 이름(L 엘·M 엠·N 엔·R 알), 단위 g·kg(그램)
+function josaEulReul(word){
+  const w=String(word||'').trim();
+  if(/k?g$/i.test(w)&&/\d\s*k?g$/i.test(w)) return '을';
+  const c=w.slice(-1);
+  if(!c) return '를';
+  const code=c.charCodeAt(0);
+  if(code>=0xAC00&&code<=0xD7A3) return (code-0xAC00)%28?'을':'를';
+  if(/[0-9]/.test(c)) return '013678'.includes(c)?'을':'를';
+  if(/[a-z]/i.test(c)) return 'lmnr'.includes(c.toLowerCase())?'을':'를';
+  return '를';
+}
+// 지운 뒤 되돌리기 — undo 는 지운 것을 제자리에 되살리고 저장까지 하는 함수(한 번만 불린다)
+function toastUndo(title,sub,undo){ return showToast(title,{kind:'undo',sub,action:{label:'되돌리기',run:undo}}); }
+// 저장 실패로 원격 상태로 되돌린 뒤에는 열려 있는 '되돌리기'가 맞지 않는다(지운 것이 이미 돌아왔다) — 닫는다
+function toastCloseAll(kind){ document.querySelectorAll('#toast-stack .toast'+(kind?'.is-'+kind:'')).forEach(t=>toastClose(t,true)); }
+// Ctrl·Cmd+Z = 가장 최근 '되돌리기'(입력칸 안에서는 브라우저의 글자 되돌리기를 그대로 둔다)
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||String(e.key).toLowerCase()!=='z') return;
+  const t=e.target;
+  if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||''))) return;
+  const last=[...document.querySelectorAll('#toast-stack .toast.is-undo:not(.is-out)')].pop();
+  if(!last) return;
+  e.preventDefault(); toastRunAction(last);
+});
 // 첫 방문 기본값 — 자주 여는 '요약'·'분석'만 펼쳐 둔다. 4그룹을 모두 펼치면
 // 항목이 13개라 접기의 이점이 사라진다. 이후에는 사용자가 접은 상태를 그대로 따른다.
 let _viewHistoryRestoring=false;

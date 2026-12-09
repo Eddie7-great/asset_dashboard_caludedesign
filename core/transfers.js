@@ -32,6 +32,21 @@ function rememberCfDeletion(item){
   }
   return key;
 }
+// 지운 줄을 되돌릴 때(되돌리기 알림) rememberCfDeletion 이 남긴 표시를 거둔다 — 그 지우기가 새로 남긴 것만(지우기 전에 cfDeletionMarks 로 잰다)
+function cfDeletionMarks(item){
+  const key = cfDeletionKey(item);
+  const ym = item && item.atId && item.date && item.date!=='미정' ? String(item.date).slice(0,7) : '';
+  const at = ym ? autoTransferData.find(x=>x.id===item.atId) : null;
+  return { key: key && !cfDeletedKeys.includes(key) ? key : '', skip: at && !(Array.isArray(at.skipMonths) && at.skipMonths.includes(ym)) ? { id: at.id, ym } : null };
+}
+function forgetCfDeletion(marks){
+  if (!marks) return;
+  if (marks.key){ cfDeletedKeys = cfDeletedKeys.filter(k=>k!==marks.key); saveCfDeletedKeys(); }
+  if (marks.skip){
+    const at = autoTransferData.find(x=>x.id===marks.skip.id);
+    if (at && Array.isArray(at.skipMonths)){ at.skipMonths = at.skipMonths.filter(m=>m!==marks.skip.ym); saveAutoTransfers(false); }
+  }
+}
 const cfColors = {'교통/차량':'#4ecdc4','교육':'#f472b6','급여':'#5b9bff','기타':'#94a3c8','문화/생활':'#c084fc','식비':'#f2a33c','의료/건강':'#fb7185','저축/투자':'#56c596','주거/통신':'#e8875a','배당금':'#4ade80','대출납입금':'#fb7185','관리비':'#e8875a','세금':'#e05572','부부 송금':'#94a3c8','아내 지출(추정)':'#f2a33c','적립식':'#3f63c9','카드값':'#8a94a8'};
 // 자동이체 등록 데이터: {id, owner, type, cat, desc, amt, cycle, dayOfWeek, dayOfMonth,
 // isFixedCost:true|false|undefined(기존 데이터 검토 필요), startMonth, endMonth, lastApplied}
@@ -210,25 +225,32 @@ function addAutoTransfer(v) {
 
 function deleteAutoTransfer(id) {
   if (isMobileLayout()) return; // 모바일은 조회 전용
-
-  if (!confirm('해당 자동이체 설정을 삭제하시겠습니까?\n(연결된 [자동] 내역도 리스트에서 함께 사라집니다.)')) return;
-  // 자동이체에 연결된 id(Date.now())가 있는 cfData [자동] 항목 제거
-  const at = autoTransferData.find(a => a.id === id);
+  // 확인창 없이 바로 지우고 알림의 '되돌리기'로 되살린다(2026-12-09 사용자 결정 — 인터랙션 시안).
+  // 연결된 [자동] 내역도 함께 사라진다는 것은 알림 설명 줄에 적는다.
+  const atIdx = autoTransferData.findIndex(a => a.id === id);
+  const at = atIdx > -1 ? autoTransferData[atIdx] : null;
   autoTransferData = autoTransferData.filter(a => a.id !== id);
+  const removed = [];
   if (at) {
     // desc/cat/type이 일치하는 [자동] cfData 제거 (동일 설명으로 생성된 과거 자동 기록 제거)
-    cfData = cfData.filter(c => !(
-      c.isAuto === true &&
-      c.type === at.type &&
-      c.cat === at.cat &&
-      typeof c.desc === 'string' &&
-      c.desc.includes(at.desc)
-    ));
+    const linked = c => c.isAuto === true && c.type === at.type && c.cat === at.cat && typeof c.desc === 'string' && c.desc.includes(at.desc);
+    cfData.forEach((c, k) => { if (linked(c)) removed.push([k, c]); });
+    cfData = cfData.filter(c => !linked(c));
     saveCfData();
   }
   saveAutoTransfers(false);
   saveExtDataToKV();
   if (typeof renderCashFlow === 'function') renderCashFlow();
+  if (!at || typeof toastUndo !== 'function') return;
+  toastUndo(`'${at.desc || at.cat || '자동이체'}' 자동이체를 지웠어요`, removed.length ? `[자동] 내역 ${removed.length}줄도 함께` : '', () => {
+    if (autoTransferData.some(a => a.id === id)) return;   // 저장 실패로 이미 되돌아왔다
+    autoTransferData.splice(Math.min(atIdx, autoTransferData.length), 0, at);
+    removed.forEach(([k, c]) => cfData.splice(Math.min(k, cfData.length), 0, c));
+    saveCfData();
+    saveAutoTransfers(false);
+    saveExtDataToKV();
+    if (typeof renderCashFlow === 'function') renderCashFlow();
+  });
 }
 
 /** 자동이체 취소 (현재 달까지는 유지, 다음 달부터 중단) */
@@ -305,7 +327,7 @@ function editAutoTransferFromMonth(atId, y, m) {
   saveCfData();
   saveExtDataToKV();
   renderCashFlow();
-  alert(`${y}년 ${m}월부터 ₩${newAmt.toLocaleString()} 로 변경되었습니다.`);
+  showToast(`${y}년 ${m}월부터 ₩${newAmt.toLocaleString()}로 바꿨어요`);   // 끝났다는 알림은 알림 쌓기로(2026-12-09)
 }
 
 /** 특정 달만 자동이체 적용 건너뛰기 (skipMonths) */
@@ -360,7 +382,7 @@ function deleteAutoTransferFromMonth(atId, y, m) {
   saveCfData();
   saveExtDataToKV();
   renderCashFlow();
-  alert(`${y}년 ${m}월부터 이 자동이체가 중단됩니다.`);
+  showToast(`${y}년 ${m}월부터 이 자동이체를 멈춰요`);   // 끝났다는 알림은 알림 쌓기로(2026-12-09)
 }
 
 function renderAutoTransfers() {

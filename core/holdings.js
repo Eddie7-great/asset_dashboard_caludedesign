@@ -487,12 +487,25 @@ function editItem(owner,tkr,idx=-1) {
 
 function deleteItem(owner,tkr,idx=-1) {
   if (isMobileLayout()) return; // 모바일은 조회 전용
-
-  if(confirm('해당 자산을 삭제하시겠습니까?')){
-    // 인덱스 기반 조회 우선 (중복 티커·다계좌 지원)
-    if(!(idx>=0&&pfolioData[idx])) idx=pfolioData.findIndex(i=>i.tkr===tkr&&i.owner===owner);
-    if(idx>-1){pfolioData.splice(idx,1);syncDivHistory();changeOwner(currentOwner, null);saveAssetsToKV();}
-  }
+  // 확인창 없이 바로 지우고 알림의 '되돌리기'로 되살린다(2026-12-09 사용자 결정 — 인터랙션 시안 '알림 쌓기 + 되돌리기')
+  // 인덱스 기반 조회 우선 (중복 티커·다계좌 지원)
+  if(!(idx>=0&&pfolioData[idx])) idx=pfolioData.findIndex(i=>i.tkr===tkr&&i.owner===owner);
+  if(idx<0) return;
+  const item=pfolioData.splice(idx,1)[0], json=JSON.stringify(item);
+  syncDivHistory();changeOwner(currentOwner, null);saveAssetsToKV();
+  if(typeof toastUndo!=='function') return;
+  const label=holdingsUndoLabel(item);
+  toastUndo(`${label}${josaEulReul(label)} 지웠어요`,[item.owner,item.broker,item.acc].filter(Boolean).join(' · '),()=>{
+    if(pfolioData.some(x=>JSON.stringify(x)===json)) return;   // 저장 실패로 이미 되돌아왔다
+    pfolioData.splice(Math.min(idx,pfolioData.length),0,item);
+    syncDivHistory();changeOwner(currentOwner, null);saveAssetsToKV();
+  });
+}
+// 되돌리기 알림의 이름 — 'SCHD 150주'·'금 37.5g', 현금은 이름만
+function holdingsUndoLabel(item){
+  const name=String(item.name||item.tkr||'종목');
+  if(item.grp==='현금'||!(Number(item.qty)>0)) return name;
+  return `${name} ${Number(item.qty).toLocaleString('ko-KR',{maximumFractionDigits:8})}${item.unit||''}`;
 }
 
 function submitAddModal() {

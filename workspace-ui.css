@@ -1092,6 +1092,30 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 }
 @media(max-width:768px){.side-sub,.menu-btn .sub-chev{display:none!important}}
 @media(prefers-reduced-motion:reduce){.menu-btn .sub-chev{transition:none!important}}
+/* ===== 알림 쌓기(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') — core/ui-shell.js showToast =====
+   오른쪽 아래 한 자리, 최근 것이 맨 아래. 카드 톤 불투명 바탕(차트 설명 상자와 같은 틀, backdrop-filter 없음).
+   점 색: 끝남 --acc2 · 경고 --warn · 되돌리기 --acc(손익 색 --up/--dn 은 쓰지 않는다).
+   움직임: 나타날 때·닫힐 때만 짧게(--dur) — 화면 진입 움직임은 .is-entering 아래에서만이라는 규칙의 예외(알림). 되돌리기 막대는 남은 시간. */
+.toast-stack{position:fixed;right:24px;bottom:24px;z-index:10000;display:flex;flex-direction:column;align-items:stretch;gap:8px;width:372px;max-width:calc(100vw - 32px);pointer-events:none}
+.toast{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:4px 10px;padding:12px 10px 12px 14px;border:1px solid var(--tipbd);border-radius:var(--r-lg);background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:var(--tipshadow);color:var(--tiptx);font:500 var(--fs-body)/1.45 var(--font-ui);overflow:hidden;pointer-events:auto;transition:opacity var(--dur) var(--ease-out),transform var(--dur) var(--ease-out)}
+.toast.is-new{opacity:0;transform:translateY(8px)}
+.toast.is-out{opacity:0;transform:translateY(4px);transition-timing-function:var(--ease-in)}
+.toast-dot{width:8px;height:8px;border-radius:50%;align-self:start;margin-top:6px;background:var(--acc2)}
+.toast.is-warn .toast-dot{background:var(--warn)}
+.toast.is-undo .toast-dot{background:var(--acc)}
+.toast-body{min-width:0}
+.toast-body b{display:block;font-weight:700;overflow-wrap:anywhere}
+.toast-body small{display:block;color:var(--t2);font-size:var(--fs-cap);overflow-wrap:anywhere}
+.toast .toast-act{min-height:30px;padding:0 12px;font-size:var(--fs-cap);white-space:nowrap}
+.toast-x{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--t3);font-size:var(--fs-card);line-height:1;cursor:pointer}
+.toast-x:hover{background:var(--hover-bg);color:var(--t1)}
+.toast-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc);transform-origin:left center;animation:toastBar var(--toast-ms,6000ms) linear forwards}
+.toast.is-paused .toast-bar{animation-play-state:paused}
+@keyframes toastBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+/* 휴대폰: 아래 탭 위로, 양옆 12px */
+@media(max-width:768px){.toast-stack{left:12px;right:12px;width:auto;max-width:none;bottom:calc(88px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.toast,.toast.is-new,.toast.is-out{transition:none!important;transform:none!important}.toast-bar{display:none}}
+@media print{.toast-stack{display:none}}
 /* 결산 리포트 줄바꿈 — 한글을 글자 단위로 끊지 않는다(소유주마다 금액 길이가 달라 '전보 / 다'처럼 끊기는 자리가 바뀌었다).
    제목 글자는 한 덩어리로 두고, 배지가 들어갈 자리가 없으면 배지만 다음 줄로 내려간다. */
 .rep-page{word-break:keep-all;overflow-wrap:anywhere}
@@ -2779,6 +2803,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   /* 보유 — 평가액·평가손익 두 카드 + 자산군 탭 + 카드 목록 */
   #view-holdings .pro-kpi[data-k="cost"],#view-holdings .pro-kpi[data-k="stale"],#view-holdings .holdings-mix{display:none!important}
   #view-holdings .pro-kpi[data-k="nw"]{grid-column:1/-1}
+  /* 두 칸(번 돈 | 오늘 변동) — 1100px 아래 보유 세 칸 규칙이 .is-wrap 두 칸을 이겨 빈 셋째 칸이 남고 번 돈 금액이 옆 칸으로 넘쳤다(2026-12-09) */
+  #view-holdings .pro-kpis.holdings-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-holdings .pro-kpis.holdings-kpis>.pro-kpi[data-k="day"]{border-left:1px solid var(--bd)}
   /* 배당 — 지표 여섯 칸 + 12달 목록(받는 사람·종목 표는 PC) */
   #view-divm .cb-div-owners,#view-divm .cb-div-history-panel,#view-divm .tax-rule-disclosure,#view-divm .cb-divm-cal,#view-divm .cb-divm-legend{display:none!important}
   body[data-mview="divm"] #cb-head-widgets .cb-div-basis,body[data-mview="divm"] #cb-head-widgets .cb-div-year{display:none!important}
