@@ -4,16 +4,17 @@
        + 아주 옅은 그림자(--gshadow). 유리 효과 규칙은 workspace-ui.css 맨 끝 '리퀴드 글래스' 블록 한 곳에 있다. */
     :root {
       --bg1:#eef2f8;--bg2:#e4e9f2;--bg3:#dfe5f0;
-      /* 유리 뒤 배경 = 바탕(--app-base) + 옅은 빛(--app-mesh) + 등고선(--app-contour 색, 선 모양은 img/bg-contour.svg).
-         2026-12-09 사용자 선택 '정적 배경 C 등고선' — 오른쪽 아래·오른쪽 위 두 봉우리 지형도 선과 그 자리의 옅은 빛. 움직이지 않는다.
-         빛은 글자가 많은 왼쪽 위·사이드바를 비킨다(옛 '아이스 블루' 빛 덩어리 넷은 그 자리 작은 글자를 4.5:1 아래로 만들었다).
-         유리판이 투명해도 뒤에 비칠 것이 있어야 반투명으로 읽힌다. 판에는 색을 넣지 않는다 */
-      --app-base:linear-gradient(160deg,#e9eff8,#f1f4fa 45%,#e6ecf5);
-      --app-mesh:radial-gradient(42vw 40vh at 86% 88%,rgba(37,99,235,.30),transparent 70%),radial-gradient(36vw 30vh at 76% 6%,rgba(13,148,136,.24),transparent 70%),radial-gradient(40vw 34vh at 14% 100%,rgba(99,102,241,.22),transparent 70%);
-      --app-contour:rgba(30,58,138,.26);
-      --glass-blur:26px;--glass-sat:180%;--glass-edge:rgba(255,255,255,.75);--glass-hi:rgba(255,255,255,.95);--glass-rim:rgba(255,255,255,.25);
-      --glass:rgba(255,255,255,.34);--glass-hover:rgba(255,255,255,.46);
-      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.10) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.18));
+      /* 유리 뒤 배경 = 민무늬 바탕 하나(--app-base, 위→아래로 아주 옅게 어두워짐). 2026-12-09 사용자 선택 'F 민무늬 + 카드 유리 질감 살리기'
+         — 그 전의 빛 덩어리·등고선 C 는 없앴다. 움직이지 않는다.
+         뒤에 비칠 무늬가 없으니 유리는 판 자체의 신호로 읽힌다: 대각선 빛 반사(--glass-sheen, 왼쪽 위가 가장 밝고 오른쪽 아래에 한 번 더)
+         + 위·왼쪽 빛줄(--glass-hi·--glass-side) + 위 안쪽 빛(--glass-glow) + 바깥 옅은 테(--glass-edge) + 두 겹 그림자(--glass-shadow).
+         판에는 색을 넣지 않는다 */
+      --app-base:linear-gradient(180deg,#f2f4f8,#eaeef4);
+      --glass-blur:26px;--glass-sat:180%;--glass-edge:rgba(110,128,165,.26);--glass-hi:#fff;--glass-side:rgba(255,255,255,.85);--glass-rim:rgba(255,255,255,.7);
+      --glass:rgba(255,255,255,.36);--glass-hover:rgba(255,255,255,.46);
+      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.25) 28%,rgba(255,255,255,0) 50%,rgba(255,255,255,0) 72%,rgba(255,255,255,.38));
+      --glass-glow:inset 0 26px 32px -28px #fff;
+      --glass-shadow:0 1px 2px rgba(20,35,70,.08),0 8px 18px rgba(20,35,70,.07),0 28px 50px -22px rgba(20,35,70,.26);
       --panel-border:rgba(255,255,255,.7);--inner-bg:rgba(255,255,255,.28);
       --header-bg:transparent;--hover-bg:rgba(42,111,219,.06);
       --modal-bg:rgba(250,252,255,.97);--border-light:rgba(255,255,255,.55);--border-dark:rgba(30,45,80,.14);
@@ -47,6 +48,9 @@
       --ease-page:cubic-bezier(.33,1,.68,1);--dur-page:600ms;--stagger-page:70ms;--rise-page:22px;
       --acc2:#0f9488;--acc3:#7c3aed;
       --acct-gen:#4a6cad;--acct-isa:#1e7a6b;--acct-pen:#8f5d10;
+      /* 소유주(본인·아내·자녀1·아버지) — 사람은 색 없이 이름표, 사람끼리 나누는 막대·선만 회색 진하기 네 단계(2026-12-09 사용자 결정 A안).
+         dataviz 서열 램프 검증(단계마다 밝기 차 0.06 이상, 가장 옅은 칸도 바탕과 2:1 이상). 자산군 색(CB_CLS)과 겹치지 않는다 */
+      --own-1:#2b3650;--own-2:#58657f;--own-3:#7f8ba2;--own-4:#a0aabd;
       /* 차트 공부 이동평균선 20·60·120일 — dataviz validate_palette 라이트(흰 바탕) 통과, 2026-11-25 */
       --ma-20:#d6a300;--ma-60:#6a4ce2;--ma-120:#1f8fb3;--ma-200:#4a5160;
       --acc-soft:rgba(42,111,219,.10);--acc-soft2:rgba(42,111,219,.20);
@@ -156,13 +160,13 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
        네이비는 다크 토큰을 이어받고 바탕·유리·글자 톤만 남색으로 덮어쓴다. */
     [data-theme="dark"],[data-theme="navy"] {
       --bg1:#0f1013;--bg2:#09090b;--bg3:#060607;
-      /* 다크 = '그라파이트'(무채색, 2026-11-25 사용자 선택) + 등고선 C(2026-12-09) — 오른쪽 아래 회색 빛 하나와 아주 옅은 흰 선 */
-      --app-base:linear-gradient(160deg,#09090b,#0f1013 50%,#060607);
-      --app-mesh:radial-gradient(44vw 40vh at 86% 88%,rgba(148,163,184,.10),transparent 70%);
-      --app-contour:rgba(226,232,240,.12);
-      --glass:rgba(255,255,255,.055);--glass-hover:rgba(255,255,255,.09);
-      --glass-edge:rgba(255,255,255,.16);--glass-hi:rgba(255,255,255,.28);--glass-rim:rgba(255,255,255,.04);
-      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.02) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.04));
+      /* 다크 = '그라파이트'(무채색, 2026-11-25 사용자 선택) + 민무늬 바탕(2026-12-09 'F 민무늬 + 카드 유리 질감') */
+      --app-base:linear-gradient(180deg,#0e0f12,#0a0b0d);
+      --glass:rgba(255,255,255,.06);--glass-hover:rgba(255,255,255,.09);
+      --glass-edge:rgba(255,255,255,.12);--glass-hi:rgba(255,255,255,.36);--glass-side:rgba(255,255,255,.15);--glass-rim:rgba(255,255,255,.05);
+      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.035) 30%,rgba(255,255,255,0) 52%,rgba(255,255,255,0) 74%,rgba(255,255,255,.06));
+      --glass-glow:inset 0 24px 30px -26px rgba(255,255,255,.12);
+      --glass-shadow:0 1px 1px rgba(0,0,0,.55),0 20px 44px -16px rgba(0,0,0,.8);
       --panel-border:rgba(255,255,255,.14);--inner-bg:rgba(255,255,255,.05);
       --header-bg:transparent;--hover-bg:rgba(122,162,255,.07);
       --modal-bg:rgba(20,22,28,.97);--border-light:rgba(255,255,255,.09);--border-dark:rgba(255,255,255,.16);
@@ -172,6 +176,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       /* 그라파이트(무채색) 바탕에서는 파란 밑줄이 따로 논다 — 지금 화면 표시는 밝은 회백색 */
       --nav-on:#f2f4f7;--sticky-bg:rgba(30,32,38,.55);
       --acct-gen:#8fb0ea;--acct-isa:#5fd0c0;--acct-pen:#e3b25c;
+      --own-1:#e3e7ee;--own-2:#aab2c0;--own-3:#7a8394;--own-4:#5a6272;
       --ma-20:#d28e05;--ma-60:#8f7cf0;--ma-120:#20a3b8;--ma-200:#c9cfd8;
       --acc-soft:rgba(122,162,255,.13);--acc-soft2:rgba(122,162,255,.26);
       --t1:#e7e9ee;--t2:#c2c8d2;--t3:#a9b0bc;
@@ -187,15 +192,14 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     /* ── 디자인 토큰 ─ 네이비 ─────────────────────────────── */
     [data-theme="navy"] {
       --bg1:#0a2240;--bg2:#071a2c;
-      /* 네이비 = '아틱 시안'(남색 바탕 + 청록 빛 — 2026-11-25 사용자 선택) + 등고선 C(2026-12-09). 유리판은 색 없는 흰 투명.
-         빛은 오른쪽 아래·오른쪽 위 봉우리에만 — 왼쪽 위 빛이 사이드바 환율 칸·첫 지표 칸 보조 글자를 2.8:1 로 만들었다 */
-      --app-base:linear-gradient(160deg,#061629,#08203a 55%,#061526);
-      --app-mesh:radial-gradient(44vw 40vh at 86% 88%,rgba(14,165,233,.16),transparent 70%),radial-gradient(36vw 30vh at 76% 4%,rgba(34,211,238,.12),transparent 70%);
-      --app-contour:rgba(165,243,252,.2);
-      /* 유리 바탕·윗변 반사를 다크 수준으로(.075→.06, 반사 .16→.08) — 카드 왼쪽 위 제목·이름표 자리가 밝아져 글자가 묻혔다 */
+      /* 네이비 = '아틱 시안'(남색 바탕 + 청록 강조 — 2026-11-25 사용자 선택) + 민무늬 바탕(2026-12-09 'F 민무늬 + 카드 유리 질감'). 유리판은 색 없는 흰 투명.
+         왼쪽 위 반사는 .10 까지 — 더 밝히면 카드 왼쪽 위 제목·이름표 자리가 밝아져 글자가 묻힌다(예전 .16 에서 겪었다) */
+      --app-base:linear-gradient(180deg,#08192f,#061427);
       --glass:rgba(255,255,255,.06);--glass-hover:rgba(255,255,255,.11);
-      --glass-edge:rgba(255,255,255,.22);--glass-hi:rgba(255,255,255,.35);--glass-rim:rgba(255,255,255,.06);
-      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.015) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.03));
+      --glass-edge:rgba(255,255,255,.14);--glass-hi:rgba(255,255,255,.38);--glass-side:rgba(255,255,255,.16);--glass-rim:rgba(255,255,255,.07);
+      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.025) 30%,rgba(255,255,255,0) 52%,rgba(255,255,255,0) 74%,rgba(255,255,255,.045));
+      --glass-glow:inset 0 24px 30px -26px rgba(190,225,255,.16);
+      --glass-shadow:0 1px 1px rgba(0,6,24,.45),0 20px 44px -16px rgba(0,4,18,.7);
       --panel-border:rgba(255,255,255,.2);--inner-bg:rgba(255,255,255,.06);
       --modal-bg:rgba(12,32,56,.97);--border-light:rgba(255,255,255,.12);--border-dark:rgba(255,255,255,.18);
       --gshadow:0 1px 2px rgba(0,6,24,.3),0 14px 36px rgba(0,0,0,.30);
@@ -206,6 +210,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       --acc:#5cceea;--on-acc:#03222c;--acc-tx:var(--acc);--acc-soft:rgba(92,206,234,.15);--acc-soft2:rgba(92,206,234,.30);--hover-bg:rgba(92,206,234,.07);
       --nav-on:var(--acc);--sticky-bg:rgba(10,38,62,.5);
       --acct-gen:#7fb8e6;
+      --own-1:#e6eeff;--own-2:#a9b8d6;--own-3:#7889a9;--own-4:#566684;
       --grid:rgba(170,200,255,.12);
       --side-tx:#eef3ff;--side-mut:#c6d1ea;--side-dim:#a9b6d4;
       --side-hover:rgba(255,255,255,.07);--side-active-bg:rgba(255,255,255,.16);
@@ -251,8 +256,8 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-div-tip-row+.cb-div-tip-row{margin-top:2px}
     .cb-div-tip-name,.cb-div-tip-ticker,.cb-div-tip-row b{white-space:nowrap}
     .cb-div-tip-ticker{opacity:.68;margin-left:5px}
-    .cb-div-tip-owner{display:inline-flex;align-items:center;gap:6px;min-width:54px;color:color-mix(in srgb,var(--tiptx) 84%,transparent);font-weight:700;white-space:nowrap}
-    .cb-div-tip-owner i{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+    /* 설명 상자 안 소유주는 색 점 없이 이름만(2026-12-09 사용자 결정 A안 — 표의 테두리 이름표는 상자 안에선 줄마다 테가 겹쳐 시끄럽다) */
+    .cb-div-tip-owner{display:inline-flex;align-items:center;min-width:54px;color:color-mix(in srgb,var(--tiptx) 84%,transparent);font-weight:700;white-space:nowrap}
     .cb-chart-tip{
       padding:7px 10px;
       --tx:var(--tiptx);
@@ -261,7 +266,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       --dim:color-mix(in srgb,var(--tiptx) 58%,transparent);
       --bd:color-mix(in srgb,var(--tiptx) 22%,transparent)
     }
-    body{margin:0;padding:0;height:100vh;height:100dvh;overflow:hidden;background:var(--app-mesh),var(--app-base);background-attachment:fixed;font-family:var(--font-ui);color:var(--t1);letter-spacing:-0.01em;transition:background .3s,color .3s}
+    body{margin:0;padding:0;height:100vh;height:100dvh;overflow:hidden;background:var(--app-base);background-attachment:fixed;font-family:var(--font-ui);color:var(--t1);letter-spacing:-0.01em;transition:background .3s,color .3s}
     .f-col{display:flex;flex-direction:column}.f-row{display:flex;align-items:center}.f-between{display:flex;justify-content:space-between;align-items:center}
     .glass-panel{border:1px solid var(--panel-border);border-radius:var(--r-lg);padding:14px;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;min-width:0;transition:background .3s,border .3s}
     .layout{display:grid;grid-template-columns:210px 1fr;gap:15px;padding:15px;height:100vh;height:100dvh;box-sizing:border-box}
@@ -401,8 +406,8 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     #view-holdings .holdings-crypto-flag{height:15px;border-radius:var(--r-sm);background:#f2a33c22;color:#d97706;font-size:var(--fs-micro);font-weight:800}
     /* '종목' 머리글은 국기 칸부터 시작한다(홈 보유 표와 같은 선) — 예전 39px 들여쓰기는 이름 칸에 맞춘 것이었다 */
     #view-holdings .pt-table-fixed td.holdings-tooltip-cell{overflow:visible}
-    #view-holdings .holdings-owner{display:inline-flex;align-items:center;gap:5px;color:var(--mut);font-size:var(--fs-cap);font-weight:600}
-    #view-holdings .holdings-owner-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+    /* 소유주 이름표 — .cb-owner-tag 와 같은 모양(색 없이 테두리, 2026-12-09 사용자 결정 A안) */
+    #view-holdings .holdings-owner{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--bd2);border-radius:999px;color:var(--t2);font-size:var(--fs-cap);font-weight:600;line-height:1.5;white-space:nowrap}
     #view-holdings .pt-table th.holdings-owner-head,
     #view-holdings .pt-table td.holdings-owner-cell{padding-left:14px!important}
     #view-holdings .dca-cycle{color:var(--mut);font-size:var(--fs-cap);font-weight:600}
@@ -804,8 +809,8 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     #cf-fixed-table td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .cf-fixed-row-pending{background:color-mix(in srgb,var(--warn) 5%,transparent)}
     .cf-fixed-row-excluded{opacity:.58}
-    .cf-fixed-owner{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-micro);font-weight:700;color:var(--t2)}
-    .cf-fixed-owner i{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+    /* 소유주 이름표 — .cb-owner-tag 와 같은 모양(색 없이 테두리, 2026-12-09 사용자 결정 A안) */
+    .cf-fixed-owner{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--bd2);border-radius:999px;font-size:var(--fs-micro);font-weight:600;line-height:1.5;color:var(--t2);white-space:nowrap}
     .cf-fixed-inline-owner{max-width:82px;padding:4px 5px;border:1px solid var(--border-dark);border-radius:var(--r-md);background:var(--inner-bg);color:var(--t1);font:600 var(--fs-cap) inherit}
     .cf-fixed-item-name{display:inline-block;max-width:calc(100% - 62px);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
     .cf-fixed-state{display:inline-flex;margin-left:7px;padding:2px 5px;border-radius:var(--r-sm);font-size:var(--fs-cap);font-weight:700;vertical-align:middle}

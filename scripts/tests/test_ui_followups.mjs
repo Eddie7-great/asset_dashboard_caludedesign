@@ -114,7 +114,7 @@ const divMonths = dividendContext.cbDivMonthsHtml(divCal, -1)
 assert.match(divMonths, /onmousemove="cbDivBarHover\(event,0\)"/, '배당 달에 종목별 상세 호버 연결')
 assert.match(divMonths, /onclick="cbDivMonthPick\(0\)"/, '배당 달 클릭을 월별 종목 필터에 연결')
 assert.match(divMonths, /data-div-month="1" aria-pressed="false"[^>]*disabled>/, '배당 없는 달은 누를 수 없다')
-assert.match(divMonths, /<span class="cb-divm-who" title="[^"]*"><i style="background:#999"><\/i>VOO<\/span>/, '받는 종목 이름표는 소유주 색 점 + 이름(미국은 티커, 한국·일본은 이름)')
+assert.match(divMonths, /<span class="cb-divm-who" title="[^"]*">VOO<\/span>/, '받는 종목 이름표는 이름만(미국은 티커, 한국·일본은 이름) — 사람 색 점은 없앴다(2026-12-09 소유주 A안)')
 {
   const amt = [0, 120000, 0, 265000, 0, 80000, 0, 0, 0, 0, 0, 0]
   const html = dividendContext.cbDivMonthsHtml({ monthAmt: amt, monthDetails: Array.from({ length: 12 }, () => []) }, -1)
@@ -784,11 +784,11 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
   assert.match(cobaltSource, /ontoggle="_cbGiftEditOpen\.\$\{kind\}=this\.open"/, "'계획 수정' 펼침 상태는 재렌더에도 유지")
 }
 
-// 2026-11-17 내역 표 한 벌 — 소유주 점·국기·칼럼 이름·손익 색
+// 2026-11-17 내역 표 한 벌 — 소유주 이름표·국기·칼럼 이름·손익 색
 {
   const pagesSource = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
   const tables = cobaltSource + pagesSource
-  assert.match(cobaltSource, /function cbOwnerTag\(owner, fallback\)\{[\s\S]*class="cb-owner-tag/, '소유주 점 + 이름은 한 함수가 그린다')
+  assert.match(cobaltSource, /function cbOwnerTag\(owner, fallback\)\{[\s\S]*class="cb-owner-tag/, '소유주 이름표는 한 함수가 그린다(2026-12-09 부터 색 점 없이 테두리 이름표)')
   assert.doesNotMatch(tables, /width:7px;height:7px;border-radius:50%;background:\$\{(cbOwnerColor|ownerOf)/, '소유주 점을 표마다 인라인으로 복사하지 않는다')
   assert.ok((tables.match(/cbOwnerTag\(/g) || []).length >= 6, '가족·배당·적립식·세금 표가 같은 소유주 표시를 쓴다(계좌별 보기는 트리의 소유주 줄, 홈은 2026-12-02 부터 자산군 장부의 색 점)')
   assert.match(pagesSource, /holdingName:h=>`<span class="acct-asset" title="[^"]*">\$\{cbFlagCell\(h,24,14\)\}/, '계좌별 보기의 종목 줄에도 국기·자산 아이콘')

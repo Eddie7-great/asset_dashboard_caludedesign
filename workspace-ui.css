@@ -364,7 +364,6 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-home-soon-sub>span>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--tx)}
 .cb-home-soon-sub>span>small{flex:none;font-size:var(--fs-cap);color:var(--lab)}
 .cb-home-soon-sub>em{font-style:normal;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cb-home-soon-sub .cb-owner-dot{flex:none;align-self:center}
 /* 마우스를 올리면 접힌 채로 같은 내역을 설명 상자로(펼쳤으면 상자 없음) */
 @media (hover:hover){
   .cb-home-soon-daily:not(.is-open):hover>.cb-home-soon-subs{display:block;position:absolute;z-index:4;top:100%;left:0;right:0;margin:2px 0 0;padding:8px 12px;border:1px solid var(--tipbd);border-radius:var(--r-md);background:var(--tipbg);box-shadow:var(--tipshadow);color:var(--tiptx);pointer-events:none}
@@ -432,8 +431,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-divm-m:hover:not(:disabled)>b{color:var(--acc-tx)}
 .cb-divm-whos{display:flex;flex-direction:column;gap:3px;margin-top:6px;min-width:0}
 /* 이름은 블록 글자로 — 띄어쓰기 없는 긴 이름('TIGER 미국배당다우존스')이 옆 달 칸으로 넘쳐 '그 밖 N'과 겹치지 않게 칸 안에서 줄바꿈한다(2026-12-06) */
-.cb-divm-who{position:relative;display:block;min-width:0;padding-left:11px;font-size:var(--fs-cap);line-height:1.3;color:var(--mut);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cb-divm-who>i{position:absolute;left:0;top:5px;width:6px;height:6px;border-radius:50%}
+.cb-divm-who{position:relative;display:block;min-width:0;font-size:var(--fs-cap);line-height:1.3;color:var(--mut);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cb-divm-who.is-more{color:var(--lab)}
 .cb-divm-list{display:none}
 .cb-div-fold{display:block;margin:8px auto 0;padding:6px 10px;border:0;background:none;font:inherit;font-size:var(--fs-body);font-weight:700;color:var(--acc-tx);cursor:pointer}
@@ -1258,17 +1256,16 @@ button,input,select,textarea{font-family:var(--font-ui)}
 /* 좁은 화면에서 SVG 차트를 화면 폭에 맞춰 줄이면 글자가 4px 까지 작아진다 — 줄이는 대신 옆으로 밀어 본다. */
 .cb-chart-scroll{overflow-x:auto}
 @media(max-width:768px){.cb-chart-scroll>svg{min-width:1040px}}
-/* 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 색 점 + 이름, 종목 앞에는 국기·자산 아이콘,
-   손익은 이익·손실만 색(0·취득가 미상·현금은 회색). 머리글은 종목 / 평가액 / 평가손익 / 수익률 로 통일한다. */
-.cb-owner-tag{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-cap);font-weight:600;color:var(--mut);white-space:nowrap}
-.cb-owner-tag>i{width:7px;height:7px;border-radius:50%;flex:none}
-.cb-owner-tag.is-none{color:var(--dim)}
+/* 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 같은 이름표, 종목 앞에는 국기·자산 아이콘,
+   손익은 이익·손실만 색(0·취득가 미상·현금은 회색). 머리글은 종목 / 평가액 / 평가손익 / 수익률 로 통일한다.
+   소유주 이름표는 색 없이 테두리만(2026-12-09 사용자 결정 A안) — 보유 목록·고정비 표도 같은 모양(style.css). '미지정'은 테두리 없이 흐린 글자 */
+.cb-owner-tag{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--bd2);border-radius:999px;font-size:var(--fs-cap);font-weight:600;line-height:1.5;color:var(--t2);white-space:nowrap}
+.cb-owner-tag.is-none{color:var(--dim);border-color:transparent}
 .acct-asset{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;vertical-align:middle}
 .acct-asset>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 /* 보유 목록의 손익 칸 — 기본 칸 색 규칙(#view-holdings .pt-table td)이 .c-up/.c-dn 보다 강해 색이 지워지던 것을 되살린다. */
 #view-holdings .pt-table td.c-up{color:var(--up);font-weight:600}
 #view-holdings .pt-table td.c-dn{color:var(--dn);font-weight:600}
-.cb-owner-dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
 /* 보유 목록은 12칸이다 — 1520px 미만에서는 13px Manrope 숫자가 칸에 다 들어가지 않아 '₩35,451,…'로 잘렸다.
    좁은 화면에서는 한 단 작은 글자와 좁은 칸 여백을 쓴다(값은 잘리지 않아야 한다). */
 @media(min-width:769px) and (max-width:1519px){
@@ -2636,8 +2633,10 @@ i.real{background:var(--acc)}
   body.rep-printing .rep-diff{max-height:none!important;overflow:visible!important}
 }
 /* ===== 리퀴드 글래스(2026-11-24 도입, 2026-11-25 사용자 결정으로 진짜 반투명으로 강화) =====
-   카드 = 대각선 빛 반사(--glass-sheen) + 색 없는 반투명 바탕(--glass) + 뒤 흐림(--glass-blur) + 윗변 빛줄(--glass-hi) + 아랫변 선(--glass-rim) + 그림자(--gshadow).
-   판에 테마 색을 칠하지 않는다 — 색은 뒤 배경(--app-mesh)에서만 비쳐 온다.
+   카드 = 대각선 빛 반사(--glass-sheen) + 색 없는 반투명 바탕(--glass) + 뒤 흐림(--glass-blur) + 윗변·왼변 빛줄(--glass-hi·--glass-side)
+   + 아랫변 선(--glass-rim) + 위 안쪽 빛(--glass-glow) + 두 겹 그림자(--glass-shadow).
+   판에 테마 색을 칠하지 않는다. 뒤 배경은 민무늬(--app-base, 2026-12-09 사용자 선택 'F 민무늬 + 카드 유리 질감')라
+   유리는 뒤에 비친 무늬가 아니라 이 판 자체의 빛 신호로 읽힌다 — 신호를 줄이면 판이 납작한 흰 상자가 된다.
    색·투명도는 style.css 테마 토큰에만 있고, 여기서는 효과만 건다. 유리판 목록을 늘리면 이 블록 한 곳에서 늘린다.
    선택자를 :is() 로 묶지 않는다 — 가장 강한 선택자(#view-holdings)의 우선순위가 전체에 붙어 선택·경고 테두리를 덮는다.
    표 머리줄처럼 위에 붙는 줄은 거의 불투명한 --panelSolid 그대로다(스크롤할 때 아래 줄이 비치지 않게). */
@@ -2645,7 +2644,7 @@ i.real{background:var(--acc)}
   background:var(--glass-sheen),var(--glass);
   -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
   border-color:var(--glass-edge);
-  box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-rim),var(--gshadow);
+  box-shadow:inset 0 1px 0 var(--glass-hi),inset 1px 0 0 var(--glass-side),inset 0 -1px 0 var(--glass-rim),var(--glass-glow),var(--glass-shadow);
 }
 .glass-panel.menu-col{background:var(--glass-sheen),var(--side-bg);border-color:var(--side-border)}
 /* 판 안의 판은 겹쳐 진해지지 않게 옅은 바탕만(흐림·그림자 없음) */
@@ -2655,13 +2654,9 @@ i.real{background:var(--acc)}
 /* 미세한 입자(그레인) — 유리판이 플라스틱처럼 매끈해 보이지 않게. 본문 뒤(z-index:-1)에 깐다 */
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.04;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-/* 등고선(2026-12-09 사용자 선택 '정적 배경 C') — 선 모양은 img/bg-contour.svg 한 장을 가림판(mask)으로만 쓰고 색·진하기는 테마 토큰
-   --app-contour 가 정한다(그림 안에 테마 색을 넣지 않는다). 몸통·로그인·로딩이 같은 선을 깔고, 그레인(body::after)이 그 위.
-   움직이지 않는다 — 움직이는 배경(오로라)은 사용자가 고르지 않았다 */
-body::before,#login-overlay::before,.boot-splash::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--app-contour);
-  -webkit-mask:url(img/bg-contour.svg) center/cover no-repeat;mask:url(img/bg-contour.svg) center/cover no-repeat}
-/* 로그인·로딩 — 같은 배경 빛 위에. 로그인은 카드 판 없이 입력칸만 유리(2026-12-08 사용자 결정 C1) */
-#login-overlay,.boot-splash{background:var(--app-mesh),var(--app-base)}
+/* 로그인·로딩 — 몸통과 같은 민무늬 바탕. 로그인은 카드 판 없이 입력칸만 유리(2026-12-08 사용자 결정 C1).
+   배경에 무늬·빛 덩어리·움직임을 다시 넣지 않는다(2026-12-09 사용자 선택 'F 민무늬' — 오로라·등고선은 고르지 않았다) */
+#login-overlay,.boot-splash{background:var(--app-base)}
 .login-card{position:relative}
 .login-mark{box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 16px rgba(10,20,45,.25)}
 /* 떠 있는 창도 뒤를 흐린다(바탕은 거의 불투명한 --modal-bg) */

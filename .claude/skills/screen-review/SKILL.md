@@ -10,7 +10,7 @@ description: 화면(CSS·렌더 함수·index.html)을 바꾼 뒤, 또는 시안
 ## 1. 무엇을 볼지 정하기
 
 - 바뀐 화면의 view id 를 모은다(`index.html` 의 `view-*`, 예: `cdash` 홈·`perf2` 성과·`divm` 배당·`holdings`·`cashflow`). 그 화면을 여는 다른 화면(홈 카드 등)도 넣는다.
-- 그 화면의 `docs/rules/*.md` 와 `docs/decisions.md` 를 먼저 읽는다. **'사용자 결정'은 검수에서 결함으로 보이더라도 바꾸지 않는다**(예: 소유주 보라·자산군 색 한 벌). 바꿔야겠으면 시안으로 묻는다.
+- 그 화면의 `docs/rules/*.md` 와 `docs/decisions.md` 를 먼저 읽는다. **'사용자 결정'은 검수에서 결함으로 보이더라도 바꾸지 않는다**(예: 자산군 색 한 벌·소유주 이름표). 바꿔야겠으면 시안으로 묻는다.
 
 ## 2. 전·후 캡처
 
@@ -54,7 +54,7 @@ node scripts/screen-review/review.mjs shot --out /tmp/sr/imp --views cdash,perf2
   --impeccable /tmp/imp/crates/live/assets/detect-antipatterns-browser.js   # → /tmp/sr/imp/impeccable.json
 ```
 - 대비(low-contrast) 지적은 대부분 오탐이다 — 유리판 뒤 몸통 그라데이션을 배경으로 잘못 읽는다. 진짜인지 캡처 픽셀로 다시 잰다.
-- 제외: `ai-color-palette`(소유주 보라=사용자 결정), `repeating-stripes`(유리 그레인), `text-occlusion`, 대부분의 `nested-cards`.
+- 제외: `ai-color-palette`(자산군 색 한 벌=사용자 결정), `repeating-stripes`(유리 그레인), `text-occlusion`, 대부분의 `nested-cards`.
 
 ## 4. 고치고 보고하기
 

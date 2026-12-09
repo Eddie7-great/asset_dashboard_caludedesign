@@ -34,7 +34,7 @@ const CB_PERF_TFS = ['5D','1M','3M','6M','YTD','1Y'];
 // ───────────────────────── 상수 (시안 팔레트) ─────────────────────────
 // 자산군 색(2026-11-23 개편) — 다섯 색이 라이트·다크 모두에서 서로 구별되도록 색 차이 검증 도구로 맞춘 한 벌이다.
 // 예전 금(#d4b24a)↔가상화폐(#f2a33c), 한국 주식(#4ecdc4)↔현금(#56c596)은 색이 정상인 사람도 헷갈리는 수준이었다.
-// 소유주 색(ownerColors, core/data.js)과 함께 바꿀 때는 docs/invariants.md 의 색 절을 같이 고친다.
+// 소유주(ownerColors, core/data.js)는 2026-12-09 부터 회색 단계 토큰이라 자산군 색과 겹치지 않는다. 바꿀 때는 docs/invariants.md 의 색 절을 같이 고친다.
 const CB_CLS = {
   crypto:{label:'가상화폐', color:'#ea5a2a'},
   us:    {label:'미국 주식', color:'#2a78d6'},
@@ -158,18 +158,19 @@ function cbEsc(s){ return escHtml(s); }   // 단일 구현은 script.js 의 escH
 function cbEscWrap(s){ return cbEsc(s).replace(/([가-힣])(?=[A-Za-z0-9])|([A-Za-z0-9;])(?=[가-힣])/g,'$1$2<wbr>'); }
 // 0 은 이익도 손실도 아니라 회색이다(2026-11-23) — 예전엔 0 도 초록이라 세금 요약에 '+₩0' 이 초록으로 칠해졌다.
 function cbUpDn(v){ return 'color:' + (v>0 ? 'var(--up)' : v<0 ? 'var(--dn)' : 'var(--lab)'); }
-// 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 '색 점 + 이름', 손익은 이익·손실만 색이고
-// 0·취득가 미상·현금은 회색이다. 화면마다 점을 인라인으로 복사하거나 0 을 초록으로 칠하지 않는다.
+// 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 같은 모양, 손익은 이익·손실만 색이고
+// 0·취득가 미상·현금은 회색이다. 화면마다 소유주 표시를 따로 만들거나 0 을 초록으로 칠하지 않는다.
+// 소유주는 색 없이 테두리 이름표(2026-12-09 사용자 결정 A안 — 예전 '색 점 + 이름'의 네 색이 자산군 색과 같았다).
 function cbOwnerTag(owner, fallback){
   const name = owner || fallback || '미지정';
-  return `<span class="cb-owner-tag${owner?'':' is-none'}"><i style="background:${owner?cbOwnerColor(owner):'var(--dim)'}"></i>${cbEsc(name)}</span>`;
+  return `<span class="cb-owner-tag${owner?'':' is-none'}">${cbEsc(name)}</span>`;
 }
 function cbGainStyle(v, unknown){
   const n = Number(v);
   if (unknown || !Number.isFinite(n) || n === 0) return 'color:var(--lab)';
   return 'color:' + (n > 0 ? 'var(--up)' : 'var(--dn)');
 }
-function cbOwnerColor(o){ return (typeof ownerColors!=='undefined' && ownerColors[o]) || '#8a97b0'; }
+function cbOwnerColor(o){ return (typeof ownerColors!=='undefined' && ownerColors[o]) || 'var(--lab)'; }
 
 // 배당 정보 (script.js의 _divDataCache 사용)
 function cbDivOf(i){
@@ -1151,16 +1152,19 @@ function cbMultiLineSvg(seriesArr, w, h){
     s._end = { x:xy[xy.length-1].x, y:xy[xy.length-1].y };
     const dimmed = !!s.dim;
     const op = dimmed ? 0.16 : (s.bold ? 1 : 0.85);
-    // 렌더 애니메이션: 실선은 드로잉, 점선(KOSPI)은 목표 불투명도까지 페이드 인(드로잉이 점선 간격을 덮어쓰므로)
+    // 렌더 애니메이션: 실선은 드로잉, 점선(S&P 500)·파선(KOSPI)은 목표 불투명도까지 페이드 인(드로잉이 무늬 간격을 덮어쓰므로)
+    // 점선은 둥근 끝 점이라 조금 굵게 그려야 파선만큼 보인다(2026-12-09 A안 — 사람 선이 회색 단계라 지수는 선 모양으로 가른다)
     const anim = !s.dash ? 'class="cb-line-draw" pathLength="1"' : `class="cb-line-fade" style="--o:${op}"`;
-    out+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.bold?2.6:1.6}" stroke-linejoin="round" stroke-linecap="round" opacity="${op}" ${s.dash?'stroke-dasharray="5 5"':''} ${anim}></path>`;
+    const sw = s.dash==='dot' ? (s.bold?3:2.2) : (s.bold?2.6:1.6);
+    out+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" opacity="${op}" ${s.dash==='dot'?'stroke-dasharray="0.1 4.2"':s.dash?'stroke-dasharray="5 5"':''} ${anim}></path>`;
   });
   // 선 끝 이름표 — 범례를 오가며 색을 맞춰 보지 않아도 어느 선이 누구인지 바로 읽힌다.
   const ends = valid.filter(s=>s._end && s.label);
   const ly = cbSpreadLabels(ends.map(s=>s._end.y), 14, 10, h-6);
   ends.forEach((s,k)=>{
     const op = s.dim ? 0.3 : 1;
-    out+=`<text class="cb-perf-end-label" x="${(s._end.x+6).toFixed(1)}" y="${(ly[k]+4).toFixed(1)}" font-size="12" font-weight="700" style="fill:${s.color}" opacity="${op}">${cbEsc(s.label)}</text>`;
+    // 이름 글자는 글자 색(선 색 아님) — 사람 선이 회색 단계라 옅은 단계 글자는 바탕과 대비가 모자란다(2026-12-09). 어느 선인지는 끝 위치로 읽는다.
+    out+=`<text class="cb-perf-end-label" x="${(s._end.x+6).toFixed(1)}" y="${(ly[k]+4).toFixed(1)}" font-size="12" font-weight="700" style="fill:${s.isBench?'var(--lab)':'var(--t2)'}" opacity="${op}">${cbEsc(s.label)}</text>`;
   });
   // 균일 스케일(meet) + width:100%/height:auto 로 종횡비 유지 → 텍스트가 가로로 늘어나지 않는다.
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto">${out}</svg>`;
@@ -1214,7 +1218,7 @@ function cbHomeSoonHtml(soon, ownerF){
   const dRow=g=>row('매일',`${cbEsc(g.owner)} 적립 · 2주 ${g.count}회 · 회당 ${shortWon(g.per)}`,g);
   // 매일 적립이 둘 이상이면 한 줄로 합친다(사용자 결정 2026-12-03) — 누르면 펼치고, 마우스를 올리면 같은 내역을 설명 상자로.
   const dTot=soon.daily.reduce((s,g)=>s+g.amount,0), dDay=soon.daily.reduce((s,g)=>s+g.per,0);
-  const dSub=g=>`<li class="cb-home-soon-sub"><span><i class="cb-owner-dot" style="background:${cbOwnerColor(g.owner)}"></i><b title="${cbEsc(g.title)}">${cbEsc(g.title)}</b><small>${cbEsc(g.owner)} · ${g.count}회 · 회당 ${shortWon(g.per)}</small></span><em class="cb-num">${shortWon(g.amount)}</em></li>`;
+  const dSub=g=>`<li class="cb-home-soon-sub"><span><b title="${cbEsc(g.title)}">${cbEsc(g.title)}</b><small>${cbEsc(g.owner)} · ${g.count}회 · 회당 ${shortWon(g.per)}</small></span><em class="cb-num">${shortWon(g.amount)}</em></li>`;
   const daily=soon.daily.length<2?soon.daily.map(dRow):[`<li class="cb-home-soon-daily${_cdashDailyOpen?' is-open':''}"><button type="button" class="cb-home-soon-row" aria-expanded="${_cdashDailyOpen}" onclick="cbDashDailyToggle()"><span class="cb-home-soon-when">매일</span><span class="cb-home-soon-what"><b>매일 적립 ${soon.daily.length}종목<i class="cb-home-soon-caret" aria-hidden="true">▾</i></b><small>하루 약 ${shortWon(dDay)} · 2주 합계</small></span><em class="cb-num">${shortWon(dTot)}</em></button>`
     +`<ul class="cb-home-soon-subs">${soon.daily.slice().sort((a,b)=>b.amount-a.amount).map(dSub).join('')}</ul></li>`];
   const evs=soon.events.slice(0,HOME_SOON_MAX).map(e=>row(`${e.date.getMonth()+1}/${e.date.getDate()}<small>${WD[e.date.getDay()]}</small>`,

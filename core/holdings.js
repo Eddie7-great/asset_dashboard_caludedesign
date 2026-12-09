@@ -157,7 +157,7 @@ function renderPortfolio(owner, opts) {
         // 비중 막대 색 = 가장 큰 몫의 실제 투자 국가(cbCountryMain) — 위 '어디에 담겨 있나'와 같은 기준. 국기는 거래 통화 그대로.
         const _wCls=x=>typeof cbCountryMain==='function'?cbCountryMain(x):typeof cbCls==='function'?cbCls(x):'';
         const pIdx=pfolioData.indexOf(i); // 중복 티커 대비 인덱스 기반
-        let ownerTag=showOwner?`<td class="text-left holdings-owner-cell"><span class="holdings-owner"><span class="holdings-owner-dot" style="background:${ownerColors[i.owner]||'#8a97b0'}"></span>${holdingsEsc(i.owner||'미지정')}</span></td>`:'';
+        let ownerTag=showOwner?`<td class="text-left holdings-owner-cell"><span class="holdings-owner">${holdingsEsc(i.owner||'미지정')}</span></td>`:'';
         const brokerCell=getHoldingsBrokerCellHtml(i);
         let mgmtBtns=`<span class="holdings-actions"><button class="btn-action" type="button" aria-label="${holdingsEsc(i.name||i.tkr||'자산')} 수정" onclick="event.stopPropagation();editItem('','',${pIdx})">✎</button><button class="btn-action holdings-del" type="button" aria-label="${holdingsEsc(i.name||i.tkr||'자산')} 삭제" onclick="event.stopPropagation();deleteItem('','',${pIdx})">✕</button></span>`;
 

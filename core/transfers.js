@@ -618,7 +618,7 @@ function _fixedCostDcaGroup(ownerF){
 function _fixedCostDcaRowHtml(r){
   const owner=r.owner||'미지정';
   const edit=Number.isSafeInteger(r.idx)?`<button class="btn-action" onclick="cbDcaEdit(${r.idx})" title="적립식 설정 수정">✎</button>`:'';
-  return `<tr class="cf-fixed-row-dca"><td class="text-left"><span class="cf-fixed-owner"><i style="background:${ownerColors[owner]||'#8a97b0'}"></i>${_cfEsc(owner)}</span></td><td class="text-left cf-fixed-secondary">적립식</td><td class="text-left"><span class="cf-fixed-item"><span class="cf-fixed-item-name" title="${_cfEsc(r.name)}">${_cfEsc(r.name)}</span></span></td><td class="text-left">${_cfEsc(r.label)}</td><td class="text-right">₩${Math.round(r.monthly).toLocaleString()}</td><td class="text-right cf-fixed-secondary">₩${Math.round(r.monthly*12).toLocaleString()}</td><td class="text-right cf-fixed-actions">${edit}</td></tr>`;
+  return `<tr class="cf-fixed-row-dca"><td class="text-left"><span class="cf-fixed-owner">${_cfEsc(owner)}</span></td><td class="text-left cf-fixed-secondary">적립식</td><td class="text-left"><span class="cf-fixed-item"><span class="cf-fixed-item-name" title="${_cfEsc(r.name)}">${_cfEsc(r.name)}</span></span></td><td class="text-left">${_cfEsc(r.label)}</td><td class="text-right">₩${Math.round(r.monthly).toLocaleString()}</td><td class="text-right cf-fixed-secondary">₩${Math.round(r.monthly*12).toLocaleString()}</td><td class="text-right cf-fixed-actions">${edit}</td></tr>`;
 }
 function renderFixedCostView() {
   const body=document.getElementById('cf-fixed-table-body');
@@ -679,7 +679,7 @@ function renderFixedCostView() {
     const safeId=Number.isSafeInteger(Number(at.id))?Number(at.id):0;
     const ownerCell=isPending&&!OWNERS.includes(at.owner)
       ?`<select class="cf-fixed-inline-owner" aria-label="${_cfEsc(at.desc)} 소유주" onchange="setAutoTransferOwner(${safeId},this.value)"><option value="">미지정</option>${OWNERS.map(o=>`<option value="${o}">${o}</option>`).join('')}</select>`
-      :`<span class="cf-fixed-owner"><i style="background:${ownerColors[owner]||'#8a97b0'}"></i>${_cfEsc(owner)}</span>`;
+      :`<span class="cf-fixed-owner">${_cfEsc(owner)}</span>`;
     const state=isExcluded?'<span class="cf-fixed-state is-ended">제외</span>':(isPending?'<span class="cf-fixed-state is-pending">분류 필요</span>':(!active?'<span class="cf-fixed-state is-ended">종료</span>':'<span class="cf-fixed-state is-included">합산</span>'));
     // 증여 이체 표식은 그 줄에만 작은 글자로 보인다(2026-11-24, 사용자 요청) — 표에서 켜고 끄는 버튼은 없앴다.
     // 표식은 고정비 등록·수정 폼의 '증여 이체' 체크로 붙이고 뗀다(✎ 수정).
