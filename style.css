@@ -435,7 +435,9 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     #cf-detail-table td{overflow-wrap:anywhere}
     #cf-detail-table th,#cf-detail-table td{padding:8px 5px}
     #cf-detail-table th:last-child,#cf-detail-table td:last-child{padding-left:2px;padding-right:2px}
-    #cf-detail-table td:nth-child(4){word-break:keep-all;overflow-wrap:anywhere}
+    /* 내용 칸 — 표 글자는 한 줄(.pt-table nowrap)이라 줄바꿈 규칙이 듣지 않아 긴 내용이 옆 금액 칸 위로 겹쳤다(2026-12-09).
+       칸 안에서 말줄임으로 끊고, 잘렸을 때만 마우스를 올리면 전체 내용(data-overflow-tip). */
+    #cf-detail-table td:nth-child(4){overflow:hidden;text-overflow:ellipsis}
 
     /* [5] 정렬 가능한 테이블 헤더 */
     /* 정렬 헤더: 우측 패딩을 본문 td(12px)와 동일하게 맞춰 헤더 텍스트와 숫자열 정렬선 일치 */
@@ -1120,8 +1122,11 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
 
     /* 패널 헤더 라벨 — 레거시 뷰(현금 흐름 등)에서도 동일 사용 */
     /* 대시보드: 보유 자산 내역(좌) + 종목 상세(우, sticky) 2열 — 좁은 폭에서는 상세를 아래로 접음 */
-    @media (max-width: 1080px){
+    /* 구성원 카드 — 1280px 아래 다섯 장 한 줄이면 '₩83,669,5…'처럼 금액이 잘렸다(2026-12-09). 세 장씩 둔다 */
+    @media (max-width: 1279px){
       .cb-fam-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    }
+    @media (max-width: 1080px){
       /* 세로로 쌓을 때 인라인 align-items:flex-start 가 남아 있으면 자식이 max-content 폭
          (표의 min-width:640px)까지 부풀어 패널이 화면 밖으로 나가고, .cb-tblwrap 도 같이
          넓어져 표를 가로로 넘길 수조차 없게 된다. 세로 스택에서는 폭을 채우게 한다. */

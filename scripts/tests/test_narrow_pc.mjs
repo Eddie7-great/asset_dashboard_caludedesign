@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readSource } from './_source.mjs'
 
 const style = readSource('style.css'), ws = readSource('workspace-ui.css'), html = readSource('index.html'), cobalt = readSource('cobalt.js');
+const script = readSource('script.js'), etfCss = readSource('etf-explorer.css');
 
 // 화면 틀 토큰 — :root 한 곳, 폭별로는 토큰만 바꾼다
 assert.match(style, /:root \{[\s\S]*?--side-col:210px;--layout-pad:15px;[\s\S]*?\n    \}/, '넓은 화면 사이드바 칸 210px · 여백 15px');
@@ -40,5 +41,62 @@ const divoBase = ws.indexOf('.cb-divo-list{display:grid;grid-template-columns:re
 assert.ok(divoBase > 0);
 assert.ok(divoBase < ws.indexOf('@media(min-width:769px) and (max-width:1180px){.cb-divo-list{grid-template-columns:repeat(2,minmax(0,1fr))}}'), '2칸 규칙이 기본 뒤');
 assert.ok(divoBase < ws.indexOf('  .cb-divo-list{grid-template-columns:1fr}'), '휴대폰 1칸 규칙이 기본 뒤');
+
+// 원래부터 잘리던 곳(2026-12-09 소연 '잘리던거 고쳐야지 당연히')
+// 자산 관리 표: 1366px 아래·수정 창을 연 때는 숫자·이름표 칸을 내용 폭(px)으로, 남는 폭은 종목 칸. 1200px 이하는 표 안에서 옆으로
+assert.match(script, /const colCls=\['acct','name','dca','qty','avg','cur','val','pl','pct','act'\];/, '칸 이름은 % 폭 배열과 같은 순서');
+assert.match(script, /<col class="hc-own" style="width:6\.5%">/);
+assert.match(script, /`<col class="hc-\$\{colCls\[k\]\}" style="width:\$\{w\}">`/);
+const HC = { own: 70, acct: 90, dca: 76, qty: 48, avg: 86, cur: 92, val: 96, pl: 94, pct: 60, act: 56 };
+const hcBlock = ws.slice(ws.indexOf('@media(min-width:769px) and (max-width:1365px){'));
+const sideBlock = ws.slice(ws.indexOf('@media(min-width:1101px){\n  body:has(#add-modal.active) #view-holdings .pt-table td'));
+for (const [k, w] of Object.entries(HC)) {
+  assert.match(hcBlock, new RegExp(`^[^]*?\\n  #view-holdings \\.pt-table-fixed col\\.hc-${k}\\{width:${w}px!important\\}`), `좁은 창 ${k} ${w}px`);
+  assert.match(sideBlock, new RegExp(`body:has\\(#add-modal\\.active\\) #view-holdings \\.pt-table-fixed col\\.hc-${k}\\{width:${w}px!important\\}`), `수정 창 ${k} ${w}px`);
+}
+const hcSum = Object.values(HC).reduce((a, b) => a + b, 0);
+{
+  const withOwner = Number(hcBlock.match(/#view-holdings \.pt-table-fixed:has\(col\.hc-own\)\{min-width:(\d+)px\}/)?.[1])
+  const noOwner = Number(hcBlock.match(/#view-holdings \.pt-table-fixed\{min-width:(\d+)px\}/)?.[1])
+  assert.ok(withOwner >= hcSum + 110 && withOwner <= hcSum + 130, '소유주 칸이 있으면 숫자 칸 합 + 종목 110px 남짓')
+  assert.ok(noOwner >= hcSum - HC.own + 110 && noOwner <= hcSum - HC.own + 130, '소유주 칸이 없으면 숫자 칸 합 + 종목 110px 남짓')
+  assert.match(sideBlock, new RegExp(`:has\\(col\\.hc-own\\)\\{min-width:${withOwner}px\\}`), '수정 창도 같은 최소 폭')
+}
+assert.match(hcBlock, /col\.hc-name\{width:auto!important\}/, '남는 폭은 종목 칸');
+assert.match(hcBlock, /#view-holdings \.pt-table-fixed:not\(\[data-grp="가상화폐"\]\) col\.hc-avg,#view-holdings \.pt-table-fixed:not\(\[data-grp="가상화폐"\]\) col\.hc-cur\{width:74px!important\}/, '주식·금 탭 평균단가·현재가는 74px(코인만 9자리)');
+assert.match(sideBlock, /:not\(\[data-grp="가상화폐"\]\) col\.hc-cur\{width:74px!important\}/);
+assert.match(ws, /#view-holdings \.holdings-asset-cell>\.holdings-inline-name\{overflow:visible;text-overflow:clip;white-space:normal;word-break:keep-all;overflow-wrap:anywhere\}/, '종목 이름은 두 줄로 — 한글 낱말 가운데서 끊지 않는다');
+assert.match(ws, /@media\(min-width:769px\) and \(max-width:1200px\)\{\s*#view-holdings \.pt-table-wrap\{overflow-x:auto;overflow-y:hidden;/, '1200px 이하는 표 안에서 옆으로(1201px 이상은 머리글 sticky 라 overflow visible)');
+assert.doesNotMatch(ws, /#view-holdings \.pt-table-fixed\{min-width:960px\}/, '수정 창 % 칸 + 960px 는 1366~1600px 에서 잘렸다');
+// 현금 흐름: 1280px 아래 한 단(두 칸이면 내용 칸이 30~110px, 769px 이상 두 칸 규칙이 더 세서 1100px 아래도 오른쪽 칸이 비었다), 상세 내역 긴 내용은 칸 안 말줄임
+const cf1100 = ws.slice(ws.indexOf('@media (max-width:1279px){\n  /* 1280px 아래 한 단'));
+assert.match(cf1100, /^@media \(max-width:1279px\)\{[^}]*\*\/\s*#cf-monthly-section\.cf-grid\{grid-template-columns:minmax\(0,1fr\)\}/, '1280px 아래 한 단');
+assert.match(style, /#cf-detail-table td:nth-child\(4\)\{overflow:hidden;text-overflow:ellipsis\}/, '내용 칸이 금액 칸 위로 겹치지 않는다');
+assert.match(cf1100, /#cf-detail-table\{min-width:600px\}/, '좁은 창은 내용 칸이 140px 아래로 줄지 않게 표 안에서 옆으로');
+assert.doesNotMatch(style, /#cf-detail-table td:nth-child\(4\)\{word-break/);
+// 투자 계획 목표 줄: 최소 폭 합 + 간격이 1101px 창의 줄 폭(약 776px) 안 — 수정·삭제가 카드 밖으로 잘렸다
+{
+  const m = ws.match(/\.fin-goal-row\{display:grid;grid-template-columns:([^;]+);[^}]*column-gap:(\d+)px/);
+  assert.ok(m);
+  const mins = [...m[1].matchAll(/minmax\((\d+)px|(?:^|\s)(\d+)px(?=\s|$)/g)].map(x => Number(x[1] || x[2]));
+  assert.equal(mins.length, 6);
+  assert.ok(mins.reduce((a, b) => a + b, 0) + 5 * Number(m[2]) <= 770, '여섯 칸 최소 폭 + 간격 ≤ 770px');
+}
+// 종목 찾기 섹터 온도: 960px 이하 표 안에서 옆으로
+assert.match(ws, /@media\(max-width:960px\)\{\s*\.scr-heat-grid\{overflow-x:auto;overscroll-behavior-x:contain;padding:0 4px;margin-left:-4px;margin-right:-4px\}\s*\}/);
+{
+  const m = ws.match(/@media\(min-width:769px\) and \(max-width:960px\)\{\s*\.scr-heat-grid\{grid-template-columns:([^}]+)\}/)
+  assert.ok(m, '좁은 PC 창은 섹터 온도 칸 최소 폭을 줄인다')
+  const mins = [...m[1].matchAll(/minmax\((\d+)px|(?:^|\s)(\d+)px/g)].map(x => Number(x[1] || x[2]))
+  const rep = /repeat\(3,minmax\((\d+)px/.exec(m[1]); const total = mins.reduce((a, b) => a + b, 0) + 2 * Number(rep[1]) + 5 * 10
+  assert.ok(total <= 511, `769px 창 카드 안(511px)에 들어간다: ${total}`)
+}
+// ETF: 1280px 아래 고르기 카드는 위 한 줄, 860px 아래 숫자 카드 두 칸, 1100px 아래 세 카드 한 단
+assert.match(etfCss, /@media\(max-width:1279px\)\{\.etf-top\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}\.etf-pick\{grid-column:1\/-1\}\}/);
+assert.match(etfCss, /@media\(min-width:769px\) and \(max-width:860px\)\{\.etf-top\{grid-template-columns:1fr 1fr\}/);
+assert.match(etfCss, /@media\(max-width:1100px\)\{\.etf-layout\{grid-template-columns:1fr\}/);
+// 적립식: 769~860px 지표 두 칸·다가오는 매수 세 칸
+assert.match(ws, /@media\(min-width:769px\) and \(max-width:860px\)\{\.cb-dca-kpis\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
+assert.match(ws, /@media\(min-width:769px\) and \(max-width:860px\)\{\.cb-dca-upcoming-list\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}\}/);
 
 console.log('PASS 좁은 PC 창');

@@ -361,7 +361,7 @@ assert.doesNotMatch(cobaltSource, /cb-family-mix-card|cb-family-mix-track/, '옆
 assert.match(cobaltSource, /<div class="cb-fam-card-grid">/, '구성원 카드 그리드를 클래스로 노출')
 assert.doesNotMatch(cobaltSource, /style="display:grid;grid-template-columns:repeat\(\d,1fr\)/, '반응형이 필요한 다중 컬럼 그리드를 인라인 스타일로 두지 않는다')
 assert.match(styleSource, /\.cb-fam-card-grid\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, '넓은 화면은 구성원 5장 한 줄')
-assert.match(styleSource, /@media \(max-width: 1080px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/, '중간 폭에서는 3열')
+assert.match(styleSource, /@media \(max-width: 1279px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/, '1280px 아래는 3열(다섯 장이면 ₩8천만대 금액이 잘렸다, 2026-12-09)')
 assert.match(styleSource, /@media \(max-width: 720px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/, '좁은 화면에서는 2열로 내려 금액 잘림 방지')
 // 홈 자산 배분·섹터 종목 창(2026-11-23)은 2026-12-02 재설계에서 자산군별 장부가 대신한다 — 창·상태·Esc 처리를 남기지 않는다.
 assert.doesNotMatch(cobaltSource + scriptSource, /cb-dash-pop|_cdashAllocOpen|_cdashSecOpen|cbDashPopClose/, '홈 종목 창은 없앴다')

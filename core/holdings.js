@@ -261,15 +261,17 @@ function renderPortfolio(owner, opts) {
     const _isFixed=grpName!=='현금';
     let colgroupHtml='';
     if(_isFixed){
-      const ownerCol=showOwner?'<col style="width:6.5%">':'';
+      const ownerCol=showOwner?'<col class="hc-own" style="width:6.5%">':'';
       // 순서: [소유주] 증권사/계좌 · 종목 · 적립식 · 수량 · 평균단가 · 현재가 · 평가액 · 평가손익 · 수익률 · 관리
       // 증권사/계좌·종목·적립식은 두 줄(윗줄·아랫줄)이라 한 줄일 때보다 좁아도 잘리지 않는다.
       // 'DCA 주기'·'회당 금액' 두 칸을 '적립식' 한 칸으로 합쳐 얻은 폭을 종목 칸에 준다(15% → 19%).
       // 숫자 글꼴(Manrope)은 한글 글꼴의 숫자보다 넓다 — 평가액 칸은 아랫줄 비중 막대까지 들어가게 둔다.
+      // % 폭은 1366px 이상에서만 쓴다 — 더 좁은 창은 칸 이름(hc-*)으로 workspace-ui.css 가 숫자 칸을 내용 폭(px)으로 덮는다.
       const widths=showOwner
         ?['9.5%','19.5%','8%','6%','9%','9.5%','10%','10%','6.5%','5.5%']
         :['12%','21%','8%','6%','9%','9%','12%','9.5%','7%','6.5%'];
-      colgroupHtml='<colgroup>'+ownerCol+widths.map(w=>`<col style="width:${w}">`).join('')+'</colgroup>';
+      const colCls=['acct','name','dca','qty','avg','cur','val','pl','pct','act'];
+      colgroupHtml='<colgroup>'+ownerCol+widths.map((w,k)=>`<col class="hc-${colCls[k]}" style="width:${w}">`).join('')+'</colgroup>';
     }
     const _fixedCls=_isFixed?' pt-table-fixed':'';
     const grpProfitText=grpItems.length===0||grpName==='현금'?'-':(grpKnownCount===0?'산정 제외':gSign+'₩'+Math.abs(Math.round(grpProfit)).toLocaleString()+' ('+gSign+grpProfitPct.toFixed(2)+'%)');
