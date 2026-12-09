@@ -92,7 +92,7 @@ assert.match(scriptSource, /closeAddModal\(\);\s*closeTradeModal\(\);/, 'Esc 로
 
 // ── 다크 테마에서 보이지 않던 것들 ─────────────────────────────
 assert.match(styleSource, /\.btn-action\{[^}]*color:var\(--mut\)/, '관리 버튼은 글자색을 정한다 — 안 정하면 버튼 기본색(검정)이라 다크에서 안 보인다')
-assert.match(workspaceSource, /:where\(a\)\{color:var\(--acc\)\}/, '색을 정하지 않은 링크도 테마 강조색을 쓴다')
+assert.match(workspaceSource, /:where\(a\)\{color:var\(--acc-tx\)\}/, '색을 정하지 않은 링크도 테마 강조색 글자(--acc-tx)를 쓴다')
 assert.match(workspaceSource, /\.fin-ice-seg\.l3\{color:var\(--on-acc\)/, '계좌 막대 글자는 바탕(강조색) 위 글자 토큰')
 assert.doesNotMatch(scriptSource, /ticks:\{font:\{size:(9|10|11)\}/, '차트 눈금 글자도 12px 아래로 내려가지 않는다')
 const dark = styleSource.slice(styleSource.indexOf('--t1:#e7e9ee'), styleSource.indexOf('--t1:#e7e9ee') + 60)

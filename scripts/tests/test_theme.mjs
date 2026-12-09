@@ -91,6 +91,30 @@ assert.match(style, /:root \{[^}]*--nav-on:#1a52ad;/);
 assert.match(style, /:root \{[^}]*--warn:#d97706;--warn-tx:#8f4504;/);
 assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--warn-tx:var\(--warn\);/);
 for (const [name, src] of [['style.css', style], ['workspace-ui.css', ws]]) assert.doesNotMatch(src, /(^|[^-\w])color:var\(--warn\)/m, `${name}: 경고 글자색은 --warn-tx`);
+// 강조색 글자는 --acc-tx(2026-12-09 '제안대로') — 라이트 #2a6fdb 글자는 파란 빛 위에서 3.6:1 이라 --nav-on 과 같은 진한 파랑,
+// 다크는 한 단계 밝은 파랑, 네이비는 --acc 그대로. 막대·테두리·바탕·포커스 선은 --acc. 경고 주황(--warn-tx)과 같은 짝.
+assert.match(style, /:root \{[^}]*--acc:#2a6fdb;--on-acc:#ffffff;[^}]*--acc-tx:#1a52ad;/);
+assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--acc-tx:#93b4ff;/);
+assert.match(style, /\[data-theme="navy"\] \{[^}]*--acc:#5cceea;--on-acc:#03222c;--acc-tx:var\(--acc\);/);
+{
+  const all = { 'style.css': style, 'workspace-ui.css': ws, 'etf-explorer.css': fs.readFileSync(new URL('etf-explorer.css', root), 'utf8'), 'index.html': fs.readFileSync(new URL('index.html', root), 'utf8') };
+  for (const f of ['script.js', 'cobalt.js', 'finance.js', 'workspace-pages.js', 'navigation.js', 'simulator.js', 'etf-explorer.js']) all[f] = readSource(f);
+  for (const f of fs.readdirSync(new URL('pages/', root))) if (f.endsWith('.js')) all['pages/' + f] = fs.readFileSync(new URL('pages/' + f, root), 'utf8');
+  for (const [name, src] of Object.entries(all)) {
+    assert.doesNotMatch(src, /(^|[^-\w])color:\s*var\(--acc\)/m, `${name}: 강조색 글자는 --acc-tx`);
+    assert.doesNotMatch(src, /color:\$\{[^}]*'var\(--(acc|warn)\)'/, `${name}: 글자색 삼항식에도 --acc-tx·--warn-tx`);
+  }
+}
+// 라이트 손실 빨강 글자도 파란 빛 위에서 4.5:1(#b8304e 는 4.3:1 인 곳이 있었다), 네이비는 남색 위라 밝은 빨강
+assert.match(style, /:root \{[^}]*--dn:#b02c4a;/);
+assert.match(style, /\[data-theme="navy"\] \{[^}]*--dn:#ff9696;/);
+// 네이비 배경 빛은 사이드바 환율 칸·첫 지표 칸 뒤를 비킨다(2026-12-09) — 왼쪽 위(14% 18%) 빛을 다시 두지 않는다
+{
+  const navy = style.slice(style.indexOf('    [data-theme="navy"] {'));
+  const block = navy.slice(0, navy.indexOf('}'));
+  assert.doesNotMatch(block.match(/--app-mesh:[^;]*;/)[0], /at 14% 18%/, '네이비 빛이 사이드바 위로 돌아오지 않는다');
+  assert.match(block, /--glass:rgba\(255,255,255,\.06\);/);
+}
 assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--nav-on:#f2f4f7;/);
 assert.match(style, /\[data-theme="navy"\] \{[^}]*--acc:#5cceea;[^}]*--nav-on:var\(--acc\);/);
 assert.match(ws, /#page-sections a\[aria-current\]\{color:var\(--nav-on\);box-shadow:inset 0 -2px 0 var\(--nav-on\)\}/);

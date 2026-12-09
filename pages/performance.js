@@ -310,7 +310,7 @@ function cbRenderPerf(){
           <div class="cb-perf-detail-head">
             <span>구분</span>
             <span class="cb-perf-bar-head">${tf} 수익률</span>
-            ${CB_PERF_TFS.map(t=>`<span style="${t===tf?'color:var(--acc);font-weight:800':''}">${t}</span>`).join('')}
+            ${CB_PERF_TFS.map(t=>`<span style="${t===tf?'color:var(--acc-tx);font-weight:800':''}">${t}</span>`).join('')}
             <span><span data-tip="같은 기간 S&P 500 수익률과의 차이 (이 줄 − S&P 500). KOSPI 줄은 두 지수의 차이입니다.">S&amp;P 500 대비</span></span>
             <span><span data-tip="Max Drawdown — 선택 기간 중 고점 대비 최대 하락폭. 낙폭이 작을수록 하락장 방어력이 좋았다는 뜻입니다.">MDD</span></span>
           </div>

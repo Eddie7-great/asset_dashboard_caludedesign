@@ -31,6 +31,9 @@
       /* 강조 숫자 카드(홈 투자자산 총액) */
       --kpi-hi-bg:#18213a;--kpi-hi-tx:#ffffff;--kpi-hi-mut:#c9d3e6;
       --acc:#2a6fdb;--on-acc:#ffffff;
+      /* 강조색 글자(링크 ›·선택 표시·강조 숫자) — 막대·테두리·바탕은 --acc, 글자는 --acc-tx. 라이트 #2a6fdb 글자는 유리판 뒤 파란 빛 위에서
+         3.6~4.4:1 이라 --nav-on 과 같은 진한 파랑(2026-12-09 '제안대로'). 대비는 화면 픽셀로 잰 값 */
+      --acc-tx:#1a52ad;
       /* 지금 보고 있는 화면을 알리는 글자·밑줄(세부 메뉴·보기 전환 탭) — 테마마다 바탕 빛에 맞춘다(2026-11-25) */
       --nav-on:#1a52ad;
       /* 표 머리줄처럼 위에 붙는 줄 — 반투명 + 뒤 흐림이라 유리판과 같은 색으로 보인다(2026-11-25) */
@@ -45,7 +48,7 @@
       --ma-20:#d6a300;--ma-60:#6a4ce2;--ma-120:#1f8fb3;--ma-200:#4a5160;
       --acc-soft:rgba(42,111,219,.10);--acc-soft2:rgba(42,111,219,.20);
       --t1:#18213a;--t2:#4a5878;--t3:#596783;
-      --up:#0f6b3a;--div-bar:#3f63c9;--flow-in:#3f63c9;--dn:#b8304e;--warn:#d97706;--warn-tx:#8f4504;--gold:#b8860b;--purple:#7c3aed;
+      --up:#0f6b3a;--div-bar:#3f63c9;--flow-in:#3f63c9;--dn:#b02c4a;--warn:#d97706;--warn-tx:#8f4504;--gold:#b8860b;--purple:#7c3aed;
       --grid:rgba(24,40,80,.08);
       /* 말풍선·차트 설명 상자는 테마를 따른다(2026-11-25 사용자 요청 — 다크에서 어떤 건 흰 상자, 어떤 건 검은 상자였다).
          모든 설명 상자(.table-float-tip·차트 hover·Chart.js·Plotly)가 이 세 토큰만 쓴다. */
@@ -161,6 +164,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       --modal-bg:rgba(20,22,28,.97);--border-light:rgba(255,255,255,.09);--border-dark:rgba(255,255,255,.16);
       --gshadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.45);
       --acc:#7aa2ff;--on-acc:#0b1020;--acc2:#38bdf8;--acc3:#a78bfa;
+      --acc-tx:#93b4ff;
       /* 그라파이트(무채색) 바탕에서는 파란 밑줄이 따로 논다 — 지금 화면 표시는 밝은 회백색 */
       --nav-on:#f2f4f7;--sticky-bg:rgba(30,32,38,.55);
       --acct-gen:#8fb0ea;--acct-isa:#5fd0c0;--acct-pen:#e3b25c;
@@ -181,16 +185,21 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       --bg1:#0a2240;--bg2:#071a2c;
       /* 네이비 = '아틱 시안'(남색 바탕 + 청록 빛, 은은하게 — 2026-11-25 사용자 선택). 유리판은 색 없는 흰 투명 */
       --app-base:linear-gradient(160deg,#071a2c,#0a2240 50%,#061526);
-      --app-mesh:radial-gradient(55vw 50vw at 14% 18%,rgba(34,211,238,.22),transparent 70%),radial-gradient(45vw 42vw at 88% 12%,rgba(56,189,248,.20),transparent 70%),radial-gradient(52vw 48vw at 62% 78%,rgba(14,165,233,.22),transparent 70%),radial-gradient(40vw 36vw at 30% 95%,rgba(103,232,249,.16),transparent 70%);
-      --glass:rgba(255,255,255,.075);--glass-hover:rgba(255,255,255,.11);
+      /* 빛 자리(2026-12-09 '제안대로'): 왼쪽 위 빛이 사이드바 환율 칸·첫 지표 칸 뒤에 있어 보조 글자가 2.8:1 — 화면 위 가운데 밖으로
+         올리고, 네 빛을 조금 옅게·오른쪽 아래로. 색(아틱 시안)은 그대로 */
+      --app-mesh:radial-gradient(55vw 50vw at 52% -12%,rgba(34,211,238,.16),transparent 70%),radial-gradient(45vw 42vw at 92% 8%,rgba(56,189,248,.14),transparent 70%),radial-gradient(52vw 48vw at 70% 86%,rgba(14,165,233,.15),transparent 70%),radial-gradient(40vw 36vw at 96% 104%,rgba(103,232,249,.10),transparent 70%);
+      /* 유리 바탕·윗변 반사를 다크 수준으로(.075→.06, 반사 .16→.08) — 카드 왼쪽 위 제목·이름표 자리가 밝아져 글자가 묻혔다 */
+      --glass:rgba(255,255,255,.06);--glass-hover:rgba(255,255,255,.11);
       --glass-edge:rgba(255,255,255,.22);--glass-hi:rgba(255,255,255,.35);--glass-rim:rgba(255,255,255,.06);
-      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.06));
+      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.015) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.03));
       --panel-border:rgba(255,255,255,.2);--inner-bg:rgba(255,255,255,.06);
       --modal-bg:rgba(12,32,56,.97);--border-light:rgba(255,255,255,.12);--border-dark:rgba(255,255,255,.18);
       --gshadow:0 1px 2px rgba(0,6,24,.3),0 14px 36px rgba(0,0,0,.30);
       --t1:#eef3ff;--t2:#c6d1ea;--t3:#a9b6d4;
+      /* 손실 빨강 글자 — 남색 바탕 위 #f87171 은 2.6~4.4:1 이라 네이비만 밝은 빨강(2026-12-09) */
+      --dn:#ff9696;
       /* 강조색은 바탕 빛(아틱 시안)과 같은 청록 계열(2026-11-25 — 예전 남보라 #82a8ff 는 청록 바탕 위에서 따로 놀았다) */
-      --acc:#5cceea;--on-acc:#03222c;--acc-soft:rgba(92,206,234,.15);--acc-soft2:rgba(92,206,234,.30);--hover-bg:rgba(92,206,234,.07);
+      --acc:#5cceea;--on-acc:#03222c;--acc-tx:var(--acc);--acc-soft:rgba(92,206,234,.15);--acc-soft2:rgba(92,206,234,.30);--hover-bg:rgba(92,206,234,.07);
       --nav-on:var(--acc);--sticky-bg:rgba(10,38,62,.5);
       --acct-gen:#7fb8e6;
       --grid:rgba(170,200,255,.12);
@@ -367,7 +376,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .pt-table tbody tr:hover{background:var(--hover-bg)}
     /* 티커: 음영(배경) 없이 텍스트만 */
     .pt-table .tkr-txt{font-size:var(--fs-micro);color:var(--lab);font-weight:500}
-    .pt-table .broker-txt{font-size:var(--fs-cap);color:var(--acc);font-weight:600}
+    .pt-table .broker-txt{font-size:var(--fs-cap);color:var(--acc-tx);font-weight:600}
     /* 자산 내역도 가족 자산·배당 관리와 같은 행 타이포그래피/색상 체계를 사용한다. */
     #view-holdings .pt-group{border-radius:var(--r-lg);}
     #view-holdings .pt-group-header{padding:13px 15px;background:var(--panel);border-color:var(--bd);border-radius:var(--r-lg) 12px 0 0}
@@ -418,10 +427,10 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     /* [5] 정렬 가능한 테이블 헤더 */
     /* 정렬 헤더: 우측 패딩을 본문 td(12px)와 동일하게 맞춰 헤더 텍스트와 숫자열 정렬선 일치 */
     .pt-table th.sortable{cursor:pointer;user-select:none;position:relative;padding-right:12px}
-    .pt-table th.sortable:hover{background:var(--hover-bg);color:var(--acc)}
+    .pt-table th.sortable:hover{background:var(--hover-bg);color:var(--acc-tx)}
     .pt-table th.sortable::after{content:'↕';position:absolute;right:0;top:50%;transform:translateY(-50%) scale(.7);font-size:var(--fs-cap);opacity:.4}
-    .pt-table th.sort-asc::after{content:'↑';opacity:1;color:var(--acc)}
-    .pt-table th.sort-desc::after{content:'↓';opacity:1;color:var(--acc)}
+    .pt-table th.sort-asc::after{content:'↑';opacity:1;color:var(--acc-tx)}
+    .pt-table th.sort-desc::after{content:'↓';opacity:1;color:var(--acc-tx)}
     /* 주식/가상화폐/금 표 컬럼 폭 동일화(세로 줄 맞춤) — 동일 colgroup + 고정 레이아웃 */
     .pt-table-fixed{table-layout:fixed}
     .pt-table-fixed th,.pt-table-fixed td{overflow:hidden;text-overflow:ellipsis}
@@ -429,7 +438,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     @media (max-width:768px){.pt-table-fixed{table-layout:auto}.pt-table-fixed col{width:auto}}
     /* [9] editable-val 인라인 크기 고정 */
     .editable-val{cursor:pointer;border-bottom:1px dashed var(--acc);transition:color .2s;display:inline}
-    .editable-val:hover{color:var(--acc);background:var(--inner-bg)}
+    .editable-val:hover{color:var(--acc-tx);background:var(--inner-bg)}
     /* 접근성 개선으로 span → button 으로 바뀐 요소들(정렬 헤더·인라인 편집 값).
        버튼 기본 크롬(2px outset 테두리·#efefef 배경·Arial·검정 글자)이 그대로 남아
        표가 입력 상자처럼 보였고, color:black 이라 다크/네이비에서 회색 상자 위 검은
@@ -444,7 +453,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .editable-val-button{display:inline;border-bottom:1px dashed var(--acc)}
     /* 헤더 전체가 클릭 영역이 되도록 셀을 채운다 (정렬 화살표는 th::after) */
     .table-sort-btn{display:block;width:100%}
-    .table-sort-btn:hover{color:var(--acc)}
+    .table-sort-btn:hover{color:var(--acc-tx)}
     .editable-val-button:focus-visible,
     .table-sort-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
     .editable-input{width:80px!important;min-width:60px!important;max-width:100px!important;padding:3px 6px!important;font-size:var(--fs-cap)!important;display:inline-block!important}
@@ -741,8 +750,8 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cf-summary-pending{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px 10px;border-radius:var(--r-md);background:var(--inner-bg);font-size:var(--fs-micro);line-height:1.5;color:var(--t2)}
     .cf-summary-pending b{color:var(--warn-tx)}
     .cf-summary-pending button{border:1px solid var(--border-dark);background:transparent;color:var(--t2);border-radius:var(--r-md);padding:4px 9px;font:600 var(--fs-cap) var(--font-ui);cursor:pointer;white-space:nowrap}
-    .cf-summary-pending button:hover{border-color:var(--acc);color:var(--acc)}
-    .cf-xfer-tag{font-size:var(--fs-cap);font-weight:700;color:var(--acc);background:var(--acc-soft);border-radius:var(--r-sm);padding:1px 6px}
+    .cf-summary-pending button:hover{border-color:var(--acc);color:var(--acc-tx)}
+    .cf-xfer-tag{font-size:var(--fs-cap);font-weight:700;color:var(--acc-tx);background:var(--acc-soft);border-radius:var(--r-sm);padding:1px 6px}
     .cf-row-muted td{color:var(--t3)}
     .cf-section-tabs{display:inline-flex;align-self:flex-start;border-radius:var(--r-md);flex-shrink:0}
     .cf-section-tab{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--t3);border-radius:var(--r-md);padding:6px 13px;font:700 var(--fs-cap)/1 var(--font-ui);cursor:pointer;white-space:nowrap}
@@ -918,7 +927,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-tax-ts-status{font-size:var(--fs-cap);color:var(--lab)}
     .cb-tax-ts-status[data-tone="ok"]{color:var(--up)}
     .cb-tax-ts-status[data-tone="warn"]{color:var(--warn-tx)}
-    .cb-tax-ts-dday{font-size:var(--fs-body);color:var(--acc);font-weight:700}
+    .cb-tax-ts-dday{font-size:var(--fs-body);color:var(--acc-tx);font-weight:700}
     .cb-tax-ts-list{display:flex;flex-direction:column}
     /* 2026-11-24: 머리줄 한 번 + 사람마다 한 줄 — 소유주 | 연금저축 | IRP | ISA(참고) | 공제 대상 막대. 저장 버튼 없음(자동 저장) */
     .cb-tax-ts-row{display:grid;grid-template-columns:minmax(76px,.6fr) repeat(3,minmax(104px,.9fr)) minmax(260px,2.8fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}

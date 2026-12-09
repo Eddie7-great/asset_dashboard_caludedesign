@@ -1,5 +1,6 @@
 # 건드리면 안 되는 것
 
+- 2026-12-09 강조색 글자: 글자에 `color:var(--acc)` 를 다시 쓰지 않는다(→ 라이트 파란 빛 위 3.6:1) — `--acc-tx`. JS 삼항식(`color:${c?'var(--acc)':…}`)도 같다. 네이비 `--app-mesh` 에 왼쪽 위 `14% 18%` 빛을 되돌리지 않는다(→ 사이드바 환율 이름 2.8:1). test_theme.mjs.
 - 2026-12-08 화면 틀: 화면 맨 위 카드는 머리줄 선 아래 10px 에서 시작하고 카드끼리 간격은 모든 화면 12px(프로 격자 화면 포함, 사용자 결정). 종목 찾기 묶음(`#cb-trend2`…`#cb-screen2`)은 자식 margin 을 0!important 로 지우므로 위 여백은 `padding-top:10px` 로 준다 — 빼면 카드가 머리줄 선에 붙는다. 예전 화면(보유 목록·현금 흐름·비중 지도)도 workspace-ui.css 의 `#view-*.active` 여백(위 10px·오른쪽 6px)으로 같은 틀에 맞춘다.
 - 2026-12-08 현금 흐름 지표 줄: 넓은 칸(들어온 돈) 금액만 크게 두지 않는다 — 1600px 아래(휴대폰 포함)에서 보통 칸이 `--fs-sub` 로 줄 때 넓은 칸도 함께 준다(`.pro-kpis.is-cf.is-six`, `test_ui_followups.mjs`). `.is-six` 를 빼면 `.pro-kpis.is-six .pro-kpi.is-wide`(1280px 아래)에 져서 다시 커진다.
 - 2026-12-08 로그인 C1: `attemptLogin` 에서 `.login-btn` 의 `textContent` 를 바꾸지 않는다(→ 아이콘이 지워진다 — `aria-label` 만). 로그인 폼에 `glass-panel` 클래스를 다시 붙이거나 `.login-card` 를 유리판 목록에 넣지 않는다 — C1은 판 없이 입력칸만 유리다.

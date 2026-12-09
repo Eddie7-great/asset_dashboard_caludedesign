@@ -5,6 +5,7 @@
 //   node scripts/screen-review/review.mjs shot --out <폴더> [--views cdash,perf2] [--themes light,navy,dark]
 //        [--widths 1440] [--repo <앱 폴더>] [--inject a.js,b.js] [--impeccable <detect-antipatterns-browser.js>]
 //   node scripts/screen-review/review.mjs compare --before <폴더> --after <폴더> --out <그림.png> [--view cdash] [--width 1440]
+//   node scripts/screen-review/review.mjs contrast [--views cdash,perf2] [--themes light,navy,dark] [--repo <앱 폴더>] [--inject a.css] [--out 결과.json]
 //
 // 브라우저 밖으로는 나가지 않는다: /api/* 는 가짜 응답, CDN·글꼴은 npm 꾸러미를 받아 대신 준다(클라우드 프록시가 CDN 을 막는다).
 import fs from 'node:fs'
@@ -144,6 +145,64 @@ async function shot(o) {
   if (o.impeccable) fs.writeFileSync(path.join(out, 'impeccable.json'), JSON.stringify(report, null, 1))
 }
 
+// 글자 대비를 실제 화면 픽셀로 잰다 — 유리판(반투명+흐림) 뒤 그라데이션이 섞인 진짜 바탕을 쓰려고,
+// 글자를 투명하게 한 화면을 찍어 글자 상자 안 픽셀 평균을 바탕으로 본다(검사기는 유리판 뒤를 잘못 잰다).
+async function contrast(o) {
+  const { chromium } = require('playwright')
+  const repo = path.resolve(o.repo || REPO_DEFAULT)
+  const browser = await chromium.launch()
+  const { p, errors } = await openApp(browser, repo, Number(o.width || 1440))
+  for (const f of list(o.inject, '')) await p.addStyleTag({ content: fs.readFileSync(path.resolve(f), 'utf8') })
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]) }
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) }
+  const rows = []
+  for (const theme of list(o.themes, 'light,navy,dark')) for (const view of list(o.views, 'cdash')) {
+    await p.evaluate(([t, v]) => { setTheme(t); switchView(v) }, [THEME_KEY[theme] || theme, view])
+    await p.waitForTimeout(1500)
+    const items = await p.evaluate(() => {
+      document.querySelectorAll('.is-entering').forEach(e => e.classList.remove('is-entering'))
+      const cs = getComputedStyle(document.body), tok = {}
+      for (const t of ['--t1', '--t2', '--t3', '--acc', '--acc-tx', '--nav-on', '--up', '--dn', '--warn', '--warn-tx']) {
+        const d = document.createElement('i'); d.style.color = cs.getPropertyValue(t); document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); (tok[c] = tok[c] || []).push(t)
+      }
+      const res = [], W = innerWidth, H = innerHeight
+      for (const el of document.querySelectorAll('body *')) {
+        const txt = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('')
+        if (!txt || el.closest('.modal,[hidden],#login-overlay,.boot-splash,[aria-hidden="true"]')) continue
+        const r = el.getBoundingClientRect(), st = getComputedStyle(el)
+        if (r.width < 4 || r.height < 6 || r.bottom < 0 || r.top > H - 10 || r.right < 0 || r.left > W || st.visibility === 'hidden' || +st.opacity < .2) continue
+        res.push({ txt: txt.slice(0, 24), color: st.color, tok: (tok[st.color] || []).join('/'), fs: st.fontSize, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) })
+      }
+      return res
+    })
+    const st = await p.addStyleTag({ content: '*{color:transparent!important;text-shadow:none!important}svg text{fill:transparent!important}' })
+    await p.waitForTimeout(250)
+    const shot = (await p.screenshot()).toString('base64')
+    await st.evaluate(e => e.remove())
+    const bgs = await p.evaluate(async ([b64, boxes]) => {
+      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+      const d = g.getImageData(0, 0, c.width, c.height)
+      return boxes.map(({ x, y, w, h }) => { const s = [0, 0, 0]; let n = 0
+        for (let yy = Math.max(0, y); yy < Math.min(d.height, y + h); yy += 2) for (let xx = Math.max(0, x); xx < Math.min(d.width, x + w); xx += 2) { const i = (yy * d.width + xx) * 4; s[0] += d.data[i]; s[1] += d.data[i + 1]; s[2] += d.data[i + 2]; n++ }
+        return n ? s.map(v => Math.round(v / n)) : [255, 255, 255] })
+    }, [shot, items])
+    items.forEach((it, k) => {
+      const fg = it.color.match(/[\d.]+/g).map(Number), a = fg[3] ?? 1, bg = bgs[k]
+      rows.push({ theme, view, ...it, bg, cr: +ratio([0, 1, 2].map(i => fg[i] * a + bg[i] * (1 - a)), bg).toFixed(2) })
+    })
+  }
+  await browser.close()
+  for (const theme of [...new Set(rows.map(r => r.theme))]) {
+    const rs = rows.filter(r => r.theme === theme), bad = rs.filter(r => r.cr < 4.5), min = {}
+    for (const r of rs) { const k = r.tok || r.color; min[k] = Math.min(min[k] ?? 99, r.cr) }
+    console.log(`${theme}: 4.5:1 미달 ${bad.length}/${rs.length} | 가장 낮은 값 ` + Object.entries(min).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(' · '))
+    for (const r of bad.slice(0, 40)) console.log(`   ${r.cr.toFixed(2)} ${r.view} "${r.txt}" ${r.tok || r.color} ${r.fs}`)
+  }
+  if (errors.length) console.log('스크립트 오류:\n  ' + [...new Set(errors)].join('\n  '))
+  if (o.out) fs.writeFileSync(path.resolve(o.out), JSON.stringify(rows, null, 1))
+}
+
 // 전(위)·후(아래) × 라이트·네이비·다크(가로) 한 장. 이미지 파일 이름은 shot 이 만든 `<view>-<theme>-<width>.png`.
 async function compare(o) {
   const { chromium } = require('playwright')
@@ -172,4 +231,5 @@ const o = args(process.argv.slice(2))
 const cmd = o._[0]
 if (cmd === 'shot') await shot(o)
 else if (cmd === 'compare') await compare(o)
-else { console.log('쓰는 법: review.mjs shot --out <폴더> ... | review.mjs compare --before <폴더> --after <폴더> --out <그림.png>'); process.exitCode = 1 }
+else if (cmd === 'contrast') await contrast(o)
+else { console.log('쓰는 법: review.mjs shot --out <폴더> ... | review.mjs compare --before <폴더> --after <폴더> --out <그림.png> | review.mjs contrast --views cdash'); process.exitCode = 1 }

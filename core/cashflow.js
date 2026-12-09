@@ -704,7 +704,7 @@ function renderCfDivPanel() {
     </div>`;
   }).join('');
   el.innerHTML = `
-    <div class="card-title" style="margin-bottom:6px">${cfScopeLabel()} ${year}년 배당 수입 <span style="font-size:var(--fs-cap);font-weight:normal;color:var(--acc)">₩${Math.round(total).toLocaleString()}</span></div>
+    <div class="card-title" style="margin-bottom:6px">${cfScopeLabel()} ${year}년 배당 수입 <span style="font-size:var(--fs-cap);font-weight:normal;color:var(--acc-tx)">₩${Math.round(total).toLocaleString()}</span></div>
     <div style="display:flex;gap:2px;align-items:flex-end;padding:4px 0">${bars}</div>`;
 }
 
