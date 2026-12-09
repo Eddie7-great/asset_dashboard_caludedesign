@@ -1301,24 +1301,28 @@ function cbVizCols(vals, o={}){
 }
 // 0 을 가로선으로 둔 위·아래 막대(오른 것·남은 것 --up 위로, 내린 것·모자란 것 --dn 아래로). 값이 많으면 틈을 줄인다.
 // o.hi = 진하게 둘 칸 번호들(나머지는 옅게), o.w = 막대 폭 px(기본 9 — 달 6개처럼 적으면 넓게).
+// o.max = 위아래 눈금 고정(±max, 넘는 값은 끝까지) — 조용한 날을 부풀리지 않는다(성과 변동성). 없으면 가장 큰 값에 맞춘다.
 function cbVizDiv(vals, o={}){
   const a=(vals||[]).filter(Number.isFinite); if(!a.length) return '';
-  const mp=Math.max(0,...a), mn=Math.max(0,...a.map(v=>-v)), tot=mp+mn; if(!(tot>0)) return '';
+  const fx=o.max>0?o.max:0, mp=fx||Math.max(0,...a), mn=fx||Math.max(0,...a.map(v=>-v)), tot=mp+mn; if(!(tot>0)) return '';
   const z=mp/tot*100, hi=Array.isArray(o.hi)?o.hi:null;
-  return cbVizBox('div'+(a.length>40?' is-dense':''),a.map((v,k)=>`<span${hi&&!hi.includes(k)?' class="is-dim"':''}>${v>0?`<i style="bottom:${cbVizF(100-z)}%;height:${cbVizF(v/tot*100)}%"></i>`:v<0?`<i class="is-dn" style="top:${cbVizF(z)}%;height:${cbVizF(-v/tot*100)}%"></i>`:''}</span>`).join(''),`--z:${cbVizF(z)}%${o.w?`;--w:${o.w}px`:''}`);
+  return cbVizBox('div'+(a.length>40?' is-dense':''),a.map((v,k)=>`<span${hi&&!hi.includes(k)?' class="is-dim"':''}>${v>0?`<i style="bottom:${cbVizF(100-z)}%;height:${cbVizF(Math.min(z,v/tot*100))}%"></i>`:v<0?`<i class="is-dn" style="top:${cbVizF(z)}%;height:${cbVizF(Math.min(100-z,-v/tot*100))}%"></i>`:''}</span>`).join(''),`--z:${cbVizF(z)}%${o.w?`;--w:${o.w}px`:''}`);
 }
 // 얇은 나눔 막대 — 조각 사이 2px 틈, 양 끝만 둥글게. parts: [{v, c, op}]
 function cbVizSeg(parts){
   const p=(parts||[]).filter(x=>x&&Number.isFinite(x.v)&&x.v>0), tot=p.reduce((s,x)=>s+x.v,0); if(!(tot>0)) return '';
   return cbVizBox('seg',`<span class="pro-viz-seg">${p.map(x=>`<i style="flex-grow:${cbVizF(x.v/tot*100)};background:${x.c}${x.op!=null?`;opacity:${x.op}`:''}"></i>`).join('')}</span>`);
 }
-// 눈금 막대 — 같은 색 옅은 바탕 위 채움. o.marks = 아래 작은 눈금(경계), o.tick = 견줄 값 세로 눈금, o.color.
+// 눈금 막대 — 같은 색 옅은 바탕 위 채움. o.marks = 아래 작은 눈금(경계), o.tick = 견줄 값 세로 눈금(o.tickColor 로 색), o.color.
+// o.lo(음수) = 왼쪽 끝 값 — 0 세로선을 긋고 0 부터 v 까지 칠한다(성과 수익률·S&P 500·KOSPI 처럼 음수가 섞인 칸끼리 한 눈금).
 function cbVizMeter(v, max, o={}){
-  if(!Number.isFinite(v)||!(max>0)) return '';
-  const X=t=>cbVizF(Math.max(0,Math.min(100,t/max*100)));
-  return cbVizBox('meter',`<span class="pro-viz-track"><i style="width:${X(v)}%"></i></span>`
+  const lo=Number.isFinite(o.lo)&&o.lo<0?o.lo:0;
+  if(!Number.isFinite(v)||!(max>lo)) return '';
+  const P=t=>Math.max(0,Math.min(100,(t-lo)/(max-lo)*100)), X=t=>cbVizF(P(t));
+  const fill=lo<0?`<i style="left:${X(Math.min(0,v))}%;width:${cbVizF(P(Math.max(0,v))-P(Math.min(0,v)))}%"></i>`:`<i style="width:${X(v)}%"></i>`;
+  return cbVizBox('meter',`<span class="pro-viz-track">${fill}</span>`+(lo<0?`<i class="is-zero" style="left:${X(0)}%"></i>`:'')
     +(o.marks||[]).map(t=>`<i class="is-mark" style="left:${X(t)}%"></i>`).join('')
-    +(Number.isFinite(o.tick)?`<i class="is-tick" style="left:${X(o.tick)}%"></i>`:''),`--viz-c:${o.color||'var(--acc)'}`);
+    +(Number.isFinite(o.tick)?`<i class="is-tick" style="left:${X(o.tick)}%${o.tickColor?`;background:${o.tickColor}`:''}"></i>`:''),`--viz-c:${o.color||'var(--acc)'}`);
 }
 // 점 띠 — 한 줄 위 값마다 점. pts: [{x 0~1, d 지름 px, op}], o.mark = 굵은 세로 눈금(평균·전체), o.grid = 작은 눈금, o.now = 오늘 점.
 function cbVizDots(pts, o={}){

@@ -237,6 +237,8 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
 .pro-viz-track>i{position:absolute;left:0;top:0;bottom:0;background:var(--viz-c)}
 .pro-viz.is-meter>.is-mark{position:absolute;top:20px;width:1px;height:4px;background:var(--t3)}
 .pro-viz.is-meter>.is-tick{position:absolute;top:6px;width:2px;height:16px;margin-left:-1px;border-radius:999px;background:var(--t1)}
+/* 0 이 가운데 있는 눈금 막대(cbVizMeter o.lo — 성과 수익률·지수)의 0 세로선. 견줄 값 눈금(.is-tick 2px 진한 색)보다 가늘고 옅다. */
+.pro-viz.is-meter>.is-zero{position:absolute;top:6px;width:1px;height:16px;margin-left:-.5px;background:var(--t3)}
 .pro-viz.is-dots>.pro-viz-plot{inset:0 5px}
 .pro-viz.is-dots>.pro-viz-plot::before{content:"";position:absolute;left:-5px;right:-5px;top:50%;border-top:1px solid var(--bd2)}
 .pro-viz.is-dots i{position:absolute;top:50%;transform:translate(-50%,-50%)}

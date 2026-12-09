@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 작은 그림(2026-12-09 사용자 결정 '시각화 극한까지' → '4화면 전부 넣기') — 지표 칸 아래 그림(cbViz*), 표 숫자 옆 막대(cbBarCell),
-// 홈 '앞으로 2주' 날짜 띠, 배당 종목 × 달 점 지도(test_ui_followups.mjs). 모두 이미 화면에 있는 값만 그린다 — 새 계산·지어낸 값 없음.
+// 홈 '앞으로 2주' 날짜 띠, 배당 종목 × 달 점 지도(test_ui_followups.mjs), 성과 지표 칸(2026-12-10 '성과만 넣기'). 모두 이미 화면에 있는 값만 그린다 — 새 계산·지어낸 값 없음.
 // 그림은 aria-hidden 이고 글자(숫자)를 담지 않는다 — 같은 숫자를 두 번 읽히지 않게.
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
@@ -54,6 +54,10 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
   assert.match(d, /style="--z:75%;--w:16px"/, '0 선 = 위 몫 75%')
   assert.match(d, /<span class="is-dim"><i style="bottom:25%;height:75%"><\/i><\/span><span><i class="is-dn" style="top:75%;height:25%"><\/i><\/span>/, '오른·남은 것은 위로, 내린·모자란 것은 아래로(--dn)')
   assert.match(ctx.cbVizDiv(Array.from({ length: 41 }, (_, k) => k - 20)), /class="pro-viz is-div is-dense"/, '값이 많으면 틈을 줄인다')
+  // 눈금 고정(±max) — 성과 변동성: 조용한 날은 작게 남고, 넘는 날은 끝까지
+  const fx = ctx.cbVizDiv([0.0075, -0.03], { max: 0.015 })
+  assert.match(fx, /style="--z:50%"/, '눈금 고정이면 0 선이 가운데')
+  assert.match(fx, /<span><i style="bottom:50%;height:25%"><\/i><\/span><span><i class="is-dn" style="top:50%;height:50%"><\/i><\/span>/)
 }
 // ── 나눔 막대 · 눈금 막대 · 점 띠 · 점 ──
 {
@@ -62,6 +66,12 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
   assert.equal(ctx.cbVizMeter(NaN, 100), '')
   const m = ctx.cbVizMeter(150, 100, { marks: [50], tick: 27.8, color: 'var(--acc)' })
   assert.match(m, /<span class="pro-viz-track"><i style="width:100%"><\/i><\/span><i class="is-mark" style="left:50%"><\/i><i class="is-tick" style="left:27\.8%"><\/i>/, '넘치면 100% 에서 멈춘다')
+  assert.doesNotMatch(m, /is-zero/, 'lo 가 없으면 0 선 없음(예전 그대로)')
+  // 0 이 가운데 있는 눈금(o.lo) — 성과 수익률·S&P 500·KOSPI 세 칸이 한 눈금
+  assert.match(ctx.cbVizMeter(0.05, 0.1, { lo: -0.05 }), /<span class="pro-viz-track"><i style="left:33\.33%;width:33\.33%"><\/i><\/span><i class="is-zero" style="left:33\.33%"><\/i>/, '0 세로선 + 0 부터 v 까지')
+  assert.match(ctx.cbVizMeter(-0.05, 0.1, { lo: -0.05 }), /<i style="left:0%;width:33\.33%"><\/i>/, '음수는 0 왼쪽으로')
+  assert.match(ctx.cbVizMeter(-0.02, 0, { lo: -0.04 }), /<i style="left:50%;width:50%"><\/i><\/span><i class="is-zero" style="left:100%">/, '모두 음수면 0 이 오른쪽 끝')
+  assert.match(ctx.cbVizMeter(1, 3, { tick: 2, tickColor: 'var(--acc)' }), /<i class="is-tick" style="left:66\.67%;background:var\(--acc\)"><\/i>/, '견줄 값 눈금 색')
   const dots = ctx.cbVizDots([{ x: -0.2 }, { x: 0.5, d: 12, op: 0.4 }], { mark: 0.25, grid: [0, 1], now: 0 })
   assert.match(dots, /<i class="is-dot" style="left:0%"><\/i><i class="is-dot" style="left:50%;--d:12px;opacity:0\.4"><\/i><i class="is-mark" style="left:25%"><\/i>/)
   assert.match(dots, /<i class="is-grid" style="left:100%"><\/i><i class="is-now" style="left:0%"><\/i>/)
@@ -114,6 +124,43 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
   assert.match(css, /#cf-detail-table \.pro-barcell>span:last-child\{min-width:10ch\}/, '금액 길이가 달라도 막대 시작이 같은 자리')
   assert.match(css, /#cf-detail-table col\.cf-col-amt\{width:108px\}/, '금액 칸 폭은 CSS(인라인 폭 아님)')
   assert.doesNotMatch(fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), /<col class="cf-col-amt" style=/)
+}
+// ── 성과 지표 칸(2026-12-10 소연 '성과만 넣기') ──
+{
+  vm.runInContext(cobalt.match(/const CB_PERF_VIZ_DAYS=[^;]*;/)[0].replace('const ', 'var '), ctx)
+  for (const f of ['cbPerfWeekday', 'cbPerfKpiViz']) vm.runInContext(fnSrc(cobalt, f), ctx)
+  const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const days = Array.from({ length: 61 }, (_, k) => ({ date: key(new Date(2026, 9, 1 + k)), r: k % 2 ? 0.01 : -0.005 }))
+  const real = { mode: 'daily', days, st: { cum: 0.077, vol: 0.12, sharpe: 1.07, mdd: -0.1, now: -0.014 }, pts: [{ b: {} }, { b: { 'S&P 500': -0.031, KOSPI: 0.029 } }] }
+  const v = ctx.cbPerfKpiViz(real)
+  // 세 칸 한 눈금 −3.1%~+7.7% → 0 은 28.7% 자리
+  assert.match(v.twr, /--viz-c:var\(--acc\)/)
+  assert.match(v.twr, /<i style="left:28\.7%;width:71\.3%"><\/i><\/span><i class="is-zero" style="left:28\.7%"><\/i>/, '내 수익률 = 강조색 막대')
+  assert.match(v.sp, /<i style="left:0%;width:28\.7%"><\/i>[\s\S]*<i class="is-tick" style="left:100%;background:var\(--acc\)"><\/i>/, '지수 = 회색 막대, 강조색 눈금 = 내 수익률')
+  assert.match(v.sp, /--viz-c:var\(--t3\)/)
+  assert.match(v.ks, /<i style="left:28\.7%;width:26\.85%"><\/i>/)
+  assert.equal((v.vol.match(/<span>/g) || []).length, 30, '변동성 = 최근 거래일 30일(토·일 빼고)')
+  assert.match(v.vol, /style="--z:50%"/, '하루 등락 눈금 ±1.5% 고정')
+  assert.match(v.vol, /height:33\.33%/)
+  assert.match(v.sharpe, /<i style="width:35\.67%"><\/i><\/span><i class="is-tick" style="left:33\.33%"><\/i>/, '샤프 0~3, 눈금 1')
+  assert.match(v.mdd, /--viz-c:var\(--dn\)/)
+  assert.match(v.mdd, /<i style="width:50%"><\/i><\/span><i class="is-tick" style="left:7%"><\/i>/, '최대 낙폭 0~20% 깊이 막대, 눈금 = 지금 깊이')
+  assert.equal(v.flow, undefined, '순입금은 그림 없음(아래 넣은 돈과 값 변동과 같은 내용)')
+  assert.match(ctx.cbPerfKpiViz({ ...real, st: { ...real.st, mdd: -0.35 } }).mdd, /<i style="width:100%">/, '20% 보다 깊으면 그 깊이가 끝')
+  const mo = ctx.cbPerfKpiViz({ mode: 'monthly', st: { cum: 0.05, mdd: 0, now: 0, vol: null, sharpe: null }, pts: [{ b: { 'S&P 500': 0.02, KOSPI: null } }] })
+  assert.ok(mo.twr && mo.sp, '월말 기록이어도 수익률·지수 막대')
+  assert.equal(mo.ks, '', '지수 값이 없으면 그 칸 그림 없음')
+  assert.equal(mo.vol, undefined, '변동성·샤프는 매일 기록일 때만')
+  assert.equal(mo.mdd, undefined, '낙폭이 없으면 그림 없음')
+  assert.equal(Object.keys(ctx.cbPerfKpiViz({ mode: 'none' })).length, 0, '기록이 없으면 그림 없음')
+  for (const h of Object.values(v)) noText(h, '성과 지표 칸')
+  // 지표 줄 연결 — 칸(key)마다 그 칸의 그림
+  const perf = cobalt.slice(cobalt.indexOf('const pv=cbPerfKpiViz(real);'), cobalt.indexOf("],'is-perf');"))
+  const chunks = Object.fromEntries(perf.split("{key:'").slice(1).map(c => [c.slice(0, c.indexOf("'")), c]))
+  for (const k of ['twr', 'sp', 'ks', 'vol', 'sharpe', 'mdd']) assert.match(chunks[k], new RegExp(`viz:pv\\.${k},`), '성과 지표 ' + k)
+  assert.doesNotMatch(chunks.flow, /viz:/)
+  assert.match(cobalt, /return \{mode:'daily', pts, st, days,/, '일별 수익률을 넘겨 변동성 칸이 다시 계산하지 않는다')
+  assert.match(css, /\.pro-viz\.is-meter>\.is-zero\{[^}]*background:var\(--t3\)/, '0 세로선은 옅은 회색')
 }
 // ── 움직임·테마 ──
 {
