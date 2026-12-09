@@ -401,6 +401,7 @@ function switchCashFlowSection(section, btn) {
   });
   if (_cfSection === 'fixed') renderFixedCostView();
   else requestAnimationFrame(()=>{ if(typeof cfFlowRender==='function') cfFlowRender(); });   // 숨어 있던 동안 폭이 0 이었다
+  if (typeof navSideSync === 'function') navSideSync();   // PC 사이드바 하위 메뉴(월별·고정비)의 지금 표시
 }
 
 function _autoTransferActiveInMonth(at, y, m) {
@@ -624,6 +625,8 @@ function renderFixedCostView() {
   const monthNote=document.getElementById('cf-fixed-monthly-note');if(monthNote)monthNote.textContent=`${cfScopeLabel()} · ${included.length+dcaGroup.rows.length}개 항목`;
   const review=document.getElementById('cf-fixed-review-note');if(review)review.textContent=pending.length?`기존 자동이체 ${pending.length}건은 소유주와 고정비 여부를 확인해야 합계에 반영됩니다.`:'분류가 완료된 고정비만 합산합니다.';
   const badge=document.getElementById('cf-fixed-pending-badge');if(badge){badge.style.display=pending.length?'inline-flex':'none';badge.textContent=String(pending.length);}
+  // PC 사이드바 하위 메뉴 '고정비 관리' 옆 같은 숫자(navSideHtml 이 그릴 때는 위 배지를 읽는다)
+  document.querySelectorAll('.side-sub-badge[data-cf-pending]').forEach(b=>{b.hidden=!pending.length;b.textContent=String(pending.length);});
   const excludedToggle=document.getElementById('cf-fixed-excluded-toggle');if(excludedToggle){excludedToggle.style.display=excluded.length?'':'none';excludedToggle.textContent=_cfShowExcluded?`제외 항목 숨기기`:`제외 항목 ${excluded.length}건`;excludedToggle.classList.toggle('active',_cfShowExcluded);}
   const distEl=document.getElementById('cf-fixed-dist');if(distEl)distEl.innerHTML=_fixedCostDistributionHtml(included,y,m,dcaGroup.total);
   const whenEl=document.getElementById('cf-fixed-when');if(whenEl)whenEl.innerHTML=_fixedCostWhenHtml(included,dcaGroup.rows,y,m);

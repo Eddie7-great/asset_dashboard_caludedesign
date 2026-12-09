@@ -88,6 +88,7 @@ function navSync(id){
   navModeBar(id);
   navCfTabs(id);
   mobSync(id);
+  navSideSync(id);
   if(!bar)return;
   bar.hidden=!group||group.views.length<2;
   bar.setAttribute('aria-label',(group?.title||'화면')+' 세부 메뉴');
@@ -124,6 +125,89 @@ function cfSectionTab(section){
   if(section==='cal'){ if(document.querySelector('.view-section.active')?.id!=='view-cal2') switchView('cal2'); return; }
   if(document.querySelector('.view-section.active')?.id!=='view-cashflow') switchView('cashflow');
   switchCashFlowSection(section,document.getElementById('cf-section-tab-'+section));
+}
+// ── 사이드바 하위 메뉴(2026-12-09 사용자 결정 — 디자이너 리뷰 시안 '마음에 들어') ──
+// PC(769px 이상)에서는 머리줄의 세부 메뉴(#page-sections)·보기 전환(#view-mode-bar)·현금 흐름 탭(#cf-header-tabs)이 하던 일을
+// 사이드바가 맡는다: 지금 화면이 속한 메뉴만 펼치고 그 아래 하위 항목을 둔다(머리줄 세 줄은 CSS 로 PC 에서 숨기고 휴대폰만 쓴다).
+// 하위 항목 = APP_NAV 의 세부 메뉴, 보기 전환(NAV_MODES)이 있는 세부 메뉴는 그 보기들로 풀어 쓴다(투자 분석의 '구성' → 비중 지도·ETF 속 종목).
+// 현금 흐름은 같은 화면의 두 구역(월별·고정비)과 일정(cal2). 항목이 하나뿐인 메뉴(홈·배당)는 펼치지 않는다.
+const NAV_SIDE_CF=[['cashflow','월별 현금흐름','monthly'],['cashflow','고정비 관리','fixed'],['cal2','일정','']];
+const NAV_SIDE_CHEV='<span class="sub-chev" aria-hidden="true"><svg viewBox="0 0 12 12" focusable="false"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg></span>';
+function navSideItems(group){
+  if(!group) return [];
+  const out=[];
+  if(group.menu==='cashflow') NAV_SIDE_CF.forEach(([view,label,section])=>out.push({view,label,section}));
+  else group.views.forEach(([view,label])=>(NAV_MODES[view]||[[view,label]]).forEach(([v,l])=>out.push({view:v,label:l,section:''})));
+  return out.length>1?out:[];
+}
+// 지금 보고 있는 항목 — 현금 흐름 구역은 _cfSection, 하위 항목에 없는 화면(종목 찾기 안 상세 trend2·value2·macro2)은 그 화면을 품은 항목
+function navSideOn(id,item,items){
+  if(item.section) return id==='cashflow'&&(typeof _cfSection==='undefined'?'monthly':_cfSection)===item.section;
+  return item.view===id||(NAV_HOST[id]===item.view&&!items.some(x=>x.view===id));
+}
+function navSideKey(item){ return item.section?item.view+':'+item.section:item.view; }
+function navSideHtml(group,id){
+  const items=navSideItems(group);
+  return items.map(item=>{
+    const on=navSideOn(id,item,items);
+    // 고정비 관리 옆 '확인할 자동이체' 숫자 — 머리줄 탭의 배지(#cf-fixed-pending-badge)와 같은 값(renderFixedCostView 가 둘 다 고친다)
+    let badge='';
+    if(item.section==='fixed'){
+      const hb=document.getElementById('cf-fixed-pending-badge'),n=hb&&hb.style.display!=='none'?hb.textContent:'';
+      badge=`<span class="cf-fixed-pending-badge side-sub-badge" data-cf-pending title="확인할 자동이체"${n?'':' hidden'}>${n}</span>`;
+    }
+    return `<a href="#view=${item.view}" data-side-key="${navSideKey(item)}"${on?' aria-current="page"':''} onclick="return navSideGo(event,'${item.view}','${item.section}')">${item.label}${badge}</a>`;
+  }).join('');
+}
+// 휴대폰(≤768px)은 사이드바가 서랍이고 머리줄 탭을 쓰므로 하위 메뉴를 그리지 않는다 — 폭이 경계를 넘으면 다시 맞춘다
+function navSidePc(){ return typeof window==='undefined'||!window.matchMedia||window.matchMedia('(min-width:769px)').matches; }
+function navSideSync(id){
+  const list=document.getElementById('sidebar-menu'); if(!list) return;
+  if(!list._sideMq&&typeof window!=='undefined'&&window.matchMedia){ list._sideMq=true; window.matchMedia('(min-width:769px)').addEventListener('change',()=>navSideSync()); }
+  id=id||document.querySelector('.view-section.active')?.id.replace('view-','')||'cdash';
+  const pc=navSidePc(),group=navGroup(id),focusKey=document.activeElement?.closest?.('.side-sub')?document.activeElement.getAttribute('data-side-key'):null;
+  list.querySelectorAll('.side-sub').forEach(n=>n.remove());
+  APP_NAV.forEach(g=>{
+    const btn=document.getElementById('menu-'+g.menu); if(!btn) return;
+    const has=pc&&navSideItems(g).length>1,open=has&&g===group;
+    btn.classList.toggle('has-sub',has); btn.classList.toggle('sub-open',open);
+    if(!has){ btn.removeAttribute('aria-expanded'); btn.removeAttribute('aria-controls'); if(btn.getAttribute('aria-current')==='true') btn.setAttribute('aria-current','page'); return; }
+    if(!btn.querySelector('.sub-chev')) btn.insertAdjacentHTML('beforeend',NAV_SIDE_CHEV);
+    btn.setAttribute('aria-expanded',String(open));
+    if(!open){ btn.removeAttribute('aria-controls'); return; }
+    // 펼친 부모는 '지금 화면'이 아니라 그 묶음 — 지금 화면 표시는 하위 항목 한 곳(aria-current="page")
+    if(btn.getAttribute('aria-current')==='page') btn.setAttribute('aria-current','true');
+    btn.setAttribute('aria-controls','side-sub-'+g.menu);
+    btn.insertAdjacentHTML('afterend',`<div class="side-sub" id="side-sub-${g.menu}" role="group" aria-label="${g.title} 하위 메뉴">${navSideHtml(g,id)}</div>`);
+  });
+  // 키보드로 하위 항목을 눌렀으면 다시 그린 뒤에도 그 자리(지금 항목)에 초점을 둔다
+  if(focusKey){ const cur=list.querySelector('.side-sub a[aria-current="page"]')||list.querySelector(`.side-sub a[data-side-key="${focusKey}"]`); if(cur) cur.focus({preventScroll:true}); }
+  navSideReveal();
+}
+// 노트북 높이(768px)에서는 메뉴 목록이 스크롤된다 — 펼친 묶음이 보이게 옮기고, 위·아래로 더 있으면 그쪽 끝을 흐리게(fade-top·fade-bottom)
+function navSideReveal(){
+  const list=document.getElementById('sidebar-menu'); if(!list) return;
+  const sub=list.querySelector('.side-sub');
+  if(sub&&list.scrollHeight>list.clientHeight){
+    const top=sub.previousElementSibling||sub,lr=list.getBoundingClientRect(),tr=top.getBoundingClientRect(),br=sub.getBoundingClientRect();
+    if(br.bottom>lr.bottom) list.scrollTop+=Math.min(br.bottom-lr.bottom+8,tr.top-lr.top);
+    else if(tr.top<lr.top) list.scrollTop-=lr.top-tr.top;
+  }
+  navSideFade();
+  if(!list._sideFade){ list._sideFade=true; list.addEventListener('scroll',navSideFade,{passive:true}); window.addEventListener('resize',navSideFade); }
+}
+function navSideFade(){
+  const list=document.getElementById('sidebar-menu'); if(!list) return;
+  list.classList.toggle('fade-top',list.scrollTop>2);
+  list.classList.toggle('fade-bottom',list.scrollHeight-list.scrollTop-list.clientHeight>2);
+}
+// 하위 항목 누름 — Ctrl·Cmd·Shift·Alt 는 브라우저 기본(새 탭)으로 둔다. 월별·고정비는 현금 흐름을 연 뒤 구역을 바꾼다(cfSectionTab).
+function navSideGo(e,view,section){
+  if(e&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)) return true;
+  if(e) e.preventDefault();
+  if(section) cfSectionTab(section);
+  else if(document.querySelector('.view-section.active')?.id!=='view-'+view) switchView(view);
+  return false;
 }
 let _assetQ='',_assetMobileHead='';
 // 휴대폰 보유 목록: renderPortfolio 가 계산한 숫자 카드(head) → 자산군 탭 → 조회 전용 카드 목록.
