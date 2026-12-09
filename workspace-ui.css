@@ -1131,6 +1131,18 @@ body.side-collapsed .qf{left:50%;max-width:calc(100vw - 48px)}
 .side-find .qf-kbd{margin-left:auto;border-color:var(--side-line);background:transparent;color:var(--side-dim)}
 @media(max-width:768px){.side-find,.qf,.qf-back{display:none!important}}
 @media print{.qf,.qf-back{display:none}}
+/* ===== 미끄러지는 선택 표시(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') — cobalt.js cbSegSync =====
+   기간·보기 버튼(.pro-seg)과 머리줄 소유주 버튼의 선택 판이 누른 버튼으로 미끄러진다. 판은 묶음의 첫 자식 <i class="seg-ind"> 하나 —
+   묶음에 .seg-slide 가 붙으면 선택 버튼 자신의 바탕·그림자는 지운다(판과 두 겹이 되지 않게, 글자색·굵기는 그대로).
+   움직임은 누를 때만(.is-moving, --dur·--ease-out) — '진입 움직임은 .is-entering 아래에서만' 규칙의 예외(누른 것에 대한 대답). 움직임 줄이기에서는 바로 옮긴다. */
+.seg-slide{position:relative;isolation:isolate}
+.seg-ind{position:absolute;left:0;top:0;z-index:-1;border-radius:var(--r-sm);background:var(--seg-on);pointer-events:none}
+.pro-seg>.seg-ind{box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.seg-ind.is-moving{transition:transform var(--dur) var(--ease-out),width var(--dur) var(--ease-out),height var(--dur) var(--ease-out)}
+.pro-seg.seg-slide>button.on,#page-head .seg-slide>.owner-btn.active{background:transparent;box-shadow:none}
+/* 소유주 버튼의 바탕 바뀜(--dur-fast)은 판이 맡으므로 끈다 — 남기면 판이 붙는 순간 선택 버튼 바탕이 0.15초 동안 판과 두 겹으로 보인다 */
+#page-head .seg-slide>.owner-btn{transition-property:color}
+@media(prefers-reduced-motion:reduce){.seg-ind.is-moving{transition:none}}
 /* ===== 알림 쌓기(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') — core/ui-shell.js showToast =====
    오른쪽 아래 한 자리, 최근 것이 맨 아래. 카드 톤 불투명 바탕(차트 설명 상자와 같은 틀, backdrop-filter 없음).
    점 색: 끝남 --acc2 · 경고 --warn · 되돌리기 --acc(손익 색 --up/--dn 은 쓰지 않는다).

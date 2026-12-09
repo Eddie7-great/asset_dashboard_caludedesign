@@ -66,7 +66,7 @@
 - **색은 style.css 의 CSS 변수만**(테마 따라 바뀌는 색 하드코딩 금지). 자산군 `CB_CLS` 는 검증한 한 벌, 소유주는 색 없이 테두리 이름표(`cbOwnerTag`)이고 사람끼리 나누는 막대·선만 회색 단계 토큰 `ownerColors` = `--own-1~4`(사용자 결정 2026-12-09 A안).
 - **글자·굵기·글꼴·모서리·막대·버튼 값은 `:root` 토큰만**, 가장 작은 글자 12px, 글꼴 이름 직접 적지 않기. 버튼은 중립 톤 한 벌(`--acc` 바탕 버튼 금지).
 - **리퀴드 글래스**: 배경은 민무늬 `--app-base` 하나(무늬·빛 덩어리·움직임 없음, 사용자 결정 2026-12-09 F) — 유리는 판의 빛 신호(`--glass-sheen`·`--glass-side`·`--glass-glow`·`--glass-shadow`)로 읽힌다. 유리판에 테마 색을 칠하지 않고 `--glass` 0.4 이하, 효과 규칙은 workspace-ui.css 맨 끝 블록(그 블록들을 중간으로 옮기지 않는다, 선택자를 `:is()` 로 묶지 않는다).
-- **움직임은 토큰만, 진입 애니메이션은 `.is-entering` 아래에서만**(시세 갱신·필터 재렌더에는 돌지 않는다; 예외 = 결산 장 처음 들어올 때 transition `docs/rules/report.md`·알림 나타나기/닫히기), 움직임 줄이기는 `animation:none`.
+- **움직임은 토큰만, 진입 애니메이션은 `.is-entering` 아래에서만**(시세 갱신·필터 재렌더에는 돌지 않는다; 예외 = 결산 장 처음 들어올 때 transition `docs/rules/report.md`·알림 나타나기/닫히기·누를 때 선택 판 미끄러지기), 움직임 줄이기는 `animation:none`.
 - **클릭 요소는 진짜 `button`, 아니면 `role="button" tabindex="0"` — 인라인 `onkeydown` 금지**(Enter·Space 는 문서 위임 한 곳). index.html 에 `div onclick` 금지.
 - **반응형 폭 제약을 인라인 `style` 로 두지 않는다**(클래스 + style.css). 표는 클래스 격자 `minmax(최소,fr)`.
 - **CDN 라이브러리 사용부는 `typeof X === 'undefined'` 로 가드**, CDN 을 더하면 `vercel.json` CSP 도.

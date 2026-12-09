@@ -1810,3 +1810,71 @@ function cbTipIconSweep(){
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } })
     .observe(document.body, { subtree:true, childList:true });
 })();
+// ── 미끄러지는 선택 표시(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') ──
+// 기간·보기 버튼(.pro-seg)과 머리줄 소유주 버튼(.owner-tabs·#cf-owner-bar·#bubble-owner-bar)의 선택 판이 누른 버튼으로 미끄러진다(--dur, --ease-out, 튕김 없음).
+// 선택 판은 묶음의 첫 자식 <i class="seg-ind"> 하나이고, 묶음에 .seg-slide 가 붙으면 선택 버튼 자신의 바탕은 지운다(workspace-ui.css).
+// 화면은 innerHTML 로 통째로 다시 그려지므로 누르는 순간(클릭 캡처) 판이 있던 자리를 적어 두었다가, 다시 그린 묶음에서 그 자리 → 새 자리로 옮긴다(FLIP).
+// 움직이는 건 누를 때만이다 — 화면 들어가기·시세 갱신·소유주 잇기(navPrepare)처럼 누르지 않은 변화는 그 자리에 바로 놓는다.
+// 숨은 묶음(코발트 화면의 #owner-tabs-container 등)은 재지 않고 판을 걷는다(다시 보일 때 버튼 자신의 바탕이 그대로 보이게).
+const CB_SEG_SEL = '.pro-seg,#page-head .owner-tabs,#cf-owner-bar,#bubble-owner-bar';
+let _cbSegPress = null;   // {key, from:{x,y,w,h}, t} — 누른 순간 판(없으면 선택 버튼)의 자리
+// 묶음 이름 — 같은 화면의 같은 자리(머리줄/본문 · 화면 id · id · 이름표 · 몇째 묶음)면 다시 그려도 같은 묶음으로 본다
+function cbSegKey(host){
+  const view = document.querySelector('.view-section.active')?.id || '';
+  const sib = host.parentElement ? [...host.parentElement.children].filter(c => c.matches(CB_SEG_SEL)).indexOf(host) : 0;
+  return [host.closest('#page-head') ? 'head' : 'body', view, host.id || '', host.getAttribute('aria-label') || '', sib].join('|');
+}
+function cbSegOn(host){ return host.querySelector(':scope>.on,:scope>.active'); }
+// 묶음 안쪽(테두리 안) 기준 자리 — 변형(움직이는 중의 판)도 보이는 그대로 잰다
+function cbSegPos(el, host){
+  const r = el.getBoundingClientRect(), h = host.getBoundingClientRect();
+  return { x: r.left - h.left - host.clientLeft + host.scrollLeft, y: r.top - h.top - host.clientTop + host.scrollTop, w: r.width, h: r.height };
+}
+function cbSegPlace(ind, p){ ind.style.transform = `translate(${p.x}px,${p.y}px)`; ind.style.width = p.w + 'px'; ind.style.height = p.h + 'px'; ind._p = p; }
+// 1단계(자리를 재지 않는다): 선택 버튼이 있는 묶음에 .seg-slide — 선택 버튼 자신의 바탕을 그리기 전에 붙여 판이 두 겹으로 보이지 않게
+function cbSegMark(){
+  document.querySelectorAll(CB_SEG_SEL).forEach(host => { if (cbSegOn(host) && !host.classList.contains('seg-slide')) host.classList.add('seg-slide'); });
+}
+// 2단계: 판을 선택 버튼 자리로. 누른 묶음이면 누르기 전 자리에서 미끄러지고, 아니면 바로 놓는다
+function cbSegSync(){
+  cbSegMark();
+  const press = _cbSegPress && Date.now() - _cbSegPress.t < 1500 ? _cbSegPress : null;
+  document.querySelectorAll(CB_SEG_SEL).forEach(host => {
+    const on = cbSegOn(host);
+    let ind = host.querySelector(':scope>.seg-ind');
+    if (!on || !on.getClientRects().length) {   // 숨은 묶음 — 판을 걷어 다시 보일 때 버튼 자신의 바탕이 보이게
+      if (ind) ind.remove();
+      if (host.classList.contains('seg-slide')) host.classList.remove('seg-slide');
+      return;
+    }
+    const to = cbSegPos(on, host), slide = !!press && press.key === cbSegKey(host);
+    if (!ind) { ind = document.createElement('i'); ind.className = 'seg-ind'; ind.setAttribute('aria-hidden', 'true'); host.prepend(ind); cbSegPlace(ind, slide ? press.from : to); }
+    const p = ind._p, same = p && Math.abs(p.x - to.x) < .5 && Math.abs(p.y - to.y) < .5 && Math.abs(p.w - to.w) < .5 && Math.abs(p.h - to.h) < .5;
+    if (same) return;   // 아직 다시 그리기 전이면 누른 기록은 남겨 둔다
+    if (slide) { _cbSegPress = null; ind.classList.remove('is-moving'); void ind.offsetWidth; ind.classList.add('is-moving'); }
+    else ind.classList.remove('is-moving');
+    cbSegPlace(ind, to);
+  });
+}
+(function cbSegWatch(){
+  if (typeof MutationObserver === 'undefined' || !document.body) return;
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; cbSegSync(); mo.takeRecords(); }); } };
+  const mo = new MutationObserver(() => {
+    // 누른 직후면 바로(다시 그린 묶음이 한 번도 그려지기 전에), 아니면 표시만 먼저 붙이고 자리는 한 프레임에 한 번
+    if (_cbSegPress) cbSegSync(); else { cbSegMark(); later(); }
+    mo.takeRecords();
+  });
+  mo.observe(document.body, { subtree:true, childList:true, attributes:true, attributeFilter:['class'] });
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('button'), host = b?.parentElement;
+    if (!host || !host.matches(CB_SEG_SEL) || b.matches('.on,.active')) return;
+    const on = cbSegOn(host); if (!on) return;
+    const ind = host.querySelector(':scope>.seg-ind');
+    _cbSegPress = { key: cbSegKey(host), from: cbSegPos(ind || on, host), t: Date.now() };
+  }, true);
+  // 창 폭·글꼴이 바뀌면 버튼 자리가 바뀐다 — 그 자리에 바로 다시 놓는다
+  window.addEventListener('resize', later);
+  document.fonts?.ready?.then(() => cbSegSync());
+  cbSegSync();
+})();
