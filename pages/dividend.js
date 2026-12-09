@@ -219,11 +219,40 @@ function cbDivMonthsHtml(cal, nowMonth, prev){
   const who=(d,n)=>d.slice(0,n).map(x=>`<span class="cb-divm-who" title="${cbEsc(x.title||x.ticker||'')}">${cbEsc(cbDivMonthName(x))}</span>`).join('')+(d.length>n?`<span class="cb-divm-who is-more">그 밖 ${d.length-n}</span>`:'');
   const cls=m=>`${nowMonth>=0&&m>=nowMonth?' is-future':''}${m===nowMonth?' is-now':''}${sel===m?' is-sel':sel!=null?' is-dim':''}`;
   const lab=m=>`${m+1}월 ${amt[m]>0?'배당 '+cbKrw(amt[m]):'배당 없음'}${pa?`, 작년 실제 ${pa[m]>0?cbKrw(pa[m]):'없음'}`:''}${sel===m?', 선택됨':''}. 누르면 아래 표가 그 달 종목만 보입니다.`;
-  const desk=`<div class="cb-divm-cal" role="group" aria-label="월별 배당 달력 — 막대는 그 달 받는 배당, 이름은 받는 종목. 달을 누르면 아래 표가 그 달 종목만 보입니다.">${amt.map((v,m)=>`<button type="button" class="cb-divm-m${cls(m)}" style="--k:${m}" data-div-month="${m}" aria-pressed="${sel===m}" aria-label="${cbEsc(lab(m))}"${v>0?` onclick="cbDivMonthPick(${m})" onmousemove="cbDivBarHover(event,${m})" onmouseleave="cbDivBarHide()"`:' disabled'}>
+  // 넓은 화면: 달 막대 아래 이름표 대신 종목 × 달 점 지도(2026-12-09 사용자 결정 '시각화 극한까지' — 12-07 '이름표 한 줄'을 대신한다).
+  // 이름표는 휴대폰 세로 목록에만 남는다.
+  const rows=cbDivMapRows(det);
+  const desk=`<div class="cb-divm-cal${rows.length?' has-map':''}" role="group" aria-label="월별 배당 달력 — 막대는 그 달 받는 배당, 아래 점은 종목마다 그 달 받는 돈. 달을 누르면 아래 표가 그 달 종목만 보입니다.">${rows.length?'<div class="cb-divm-mapkey" aria-hidden="true"><span>점 넓이 = 그 달 받는 돈</span><span>세로 칸 = 위 막대와 같은 달</span></div>':''}${amt.map((v,m)=>`<button type="button" class="cb-divm-m${cls(m)}" style="--k:${m}" data-div-month="${m}" aria-pressed="${sel===m}" aria-label="${cbEsc(lab(m))}"${v>0?` onclick="cbDivMonthPick(${m})" onmousemove="cbDivBarHover(event,${m})" onmouseleave="cbDivBarHide()"`:' disabled'}>
       <span class="cb-divm-bar"><em class="cb-num"${lift(m)}>${v>0?cbDivShortWon(v):''}</em><i style="height:${Math.round(v/mx*96)}px"></i>${ghost(m)}</span>
-      <b>${m+1}월</b>${yoy(m)}<span class="cb-divm-whos">${who(det[m]||[],3)}</span></button>`).join('')}</div>`;
+      <b>${m+1}월</b>${yoy(m)}</button>`).join('')}${cbDivMapHtml(rows, nowMonth, sel)}</div>`;
   const mob=`<div class="cb-divm-list">${amt.map((v,m)=>`<div class="cb-divm-li${cls(m)}"><b>${m+1}월</b><span class="cb-divm-tr" aria-hidden="true"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span><em class="cb-num">${v>0?cbDivShortWon(v):'—'}</em>${(det[m]||[]).length?`<small>${who(det[m],2)}</small>`:''}</div>`).join('')}</div>`;
   return desk+mob;
+}
+// 종목 × 달 점 지도(2026-12-09 사용자 결정 '시각화 극한까지') — 줄 = 받는 종목(사람 × 종목, 1년 합 큰 순), 칸 = 위 막대와 같은 달,
+// 점 넓이 = 그 달 받는 돈(가장 큰 칸 대비 √, 6~22px). 막대와 같은 cal.monthDetails 라 한 달 점을 모두 더하면 그 달 막대다(새 계산 없음).
+// 1년 합계는 아래 '어느 종목에서 받나' 표의 연간 수입과 같아 다시 적지 않는다. 숫자는 표·막대 말풍선에 있으므로 지도는 aria-hidden.
+function cbDivMapRows(det){
+  const map=new Map();
+  (det||[]).forEach((list,m)=>(list||[]).forEach(d=>{
+    if(!(d&&d.amount>0)) return;
+    const k=(d.owner||'')+'::'+(d.ticker||d.title||'');
+    const g=map.get(k)||{owner:d.owner||'',title:d.title||d.ticker||'—',ticker:d.ticker||'',amt:Array(12).fill(0),tot:0};
+    g.amt[m]+=d.amount; g.tot+=d.amount; map.set(k,g);
+  }));
+  return [...map.values()].sort((a,b)=>b.tot-a.tot);
+}
+function cbDivMapHtml(rows, nowMonth, sel){
+  if(!rows||!rows.length) return '';
+  const pmx=Math.max(...rows.flatMap(r=>r.amt)), showOwner=!_cbDivOwner||_cbDivOwner==='전체';
+  const D=v=>Math.round(Math.max(6,22*Math.sqrt(v/pmx)));
+  return rows.map(r=>{
+    const nm=r.ticker&&/^[A-Z]/.test(r.ticker)?r.ticker:r.title;
+    const cells=r.amt.map((v,m)=>{
+      const c=`cb-divm-mapc${m===nowMonth?' is-now':''}${sel===m?' is-sel':sel!=null?' is-dim':''}${v>0?'':' is-none'}`;
+      return v>0?`<span class="${c}" data-tip="${cbEsc(`${m+1}월 · ${nm}${showOwner&&r.owner?` · ${r.owner}`:''} · ${cbKrw(v)}`)}"><i style="--d:${D(v)}px"></i></span>`:`<span class="${c}"><i></i></span>`;
+    }).join('');
+    return `<div class="cb-divm-maprow" aria-hidden="true"><span class="cb-divm-mapname" title="${cbEsc([r.title,r.ticker].filter(Boolean).join(' · '))}"><b>${cbEscWrap(nm)}</b>${showOwner&&r.owner?`<small>${cbEsc(r.owner)}</small>`:''}</span>${cells}</div>`;
+  }).join('');
 }
 function cbDivPrevYear(year, nowY, ownerF, net){
   if(year!==nowY||typeof reportDividendYear!=='function') return null;
@@ -238,7 +267,7 @@ function cbDivHeroHtml(o){
     ? `${year}년 달마다 · ${basisLabel} 예상`
     : `${year}년 달마다 · ${basisLabel} ${cal.actual?`<span data-tip="과거 주당 지급 이력에 현재 보유수량·계좌 세제·현재 환율을 적용한 재구성 값입니다.">지급 이력으로 다시 계산 ${cal.coverage.covered}/${cal.coverage.total}</span>`:'예상'} · 합계 <b class="cb-num">${cbDisp(calTotal)}</b>`;
   // 2026-12-06 시안3: 위쪽 큰 합계·사실 네 줄은 지표 한 줄(cbDivKpis)로 옮기고, 이 판은 12달 막대 '언제 얼마 받나' 하나만.
-  const headTip='점 색은 받는 사람입니다. 막대를 누르면 아래 표가 그 달 종목만 보입니다.';
+  const headTip='막대 = 그 달 받는 배당, 아래 점 = 종목마다 그 달 받는 돈(점 넓이). 막대를 누르면 아래 표가 그 달 종목만 보입니다.';
   // 지난 달을 받은 금액으로 오해하지 않게 말풍선이 아니라 보이는 글자로 둔다.
   const headNote=nowMonth>=0?'빗금은 이번 달부터 앞으로 받을 추정(12달 모두 추정)':'막대를 누르면 아래 표가 그 달만';
   return `<section class="cb-panel pro-p pro-c12 cb-div-hero">
@@ -251,17 +280,38 @@ function cbDivHeroHtml(o){
 function cbDivKpis(o){
   const {divAnnual,divCost,avgG,basisLabel,next,ownerF}=o;
   // '지금 가격 대비' 분모 = 소유주 필터의 투자자산 평가액(현금 제외, 배당 없는 종목 포함) — 새 계산이 아니라 assetValueKRW 합.
-  const valueAll=cbAllRows().filter(r=>r.i.grp!=='현금'&&(!ownerF||r.i.owner===ownerF)).reduce((s,r)=>s+(r.val||0),0);
+  const own=cbAllRows().filter(r=>r.i.grp!=='현금'&&(!ownerF||r.i.owner===ownerF));
+  const valueAll=own.reduce((s,r)=>s+(r.val||0),0);
+  // 지표 칸 작은 그림(2026-12-09 사용자 결정 '시각화 극한까지') — 모두 이 화면이 이미 계산한 값(목록·12달·일정)만 쓴다.
+  const list=(o.list||[]).filter(x=>x.incomeKRW>0).sort((a,b)=>b.incomeKRW-a.incomeKRW);
+  const valueDiv=own.filter(r=>cbDivIncomeKRW(r.i)>0).reduce((s,r)=>s+(r.val||0),0);
+  // 한 달 평균 점 띠는 올해 예상 그래프일 때만(12달 합 = 1년 배당 예상). 지난 연도를 고르면 그 해 지급 이력이라 평균선과 다른 값이다.
+  const months=o.cal&&o.year===o.nowY&&!o.cal.actual?o.cal.monthAmt:null, mMax=months?Math.max(0,...months):0;
+  const yocs=list.map(x=>x.yoc).filter(v=>Number.isFinite(v)&&v>=0), yAll=divCost>0?divAnnual/divCost*100:null;
+  const yStep=Math.max(...yocs,yAll||0,4)<=8?1:Math.max(...yocs,yAll||0)<=20?2:5, yTop=Math.max(4,Math.ceil(Math.max(...yocs,yAll||0)/yStep)*yStep);
+  const N=30, t0=new Date(); t0.setHours(0,0,0,0);
+  const byDay=new Map(); (o.upcoming||[]).filter(e=>!e.boundary).forEach(e=>{ const k=Math.round((new Date(e.date.getFullYear(),e.date.getMonth(),e.date.getDate())-t0)/86400000); if(k>=0&&k<=N) byDay.set(k,(byDay.get(k)||0)+e.amount); });
+  const dMax=Math.max(0,...byDay.values()), dFirst=byDay.size?Math.min(...byDay.keys()):null;
+  const vizNext=byDay.size?cbVizDots([...byDay].map(([k,v])=>({x:k/N,d:Math.round(Math.max(7,18*Math.sqrt(v/dMax))),op:k===dFirst?1:.4})),{color:'var(--div-bar)',grid:[0,7,14,21,28].map(k=>k/N),now:0}):'';
   const growTip='주당 배당의 연평균 성장률(CAGR)을 배당수입 비중으로 가중평균했습니다. 완결 연도가 2개 미만이면 최근 12개월과 직전 12개월을 비교합니다. '+o.growthHistoryTip;
   const nextTip='과거 지급 패턴 × 현재 보유량 기준 세전 추정입니다. 진한 날짜는 회사 발표일(미국 날짜라 국내 입금은 하루쯤 늦을 수 있음), ‘경’은 추정일입니다.';
   const nextName=next?((next.us?next.ticker:next.title)||next.ticker||next.title):'';
   return cbProKpis([
-    {label:'1년 배당 예상', value:cbDisp(divAnnual), wide:true, countUp:true, left:`${basisLabel} · 지금 보유 기준`},
-    {label:'한 달 평균', value:cbDisp(divAnnual/12), left:'1년 배당 ÷ 12'},
-    {label:'지금 가격 대비', tip:'연간 배당 ÷ 지금 투자자산 평가액(배당 없는 자산 포함)', value:valueAll>0?(divAnnual/valueAll*100).toFixed(2):'—', unit:valueAll>0?'%':'', left:'투자자산 전체에서 나오는 배당률'},
-    {label:'산 값 대비', tip:'배당 지급 종목 전체의 매입원가 대비 배당수입 비율(YoC)', value:divCost>0?(divAnnual/divCost*100).toFixed(2):'—', unit:divCost>0?'%':'', left:'배당 종목을 산 돈에서 나오는 배당률'},
+    {label:'1년 배당 예상', value:cbDisp(divAnnual), wide:true, countUp:true,
+      viz:cbVizSeg(list.map((x,k)=>({v:x.incomeKRW,c:'var(--div-bar)',op:k<3?1:.4}))),
+      left:`${basisLabel} · 지금 보유 기준`, right:list.length>1?'조각 = 종목(큰 순서)':null},
+    {label:'한 달 평균', value:cbDisp(divAnnual/12),
+      viz:months&&mMax>0?cbVizDots(months.map(v=>({x:v/mMax})),{color:'var(--div-bar)',mark:divAnnual/12/mMax}):'',
+      left:'1년 배당 ÷ 12', right:months&&mMax>0?'점 = 달 · 선 = 평균':null},
+    {label:'지금 가격 대비', tip:'연간 배당 ÷ 지금 투자자산 평가액(배당 없는 자산 포함). 막대 = 배당 주는 종목 | 그 밖 투자자산.', value:valueAll>0?(divAnnual/valueAll*100).toFixed(2):'—', unit:valueAll>0?'%':'',
+      viz:valueAll>0&&valueDiv>0?cbVizSeg([{v:valueDiv,c:'var(--div-bar)'},{v:valueAll-valueDiv,c:'var(--t3)',op:.32}]):'',
+      left:valueAll>0&&valueDiv>0?`배당 주는 종목이 투자자산의 ${Math.round(valueDiv/valueAll*100)}%`:'투자자산 전체에서 나오는 배당률'},
+    {label:'산 값 대비', tip:'배당 지급 종목 전체의 매입원가 대비 배당수입 비율(YoC). 점 = 종목마다 내 매입가 대비, 선 = 전체.', value:divCost>0?(divAnnual/divCost*100).toFixed(2):'—', unit:divCost>0?'%':'',
+      viz:yocs.length?cbVizDots(yocs.map(v=>({x:v/yTop})),{color:'var(--div-bar)',mark:yAll!=null?yAll/yTop:null,grid:Array.from({length:yTop/yStep+1},(_,k)=>k*yStep/yTop)}):'',
+      left:yocs.length?'점 = 종목 · 선 = 전체':'배당 종목을 산 돈에서 나오는 배당률', right:yocs.length?`0~${yTop}%`:null},
     {label:'배당이 느는 속도', tip:growTip, value:avgG==null?'—':(avgG>=0?'+':'')+avgG.toFixed(1)+'%', tone:avgG==null?'color:var(--lab)':cbUpDn(avgG), left:'1년에 평균 몇 %씩 늘었나', right:`<span class="cb-div-history-status">${o.growthLine}</span>`},
-    {label:'다음 입금', tip:nextTip, value:next?'+'+shortWon(next.amount):'—', tone:next?'color:var(--up)':'color:var(--lab)', left:next?`<em class="${next.exact?'':'is-estimated'}">${cbEsc(next.dateLabel)}</em> ${cbEsc(nextName)}`:'90일 안에 예정 없음'},
+    {label:'다음 입금', tip:nextTip, value:next?'+'+shortWon(next.amount):'—', tone:next?'color:var(--up)':'color:var(--lab)', viz:vizNext,
+      left:next?`<em class="${next.exact?'':'is-estimated'}">${cbEsc(next.dateLabel)}</em> ${cbEsc(nextName)}`:'90일 안에 예정 없음', right:vizNext?'오늘 → 30일':null},
   ],'is-div is-six is-wrap');
 }
 function cbRenderDiv(){
@@ -338,6 +388,8 @@ function cbRenderDiv(){
       : ''
   ].filter(Boolean).join(' ');
   const top3Div = [...list].sort((a,b)=>b.incomeKRW-a.incomeKRW).slice(0,3);
+  // 표 '배당 비중' 칸 막대(2026-12-09 '시각화 극한까지') — 길이는 가장 큰 종목 대비(달을 골라 줄이 줄어도 같은 눈금)
+  const shareMax = Math.max(0,...list.map(x=>x.incomeKRW));
   const top3DivShare = divAnnual>0
     ? top3Div.reduce((s,x)=>s+x.incomeKRW,0)/divAnnual*100
     : 0;
@@ -378,7 +430,7 @@ function cbRenderDiv(){
        <select class="cb-input" data-div-year="1" onchange="cbDivYear(this.value)" style="padding:6px 9px">${years.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}년</option>`).join('')}</select>
      </label>`
   );
-  const heroArg = {list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중…':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)};
+  const heroArg = {list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중…':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, upcoming:upcomingDividends, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)};
   const owners = alloc.owners.filter(o=>o.gross>0).sort((a,b)=>OWNERS.indexOf(a.owner)-OWNERS.indexOf(b.owner));
   const ownerMax = Math.max(1,...owners.map(o=>o.gross||0));
   const taxSum = alloc.owners.reduce((s,o)=>s+(o.tax||0),0);
@@ -414,7 +466,7 @@ function cbRenderDiv(){
           </div>
           <span class="r b">${cbDisp(x.incomeKRW)}</span>
           <span class="cb-num cb-mobile-secondary r cap" style="${x.taxKRW>0?'color:var(--dn)':'color:var(--lab)'}" data-tip="${cbEsc(Array.from(x.accts).join('+')||'계좌 미지정')} · ${cbEsc(x.taxTip)}">${x.taxKRW>0?'−'+cbDisp(x.taxKRW):cbEsc(x.taxZeroLabel)}</span>
-          <span class="r b mut">${divAnnual>0?(x.incomeKRW/divAnnual*100).toFixed(1)+'%':'—'}</span>
+          <span class="r b mut">${divAnnual>0?cbBarCell((x.incomeKRW/divAnnual*100).toFixed(1)+'%',shareMax>0?x.incomeKRW/shareMax:0,'var(--div-bar)'):'—'}</span>
           <span class="cb-mobile-secondary r cb-div-c-yoc">${x.yoc!=null?x.yoc.toFixed(2)+'%':'—'}</span>
           <span class="cb-mobile-secondary r cb-div-c-yld">${x.d.yldNum>0?x.d.yldNum.toFixed(2)+'%':'—'}</span>
           <span class="cb-mobile-secondary r cap mut">${x.d.source==='naver'&&(!x.d.cycle||x.d.cycle==='-')?'<span data-tip="네이버 증권에서 연간 배당금만 확인한 종목입니다. 지급 주기·지급월은 받지 못해 분기 지급으로 가정해 나눴습니다.">추정</span>':cbEsc(x.d.cycle||'—')}<i class="cb-div-caret" aria-hidden="true">${open?'▾':'▸'}</i></span>          ${open?`<div class="cb-div-more">보유 <b>${Number(x.qty||0).toLocaleString(undefined,{maximumFractionDigits:4})}주</b> · 주당 배당 <b>${cbFmtNative(x.d.annualDps, x.d.cur||x.i.cur)}</b>/년 · 배당성장 <b>${x.g!=null?`<span data-tip="${cbEsc(cbDivGrowthTip(x.growth))}" style="${cbUpDn(x.g)}">${x.g>=0?'+':''}${x.g.toFixed(1)}%${x.growth.basis==='ttm'?' (12개월)':''}</span>`:`<span data-tip="${cbEsc(cbDivGrowthTip(x.growth))}">${x.growth.status==='none'?'지급 이력 없음':x.growth.status==='insufficient'?'상장 2년 미만':'자료 없음'}</span>`}</b> · <span data-tip="이 날짜 전까지 매수해야 다음 배당을 받을 수 있는 기준일">배당락</span> <b>${cbEsc(x.d.exDiv||'—')}</b></div>`:''}

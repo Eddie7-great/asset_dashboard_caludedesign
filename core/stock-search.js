@@ -746,6 +746,16 @@ function holdingsWeightHtml(val, total, max, cls){
   const pct=total>0?v/total*100:0;
   return `<span class="holdings-weight"><span class="home-weight-bar" aria-hidden="true"><i style="width:${width.toFixed(1)}%;background:${color}"></i></span><span class="holdings-weight-pct">${pct.toFixed(1)}%</span></span>`;
 }
+// 수익률 칸 아랫줄 막대(2026-12-09 '시각화 극한까지') — 평가액 칸 비중 막대와 같은 자리·모양. 길이는 그 표의 가장 큰 |수익률| 대비,
+// 음수가 섞인 표는 0 을 가운데 둔 양쪽 막대(오른 것은 오른쪽 초록, 내린 것은 왼쪽 빨강). 숫자는 윗줄에 있어 막대만 그린다.
+function holdingsGainBarHtml(v, max, div){
+  if(!Number.isFinite(v)||!(max>0)) return '';
+  const color=v<0?'var(--dn)':'var(--up)';
+  const bar=div
+    ?`<span class="home-weight-bar is-div"><i class="${v<0?'is-neg':''}" style="width:${Math.min(50,Math.abs(v)/max*50).toFixed(1)}%;background:${color}"></i></span>`
+    :`<span class="home-weight-bar"><i style="width:${Math.max(2,Math.abs(v)/max*100).toFixed(1)}%;background:${color}"></i></span>`;
+  return `<span class="holdings-weight holdings-gain-bar" aria-hidden="true">${bar}</span>`;
+}
 // 현재가 칸 아랫줄의 '오늘'(전일 대비, 2026-12-06 시안3) — 홈 보유 표와 같은 값(dayP ÷ prevP). 시세 미조회·자료 없음이면 비운다.
 function holdingsDayHtml(i){
   if(!i||!(i.grp==='주식'||i.grp==='가상화폐')||i._priceStale||i.dayP==null||!(i.prevP>0)) return '';

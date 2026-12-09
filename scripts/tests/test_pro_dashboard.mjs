@@ -13,7 +13,7 @@ const constSrc = name => { const m = src.match(new RegExp(`const ${name}=[^;]*;`
 const plain = x => JSON.parse(JSON.stringify(x))
 const ctx = vm.createContext({ cbEsc: v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), window: {} })
 vm.runInContext(constSrc('CB_PERF_DAILY_MIN').replace('const ', 'var '), ctx)
-for (const f of ['cbProKpi', 'cbProKpis', 'cbProHead', 'cbProSeg', 'cbProSpark', 'cbProNearest', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finSnapshotKind', 'finSnapshotNumber', 'cbDailyTwr', 'cbPerfChainStats', 'cbDaySpan', 'cbBenchByDate', 'cbPerfAttribution', 'cbPerfPct', 'cbPerfPp'])
+for (const f of ['cbProKpi', 'cbProKpis', 'cbProHead', 'cbProSeg', 'cbProNearest', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finSnapshotKind', 'finSnapshotNumber', 'cbDailyTwr', 'cbPerfChainStats', 'cbDaySpan', 'cbBenchByDate', 'cbPerfAttribution', 'cbPerfPct', 'cbPerfPp'])
   vm.runInContext(fnSrc(f), ctx)
 
 // ── 공통 틀 ──
@@ -30,8 +30,8 @@ for (const f of ['cbProKpi', 'cbProKpis', 'cbProHead', 'cbProSeg', 'cbProSpark',
   assert.match(seg, /class="on" data-tf="1Y" aria-pressed="true"[^>]*>1년</)
   assert.match(ctx.cbProSeg([['real', '실제']], 'real', 'cbPerfMode', 'perf-mode'), /onclick="cbPerfMode\(this\.dataset\.perfMode\)"/, 'data-perf-mode → dataset.perfMode')
   assert.match(ctx.cbProHead('제목', '<span>x</span>', '팁'), /^<div class="pro-h"><b><span data-tip="팁">제목<\/span><\/b><div class="pro-h-r"><span>x<\/span><\/div><\/div>$/)
-  assert.equal(ctx.cbProSpark([1]), '', '점 하나면 선이 없다')
-  assert.match(ctx.cbProSpark([1, 3, 2]), /class="pro-draw" pathLength="1"[^>]*stroke="var\(--up\)"/, '들어갈 때 그려지는 선, 첫 값보다 높으면 초록')
+  // 지표 칸 작은 그림(예전 cbProSpark)은 cbViz* — test_micro_viz.mjs
+  assert.match(ctx.cbProKpi({ label: 'a', value: '1', viz: '<span class="pro-viz">x</span>', left: 'l' }), /<\/span><span class="pro-viz">x<\/span><em>/, '그림은 숫자 아래, 아래 줄 위')
   assert.deepEqual([ctx.cbProNearest([{ x: 0 }, { x: 10 }], 6), ctx.cbProNearest([], 3)], [1, -1])
 }
 // 머리줄 소유주 버튼 하나(카드마다 소유주 버튼 금지) — 홈·성과 모두 cbOwnerBtns

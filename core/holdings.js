@@ -195,7 +195,7 @@ function renderPortfolio(owner, opts) {
           // [7] 수익금에 (₩)
           const fProfit=i.costUnknown?'<span class="cost-unknown-note">산정 제외</span>':(profit<0?'-':'+')+' ₩'+Math.round(Math.abs(profit)).toLocaleString();
           const fProfitPct=i.costUnknown?'<span class="cost-unknown-note">—</span>':sign+profitPct.toFixed(2)+'%';
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.costUnknown?null:avgPKRW,curP:curPKRW,valKRW:current,profit:i.costUnknown?null:profit,profitPct:i.costUnknown?null:profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,'',i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${fProfitPct}</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.costUnknown?null:avgPKRW,curP:curPKRW,valKRW:current,profit:i.costUnknown?null:profit,profitPct:i.costUnknown?null:profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,'',i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${fProfitPct}${i.costUnknown?'':`<!--g:${profitPct}-->`}</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
 
         } else if(grpName==='가상화폐'){
           // 가상화폐: avgP/curP를 저장통화 기준으로 KRW 환산
@@ -214,7 +214,7 @@ function renderPortfolio(owner, opts) {
           const fCurP='₩'+curPKRW.toLocaleString();
           const fAmt=fmtMoney(current);
           const fProfit=(profit<0?'-':'+')+' ₩'+Math.round(Math.abs(profit)).toLocaleString();
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:avgPKRW,curP:curPKRW,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,i.tkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:avgPKRW,curP:curPKRW,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,i.tkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%<!--g:${profitPct}--></td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
 
         } else {
           // 주식 (국내/해외)
@@ -235,7 +235,7 @@ function renderPortfolio(owner, opts) {
           const tkrStripped=normTkr(i.tkr);
           const isKR=/^[0-9A-Z]{6}$/.test(tkrStripped)&&i.cur==='KRW';
           const dispTkr=isKR?tkrStripped+(i.market==='KOSDAQ'?'.KQ':'.KS'):i.tkr;
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.avgP*rate,curP:i.curP*rate,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,dispTkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.avgP*rate,curP:i.curP*rate,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,dispTkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%<!--g:${profitPct}--></td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
         }
         // 검색·시세 미조회 필터는 행만 숨긴다(합계는 위에서 이미 더했다). 현금은 이 시점에 _priceStale 이 정해진다.
         if(!holdingsRowMatches(i)) rowsHtml=rowsHtml.slice(0,_rowStart);
@@ -243,6 +243,12 @@ function renderPortfolio(owner, opts) {
       if(!rowsHtml) rowsHtml=`<tr><td colspan="${colspan}" style="text-align:center;padding:30px;color:var(--t3)">검색 조건에 맞는 자산이 없습니다.</td></tr>`;
     }
     grpStats[grpName]={count:grpItems.length,total:grpTotal,invest:grpInvest,known:grpKnownTotal,knownCount:grpKnownCount};
+    // 수익률 칸 아랫줄 막대(2026-12-09 '시각화 극한까지') — 평가액 칸 비중 막대와 같은 모양, 길이는 이 탭 표에 보이는 줄의 가장 큰 |수익률| 대비.
+    {
+      const gv=Array.from(rowsHtml.matchAll(/<!--g:([^>]*)-->/g),m=>Number(m[1])).filter(Number.isFinite);
+      const gMax=Math.max(0,...gv.map(Math.abs)), gDiv=gv.some(v=>v<0);
+      rowsHtml=rowsHtml.replace(/<!--g:([^>]*)-->/g,(_,v)=>holdingsGainBarHtml(Number(v),gMax,gDiv));
+    }
     let grpProfit=grpKnownTotal-grpInvest,grpProfitPct=grpInvest>0?(grpProfit/grpInvest)*100:0;
     let gCls=grpProfit>0?'c-up':(grpProfit<0?'c-dn':''),gSign=grpProfit>0?'+':'';
     if(grpName==='현금'||grpItems.length===0){gCls='';gSign='';}
@@ -294,16 +300,25 @@ function renderPortfolio(owner, opts) {
   // 지표 한 줄(2026-12-06 시안3) — 위 그룹 합계를 더할 뿐 새 계산은 없다. 현금은 지금 가치에만 들어가고 손익에서 빠진다.
   // '오늘 변동'은 홈 지표와 같은 식(시세 연동 주식·코인의 dayP × 수량, 시세 미조회 제외).
   let dayAbs=0, dayBase=0, dayN=0;
-  items.forEach(i=>{ if((i.grp==='주식'||i.grp==='가상화폐')&&i.dayP!=null&&i.prevP>0&&!i._priceStale){ const rt=curRate(i.cur); dayAbs+=(Number(i.qty)||0)*i.dayP*rt; dayBase+=(Number(i.qty)||0)*i.prevP*rt; dayN++; } });
+  const dayPct=new Map();   // 종목(티커)마다 오늘 등락 — 지표 칸 막대(같은 종목을 여러 계좌에 들고 있어도 하나)
+  items.forEach(i=>{ if((i.grp==='주식'||i.grp==='가상화폐')&&i.dayP!=null&&i.prevP>0&&!i._priceStale){ const rt=curRate(i.cur); dayAbs+=(Number(i.qty)||0)*i.dayP*rt; dayBase+=(Number(i.qty)||0)*i.prevP*rt; dayN++; dayPct.set(String(i.tkr||i.name||dayN).toUpperCase(),i.dayP/i.prevP); } });
+  const dayList=[...dayPct.values()].sort((a,b)=>b-a);
+  // 지표 칸 작은 그림(2026-12-09 사용자 결정 '시각화 극한까지' — 홈과 같은 cbViz* 한 벌). 30일 추이는 소유주 몫 기록이라
+  // 계좌 필터를 건 동안(지금 가치가 그 계좌만일 때)은 그리지 않는다.
+  const viz=typeof cbVizLine==='function';
+  const acctFiltered=!kpisOnly&&!_mobileHoldings&&_holdingsBrokerFilter!=='전체';
+  const t30=viz&&!acctFiltered&&typeof cbInvestTrend==='function'?cbInvestTrend(window._netWorthHistory,owner==='전체'?null:owner,new Date(),30):null;
+  const costParts=profitAll>=0?[{v:investNonCash,c:'var(--t2)'},{v:profitAll,c:'var(--up)',op:.22}]:[{v:investNonCash+profitAll,c:'var(--t2)'},{v:-profitAll,c:'var(--dn)',op:.22}];
+  const gainParts=profitAll>=0?[{v:investNonCash,c:'var(--t3)',op:.32},{v:profitAll,c:'var(--up)'}]:[{v:investNonCash+profitAll,c:'var(--t3)',op:.32},{v:-profitAll,c:'var(--dn)'}];
   const sgn=v=>v>0?'+':v<0?'−':'';
   const tone=v=>v>0?'color:var(--up)':v<0?'color:var(--dn)':'color:var(--lab)';
   const pctTxt=(a,b)=>b>0?`${sgn(a)}${Math.abs(a/b*100).toFixed(2)}%`:'—';
   const kpiCells=[
-    {key:'nw', label:'지금 가치', value:money(sumOf('total')), wide:true, countUp:true, left:`주식·코인·금·현금 ${items.length}종목`},
-    {key:'cost', label:'산 돈', tip:'평균단가 × 수량의 합입니다. 현금과 산 값을 모르는 자산은 뺍니다.', value:money(investNonCash), left:'현금·산 값 모르는 것 빼고'},
-    {key:'gain', label:'번 돈', value:`${sgn(profitAll)}${money(profitAll)}`, tone:tone(profitAll), left:investNonCash>0?`<b style="${tone(profitAll)}">${pctTxt(profitAll,investNonCash)}</b> · 산 돈 대비`:'산 돈 없음'},
-    {key:'day', label:'오늘 변동', tip:'시세를 받는 주식·가상화폐의 전일 종가 대비 변동입니다. 금·현금과 가격을 못 받은 종목은 뺍니다.', value:dayN?`${sgn(dayAbs)}${money(dayAbs)}`:'—', tone:dayN?tone(dayAbs):'color:var(--lab)', left:dayN?`<b style="${tone(dayAbs)}">${pctTxt(dayAbs,dayBase)}</b>`:'시세 받기 전', right:dayN?`${dayN}종목 연동`:null},
-    {key:'stale', label:'가격 못 받은 종목', value:String(staleCount), unit:'종목', tone:staleCount?'color:var(--warn)':'color:var(--lab)', left:staleCount?'직전 가격으로 계산 중':'모두 오늘 가격'},
+    {key:'nw', label:'지금 가치', value:money(sumOf('total')), wide:true, countUp:true, viz:t30?cbVizLine(t30.pts.map(p=>p.v)):'', left:`주식·코인·금·현금 ${items.length}종목`},
+    {key:'cost', label:'산 돈', tip:'평균단가 × 수량의 합입니다. 현금과 산 값을 모르는 자산은 뺍니다. 막대 = 산 돈 | 번 돈.', value:money(investNonCash), viz:viz&&investNonCash>0?cbVizSeg(costParts):'', left:'현금·산 값 모르는 것 빼고'},
+    {key:'gain', label:'번 돈', value:`${sgn(profitAll)}${money(profitAll)}`, tone:tone(profitAll), viz:viz&&investNonCash>0?cbVizSeg(gainParts):'', left:investNonCash>0?`<b style="${tone(profitAll)}">${pctTxt(profitAll,investNonCash)}</b> · 산 돈 대비`:'산 돈 없음'},
+    {key:'day', label:'오늘 변동', tip:'시세를 받는 주식·가상화폐의 전일 종가 대비 변동입니다. 금·현금과 가격을 못 받은 종목은 뺍니다. 막대 하나가 한 종목입니다.', value:dayN?`${sgn(dayAbs)}${money(dayAbs)}`:'—', tone:dayN?tone(dayAbs):'color:var(--lab)', viz:viz&&dayN?cbVizDiv(dayList):'', left:dayN?`<b style="${tone(dayAbs)}">${pctTxt(dayAbs,dayBase)}</b>`:'시세 받기 전', right:dayN?`오른 ${dayList.filter(v=>v>0).length} · 내린 ${dayList.filter(v=>v<0).length}`:null},
+    {key:'stale', label:'가격 못 받은 종목', tip:'점 하나가 한 종목입니다(주황 = 가격을 못 받아 직전 가격으로 계산).', value:String(staleCount), unit:'종목', tone:staleCount?'color:var(--warn-tx)':'color:var(--lab)', viz:viz?cbVizPips(items.map(i=>!!i._priceStale).sort((a,b)=>b-a)):'', left:staleCount?'직전 가격으로 계산 중':'모두 오늘 가격'},
   ];
   const kpis=typeof cbProKpis==='function'?cbProKpis(kpiCells,'holdings-kpis is-wrap'):'';
   if(kpisOnly) return kpis;

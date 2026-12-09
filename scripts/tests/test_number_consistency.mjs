@@ -91,7 +91,7 @@ const ctx = vm.createContext({
   holdingsEsc: s => String(s == null ? '' : s).replace(/"/g, '&quot;'),
   getHoldingsBrokerCellHtml: () => '', getHoldingsAssetCellHtml: () => '', getDcaMergedCellHtml: () => '',
   portfolioSortHeader: () => '<th></th>', holdingsWeightHtml: () => '', holdingsRowMatches: () => true,
-  holdingsDayHtml: () => '', holdingsMixHtml: () => '',
+  holdingsDayHtml: () => '', holdingsMixHtml: () => '', holdingsGainBarHtml: () => '',
   // 지표 한 줄(2026-12-06 시안3) — 칸 이름과 값만 꺼내 본다
   cbProKpis: cells => cells.map(c => `<span>${c.label}</span><b>${c.value}</b>`).join(''),
   applyPortfolioSort: () => {}, normTkr: t => String(t || '').toUpperCase().replace(/\.(KS|KQ)$/, ''),

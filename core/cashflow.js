@@ -1193,7 +1193,7 @@ function renderCashFlow() {
       const sgn=excluded?'':(i.type==='수입'?'+':'-'), col=excluded?'var(--t3)':(i.type==='수입'?'var(--up)':'var(--dn)');
       const typeCell=moving?`<span class="cf-xfer-tag">송금</span>`:`<span style="color:var(--dn);font-weight:700">지출</span>`;
       const desc=_cfEsc(i.desc)+(excluded?' <small style="color:var(--t3)">(합계 제외)</small>':(i.xferRole==='est'?' <small style="color:var(--t3)">(추정)</small>':''));
-      html+=`<tr class="${excluded?'cf-row-muted':''}"><td class="text-left">${_cfEsc(i.date.substring(5).replace('-','/'))}</td><td class="text-left">${typeCell}</td><td class="text-left" data-overflow-tip="${_cfEsc(i.cat)}">${_cfEsc(i.cat)}</td><td class="text-left" data-overflow-tip="${_cfEsc(i.desc)}">${desc}</td><td style="color:${col}" class="text-right">${sgn}₩${amount.toLocaleString()}</td><td class="text-right"><span style="font-size:var(--fs-cap);color:var(--t3)">매월 기록</span></td><td class="text-right" style="white-space:nowrap"><button class="btn-action" type="button" aria-label="${CF_XFER_FROM} 월급·송금 수정" onclick="cfEntryOpen('in','wife')">✎</button><button class="btn-action" type="button" aria-label="부부 송금 삭제" onclick="cfXferDelete('${_cfEsc(i.xferMonth)}')">✕</button></td></tr>`;
+      html+=`<tr class="${excluded?'cf-row-muted':''}"><td class="text-left">${_cfEsc(i.date.substring(5).replace('-','/'))}</td><td class="text-left">${typeCell}</td><td class="text-left" data-overflow-tip="${_cfEsc(i.cat)}">${_cfEsc(i.cat)}</td><td class="text-left" data-overflow-tip="${_cfEsc(i.desc)}">${desc}</td><td style="color:${col}" class="text-right"><!--a:${amount}:${moving?'xf':excluded?'xf':i.type==='수입'?'in':'out'}-->${sgn}₩${amount.toLocaleString()}<!--/a--></td><td class="text-right"><span style="font-size:var(--fs-cap);color:var(--t3)">매월 기록</span></td><td class="text-right" style="white-space:nowrap"><button class="btn-action" type="button" aria-label="${CF_XFER_FROM} 월급·송금 수정" onclick="cfEntryOpen('in','wife')">✎</button><button class="btn-action" type="button" aria-label="부부 송금 삭제" onclick="cfXferDelete('${_cfEsc(i.xferMonth)}')">✕</button></td></tr>`;
       return;
     }
     let cls=i.type==='수입'?'var(--up)':'var(--dn)',sign=i.type==='수입'?'+':'-';
@@ -1201,7 +1201,7 @@ function renderCashFlow() {
     // 주기 칸은 주기만 적는다 — '자동이체 · 매월 15일'은 칸 폭(88px)을 넘어 '자동이…'로 잘렸다(2026-11-24).
     // 자동이체라는 사실은 내용 칸의 [자동] 머리말과 마우스 설명(title)에 있다.
     const cycleDisp=i.importMonth?`<span class="cf-cycle-text" title="통장 거래내역 파일에서 ${Number(i.importN)||1}건을 묶은 줄">통장 파일</span>`:i.isAuto?`<span class="cf-cycle-text" title="자동이체${i.cycleLabel?' · '+_cfEsc(i.cycleLabel):''}">${_cfEsc(i.cycleLabel||'자동이체')}</span>`:`<span class="cf-cycle-text">일회성</span>`;
-    html+=`<tr><td class="text-left">${_cfEsc(fd)}</td><td class="text-left"><span style="color:${cls};font-weight:700">${_cfEsc(i.type)}</span></td><td class="text-left">${_cfEsc(i.cat)}</td><td class="text-left" data-overflow-tip="${_cfEsc(i.desc)}">${_cfEsc(i.desc)}</td><td style="color:${cls}" class="text-right">${sign}₩${amount.toLocaleString()}</td><td class="text-right">${cycleDisp}</td><td class="text-right" style="white-space:nowrap"><button class="btn-action" type="button" aria-label="현금흐름 수정" onclick="editCF(${realIdx})">✎</button><button class="btn-action" type="button" aria-label="현금흐름 삭제" onclick="deleteCF(${realIdx})">✕</button></td></tr>`;
+    html+=`<tr><td class="text-left">${_cfEsc(fd)}</td><td class="text-left"><span style="color:${cls};font-weight:700">${_cfEsc(i.type)}</span></td><td class="text-left">${_cfEsc(i.cat)}</td><td class="text-left" data-overflow-tip="${_cfEsc(i.desc)}">${_cfEsc(i.desc)}</td><td style="color:${cls}" class="text-right"><!--a:${amount}:${i.type==='수입'?'in':'out'}-->${sign}₩${amount.toLocaleString()}<!--/a--></td><td class="text-right">${cycleDisp}</td><td class="text-right" style="white-space:nowrap"><button class="btn-action" type="button" aria-label="현금흐름 수정" onclick="editCF(${realIdx})">✎</button><button class="btn-action" type="button" aria-label="현금흐름 삭제" onclick="deleteCF(${realIdx})">✕</button></td></tr>`;
   });
   // 자동이체 가상 행: 각 자동이체별로 해당 월의 실제/레거시 [자동] 항목이 없으면 예정 행 표시(금액은 한 달 합계와 같은 _cfAutoTransferMonthAmount)
   autoTransferData.forEach(at=>{
@@ -1222,7 +1222,7 @@ function renderCashFlow() {
       <td class="text-left"><span style="color:${atCls};font-weight:700">${_cfEsc(at.type)}</span></td>
       <td class="text-left">${_cfEsc(at.cat||'-')}</td>
       <td class="text-left"><span style="color:var(--t3)">[예정]</span> ${_cfEsc(at.desc||'자동이체')}</td>
-      <td style="color:${atCls}" class="text-right">${atSign}₩${total.toLocaleString()}</td>
+      <td style="color:${atCls}" class="text-right"><!--a:${total}:${at.type==='수입'?'in':'out'}-->${atSign}₩${total.toLocaleString()}<!--/a--></td>
       <td class="text-right"><span style="font-size:var(--fs-cap);color:var(--t3)">${_cfEsc(cycleLbl)}</span></td>
       <td class="text-right" style="white-space:nowrap">
         <button class="btn-action" title="이 달 금액 수정" onclick="editAutoTransferMonth(${safeAtId},${cfYear},${cfMonth})">✎</button>
@@ -1230,6 +1230,13 @@ function renderCashFlow() {
       </td>
     </tr>`;
   });
+  // 금액 칸 막대(2026-12-09 사용자 결정 '시각화 극한까지') — 이 달 표에서 가장 큰 금액 대비, 들어온 돈 = --flow-in, 나간 돈 = 회색,
+  // 송금·합계 제외 = 옅은 회색. 칸이 좁은 창은 CSS 가 막대를 숨기고 숫자만 둔다(#cf-detail-table col.cf-col-amt).
+  {
+    const aMax=Math.max(0,...Array.from(html.matchAll(/<!--a:([\d.]+):\w+-->/g),m=>Number(m[1])||0));
+    const aColor={in:'var(--flow-in)',out:'var(--t2)',xf:'var(--t3)'};
+    html=html.replace(/<!--a:([\d.]+):(\w+)-->([\s\S]*?)<!--\/a-->/g,(_,v,k,t)=>typeof cbBarCell==='function'&&aMax>0?cbBarCell(t,Number(v)/aMax,aColor[k]||'var(--t2)'):t);
+  }
   document.getElementById('cf-table-body').innerHTML=html||`<tr class="cf-empty-row"><td colspan="7">${typeof cbEmptyHtml==='function'?cbEmptyHtml(`${cfMonth}월 ${listOwner} 기록이 없습니다`,listOwner===CF_XFER_FROM?`${CF_XFER_FROM} 몫은 ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서 월급과 보낸 돈만 적습니다.`:'월급·생활비처럼 들어오고 나간 돈을 적으면 흐름과 저축률이 계산됩니다. 매달 같은 지출은 자동이체로 한 번만 등록하세요.',listOwner===CF_XFER_FROM?[{label:`${CF_XFER_FROM} 월급·송금 적기`,onclick:"cfEntryOpen('in','wife')"}]:[{label:'＋ 수입',onclick:"cfEntryOpen('in')"},{label:'－ 지출',onclick:"cfEntryOpen('out')"}],{compact:true}):'내역이 없습니다.'}</td></tr>`;
   const listTitle=document.getElementById('cf-detail-title');
   if(listTitle) listTitle.innerHTML=listOwner===CF_XFER_TO?`<span data-tip="${_cfEsc(`${CF_XFER_FROM} 몫은 ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서 적습니다.`)}">상세 내역 · ${_cfEsc(listOwner)}</span>`:`상세 내역 · ${_cfEsc(listOwner)}`;
@@ -1275,13 +1282,21 @@ function cfMonthKpisHtml(tIn, tOut, expByCat, rows, incomeByCat){
   const exp=Object.entries(expByCat||{}).filter(([k,v])=>!savingCats.includes(k)&&v>0).sort((a,b)=>b[1]-a[1]);
   const inMix=Object.entries(incomeByCat||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${_cfEsc(k)} ${cfShortWon(v)}`).join(' · ');
   const rateTxt=v=>v==null?'—':v<0?'적자':v.toFixed(1);
+  // 지표 칸 작은 그림(2026-12-09 사용자 결정 '시각화 극한까지') — 아래 6개월 막대와 같은 cfStackRows 값만(새 계산 없음).
+  // 이번 달(맨 오른쪽)만 진하게. 저축률 선은 0~50% 눈금 고정(작은 변화를 부풀리지 않는다), 수입 없는 달은 빼고 잇는다.
+  const viz=typeof cbVizCols==='function', list=rows||[], hi=[list.length-1];
+  const rates=list.filter(r=>r.tIn>0&&Number.isFinite(r.rate)).map(r=>r.rate);
   const cells=[
-    {label:`${m}월 들어온 돈`, value:won(tIn), wide:true, countUp:true, left:inMix||'수입 기록 없음'},
-    {label:'나간 돈', value:won(tOut), left:savingOut>0?`저축/투자 ${cfShortWon(savingOut)} 포함`:'이 달 지출 합계'},
-    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈이라 저축률과 다릅니다. 아내가 보낸 남은 돈은 지출·수입이 아니라 아내 몫의 남은 돈입니다(부부 합계 = 본인 + 아내).', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'', left:(typeof cfLeftSplitText==='function'&&cfLeftSplitText(net))||'들어온 돈 − 나간 돈'},
-    {label:'이번 달 저축률', tip:"소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다. 수입이 없는 달은 내지 않습니다.", value:rateTxt(rate), unit:rate!=null&&rate>=0?'%':'', tone:rate==null?'color:var(--lab)':rate<0?'color:var(--dn)':'color:var(--up)', left:rate==null?'수입이 없는 달':`저축·투자 + 남은 돈 ${cfShortWon(kept)} ÷ 들어온 돈`},
-    {label:'6개월 저축률', value:rateTxt(six), unit:six!=null&&six>=0?'%':'', tone:six==null?'color:var(--lab)':six<0?'color:var(--dn)':'', left:'최근 6개월을 합쳐서'},
-    {label:'가장 큰 지출', value:exp[0]?cfShortWon(exp[0][1]):'—', tone:exp[0]?'':'color:var(--lab)', left:exp[0]?_cfEsc(exp[0][0]):'지출 기록 없음', right:exp[1]?`다음 ${_cfEsc(exp[1][0])}`:null},
+    {label:`${m}월 들어온 돈`, value:won(tIn), wide:true, countUp:true, viz:viz?cbVizCols(list.map(r=>r.tIn),{color:'var(--flow-in)',hi}):'', left:inMix||'수입 기록 없음'},
+    {label:'나간 돈', value:won(tOut), viz:viz?cbVizCols(list.map(r=>r.tOut),{color:'var(--t2)',hi}):'', left:savingOut>0?`저축/투자 ${cfShortWon(savingOut)} 포함`:'이 달 지출 합계'},
+    {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈이라 저축률과 다릅니다. 아내가 보낸 남은 돈은 지출·수입이 아니라 아내 몫의 남은 돈입니다(부부 합계 = 본인 + 아내).', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'',
+      viz:viz?cbVizDiv(list.map(r=>r.left),{hi,w:16}):'', left:(typeof cfLeftSplitText==='function'&&cfLeftSplitText(net))||'들어온 돈 − 나간 돈'},
+    {label:'이번 달 저축률', tip:"소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다. 수입이 없는 달은 내지 않습니다. 세로 눈금 = 6개월 저축률.", value:rateTxt(rate), unit:rate!=null&&rate>=0?'%':'', tone:rate==null?'color:var(--lab)':rate<0?'color:var(--dn)':'color:var(--up)',
+      viz:viz&&rate!=null?cbVizMeter(Math.max(0,rate),100,{color:'var(--acc)',tick:six!=null?Math.max(0,six):null,marks:[25,50,75]}):'', left:rate==null?'수입이 없는 달':`저축·투자 + 남은 돈 ${cfShortWon(kept)} ÷ 들어온 돈`},
+    {label:'6개월 저축률', value:rateTxt(six), unit:six!=null&&six>=0?'%':'', tone:six==null?'color:var(--lab)':six<0?'color:var(--dn)':'',
+      viz:viz&&rates.length>1?cbVizLine(rates,{lo:0,hi:50,zero:true}):'', left:'최근 6개월을 합쳐서'},
+    {label:'가장 큰 지출', value:exp[0]?cfShortWon(exp[0][1]):'—', tone:exp[0]?'':'color:var(--lab)',
+      viz:viz&&exp.length?cbVizSeg(exp.map(([k,v],i)=>({v,c:i===0?(cfColors[k]||'var(--t2)'):'var(--t3)',op:i===0?1:.28}))):'', left:exp[0]?_cfEsc(exp[0][0]):'지출 기록 없음', right:exp[1]?`다음 ${_cfEsc(exp[1][0])}`:null},
   ];
   return typeof cbProKpis==='function'?cbProKpis(cells,'is-cf is-six is-wrap'):'';
 }
