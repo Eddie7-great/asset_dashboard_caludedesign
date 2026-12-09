@@ -292,7 +292,7 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
   .pro-h-r{flex-wrap:wrap}
   /* 성과 '기간별 수익률·최대 낙폭 표' — 막대 칸 최소 폭을 140 → 70px 로 줄이고(900px 창까지 한 번에 보인다), 그래도 안 들어가면 표 안에서 옆으로 민다.
      예전엔 오른쪽 칸(S&P 500 대비·MDD)이 잘려 안 보였다 */
-  .cb-perf-detail-head,.cb-perf-detail-row{grid-template-columns:minmax(80px,110px) minmax(70px,2fr) repeat(6,minmax(46px,1fr)) minmax(62px,1fr) minmax(52px,.9fr);min-width:min-content}
+  .cb-perf-detail-head,.cb-perf-detail-row{grid-template-columns:minmax(80px,110px) minmax(70px,2fr) repeat(6,minmax(46px,1fr)) minmax(72px,1fr) minmax(52px,.9fr);min-width:min-content}
   .cb-perf-detail-table{overflow-x:auto}
 }
 /* 900px 아래 좁은 PC 창 — 리스크 'ETF 속 종목 포함 집중도' 막대 최소 폭을 줄여 '직접/ETF' 칸이 카드 밖으로 밀리지 않게,
@@ -1341,9 +1341,10 @@ button,input,select,textarea{font-family:var(--font-ui)}
 @media(max-width:768px){.cb-chart-scroll>svg{min-width:1040px}}
 /* 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 같은 이름표, 종목 앞에는 국기·자산 아이콘,
    손익은 이익·손실만 색(0·취득가 미상·현금은 회색). 머리글은 종목 / 평가액 / 평가손익 / 수익률 로 통일한다.
-   소유주 이름표는 색 없이 테두리만(2026-12-09 사용자 결정 A안) — 보유 목록·고정비 표도 같은 모양(style.css). '미지정'은 테두리 없이 흐린 글자 */
-.cb-owner-tag{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--bd2);border-radius:999px;font-size:var(--fs-cap);font-weight:600;line-height:1.5;color:var(--t2);white-space:nowrap}
-.cb-owner-tag.is-none{color:var(--dim);border-color:transparent}
+   소유주는 이름 글자만 — 색·점·테두리 상자 없이(2026-12-09 사용자 결정 '소유주 박스 만들지 말자', 그 전 A안의 테두리 이름표를 걷음).
+   보유 목록·고정비 표도 같은 글자(style.css). '미지정'은 흐린 글자 */
+.cb-owner-tag{font-size:var(--fs-cap);font-weight:600;color:var(--t2);white-space:nowrap}
+.cb-owner-tag.is-none{color:var(--dim)}
 .acct-asset{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;vertical-align:middle}
 .acct-asset>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 /* 보유 목록의 손익 칸 — 기본 칸 색 규칙(#view-holdings .pt-table td)이 .c-up/.c-dn 보다 강해 색이 지워지던 것을 되살린다. */
@@ -1354,8 +1355,9 @@ button,input,select,textarea{font-family:var(--font-ui)}
 @media(min-width:769px) and (max-width:1519px){
   #view-holdings .pt-table td,#view-holdings .pt-table th{font-size:var(--fs-cap);padding-left:4px;padding-right:4px}
   #view-holdings .pt-table th.sortable{padding-right:11px}
-  /* 소유주 머리글이 '소유주…'로 잘렸다(2026-12-06) — 좁은 화면은 왼쪽 들여쓰기를 줄인다(말줄임 금지) */
-  #view-holdings .pt-table th.holdings-owner-head{padding-left:6px!important}
+  /* 소유주 머리글이 '소유주…'로 잘렸다(2026-12-06) — 좁은 화면은 왼쪽 들여쓰기를 줄인다(말줄임 금지).
+     이름 칸도 같은 6px — 머리글만 줄이면 이름이 머리글보다 8px 오른쪽에서 시작했다(2026-12-09) */
+  #view-holdings .pt-table th.holdings-owner-head,#view-holdings .pt-table td.holdings-owner-cell{padding-left:6px!important}
 }
 /* 1366px 아래 칸 폭(2026-12-09) — % 칸으로는 소유주 이름표·관리 버튼이 잘리고 평가손익·수익률·평가액·코인 현재가가 '+₩1,980,0…'로 잘렸다.
    숫자·이름표 칸은 내용 폭(12px 글자, 8자리 금액·9자리 코인 값까지)으로 두고 남는 폭은 종목 칸(이름은 말줄임 + 말풍선)이 받는다.
@@ -1385,7 +1387,10 @@ button,input,select,textarea{font-family:var(--font-ui)}
 @media(min-width:1101px){
   body:has(#add-modal.active) #view-holdings .pt-table td,body:has(#add-modal.active) #view-holdings .pt-table th{font-size:var(--fs-cap);padding-left:4px;padding-right:4px}
   body:has(#add-modal.active) #view-holdings .pt-table th.sortable{padding-right:11px}
-  body:has(#add-modal.active) #view-holdings .pt-table th.holdings-owner-head{padding-left:6px!important}
+  /* 숫자 머리글은 값 칸과 같은 4px — 위 11px 만 두면 칼럼명이 값 끝보다 7px 왼쪽에서 끝났다(2026-12-09). 화살표는 칸 밖 여백에 건다 */
+  body:has(#add-modal.active) #view-holdings .pt-table th.sortable:not(.text-left){padding-right:4px}
+  body:has(#add-modal.active) #view-holdings .pt-table th.sortable:not(.text-left)::after{right:-8px}
+  body:has(#add-modal.active) #view-holdings .pt-table th.holdings-owner-head,body:has(#add-modal.active) #view-holdings .pt-table td.holdings-owner-cell{padding-left:6px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-own{width:70px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-acct{width:90px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-name{width:auto!important}
@@ -1968,6 +1973,8 @@ button,input,select,textarea{font-family:var(--font-ui)}
 #view-holdings .pt-table td.dca-cell .dca-cell-btn>.dca-amount{color:var(--mut)}
 #view-holdings .pt-table td.dca-cell .is-missing{color:var(--warn-tx)}
 .dca-cell-btn:hover{background:var(--inner)}
+/* 버튼 여백(4px)을 칸 여백 쪽으로 내보내 글자 끝 = 칸 끝 = '적립식' 머리글 끝(2026-12-09 — 버튼 여백만큼 4px 안쪽에서 끝났다) */
+#view-holdings .pt-table td.dca-cell .dca-cell-btn{width:calc(100% + 8px);margin:0 -4px}
 .dca-amount.is-missing{color:var(--warn-tx);font-size:var(--fs-cap);font-weight:600}
 .dca-modal{width:440px;max-width:92vw;gap:12px}
 .dca-modal .form-row{margin-bottom:0;flex-wrap:nowrap}

@@ -160,7 +160,7 @@ function cbEscWrap(s){ return cbEsc(s).replace(/([가-힣])(?=[A-Za-z0-9])|([A-Z
 function cbUpDn(v){ return 'color:' + (v>0 ? 'var(--up)' : v<0 ? 'var(--dn)' : 'var(--lab)'); }
 // 내역 표 한 벌(2026-11-17) — 소유주는 어느 표에서나 같은 모양, 손익은 이익·손실만 색이고
 // 0·취득가 미상·현금은 회색이다. 화면마다 소유주 표시를 따로 만들거나 0 을 초록으로 칠하지 않는다.
-// 소유주는 색 없이 테두리 이름표(2026-12-09 사용자 결정 A안 — 예전 '색 점 + 이름'의 네 색이 자산군 색과 같았다).
+// 소유주는 이름 글자만 — 색·점·테두리 상자 없음(2026-12-09 사용자 결정: A안 '사람은 이름표'로 색 점을 걷고, 같은 날 '소유주 박스 만들지 말자'로 테두리도 걷음).
 function cbOwnerTag(owner, fallback){
   const name = owner || fallback || '미지정';
   return `<span class="cb-owner-tag${owner?'':' is-none'}">${cbEsc(name)}</span>`;

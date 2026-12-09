@@ -50,7 +50,7 @@
       --ease-page:cubic-bezier(.33,1,.68,1);--dur-page:600ms;--stagger-page:70ms;--rise-page:22px;
       --acc2:#0f9488;--acc3:#7c3aed;
       --acct-gen:#4a6cad;--acct-isa:#1e7a6b;--acct-pen:#8f5d10;
-      /* 소유주(본인·아내·자녀1·아버지) — 사람은 색 없이 이름표, 사람끼리 나누는 막대·선만 회색 진하기 네 단계(2026-12-09 사용자 결정 A안).
+      /* 소유주(본인·아내·자녀1·아버지) — 사람은 색 없이 이름 글자(테두리 상자 없음), 사람끼리 나누는 막대·선만 회색 진하기 네 단계(2026-12-09 사용자 결정 A안).
          dataviz 서열 램프 검증(단계마다 밝기 차 0.06 이상, 가장 옅은 칸도 바탕과 2:1 이상). 자산군 색(CB_CLS)과 겹치지 않는다 */
       --own-1:#2b3650;--own-2:#58657f;--own-3:#7f8ba2;--own-4:#a0aabd;
       /* 차트 공부 이동평균선 20·60·120일 — dataviz validate_palette 라이트(흰 바탕) 통과, 2026-11-25 */
@@ -258,7 +258,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-div-tip-row+.cb-div-tip-row{margin-top:2px}
     .cb-div-tip-name,.cb-div-tip-ticker,.cb-div-tip-row b{white-space:nowrap}
     .cb-div-tip-ticker{opacity:.68;margin-left:5px}
-    /* 설명 상자 안 소유주는 색 점 없이 이름만(2026-12-09 사용자 결정 A안 — 표의 테두리 이름표는 상자 안에선 줄마다 테가 겹쳐 시끄럽다) */
+    /* 설명 상자 안 소유주는 색 점 없이 이름만(2026-12-09 사용자 결정 A안 — 표와 같은 이름 글자) */
     .cb-div-tip-owner{display:inline-flex;align-items:center;min-width:54px;color:color-mix(in srgb,var(--tiptx) 84%,transparent);font-weight:700;white-space:nowrap}
     .cb-chart-tip{
       padding:7px 10px;
@@ -410,16 +410,16 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     #view-holdings .holdings-crypto-flag{height:15px;border-radius:var(--r-sm);background:#f2a33c22;color:#d97706;font-size:var(--fs-micro);font-weight:800}
     /* '종목' 머리글은 국기 칸부터 시작한다(홈 보유 표와 같은 선) — 예전 39px 들여쓰기는 이름 칸에 맞춘 것이었다 */
     #view-holdings .pt-table-fixed td.holdings-tooltip-cell{overflow:visible}
-    /* 소유주 이름표 — .cb-owner-tag 와 같은 모양(색 없이 테두리, 2026-12-09 사용자 결정 A안) */
-    #view-holdings .holdings-owner{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--bd2);border-radius:999px;color:var(--t2);font-size:var(--fs-cap);font-weight:600;line-height:1.5;white-space:nowrap}
+    /* 소유주 — .cb-owner-tag 와 같은 이름 글자(테두리 상자 없음, 2026-12-09 사용자 결정 '소유주 박스 만들지 말자') */
+    #view-holdings .holdings-owner{color:var(--t2);font-size:var(--fs-cap);font-weight:600;white-space:nowrap}
     #view-holdings .pt-table th.holdings-owner-head,
     #view-holdings .pt-table td.holdings-owner-cell{padding-left:14px!important}
     #view-holdings .dca-cycle{color:var(--mut);font-size:var(--fs-cap);font-weight:600}
     #view-holdings .dca-amount{color:var(--tx);font-size:var(--fs-cap);font-weight:600}
     #view-holdings .pt-table th.mgmt-head,
     #view-holdings .pt-table td.mgmt-cell{text-align:center;padding-left:4px;padding-right:4px}
-    #view-holdings .mgmt-head-grid{width:46px;display:inline-grid;grid-template-columns:22px 22px;gap:2px;align-items:center;justify-items:center}
-    #view-holdings .mgmt-head-label{grid-column:2}
+    /* '관리' 머리글은 글자 하나로 칸 가운데 = 두 버튼(수정·삭제) 한가운데 — 예전엔 46px 격자의 둘째 칸(삭제 위)에 있어
+       버튼 쌍보다 12px 오른쪽이었다(2026-12-09) */
     #view-holdings .holdings-actions{display:inline-flex;align-items:center;justify-content:center;gap:2px}
     #view-holdings .holdings-actions .btn-action{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;line-height:1}
     /* 삭제 버튼은 평소 회색 — 줄마다 빨간 ✕ 가 늘어서면 경고처럼 보인다. 손을 대거나 키보드로 고를 때만 빨강 */
@@ -434,7 +434,8 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     #cf-detail-table th,
     #cf-detail-table td{overflow-wrap:anywhere}
     #cf-detail-table th,#cf-detail-table td{padding:8px 5px}
-    #cf-detail-table th:last-child,#cf-detail-table td:last-child{padding-left:2px;padding-right:2px}
+    /* '관리' — 머리글은 오른쪽 끝, 버튼은 글자 여백만큼 안쪽이라 가운데가 12px 어긋났다(2026-12-09). 둘 다 가운데 */
+    #cf-detail-table th:last-child,#cf-detail-table td:last-child{padding-left:2px;padding-right:2px;text-align:center}
     /* 내용 칸 — 표 글자는 한 줄(.pt-table nowrap)이라 줄바꿈 규칙이 듣지 않아 긴 내용이 옆 금액 칸 위로 겹쳤다(2026-12-09).
        칸 안에서 말줄임으로 끊고, 잘렸을 때만 마우스를 올리면 전체 내용(data-overflow-tip). */
     #cf-detail-table td:nth-child(4){overflow:hidden;text-overflow:ellipsis}
@@ -817,14 +818,16 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     #cf-fixed-table td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .cf-fixed-row-pending{background:color-mix(in srgb,var(--warn) 5%,transparent)}
     .cf-fixed-row-excluded{opacity:.58}
-    /* 소유주 이름표 — .cb-owner-tag 와 같은 모양(색 없이 테두리, 2026-12-09 사용자 결정 A안) */
-    .cf-fixed-owner{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--bd2);border-radius:999px;font-size:var(--fs-micro);font-weight:600;line-height:1.5;color:var(--t2);white-space:nowrap}
+    /* 소유주 — .cb-owner-tag 와 같은 이름 글자(테두리 상자 없음, 2026-12-09 사용자 결정 '소유주 박스 만들지 말자') */
+    .cf-fixed-owner{font-size:var(--fs-micro);font-weight:600;color:var(--t2);white-space:nowrap}
     .cf-fixed-inline-owner{max-width:82px;padding:4px 5px;border:1px solid var(--border-dark);border-radius:var(--r-md);background:var(--inner-bg);color:var(--t1);font:600 var(--fs-cap) inherit}
     .cf-fixed-item-name{display:inline-block;max-width:calc(100% - 62px);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
     .cf-fixed-state{display:inline-flex;margin-left:7px;padding:2px 5px;border-radius:var(--r-sm);font-size:var(--fs-cap);font-weight:700;vertical-align:middle}
     .cf-fixed-state.is-included{color:var(--up);background:color-mix(in srgb,var(--up) 11%,transparent)}
     .cf-fixed-state.is-pending{color:var(--warn-tx);background:color-mix(in srgb,var(--warn) 12%,transparent)}
     .cf-fixed-state.is-ended{color:var(--t3);background:var(--inner-bg)}
+    /* '관리' 머리글과 버튼은 가운데 — 오른쪽 끝이면 버튼 글자 여백만큼 머리글보다 5px 안쪽에서 끝났다(2026-12-09) */
+    #cf-fixed-table th:last-child,#cf-fixed-table td.cf-fixed-actions{text-align:center}
     .cf-fixed-actions{white-space:nowrap!important}
     .cf-fixed-actions .btn-action{margin:0 1px}
     .cf-fixed-empty{text-align:center!important;padding:32px 12px!important;color:var(--t3)}
@@ -993,8 +996,9 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-perf-detail-panel{display:flex;flex:1 0 270px;min-height:270px;flex-direction:column}
     .cb-perf-detail-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;flex:1}
     .cb-perf-detail-table{min-width:0;border:1px solid var(--bd);border-radius:var(--r-md);overflow:hidden;display:flex;flex-direction:column}
+    /* 'S&P 500 대비' 칸 최소 72px — 머리글 글자(약 71px)보다 좁으면 1180px 창에서 칸 밖으로 3px 나가 값 끝선과 어긋났다(2026-12-09) */
     .cb-perf-detail-head,
-    .cb-perf-detail-row{display:grid;grid-template-columns:minmax(80px,110px) minmax(140px,2fr) repeat(6,minmax(46px,1fr)) minmax(62px,1fr) minmax(52px,.9fr);align-items:center;column-gap:6px}
+    .cb-perf-detail-row{display:grid;grid-template-columns:minmax(80px,110px) minmax(140px,2fr) repeat(6,minmax(46px,1fr)) minmax(72px,1fr) minmax(52px,.9fr);align-items:center;column-gap:6px}
     .cb-perf-detail-head{padding:9px 8px;background:var(--inner);font-size:var(--fs-micro);color:var(--dim);text-align:right}
     .cb-perf-detail-head>span:first-child{text-align:left}
     .cb-perf-detail-head>span{min-width:0;white-space:nowrap}
@@ -1003,7 +1007,9 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-perf-detail-row:hover{background:var(--hover)}
     .cb-perf-detail-row>span{min-width:0;border-radius:var(--r-sm);padding:2px 1px;white-space:nowrap}
     .cb-perf-value{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-weight:800;line-height:1.25}
-    .cb-perf-value.is-active{padding:2px 5px;border-radius:var(--r-sm);background:var(--accSoft);box-shadow:inset 0 0 0 1px var(--bd2);font-weight:800}
+    /* 고른 기간 칸의 바탕 상자는 칸 사이 틈(6px)으로 5px 번진다(margin −5px) — 숫자 끝은 다른 칸·머리글과 같은 선이고,
+       좁은 창(46px 칸)에서도 상자 여백 때문에 칸 밖으로 8px 밀려나지 않는다(2026-12-09) */
+    .cb-perf-value.is-active{padding:2px 5px;margin:0 -5px;border-radius:var(--r-sm);background:var(--accSoft);box-shadow:inset 0 0 0 1px var(--bd2);font-weight:800}
     .cb-perf-detail-name{display:flex;align-items:center;gap:6px;text-align:left;font-family:var(--font-ui);font-size:var(--fs-cap);font-weight:800;overflow:hidden;text-overflow:ellipsis}
     .cb-perf-detail-note{color:var(--dim);}
     /* 배당 KPI 6장의 라벨은 한 모양·한 줄. 보조 상태(산출 n/m, 상위 3종목)는 값 아래 줄로 내려 라벨이 잘리지 않고 값의 높이도 카드끼리 같다. */

@@ -63,7 +63,7 @@
 - **KV 쓰기는 `window._kvLoadState` 가 ready 일 때만**, 저장 실패는 `_assetsLastGood`·`_extLastGood` 로 되돌린다. ext_data 새 필드는 정규화·`_extSnapshot`/`_extRestore` 에도.
 - **티커 목록은 서버 상한(25, 벤치마크·배당 20)에 맞춰 잘라 보낸다 — 상한을 올리지 않는다.** 시세·배당 응답은 `quoteKey(tkr)` 로 맞춘다.
 - **세금·증여 값은 `tax-rules.js` 한 곳**(`assetTaxRuleValue`) — 기준·세율·공제를 인라인으로 두지 않는다.
-- **색은 style.css 의 CSS 변수만**(테마 따라 바뀌는 색 하드코딩 금지). 자산군 `CB_CLS` 는 검증한 한 벌, 소유주는 색 없이 테두리 이름표(`cbOwnerTag`)이고 사람끼리 나누는 막대·선만 회색 단계 토큰 `ownerColors` = `--own-1~4`(사용자 결정 2026-12-09 A안).
+- **색은 style.css 의 CSS 변수만**(테마 따라 바뀌는 색 하드코딩 금지). 자산군 `CB_CLS` 는 검증한 한 벌, 소유주는 색·테두리 상자 없이 이름 글자(`cbOwnerTag`, 사용자 결정 2026-12-09 '소유주 박스 만들지 말자')이고 사람끼리 나누는 막대·선만 회색 단계 토큰 `ownerColors` = `--own-1~4`(사용자 결정 2026-12-09 A안). 표 머리글은 내용과 같은 선(`docs/rules/ui-common.md`).
 - **글자·굵기·글꼴·모서리·막대·버튼 값은 `:root` 토큰만**, 가장 작은 글자 12px, 글꼴 이름 직접 적지 않기. 버튼은 중립 톤 한 벌(`--acc` 바탕 버튼 금지).
 - **리퀴드 글래스**: 배경은 민무늬 `--app-base` 하나(무늬·빛 덩어리·움직임 없음, 사용자 결정 2026-12-09 F) — 유리는 판의 빛 신호(`--glass-sheen`·`--glass-side`·`--glass-glow`·`--glass-shadow`)로 읽힌다. 유리판에 테마 색을 칠하지 않고 `--glass` 0.4 이하, 효과 규칙은 workspace-ui.css 맨 끝 블록(그 블록들을 중간으로 옮기지 않는다, 선택자를 `:is()` 로 묶지 않는다).
 - **움직임은 토큰만, 진입 애니메이션은 `.is-entering` 아래에서만**(시세 갱신·필터 재렌더에는 돌지 않는다; 예외 = 결산 장 처음 들어올 때 transition `docs/rules/report.md`·알림 나타나기/닫히기·누를 때 선택 판 미끄러지기), 움직임 줄이기는 `animation:none`.

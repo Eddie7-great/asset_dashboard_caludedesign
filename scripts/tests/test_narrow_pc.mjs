@@ -29,7 +29,7 @@ assert.match(style, /\.side-gold-label::after\{content:"";[^}]*border:solid curr
 
 // 본문 카드 — 좁은 PC 창에서 잘리던 곳
 const narrow = ws.slice(ws.indexOf('@media(min-width:769px) and (max-width:1100px){\n  .pro-h{'));
-assert.match(narrow, /^@media\(min-width:769px\) and \(max-width:1100px\)\{\s*\.pro-h\{flex-wrap:wrap;row-gap:6px\}\s*\.pro-h-r\{flex-wrap:wrap\}\s*\/\*[^*]*\*\/\s*\.cb-perf-detail-head,\.cb-perf-detail-row\{grid-template-columns:minmax\(80px,110px\) minmax\(70px,2fr\) repeat\(6,minmax\(46px,1fr\)\) minmax\(62px,1fr\) minmax\(52px,\.9fr\);min-width:min-content\}\s*\.cb-perf-detail-table\{overflow-x:auto\}\s*\}/, '카드 머리 오른쪽은 제목 아래로, 성과 기간별 표는 표 안에서 옆으로');
+assert.match(narrow, /^@media\(min-width:769px\) and \(max-width:1100px\)\{\s*\.pro-h\{flex-wrap:wrap;row-gap:6px\}\s*\.pro-h-r\{flex-wrap:wrap\}\s*\/\*[^*]*\*\/\s*\.cb-perf-detail-head,\.cb-perf-detail-row\{grid-template-columns:minmax\(80px,110px\) minmax\(70px,2fr\) repeat\(6,minmax\(46px,1fr\)\) minmax\(72px,1fr\) minmax\(52px,\.9fr\);min-width:min-content\}\s*\.cb-perf-detail-table\{overflow-x:auto\}\s*\}/, '카드 머리 오른쪽은 제목 아래로, 성과 기간별 표는 표 안에서 옆으로');
 assert.match(ws, /@media\(min-width:769px\) and \(max-width:900px\)\{\s*\.cb-lt-bar\{min-width:80px\}\s*\}/);
 assert.match(ws, /@media\(min-width:769px\) and \(max-width:860px\)\{\s*\.pro-home \.pro-top \.pro-top-wt\{display:none\}\s*\}/);
 assert.equal((cobalt.match(/pro-hide-m pro-top-wt/g) || []).length, 3, '홈 상위 종목 표의 비중 칸 셋(머리·줄·합계)');

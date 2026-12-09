@@ -788,7 +788,7 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
 {
   const pagesSource = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
   const tables = cobaltSource + pagesSource
-  assert.match(cobaltSource, /function cbOwnerTag\(owner, fallback\)\{[\s\S]*class="cb-owner-tag/, '소유주 이름표는 한 함수가 그린다(2026-12-09 부터 색 점 없이 테두리 이름표)')
+  assert.match(cobaltSource, /function cbOwnerTag\(owner, fallback\)\{[\s\S]*class="cb-owner-tag/, '소유주 표시는 한 함수가 그린다(2026-12-09 부터 색 점·테두리 없이 이름 글자)')
   assert.doesNotMatch(tables, /width:7px;height:7px;border-radius:50%;background:\$\{(cbOwnerColor|ownerOf)/, '소유주 점을 표마다 인라인으로 복사하지 않는다')
   assert.ok((tables.match(/cbOwnerTag\(/g) || []).length >= 6, '가족·배당·적립식·세금 표가 같은 소유주 표시를 쓴다(계좌별 보기는 트리의 소유주 줄, 홈은 2026-12-02 부터 자산군 장부의 색 점)')
   assert.match(pagesSource, /holdingName:h=>`<span class="acct-asset" title="[^"]*">\$\{cbFlagCell\(h,24,14\)\}/, '계좌별 보기의 종목 줄에도 국기·자산 아이콘')
