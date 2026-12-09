@@ -34,28 +34,14 @@ function _bubbleItemValueKRW(i) {
 // ─────────────────────────────────────────────────────────────
 // Russell-FactSet RBICS L1 기준 (개별 종목), ETF는 Index/Sector 두 가지만.
 // 섹터 hue — 같은 섹터는 모든 소유주에서 동일 색 계열을 유지한다.
-const _SECTOR_HUES = {
-  'Technology': 214,
-  'Financial Services': 164,
-  'Health Care': 126,
-  'Consumer Discretionary': 322,
-  'Consumer Staples': 72,
-  'Energy': 20,
-  'Communications Services': 272,
-  'Industrial Services': 196,
-  'Materials & Processing': 46,
-  'Real Estate': 346,
-  'Utilities': 98,
+// 섹터 키 목록(_gicsSector 가 돌려주는 값). 순서는 주식 섹터 색 단계를 고르는 데만 쓴다.
+const _SECTOR_KEYS = ['Technology','Financial Services','Health Care','Consumer Discretionary','Consumer Staples','Energy',
+  'Communications Services','Industrial Services','Materials & Processing','Real Estate','Utilities','Other',
   // ETF 분류 (Index / Sector 두 가지만)
-  'Index ETF': 232,
-  'Sector ETF': 292,
-  'Other': 218,
+  'Index ETF','Sector ETF',
   // 비주식 자산군
-  'Cash': 152,
-  'Crypto': 30,
-  'Gold': 48
-};
-// 섹터 표시 이름(한글). 내부 키(_gicsSector 반환값·_SECTOR_HUES·cbSectors 의 label·드릴다운 비교)는 영어 그대로 두고
+  'Cash','Crypto','Gold'];
+// 섹터 표시 이름(한글). 내부 키(_gicsSector 반환값·_SECTOR_KEYS·cbSectors 의 label·드릴다운 비교)는 영어 그대로 두고
 // **화면에 찍는 자리에서만** 이 함수를 거친다 — 키를 바꾸면 색·드릴다운·필터 비교가 한꺼번에 어긋난다.
 const SECTOR_KO = {
   'Technology': '기술',
@@ -97,37 +83,40 @@ function _bubbleWrapLabel(name){
   if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].slice(0, 7) + '…'; }
   return lines.join('<br>');
 }
-// 색 구성 규칙은 세 테마가 공유하고, 배경에 맞춰 채도·명도만 바꾼다.
-// sector는 기준 웨지, leaf는 같은 hue 안에서 종목별로 밝기만 부드럽게 달라진다.
+// 색 뜻은 두 테마가 같다(2026-12-10 사용자 결정 '라이트·다크'): 개별 주식 섹터 = 강조색 계열 진하기 3단계,
+// ETF = 회색 두 단계, 코인·현금·금 = 자산군 색(CB_CLS). 섹터끼리는 색보다 칸 이름으로 읽는다.
 const _BUBBLE_THEME_TONES = {
-  light: { sectorSat:40, sectorLight:68, leafSat:58, leafSatRange:8, leafLight:54, leafLightRange:8, leafAlpha:.42, grpSat:60, grpLight:55, grpAlpha:.14 },
-  dark:  { sectorSat:46, sectorLight:69, leafSat:56, leafSatRange:8, leafLight:60, leafLightRange:8, leafAlpha:.50, grpSat:55, grpLight:60, grpAlpha:.16 }
+  light: { stock:['#1f4d38','#3f7f62','#5e9479'], etf:{'Index ETF':'#5b6660','Sector ETF':'#8a948e'}, leafAlpha:.30, leafStep:.04, grpAlpha:.08 },
+  dark:  { stock:['#e0a44a','#c99545','#b07d33'], etf:{'Index ETF':'#a8a59e','Sector ETF':'#7a7872'}, leafAlpha:.38, leafStep:.05, grpAlpha:.10 }
 };
-// 트리맵 칸은 '유리 타일'이다(2026-11-25 사용자 결정 A안) — 섹터 색(hue)은 그대로 두고 반투명으로 칠해
-// 뒤 배경 색이 비쳐 오게 한다. 소유주·전체 칸은 색 없는 흰 유리, 섹터 칸은 아주 옅게, 종목 칸만 조금 진하게.
+// 트리맵 칸은 '유리 타일'이다(2026-11-25 사용자 결정 A안) — 반투명으로 칠해 뒤 배경 색이 비쳐 오게 한다.
+// 소유주·전체 칸은 색 없는 흰 유리, 섹터 칸은 아주 옅게, 종목 칸만 조금 진하게.
 const _BUBBLE_GLASS = {
   light: { ownerFill:'rgba(255,255,255,0.28)', line:'rgba(255,255,255,0.75)' },
   dark:  { ownerFill:'rgba(255,255,255,0.035)', line:'rgba(255,255,255,0.16)' }
 };
 function _bubbleGlass(){ return _BUBBLE_GLASS[_bubbleThemeKey()]||_BUBBLE_GLASS.light; }
-function _bubbleHsla(h,s,l,a){
-  const hh=((Math.round(h)%360)+360)%360;
-  return `hsla(${hh},${Math.round(s)}%,${Math.round(l)}%,${a})`;
-}
-// 섹터 칸: 같은 hue 의 아주 옅은 유리.
-function _bubbleGroupFill(sector){
-  const tone=_BUBBLE_THEME_TONES[_bubbleThemeKey()]||_BUBBLE_THEME_TONES.light;
-  const hue=Number(_SECTOR_HUES[sector]??_SECTOR_HUES.Other);
-  return _bubbleHsla(hue,tone.grpSat,tone.grpLight,tone.grpAlpha);
-}
-// 다크·네이비는 어두운 바탕이라 같은 톤을 쓴다.
 function _bubbleThemeKey(){
   return isDarkTheme()?'dark':'light';
 }
+function _bubbleRgba(hex,a){
+  const n=parseInt(String(hex).slice(1),16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+// 섹터 기준색(hex) — 막대·목록 점·드릴다운 강조에 쓴다.
 function _bubbleSectorColor(sector){
   const tone=_BUBBLE_THEME_TONES[_bubbleThemeKey()]||_BUBBLE_THEME_TONES.light;
-  const hue=Number(_SECTOR_HUES[sector]??_SECTOR_HUES.Other);
-  return _bubbleHslHex(hue,tone.sectorSat,tone.sectorLight);
+  if(sector==='Crypto') return CB_CLS.crypto.color;
+  if(sector==='Cash') return CB_CLS.cash.color;
+  if(sector==='Gold') return CB_CLS.gold.color;
+  if(tone.etf[sector]) return tone.etf[sector];
+  const i=Math.max(0,_SECTOR_KEYS.indexOf(sector));
+  return tone.stock[i%tone.stock.length];
+}
+// 섹터 칸: 같은 색의 아주 옅은 유리.
+function _bubbleGroupFill(sector){
+  const tone=_BUBBLE_THEME_TONES[_bubbleThemeKey()]||_BUBBLE_THEME_TONES.light;
+  return _bubbleRgba(_bubbleSectorColor(sector),tone.grpAlpha);
 }
 // 소유주 칸: 색 없는 흰 유리(테마 바탕이 비친다). 소유주 구분은 칸 이름과 경로 막대가 맡는다.
 function _bubbleOwnerFill(){
@@ -139,25 +128,11 @@ function _bubbleHash(value){
   for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); }
   return h>>>0;
 }
-function _bubbleHslHex(h,s,l){
-  h=((Number(h)%360)+360)%360;
-  s=Math.max(0,Math.min(100,s))/100;
-  l=Math.max(0,Math.min(100,l))/100;
-  const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
-  const rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
-  return '#'+rgb.map(v=>Math.round((v+m)*255).toString(16).padStart(2,'0')).join('');
-}
-// 섹터 hue는 거의 움직이지 않고 종목 키마다 주로 명도를 달리한다.
-// 따라서 종목 수가 많아도 같은 섹터는 한 가족처럼 보이고, 재접속 시 색도 유지된다.
+// 종목 칸: 섹터 색 그대로, 종목 키마다 투명도만 네 단계로 달리한다 — 같은 섹터는 한 가족으로 보이고 재접속 시 색도 유지된다.
 function _bubbleLeafColor(sector,key){
   const hash=_bubbleHash(`${sector}::${key}`);
-  const base=Number(_SECTOR_HUES[sector]??_SECTOR_HUES.Other);
-  const theme=_bubbleThemeKey();
-  const tone=_BUBBLE_THEME_TONES[theme]||_BUBBLE_THEME_TONES.light;
-  const hue=base+((hash%13)-6);
-  const sat=tone.leafSat+((hash>>>8)%tone.leafSatRange);
-  const light=tone.leafLight+((hash>>>16)%tone.leafLightRange);
-  return _bubbleHsla(hue,sat,light,tone.leafAlpha);
+  const tone=_BUBBLE_THEME_TONES[_bubbleThemeKey()]||_BUBBLE_THEME_TONES.light;
+  return _bubbleRgba(_bubbleSectorColor(sector),(tone.leafAlpha+(hash%4)*tone.leafStep).toFixed(2));
 }
 
 // 개별 종목 → RBICS L1 섹터 추정 (주식 전용). 영문 섹터명 반환.
@@ -671,7 +646,7 @@ function _renderBubbleLeavesPanel(sector, itemsAug, isDark, returnHtml = false) 
     `<div class="bubble-inline-leaves" style="padding:4px 8px 9px;border-top:1px solid ${rowBorder};">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 2px 7px;">
       <div style="font-family:var(--font-ui);font-size:var(--fs-cap);letter-spacing:.08em;color:${headerColor};font-weight:700;">${_cfEsc(sectorKo(sector))}</div>
-      <button type="button" data-bubble-sector="${_cfEsc(sector)}" onclick="handleBubbleSectorClick(this.dataset.bubbleSector)" style="font-family:var(--font-ui);font-size:var(--fs-cap);color:${accent};cursor:pointer;font-weight:700;border:0;background:transparent;padding:4px;">닫기</button>
+      <button type="button" data-bubble-sector="${_cfEsc(sector)}" onclick="handleBubbleSectorClick(this.dataset.bubbleSector)" style="font-family:var(--font-ui);font-size:var(--fs-cap);color:var(--acc-tx);cursor:pointer;font-weight:700;border:0;background:transparent;padding:4px;">닫기</button>
     </div>`,
     `<div style="display:flex;flex-direction:column;gap:${gap}px;">`
   ];

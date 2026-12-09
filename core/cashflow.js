@@ -205,7 +205,9 @@ async function cfXferDelete(ym){
 // 값은 cfPersonMonth(기록 + 자동이체 예정)와 같은 줄들을 카테고리로 나눈 것뿐이고 새 계산이 없다. 아내 지출은 기록이 없어
 // '월급 − 보낸 돈'(cfSpouseEstimate)으로 추정한 한 덩어리다. 소유주 탭과 상관없이 늘 부부 둘을 그린다(흐름 자체가 두 사람 사이다).
 // 휴대폰은 좁아 띠를 읽을 수 없으므로 같은 값을 목록으로 보인다(cfSankeyListHtml).
-const CF_FLOW_REST_COLOR='#3f63c9';   // 남은 돈 — 지출 카테고리 색(cfColors)과 겹치지 않는 남색(적립식과 같은 값)
+// 남은 돈 — 지출 카테고리 색(cfColors)과 겹치지 않는 진한 회색(테마마다, 2026-12-10 '라이트·다크'). SVG 속성에 들어가 hex 로 둔다
+const CF_FLOW_REST_COLOR={light:'#46524b',dark:'#c8c5be'};
+function cfRestColor(){ return (typeof isDarkTheme==='function' && isDarkTheme()) ? CF_FLOW_REST_COLOR.dark : CF_FLOW_REST_COLOR.light; }
 const CF_FLOW_SMALL_SHARE=0.025;      // 들어온 돈의 2.5% 미만인 본인 지출 카테고리는 '그 밖 N개'로 묶는다(두 개 이상일 때만)
 // 한 사람의 한 달 카테고리별 금액(type '수입'|'지출') — 송금·추정 줄은 빼고, 자동이체 예정은 넣는다(cfPersonMonth 와 같은 범위)
 function _cfPersonByCat(owner, ym, type){
@@ -283,8 +285,8 @@ function cfSankeyData(ym){
     const v=small.reduce((s,[,x])=>s+x,0);
     node('mSmall',3,v,`그 밖 ${small.length}개`,cfColors['기타'],{items:small.map(([k,x])=>({name:k,amt:x}))}); link('aMe','mSmall',v);
   }
-  node('wRest',3,Math.max(0,wLeft),`${CF_XFER_FROM} 남은 돈`,CF_FLOW_REST_COLOR); link('aWife','wRest',Math.max(0,wLeft));
-  node('rest',3,Math.max(0,meLeft),'남은 돈',CF_FLOW_REST_COLOR,{bold:true}); link('aMe','rest',Math.max(0,meLeft));
+  node('wRest',3,Math.max(0,wLeft),`${CF_XFER_FROM} 남은 돈`,cfRestColor()); link('aWife','wRest',Math.max(0,wLeft));
+  node('rest',3,Math.max(0,meLeft),'남은 돈',cfRestColor(),{bold:true}); link('aMe','rest',Math.max(0,meLeft));
   return {N,L,tot,me,wf,meLeft,wLeft,ym};
 }
 // 세로로 늘어선 이름표가 겹치지 않게 민다 — items:[{cy,hh}] (가운데 y·높이), 위에서부터 밀고 바닥을 넘으면 위로 올린다
@@ -1147,7 +1149,7 @@ function cfStackRows(y, m){
 function cfStackHtml(rows){
   // 아내 탭의 '본인에게 보낸 돈'은 따로 조각을 두지 않는다 — 송금은 합계에 세지 않아 남은 돈 조각에 들어 있다(2026-12-08).
   const segs=[['spend','쓴 돈',cfColors['기타']],['est',CF_XFER_EST_CAT,cfColors[CF_XFER_EST_CAT]],
-    ['sv','저축/투자',cfColors['저축/투자'],true],['left','남은 돈',CF_FLOW_REST_COLOR]];
+    ['sv','저축/투자',cfColors['저축/투자'],true],['left','남은 돈',cfRestColor()]];
   const used=segs.filter(([k])=>rows.some(r=>(k==='left'?r.left:r[k])>0));
   const won=v=>'₩'+Math.round(v).toLocaleString();
   // 6개월 저축률은 지표 줄(cfMonthKpisHtml) 한 칸에만 — 여기서 다시 쓰지 않는다(같은 숫자 두 번 금지).

@@ -35,17 +35,27 @@ const CB_PERF_TFS = ['5D','1M','3M','6M','YTD','1Y'];
 // 자산군 색(2026-11-23 개편) — 다섯 색이 라이트·다크 모두에서 서로 구별되도록 색 차이 검증 도구로 맞춘 한 벌이다.
 // 예전 금(#d4b24a)↔가상화폐(#f2a33c), 한국 주식(#4ecdc4)↔현금(#56c596)은 색이 정상인 사람도 헷갈리는 수준이었다.
 // 소유주(ownerColors, core/data.js)는 2026-12-09 부터 회색 단계 토큰이라 자산군 색과 겹치지 않는다. 바꿀 때는 docs/invariants.md 의 색 절을 같이 고친다.
-const CB_CLS = {
-  crypto:{label:'가상화폐', color:'#ea5a2a'},
-  us:    {label:'미국 주식', color:'#2a78d6'},
-  kr:    {label:'한국 주식', color:'#1baf7a'},
-  jp:    {label:'일본 주식', color:'#b844a6'},
-  gold:  {label:'금',       color:'#d6a300'},
-  // 현금은 투자가 아닌 대기 자금이라 무채색이다. 예전 초록(#56c596)은 한국 주식 청록과 거의 같은 색이었다.
-  cash:  {label:'현금',     color:'#98a2b3'},
-};
+// 자산군 색 — 테마마다 한 벌(2026-12-10 사용자 결정 '라이트·다크'). 라이트 = 초록 진하기 + 회색 + 금, 다크 = 호박색 + 회색 단계 + 금.
+// color 는 그릴 때마다 지금 테마의 값을 돌려준다(테마를 바꾸면 cobalt 가 화면을 다시 그린다). 현금은 대기 자금이라 늘 무채색.
+const CB_CLS = (()=>{
+  const C = {
+    crypto:['가상화폐','#5b6660','#7a7872'],
+    us:    ['미국 주식','#1f4d38','#e0a44a'],
+    kr:    ['한국 주식','#3f7f62','#d8d6d0'],
+    jp:    ['일본 주식','#7aa892','#a8a59e'],
+    gold:  ['금',      '#b8862e','#f3dcae'],
+    cash:  ['현금',    '#aab3ad','#55534f'],
+  };
+  const o = {};
+  for (const k in C) o[k] = { label:C[k][0], get color(){ return (typeof isDarkTheme==='function' && isDarkTheme()) ? C[k][2] : C[k][1]; } };
+  return o;
+})();
 const CB_VOL = { crypto:0.65, us:0.22, kr:0.26, jp:0.20, gold:0.15, cash:0 };
-const CB_SEC_PALETTE = ['#5b9bff','#c084fc','#f2a33c','#4ecdc4','#fb7185','#8bd3ac','#94a3c8','#e8875a','#d4b24a','#56c596','#b48ead','#7aa2ff'];
+// 섹터 나눔 색 — 테마 강조색 계열 + 회색 단계(2026-12-10 '라이트·다크')
+const CB_SEC_PALETTE = {
+  light:['#1f4d38','#3f7f62','#7aa892','#5b6660','#aecbbb','#8a948e','#2d6a4f','#5e9479','#93b9a5','#b9c2bc','#b8862e','#d3c08f'],
+  dark: ['#e0a44a','#d8d6d0','#b07d33','#a8a59e','#f3dcae','#7a7872','#c99545','#eeede9','#8e6a2c','#bdb9b0','#e8c88a','#5d5c58']
+};
 
 const CB_VIEWS  = { etf2:cbRenderEtfExplorer, cdash:cbRenderDash, perf2:cbRenderPerf, fam2:cbRenderFam, risk2:cbRenderRisk, divm:cbRenderDiv, plan2:cbRenderPlan, rebal2:cbRenderPlan, sim2:cbRenderSimulator, gift2:cbRenderGift, tax2:cbRenderTax, dca2:cbRenderDca, data2:cbRenderDataStatus, acct2:cbRenderAccounts, cal2:cbRenderCalendar, report2:cbRenderReport, reporty:cbRenderReportYear, chart2:cbRenderChart, trend2:cbRenderTrend, value2:cbRenderValue, macro2:cbRenderMacro, screen2:cbRenderScreen, more2:cbRenderMore };
 const CB_TITLES = { etf2:'ETF 탐색', cdash:'대시보드', perf2:'성과 비교', fam2:'구성원별 보유', risk2:'리스크 진단', divm:'배당 관리', plan2:'목표·리밸런싱', gift2:'가족 증여', tax2:'양도소득세', dca2:'적립식 매수 계획', data2:'데이터 상태', acct2:'계좌별 보기', cal2:'일정', report2:'월간 결산', reporty:'연간 결산', chart2:'차트 공부', trend2:'추세추종', value2:'가치투자', macro2:'매크로', screen2:'종목 찾기', more2:'더보기' };
@@ -529,7 +539,8 @@ function cbSectors(includeCrypto, ownerFilter){
   const list = Object.keys(totals).map(s=>({label:s, v:totals[s], pct:total? totals[s]/total*100 : 0}))
     .sort((a,b)=>b.v-a.v);
   let n=0; // Crypto는 자산군 고정색, 나머지 섹터만 팔레트 순번 배정
-  list.forEach(s=>{ s.color = s.label==='Crypto' ? CB_CLS.crypto.color : CB_SEC_PALETTE[(n++) % CB_SEC_PALETTE.length]; });
+  const pal = (typeof isDarkTheme==='function' && isDarkTheme()) ? CB_SEC_PALETTE.dark : CB_SEC_PALETTE.light;
+  list.forEach(s=>{ s.color = s.label==='Crypto' ? CB_CLS.crypto.color : pal[(n++) % pal.length]; });
   return { list, total };
 }
 

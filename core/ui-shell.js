@@ -17,19 +17,18 @@ if (sideDate) sideDate.innerText = `${now.getFullYear()}.${String(now.getMonth()
 // =============================================
 // 테마
 // =============================================
-// 3-테마(2026-11-24): 'default'(라이트, 기본) | 'navy' | 'dark' — 모두 리퀴드 글래스.
+// 2-테마(2026-12-10 사용자 결정): 'default'(라이트 — 라이트, 기본) | 'dark'(다크) — 모두 리퀴드 글래스.
 // 'default'만 data-theme 속성이 없다 — :root 토큰이 곧 라이트 테마다.
-const THEMES = ['default','navy','dark'];
-// 저장된 테마를 읽는다. 예전 판의 저장값은 한 번만 새 구성으로 옮긴다(themeV '3').
-//   themeV 2(기본/라이트/다크): 기본·라이트 → 라이트(default), 다크 → 다크.
-//   themeV 없음(그 전 판 라이트/다크/네이비): 라이트·미저장 → 라이트, 네이비 → 네이비, 다크 → 다크.
+const THEMES = ['default','dark'];
+// 저장된 테마를 읽는다. 예전 판의 저장값은 한 번만 새 구성으로 옮긴다(themeV '4').
+//   예전 다크·네이비(어두운 바탕) → 다크(dark), 그 밖(라이트·기본·미저장) → 라이트(default).
 function _savedTheme(){
   try{
     let t=localStorage.getItem('theme');
-    if(localStorage.getItem('themeV')!=='3'){
-      t = t==='dark' ? 'dark' : (t==='navy' ? 'navy' : 'default');
+    if(localStorage.getItem('themeV')!=='4'){
+      t = (t==='dark' || t==='navy') ? 'dark' : 'default';
       localStorage.setItem('theme',t);
-      localStorage.setItem('themeV','3');
+      localStorage.setItem('themeV','4');
     }
     return THEMES.includes(t)?t:'default';
   }catch(e){ return 'default'; }
@@ -38,23 +37,24 @@ function _applyThemeAttr(mode){
   if (mode === 'default') document.body.removeAttribute('data-theme');
   else document.body.setAttribute('data-theme', mode);
 }
-// 어두운 바탕(다크·네이비)인가 — 차트 색 분기
+// 테마 고르는 버튼(사이드바 #theme-seg-*, 로그인 화면 #login-theme-*)의 선택 표시를 맞춘다
+function _syncThemeButtons(mode){
+  THEMES.forEach(t => ['theme-seg-','login-theme-'].forEach(pre => {
+    const b = document.getElementById(pre + t);
+    if (!b) return;
+    const selected = t === mode;
+    b.classList.toggle('active', selected);
+    b.setAttribute('aria-pressed', selected ? 'true' : 'false');
+  }));
+}
+// 어두운 바탕(다크)인가 — 차트 색 분기
 function isDarkTheme() {
-  const t = document.body.getAttribute('data-theme');
-  return t === 'dark' || t === 'navy';
+  return document.body.getAttribute('data-theme') === 'dark';
 }
 function setTheme(mode) {
   if (!THEMES.includes(mode)) mode = 'default';
   _applyThemeAttr(mode);
-  // 세그먼트 컨트롤 활성 표시
-  THEMES.forEach(t => {
-    const b = document.getElementById('theme-seg-' + t);
-    if (b) {
-      const selected = t === mode;
-      b.classList.toggle('active', selected);
-      b.setAttribute('aria-pressed', selected ? 'true' : 'false');
-    }
-  });
+  _syncThemeButtons(mode);
   try{localStorage.setItem('theme', mode);}catch(e){}
   const activeView = document.querySelector('.view-section.active');
   if (activeView && activeView.id === 'view-bubble') setTimeout(()=>renderBubbleChart('weight'), 200);
@@ -66,7 +66,7 @@ function setTheme(mode) {
 try{
   const _m0=_savedTheme();
   _applyThemeAttr(_m0);
-  THEMES.forEach(t=>{const b=document.getElementById('theme-seg-'+t); if(b){const selected=t===_m0;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',selected?'true':'false');}});
+  _syncThemeButtons(_m0);
 }catch(e){}
 
 // =============================================

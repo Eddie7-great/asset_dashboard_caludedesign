@@ -2,10 +2,10 @@
 // 화면 검수 도구 — 예시 데이터로 앱을 띄워 테마·폭별 캡처를 찍고, 전후를 한 장으로 붙인다.
 // 앱 코드가 아니다(배포되는 화면은 이 파일을 읽지 않는다). 쓰는 법은 .claude/skills/screen-review/SKILL.md.
 //
-//   node scripts/screen-review/review.mjs shot --out <폴더> [--views cdash,perf2] [--themes light,navy,dark]
+//   node scripts/screen-review/review.mjs shot --out <폴더> [--views cdash,perf2] [--themes light,dark]
 //        [--widths 1440] [--repo <앱 폴더>] [--inject a.js,b.js] [--impeccable <detect-antipatterns-browser.js>]
 //   node scripts/screen-review/review.mjs compare --before <폴더> --after <폴더> --out <그림.png> [--view cdash] [--width 1440]
-//   node scripts/screen-review/review.mjs contrast [--views cdash,perf2] [--themes light,navy,dark] [--repo <앱 폴더>] [--inject a.css] [--out 결과.json]
+//   node scripts/screen-review/review.mjs contrast [--views cdash,perf2] [--themes light,dark] [--repo <앱 폴더>] [--inject a.css] [--out 결과.json]
 //
 // 브라우저 밖으로는 나가지 않는다: /api/* 는 가짜 응답, CDN·글꼴은 npm 꾸러미를 받아 대신 준다(클라우드 프록시가 CDN 을 막는다).
 import fs from 'node:fs'
@@ -20,8 +20,8 @@ const require = createRequire(import.meta.url)
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO_DEFAULT = path.resolve(HERE, '../..')
 const CACHE = path.join(os.homedir(), '.cache', 'screen-review')
-// 앱의 테마 이름은 default/navy/dark — 사람에게는 라이트/네이비/다크로 부른다.
-const THEME_KEY = { light: 'default', navy: 'navy', dark: 'dark' }
+// 앱의 테마 이름은 default/dark — 사람에게는 라이트/다크으로 부른다.
+const THEME_KEY = { light: 'default', dark: 'dark' }
 const MIME = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' }
 const PKGS = {
   plotly: ['plotly.js-dist-min@2.26.0', 'plotly.min.js'],
@@ -120,7 +120,7 @@ async function shot(o) {
   const report = []
   for (const width of list(o.widths, '1440').map(Number)) {
     const { p, errors } = await openApp(browser, repo, width)
-    for (const theme of list(o.themes, 'light,navy,dark')) {
+    for (const theme of list(o.themes, 'light,dark')) {
       for (const view of list(o.views, 'cdash')) {
         await p.evaluate(([t, v]) => { setTheme(t); switchView(v) }, [THEME_KEY[theme] || theme, view])
         await p.waitForTimeout(1500)
@@ -156,7 +156,7 @@ async function contrast(o) {
   const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]) }
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) }
   const rows = []
-  for (const theme of list(o.themes, 'light,navy,dark')) for (const view of list(o.views, 'cdash')) {
+  for (const theme of list(o.themes, 'light,dark')) for (const view of list(o.views, 'cdash')) {
     await p.evaluate(([t, v]) => { setTheme(t); switchView(v) }, [THEME_KEY[theme] || theme, view])
     await p.waitForTimeout(1500)
     const items = await p.evaluate(() => {
@@ -203,16 +203,16 @@ async function contrast(o) {
   if (o.out) fs.writeFileSync(path.resolve(o.out), JSON.stringify(rows, null, 1))
 }
 
-// 전(위)·후(아래) × 라이트·네이비·다크(가로) 한 장. 이미지 파일 이름은 shot 이 만든 `<view>-<theme>-<width>.png`.
+// 전(위)·후(아래) × 라이트·다크(가로) 한 장. 이미지 파일 이름은 shot 이 만든 `<view>-<theme>-<width>.png`.
 async function compare(o) {
   const { chromium } = require('playwright')
   const view = o.view || 'cdash', width = o.width || '1440'
-  const themes = list(o.themes, 'light,navy,dark')
+  const themes = list(o.themes, 'light,dark')
   const img = (dir, t) => {
     const f = path.resolve(dir, `${view}-${t}-${width}.png`)
     return fs.existsSync(f) ? `<img src="data:image/png;base64,${fs.readFileSync(f).toString('base64')}">` : '<div class="none">없음</div>'
   }
-  const NAME = { light: '라이트', navy: '네이비', dark: '다크' }
+  const NAME = { light: '라이트', dark: '다크' }
   const row = (label, dir) => `<div class="lab">${label}</div>` + themes.map(t => `<figure>${img(dir, t)}<figcaption>${NAME[t] || t}</figcaption></figure>`).join('')
   const html = `<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:24px;background:#fff;font:600 22px sans-serif;color:#222}
     .g{display:grid;grid-template-columns:repeat(${themes.length},1fr);gap:16px}.lab{grid-column:1/-1;margin-top:8px}

@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
   <script defer src="https://cdn.plot.ly/plotly-2.26.0.min.js" integrity="sha384-xuh4dD2xC9BZ4qOrUrLt8psbgevXF2v+K+FrXxV4MlJHnWKgnaKoh74vd/6Ik8uF" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="style.css?v=73">
-  <link rel="stylesheet" href="workspace-ui.css?v=34">
-<link rel="stylesheet" href="etf-explorer.css?v=4">
+  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="workspace-ui.css?v=35">
+<link rel="stylesheet" href="etf-explorer.css?v=5">
 </head>
 <body>
 
@@ -32,6 +32,10 @@
     </div>
     <p id="login-caps" class="login-caps" aria-live="polite" hidden>Caps Lock 이 켜져 있습니다</p>
     <p id="login-error" class="login-error" role="alert" aria-live="assertive" aria-atomic="true" style="display:none">비밀번호가 틀렸습니다</p>
+    <div class="side-seg login-theme" role="group" aria-label="화면 테마">
+      <button type="button" class="side-seg-btn active" id="login-theme-default" onclick="setTheme('default')" aria-pressed="true">라이트</button>
+      <button type="button" class="side-seg-btn" id="login-theme-dark" onclick="setTheme('dark')" aria-pressed="false">다크</button>
+    </div>
   </form>
 </div>
 
@@ -87,7 +91,6 @@
         <div class="side-seg-label">테마</div>
         <div class="side-seg" id="theme-seg" role="group" aria-label="화면 테마">
           <button class="side-seg-btn active" id="theme-seg-default" onclick="setTheme('default')" aria-pressed="true">라이트</button>
-          <button class="side-seg-btn" id="theme-seg-navy" onclick="setTheme('navy')" aria-pressed="false">네이비</button>
           <button class="side-seg-btn" id="theme-seg-dark" onclick="setTheme('dark')" aria-pressed="false">다크</button>
         </div>
       </div>
@@ -604,25 +607,25 @@
 <script defer src="core/data.js?v=2"></script>
 <script defer src="core/dividend.js?v=1"></script>
 <script defer src="core/stored-data.js?v=6"></script>
-<script defer src="core/transfers.js?v=6"></script>
-<script defer src="core/ui-shell.js?v=3"></script>
+<script defer src="core/transfers.js?v=7"></script>
+<script defer src="core/ui-shell.js?v=4"></script>
 <script defer src="core/stock-search.js?v=1"></script>
 <script defer src="core/holdings.js?v=3"></script>
-<script defer src="core/cashflow.js?v=6"></script>
+<script defer src="core/cashflow.js?v=7"></script>
 <script defer src="core/live-prices.js?v=1"></script>
 <script defer src="core/ext-data.js?v=4"></script>
 <script defer src="core/auth-boot.js?v=2"></script>
 <script defer src="core/startup.js?v=2"></script>
-<script defer src="core/bubble.js?v=4"></script>
+<script defer src="core/bubble.js?v=5"></script>
 <script defer src="script.js?v=69"></script>
 <script defer src="finance.js?v=26"></script>
-<script defer src="navigation.js?v=8"></script>
+<script defer src="navigation.js?v=10"></script>
 <script defer src="simulator.js?v=4"></script>
 <script defer src="etf-explorer.js?v=7"></script>
 <script defer src="workspace-pages.js?v=10"></script>
 <script defer src="pages/performance.js?v=3"></script>
 <script defer src="pages/family.js?v=1"></script>
-<script defer src="pages/risk.js?v=3"></script>
+<script defer src="pages/risk.js?v=4"></script>
 <script defer src="pages/dividend.js?v=5"></script>
 <script defer src="pages/gift.js?v=7"></script>
 <script defer src="pages/tax.js?v=4"></script>
@@ -630,6 +633,6 @@
 <script defer src="pages/chart-study.js?v=3"></script>
 <script defer src="pages/minervini.js?v=4"></script>
 <script defer src="pages/bank-import.js?v=4"></script>
-<script defer src="cobalt.js?v=52"></script>
+<script defer src="cobalt.js?v=53"></script>
 </body>
 </html>

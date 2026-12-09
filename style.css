@@ -1,28 +1,29 @@
     /* ── 디자인 토큰 ─ 라이트(기본) · 리퀴드 글래스 ─────────
-       테마는 라이트(기본) / 네이비 / 다크 세 가지다(2026-11-24 사용자 결정). 라이트만 data-theme 속성이 없다.
+       테마는 라이트(기본) / 다크 두 가지다(2026-12-10 사용자 결정 — 예전 라이트·네이비·다크를 갈아 끼움).
+       테마마다 바탕 하나 + 강조색 하나 + 손익 두 색(이익·손실)만 쓴다. 라이트만 data-theme 속성이 없다(다크 = data-theme="dark").
        카드는 반투명 유리판이다 — 바탕(--glass) + 뒤 흐림(--glass-blur) + 윗변 빛줄(--glass-hi) + 아랫변 선(--glass-rim)
        + 아주 옅은 그림자(--gshadow). 유리 효과 규칙은 workspace-ui.css 맨 끝 '리퀴드 글래스' 블록 한 곳에 있다. */
     :root {
-      --bg1:#eef2f8;--bg2:#e4e9f2;--bg3:#dfe5f0;
+      --bg1:#eff2ee;--bg2:#e7ebe6;--bg3:#e0e5df;
       /* 유리 뒤 배경 = 민무늬 바탕 하나(--app-base, 위→아래로 아주 옅게 어두워짐). 2026-12-09 사용자 선택 'F 민무늬 + 카드 유리 질감 살리기'
          — 그 전의 빛 덩어리·등고선 C 는 없앴다. 움직이지 않는다.
          뒤에 비칠 무늬가 없으니 유리는 판 자체의 신호로 읽힌다: 대각선 빛 반사(--glass-sheen, 왼쪽 위가 가장 밝고 오른쪽 아래에 한 번 더)
          + 위·왼쪽 빛줄(--glass-hi·--glass-side) + 위 안쪽 빛(--glass-glow) + 바깥 옅은 테(--glass-edge) + 두 겹 그림자(--glass-shadow).
          판에는 색을 넣지 않는다 */
-      --app-base:linear-gradient(180deg,#f2f4f8,#eaeef4);
-      --glass-blur:26px;--glass-sat:180%;--glass-edge:rgba(110,128,165,.26);--glass-hi:#fff;--glass-side:rgba(255,255,255,.85);--glass-rim:rgba(255,255,255,.7);
+      --app-base:linear-gradient(180deg,#f2f4f1,#e9ede8);
+      --glass-blur:26px;--glass-sat:180%;--glass-edge:rgba(60,90,72,.20);--glass-hi:#fff;--glass-side:rgba(255,255,255,.85);--glass-rim:rgba(255,255,255,.7);
       --glass:rgba(255,255,255,.36);--glass-hover:rgba(255,255,255,.46);
       --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.25) 28%,rgba(255,255,255,0) 50%,rgba(255,255,255,0) 72%,rgba(255,255,255,.38));
       --glass-glow:inset 0 26px 32px -28px #fff;
-      --glass-shadow:0 1px 2px rgba(20,35,70,.08),0 8px 18px rgba(20,35,70,.07),0 28px 50px -22px rgba(20,35,70,.26);
+      --glass-shadow:0 1px 2px rgba(20,40,30,.07),0 8px 18px rgba(20,40,30,.06),0 28px 50px -22px rgba(20,40,30,.22);
       --panel-border:rgba(255,255,255,.7);--inner-bg:rgba(255,255,255,.28);
-      --header-bg:transparent;--hover-bg:rgba(42,111,219,.06);
-      --modal-bg:rgba(250,252,255,.97);--border-light:rgba(255,255,255,.55);--border-dark:rgba(30,45,80,.14);
-      --gshadow:0 1px 2px rgba(20,35,70,.08),0 10px 30px rgba(20,35,70,.12);
+      --header-bg:transparent;--hover-bg:rgba(45,106,79,.06);
+      --modal-bg:rgba(249,251,249,.97);--border-light:rgba(255,255,255,.55);--border-dark:rgba(20,40,30,.14);
+      --gshadow:0 1px 2px rgba(20,40,30,.08),0 10px 30px rgba(20,40,30,.10);
       /* 사이드바 — 테마마다 따로 정한다(라이트는 사이드바도 유리판) */
-      --side-bg:var(--glass);--side-border:var(--glass-edge);--side-tx:#18213a;--side-mut:#4a5878;--side-dim:#596783;
-      --side-hover:rgba(42,111,219,.07);--side-active-bg:rgba(255,255,255,.9);--side-active-tx:#18213a;
-      --side-inner:rgba(255,255,255,.28);--side-line:rgba(24,40,80,.08);
+      --side-bg:var(--glass);--side-border:var(--glass-edge);--side-tx:#18211c;--side-mut:#46524b;--side-dim:#56625b;
+      --side-hover:rgba(45,106,79,.06);--side-active-bg:rgba(255,255,255,.9);--side-active-tx:#18211c;
+      --side-inner:rgba(255,255,255,.28);--side-line:rgba(20,40,30,.09);
       /* 글자 크기 단계 — 페이지 제목 / 카드 제목 / 큰 숫자 / 본문 / 보조 */
       --fs-title:22px;--fs-card:15px;--fs-kpi:26px;--fs-body:13px;--fs-cap:12px;--fs-micro:12px;
       --fs-hero:58px;--fs-display:44px;--fs-big:36px;--fs-lead:24px;--fs-sub:20px;/* 화면 맨 위 큰 숫자·한 줄 문장(2026-12-02 재설계) */
@@ -35,33 +36,34 @@
       /* 소유주·기간 탭 같은 세그먼트 컨트롤 — 회색 바탕 + 선택 항목 흰 바탕 */
       --seg-bg:rgba(255,255,255,.30);--seg-on:rgba(255,255,255,.85);
       /* 강조 숫자 카드(홈 투자자산 총액) */
-      --kpi-hi-bg:#18213a;--kpi-hi-tx:#ffffff;--kpi-hi-mut:#c9d3e6;
-      --acc:#2a6fdb;--on-acc:#ffffff;
-      /* 강조색 글자(링크 ›·선택 표시·강조 숫자) — 막대·테두리·바탕은 --acc, 글자는 --acc-tx. 라이트 #2a6fdb 글자는 유리판 뒤 파란 빛 위에서
-         3.6~4.4:1 이라 --nav-on 과 같은 진한 파랑(2026-12-09 '제안대로'). 대비는 화면 픽셀로 잰 값 */
-      --acc-tx:#1a52ad;
+      --kpi-hi-bg:#1f3a2d;--kpi-hi-tx:#ffffff;--kpi-hi-mut:#c6d8cd;
+      /* 로그인·로딩 표식 세 번째 막대 — 짙은 초록 표식 위라 옅은 초록 */
+      --login-mark-bar:#8fc4a8;
+      --acc:#2d6a4f;--on-acc:#ffffff;
+      /* 강조색 글자(링크 ›·선택 표시·강조 숫자) — 막대·테두리·바탕은 --acc, 글자는 --acc-tx(--nav-on 과 같은 한 단계 진한 초록). 대비는 화면 픽셀로 잰 값 */
+      --acc-tx:#245a42;
       /* 지금 보고 있는 화면을 알리는 글자·밑줄(세부 메뉴·보기 전환 탭) — 테마마다 바탕 빛에 맞춘다(2026-11-25) */
-      --nav-on:#1a52ad;
+      --nav-on:#245a42;
       /* 표 머리줄처럼 위에 붙는 줄 — 반투명 + 뒤 흐림이라 유리판과 같은 색으로 보인다(2026-11-25) */
       --sticky-bg:rgba(255,255,255,.5);
       /* 움직임 토큰 — 나타날 때 이즈 아웃, 사라질 때 이즈 인. 스프링·바운스(1 을 넘는 곡선)는 쓰지 않는다 */
       --ease-out:cubic-bezier(.22,1,.36,1);--ease-in:cubic-bezier(.4,0,1,1);--dur-fast:150ms;--dur:240ms;--stagger:30ms;
       /* 메뉴로 화면을 옮길 때 '살짝 떠오르기'(사용자 결정 2026-12-04 B안) — 곡선이 완만해 끝까지 보인다 */
       --ease-page:cubic-bezier(.33,1,.68,1);--dur-page:600ms;--stagger-page:70ms;--rise-page:22px;
-      --acc2:#0f9488;--acc3:#7c3aed;
-      --acct-gen:#4a6cad;--acct-isa:#1e7a6b;--acct-pen:#8f5d10;
+      --acc2:#3f7f62;--acc3:#7aa892;
+      --acct-gen:#1f4d38;--acct-isa:#3f7f62;--acct-pen:#8a6424;
       /* 소유주(본인·아내·자녀1·아버지) — 사람은 색 없이 이름 글자(테두리 상자 없음), 사람끼리 나누는 막대·선만 회색 진하기 네 단계(2026-12-09 사용자 결정 A안).
-         dataviz 서열 램프 검증(단계마다 밝기 차 0.06 이상, 가장 옅은 칸도 바탕과 2:1 이상). 자산군 색(CB_CLS)과 겹치지 않는다 */
-      --own-1:#2b3650;--own-2:#58657f;--own-3:#7f8ba2;--own-4:#a0aabd;
-      /* 차트 공부 이동평균선 20·60·120일 — dataviz validate_palette 라이트(흰 바탕) 통과, 2026-11-25 */
-      --ma-20:#d6a300;--ma-60:#6a4ce2;--ma-120:#1f8fb3;--ma-200:#4a5160;
-      --acc-soft:rgba(42,111,219,.10);--acc-soft2:rgba(42,111,219,.20);
-      --t1:#18213a;--t2:#4a5878;--t3:#596783;
-      --up:#0f6b3a;--div-bar:#3f63c9;--flow-in:#3f63c9;--dn:#b02c4a;--warn:#d97706;--warn-tx:#8f4504;--gold:#b8860b;--purple:#7c3aed;
-      --grid:rgba(24,40,80,.08);
+         dataviz 서열 램프 검증(단계마다 밝기 차 0.06 이상, 가장 옅은 칸도 바탕과 2:1 이상). 자산군 색(CB_CLS)과 겹치지 않는다(초록·금이 아닌 무채색 쪽) */
+      --own-1:#1f2a24;--own-2:#4d5a53;--own-3:#7a867f;--own-4:#a3ada7;
+      /* 차트 공부 이동평균선 20·60·120·200일 — 금색·짙은 초록·옅은 초록·회색(2026-12-10 '라이트') */
+      --ma-20:#b8862e;--ma-60:#1f4d38;--ma-120:#7aa892;--ma-200:#8a948e;
+      --acc-soft:rgba(45,106,79,.09);--acc-soft2:rgba(45,106,79,.18);
+      --t1:#18211c;--t2:#46524b;--t3:#56625b;
+      --up:#2d6a4f;--div-bar:#3f7f62;--flow-in:#3f7f62;--dn:#a33a37;--warn:#a8661a;--warn-tx:#86500f;--gold:#a8761f;--purple:#5b6660;
+      --grid:rgba(20,40,30,.08);
       /* 말풍선·차트 설명 상자는 테마를 따른다(2026-11-25 사용자 요청 — 다크에서 어떤 건 흰 상자, 어떤 건 검은 상자였다).
          모든 설명 상자(.table-float-tip·차트 hover·Chart.js·Plotly)가 이 세 토큰만 쓴다. */
-      --tipbg:var(--modal-bg);--tiptx:var(--t1);--tipbd:var(--border-dark);--tipshadow:0 8px 24px rgba(24,40,80,.16)
+      --tipbg:var(--modal-bg);--tiptx:var(--t1);--tipbd:var(--border-dark);--tipshadow:0 8px 24px rgba(20,40,30,.16)
     }
 
 /* ── 접근성·입력 장치 보완 ─────────────────────────────── */
@@ -158,67 +160,38 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
   /* 모바일은 조회 전용 — 폼과 편집 버튼을 감추는 대신 왜 안 보이는지 안내를 띄운다 */
   #fin-goal-form,.fin-goal-add-btn,.fin-form-actions,.fin-row-actions,.fin-target-status,.cb-tax-import{display:none!important}
   .fin-mobile-note{display:block}}
-    /* ── 디자인 토큰 ─ 다크 · 네이비(공통: 어두운 바탕) ──────────
-       네이비는 다크 토큰을 이어받고 바탕·유리·글자 톤만 남색으로 덮어쓴다. */
-    [data-theme="dark"],[data-theme="navy"] {
-      --bg1:#0f1013;--bg2:#09090b;--bg3:#060607;
-      /* 다크 = '그라파이트'(무채색, 2026-11-25 사용자 선택) + 민무늬 바탕(2026-12-09 'F 민무늬 + 카드 유리 질감') */
-      --app-base:linear-gradient(180deg,#0e0f12,#0a0b0d);
+    /* ── 디자인 토큰 ─ 다크 ──────────
+       차콜 바탕 + 호박색 강조 하나(2026-12-10 사용자 결정). 유리판은 색 없는 흰 투명. */
+    [data-theme="dark"] {
+      --bg1:#141413;--bg2:#0f0f0e;--bg3:#0b0b0a;
+      /* 민무늬 바탕(2026-12-09 'F 민무늬 + 카드 유리 질감') */
+      --app-base:linear-gradient(180deg,#151514,#0f0f0e);
       --glass:rgba(255,255,255,.06);--glass-hover:rgba(255,255,255,.09);
       --glass-edge:rgba(255,255,255,.12);--glass-hi:rgba(255,255,255,.36);--glass-side:rgba(255,255,255,.15);--glass-rim:rgba(255,255,255,.05);
       --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.035) 30%,rgba(255,255,255,0) 52%,rgba(255,255,255,0) 74%,rgba(255,255,255,.06));
       --glass-glow:inset 0 24px 30px -26px rgba(255,255,255,.12);
       --glass-shadow:0 1px 1px rgba(0,0,0,.55),0 20px 44px -16px rgba(0,0,0,.8);
       --panel-border:rgba(255,255,255,.14);--inner-bg:rgba(255,255,255,.05);
-      --header-bg:transparent;--hover-bg:rgba(122,162,255,.07);
-      --modal-bg:rgba(20,22,28,.97);--border-light:rgba(255,255,255,.09);--border-dark:rgba(255,255,255,.16);
+      --header-bg:transparent;--hover-bg:rgba(224,164,74,.07);
+      --modal-bg:rgba(26,25,23,.97);--border-light:rgba(255,255,255,.09);--border-dark:rgba(255,255,255,.16);
       --gshadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.45);
-      --acc:#7aa2ff;--on-acc:#0b1020;--acc2:#38bdf8;--acc3:#a78bfa;
-      --acc-tx:#93b4ff;
-      /* 그라파이트(무채색) 바탕에서는 파란 밑줄이 따로 논다 — 지금 화면 표시는 밝은 회백색 */
-      --nav-on:#f2f4f7;--sticky-bg:rgba(30,32,38,.55);
-      --acct-gen:#8fb0ea;--acct-isa:#5fd0c0;--acct-pen:#e3b25c;
-      --own-1:#e3e7ee;--own-2:#aab2c0;--own-3:#7a8394;--own-4:#5a6272;
-      --ma-20:#d28e05;--ma-60:#8f7cf0;--ma-120:#20a3b8;--ma-200:#c9cfd8;
-      --acc-soft:rgba(122,162,255,.13);--acc-soft2:rgba(122,162,255,.26);
-      --t1:#e7e9ee;--t2:#c2c8d2;--t3:#a9b0bc;
-      --up:#34d399;--div-bar:#7d9bf0;--flow-in:#7d9bf0;--dn:#f87171;--warn:#fbbf24;--warn-tx:var(--warn);--gold:#fbbf24;--purple:#a78bfa;
+      --acc:#e0a44a;--on-acc:#1a1408;--acc2:#d8d6d0;--acc3:#8e8c86;
+      --acc-tx:#ebb767;
+      --nav-on:#ebb767;--sticky-bg:rgba(32,31,28,.55);
+      --acct-gen:#d8d6d0;--acct-isa:#8e8c86;--acct-pen:#e0a44a;
+      --own-1:#eeede9;--own-2:#b5b3ad;--own-3:#85837e;--own-4:#5d5c58;
+      --ma-20:#e0a44a;--ma-60:#eeede9;--ma-120:#8e8c86;--ma-200:#5d5c58;
+      --acc-soft:rgba(224,164,74,.13);--acc-soft2:rgba(224,164,74,.26);
+      --t1:#eeede9;--t2:#c8c5be;--t3:#b8b5ae;
+      --up:#7cc79a;--div-bar:#d8d6d0;--flow-in:#d8d6d0;--dn:#f08a7a;--warn:#ebb767;--warn-tx:var(--warn);--gold:#ebb767;--purple:#8e8c86;
       --grid:rgba(255,255,255,.08);
       --tipbg:var(--modal-bg);--tiptx:var(--t1);--tipbd:var(--border-dark);--tipshadow:0 12px 30px rgba(0,0,0,.42);
-      --side-bg:var(--glass);--side-border:var(--glass-edge);--side-tx:#e7e9ee;--side-mut:#c2c8d2;--side-dim:#a9b0bc;
-      --side-hover:rgba(255,255,255,.06);--side-active-bg:rgba(255,255,255,.12);--side-active-tx:#ffffff;
+      --side-bg:var(--glass);--side-border:var(--glass-edge);--side-tx:#eeede9;--side-mut:#c8c5be;--side-dim:#b8b5ae;
+      --side-hover:rgba(255,255,255,.06);--side-active-bg:rgba(255,255,255,.11);--side-active-tx:#ffffff;
       --side-inner:rgba(255,255,255,.05);--side-line:rgba(255,255,255,.08);
       --seg-bg:rgba(255,255,255,.06);--seg-on:rgba(255,255,255,.16);
-      --kpi-hi-bg:#1f2a44;--kpi-hi-tx:#ffffff;--kpi-hi-mut:#c9d3e6
-    }
-    /* ── 디자인 토큰 ─ 네이비 ─────────────────────────────── */
-    [data-theme="navy"] {
-      --bg1:#0a2240;--bg2:#071a2c;
-      /* 네이비 = '아틱 시안'(남색 바탕 + 청록 강조 — 2026-11-25 사용자 선택) + 민무늬 바탕(2026-12-09 'F 민무늬 + 카드 유리 질감'). 유리판은 색 없는 흰 투명.
-         왼쪽 위 반사는 .10 까지 — 더 밝히면 카드 왼쪽 위 제목·이름표 자리가 밝아져 글자가 묻힌다(예전 .16 에서 겪었다) */
-      --app-base:linear-gradient(180deg,#08192f,#061427);
-      --glass:rgba(255,255,255,.06);--glass-hover:rgba(255,255,255,.11);
-      --glass-edge:rgba(255,255,255,.14);--glass-hi:rgba(255,255,255,.38);--glass-side:rgba(255,255,255,.16);--glass-rim:rgba(255,255,255,.07);
-      --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.025) 30%,rgba(255,255,255,0) 52%,rgba(255,255,255,0) 74%,rgba(255,255,255,.045));
-      --glass-glow:inset 0 24px 30px -26px rgba(190,225,255,.16);
-      --glass-shadow:0 1px 1px rgba(0,6,24,.45),0 20px 44px -16px rgba(0,4,18,.7);
-      --panel-border:rgba(255,255,255,.2);--inner-bg:rgba(255,255,255,.06);
-      --modal-bg:rgba(12,32,56,.97);--border-light:rgba(255,255,255,.12);--border-dark:rgba(255,255,255,.18);
-      --gshadow:0 1px 2px rgba(0,6,24,.3),0 14px 36px rgba(0,0,0,.30);
-      --t1:#eef3ff;--t2:#c6d1ea;--t3:#a9b6d4;
-      /* 손실 빨강 글자 — 남색 바탕 위 #f87171 은 2.6~4.4:1 이라 네이비만 밝은 빨강(2026-12-09) */
-      --dn:#ff9696;
-      /* 강조색은 바탕 빛(아틱 시안)과 같은 청록 계열(2026-11-25 — 예전 남보라 #82a8ff 는 청록 바탕 위에서 따로 놀았다) */
-      --acc:#5cceea;--on-acc:#03222c;--acc-tx:var(--acc);--acc-soft:rgba(92,206,234,.15);--acc-soft2:rgba(92,206,234,.30);--hover-bg:rgba(92,206,234,.07);
-      --nav-on:var(--acc);--sticky-bg:rgba(10,38,62,.5);
-      --acct-gen:#7fb8e6;
-      --own-1:#e6eeff;--own-2:#a9b8d6;--own-3:#7889a9;--own-4:#566684;
-      --grid:rgba(170,200,255,.12);
-      --side-tx:#eef3ff;--side-mut:#c6d1ea;--side-dim:#a9b6d4;
-      --side-hover:rgba(255,255,255,.07);--side-active-bg:rgba(255,255,255,.16);
-      --side-inner:rgba(255,255,255,.06);--side-line:rgba(170,200,255,.12);
-      --seg-bg:rgba(255,255,255,.07);--seg-on:rgba(255,255,255,.20);
-      --kpi-hi-bg:#1c3266
+      --kpi-hi-bg:#2a251c;--kpi-hi-tx:#ffffff;--kpi-hi-mut:#d6ccb8;
+      --login-mark-bar:var(--acc)
     }
     /* ── 디자인 토큰 별칭 — 시안(.dc.html) 마크업을 그대로 이식하기 위한 매핑 ──
        주의: 테마 토큰이 body[data-theme]에 정의되므로, var() 참조 별칭은 body에도
@@ -229,9 +202,9 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       --inner:var(--inner-bg);--panel:var(--glass);--panelSolid:var(--modal-bg);
       --accSoft:var(--acc-soft);--accSoft2:var(--acc-soft2);--hover:var(--hover-bg);
       --shadow:var(--gshadow);
-      --upSoft:rgba(23,138,82,.10);
+      --upSoft:rgba(45,106,79,.10);
     }
-    [data-theme="dark"],[data-theme="navy"]{--upSoft:rgba(52,211,153,.12)}
+    [data-theme="dark"]{--upSoft:rgba(124,199,154,.12)}
     /* 용어 툴팁 — 점선 밑줄 대신 글자 뒤 작은 ⓘ 표식 + 호버 말풍선(2026-11-23).
        밑줄이 화면마다 수십 개 겹쳐 강조처럼 읽혔다. 표식은 글자형(span·small·em)에만 붙인다 —
        막대·타일·버튼 같은 덩어리 요소는 말풍선만 둔다. */
@@ -356,7 +329,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .menu-col .footer-status-btn,.menu-col .footer-status-go{color:var(--side-dim)}
     .menu-col .footer-status-btn:hover,.menu-col .footer-status-btn.active{background:var(--side-hover);color:var(--side-tx)}
     .content-area{position:relative;overflow-y:auto;overflow-x:auto;padding-right:5px;height:100%;min-width:0}
-    .content-area::-webkit-scrollbar{width:6px}.content-area::-webkit-scrollbar-thumb{background:rgba(120,140,190,.32);border-radius:var(--r-sm)}
+    .content-area::-webkit-scrollbar{width:6px}.content-area::-webkit-scrollbar-thumb{background:rgba(128,128,128,.32);border-radius:var(--r-sm)}
 
     .view-section{display:none;gap:10px;height:100%;flex:1;min-height:0}
     .view-section.active{display:flex;flex-direction:column}
@@ -457,7 +430,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .editable-val:hover{color:var(--acc-tx);background:var(--inner-bg)}
     /* 접근성 개선으로 span → button 으로 바뀐 요소들(정렬 헤더·인라인 편집 값).
        버튼 기본 크롬(2px outset 테두리·#efefef 배경·Arial·검정 글자)이 그대로 남아
-       표가 입력 상자처럼 보였고, color:black 이라 다크/네이비에서 회색 상자 위 검은
+       표가 입력 상자처럼 보였고, color:black 이라 다크에서 회색 상자 위 검은
        글자가 됐다. 키보드 조작성은 버튼 그대로 두고 겉모습만 원래 텍스트로 되돌린다. */
     .editable-val-button,
     .table-sort-btn{
@@ -477,7 +450,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .form-group{gap:6px;flex:1;}
     .form-label{font-weight:600;color:var(--t3)}
     .form-input{padding:8px 10px;border-radius:var(--r-md);border:1px solid var(--border-dark);background:var(--inner-bg);outline:none;transition:.2s;font-family:inherit;color:var(--t1)}
-    .form-input:focus{background:var(--modal-bg);border-color:var(--acc);box-shadow:0 0 0 2px rgba(120,140,190,.32)}
+    .form-input:focus{background:var(--modal-bg);border-color:var(--acc);box-shadow:0 0 0 2px rgba(128,128,128,.32)}
     .btn-submit{padding:0 14px;background:var(--inner);border:1px solid var(--bd2);color:var(--tx);border-radius:var(--r-md);font-weight:700;font-size:var(--fs-body);font-family:inherit;cursor:pointer;height:36px;transition:background .15s,color .15s}
     .btn-submit:hover{background:var(--hover-bg);border-color:var(--mut)}
     .modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,.55);display:none;justify-content:center;align-items:center;z-index:1000}
@@ -488,7 +461,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     /* 캘린더/뉴스 관련 스타일 제거됨 */
     @keyframes flashUp{0%{background:transparent}25%{background:rgba(16,185,129,.25);border-radius:var(--r-sm)}100%{background:transparent}}
     @keyframes flashDown{0%{background:transparent}25%{background:rgba(239,68,68,.25);border-radius:var(--r-sm)}100%{background:transparent}}
-    @keyframes flashNeutral{0%{background:transparent}25%{background:rgba(37,99,235,.15);border-radius:var(--r-sm)}100%{background:transparent}}
+    @keyframes flashNeutral{0%{background:transparent}25%{background:var(--acc-soft2);border-radius:var(--r-sm)}100%{background:transparent}}
     .flash-up{animation:flashUp 1.2s ease-out}.flash-down{animation:flashDown 1.2s ease-out}.flash-neutral{animation:flashNeutral 1s ease-out}
     @keyframes spin{to{transform:rotate(360deg)}}
     /* 글자색을 정하지 않으면 버튼 기본색(검정)이 되어 다크 테마에서 보이지 않는다 */
@@ -571,20 +544,20 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .pt-table th { color: var(--lab); }
 
     /* ── 다크 테마 form-input 텍스트 ────────────────────────── */
-    :is([data-theme="dark"],[data-theme="navy"]) .form-input {
+    [data-theme="dark"] .form-input {
       color: var(--t1);
       background: rgba(255,255,255,0.06);
       border-color: rgba(255,255,255,0.12);
     }
-    :is([data-theme="dark"],[data-theme="navy"]) .form-input:focus {
+    [data-theme="dark"] .form-input:focus {
       background: rgba(255,255,255,0.1);
       border-color: var(--acc);
     }
     /* 다크 테마 select 드롭다운 option 가시성 */
-    :is([data-theme="dark"],[data-theme="navy"]) .form-input option,
-    :is([data-theme="dark"],[data-theme="navy"]) select option {
-      background: #1e293b;
-      color: #f8fafc;
+    [data-theme="dark"] .form-input option,
+    [data-theme="dark"] select option {
+      background: #232220;
+      color: #eeede9;
     }
 
     /* ── 반응형: 창 폭이 좁아질 때 레이아웃 보호 ──
@@ -649,7 +622,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       background: var(--kpi-hi-bg);
     }
     .login-mark svg { fill: var(--kpi-hi-tx); width: 46px; height: 46px; }
-    .login-mark rect:last-child, .boot-mark rect.boot-bar3 { fill: #5b9bff; }   /* 로딩 스플래시(시안 D)의 같은 표식도 */
+    .login-mark rect:last-child, .boot-mark rect.boot-bar3 { fill: var(--login-mark-bar); }   /* 로딩 스플래시(시안 D)의 같은 표식도 */
     .login-greet {
       margin: 0 0 4px;
       font-size: var(--fs-card);
@@ -747,6 +720,9 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       color: var(--dn);
       animation: cbFade var(--dur) var(--ease-out) both;
     }
+    /* 로그인 화면에서도 테마를 고른다(2026-12-10 사용자 요청) — 사이드바와 같은 세그먼트 모양, 카드 아래 가운데 */
+    .login-theme { width: 220px; margin: 22px auto 0; }
+    .login-theme .side-seg-btn { padding: 6px 0; font-size: var(--fs-cap); }
 
     /* =================================================== */
     /* === 반응형 위생 (모든 view 공통) ================== */
@@ -1068,8 +1044,8 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
 /* 리스크 기준 게이지(cbRiskMeterHtml): 옅은 3구간 띠 + 현재 값 막대. 색은 상태 토큰만 쓰고 글자에는 쓰지 않는다. */
 .cb-meter{position:relative;height:var(--bar-h);border-radius:var(--r-sm);flex-shrink:0}
 /* 통화 구성 막대(cbFxMixHtml). 색은 CVD 검증을 통과한 범주 팔레트(라이트·다크 각각 validate_palette 통과). */
-.cb-fx-mix{--fx-usd:#2a78d6;--fx-jpy:#eb6834;--fx-aud:#1baf7a;--fx-other:#eda100;--fx-krw:var(--bd2);margin-top:8px}
-[data-theme="dark"] .cb-fx-mix,[data-theme="navy"] .cb-fx-mix{--fx-usd:#3987e5;--fx-jpy:#d95926;--fx-aud:#199e70;--fx-other:#c98500}
+.cb-fx-mix{--fx-usd:#1f4d38;--fx-jpy:#7aa892;--fx-aud:#3f7f62;--fx-other:#b8862e;--fx-krw:var(--bd2);margin-top:8px}
+[data-theme="dark"] .cb-fx-mix{--fx-usd:#e0a44a;--fx-jpy:#8e8c86;--fx-aud:#d8d6d0;--fx-other:#b07d33}
 .cb-fx-bar{position:relative;display:flex;gap:2px;height:var(--bar-h);border-radius:var(--r-sm);overflow:hidden;background:var(--inner)}
 .cb-fx-seg{display:block;min-width:0;height:100%}
 .cb-fx-seg.usd{background:var(--fx-usd)}.cb-fx-seg.jpy{background:var(--fx-jpy)}.cb-fx-seg.aud{background:var(--fx-aud)}.cb-fx-seg.other{background:var(--fx-other)}.cb-fx-seg.krw{background:var(--fx-krw)}

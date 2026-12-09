@@ -266,8 +266,8 @@ function navRecentPush(id){
 }
 const navFindFmtPct=g=>g==null||!Number.isFinite(g)?'':(g>0?'+':g<0?'−':'')+Math.abs(g*100).toFixed(1)+'%';
 const navFindMoney=v=>typeof cbDisp==='function'?cbDisp(v):'₩'+Math.round(v||0).toLocaleString('ko-KR');
-// 테마 바꾸기 — 라이트 → 네이비 → 다크 → 라이트
-const NAV_THEMES=[['default','라이트'],['navy','네이비'],['dark','다크']];
+// 테마 바꾸기 — 라이트(숲 색 조합) ↔ 다크(밤과 호박 색 조합). 키는 core/ui-shell.js THEMES 와 같은 순서, 화면에 보이는 이름은 라이트·다크(사이드바·로그인 버튼 글자도)
+const NAV_THEMES=[['default','라이트'],['dark','다크']];
 function navFindNextTheme(){
   const cur=(typeof document!=='undefined'&&document.body&&document.body.dataset.theme)||'default';
   const k=NAV_THEMES.findIndex(t=>t[0]===cur);
@@ -281,7 +281,7 @@ function navFindActs(){
     {kind:'act',key:'import',icon:'up',title:'거래내역 올리기',sub:'현금 흐름 · 은행·카드 파일',words:'은행 카드 엑셀 pdf 가져오기',run:()=>{ cfSectionTab('monthly'); setTimeout(()=>cfImportOpen('bank'),0); }},
     {kind:'act',key:'mask',icon:'eye',title:priv?'금액 보이기':'금액 가리기',sub:priv?'가려 둔 금액 다시 보이기':'공유할 때 화면의 금액 숨기기',words:'가리기 숨기기 보이기 개인정보',run:()=>toggleAmountPrivacy()},
     {kind:'act',key:'refresh',icon:'ref',title:'새로고침',sub:'시세·환율 다시 받기',words:'시세 환율 갱신 업데이트',run:()=>manualRefresh()},
-    {kind:'act',key:'theme',icon:'moon',title:'테마 바꾸기',sub:`지금 ${th.cur[1]} → ${th.next[1]}`,words:'라이트 네이비 다크 색 테마',run:()=>setTheme(th.next[0])},
+    {kind:'act',key:'theme',icon:'moon',title:'테마 바꾸기',sub:`지금 ${th.cur[1]} → ${th.next[1]}`,words:'라이트 다크 밝게 어둡게 색 테마',run:()=>setTheme(th.next[0])},
   ];
 }
 // 보유 종목 — 화면과 같은 줄(cbAllRows: 이름·티커·평가액·수익률). 누르면 보유 목록에서 그 종목 이름으로 거른다
@@ -549,7 +549,7 @@ function cbRenderMore(){
   if(typeof cbSetHead==='function') cbSetHead(null,null);
   const esc=typeof escHtml==='function'?escHtml:(s=>String(s));
   const theme=document.body?.dataset.theme||'default';
-  const themes=[['default','라이트'],['navy','네이비'],['dark','다크']];
+  const themes=NAV_THEMES;
   const priv=typeof _amountPrivacyEnabled!=='undefined'&&_amountPrivacyEnabled;
   const feed=document.getElementById('feed-note')?.textContent||'';
   el.innerHTML=`<div class="mob-more">
