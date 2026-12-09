@@ -4,10 +4,13 @@
        + 아주 옅은 그림자(--gshadow). 유리 효과 규칙은 workspace-ui.css 맨 끝 '리퀴드 글래스' 블록 한 곳에 있다. */
     :root {
       --bg1:#eef2f8;--bg2:#e4e9f2;--bg3:#dfe5f0;
-      /* 유리 뒤 배경 — 바탕(--app-base) 위에 큰 빛 덩어리 넷(--app-mesh). 유리판이 투명해도 뒤에 비칠 것이 있어야
-         반투명으로 읽힌다(2026-11-25 사용자 선택: 라이트 '아이스 블루' 1안). 판에는 색을 넣지 않는다 */
-      --app-base:linear-gradient(160deg,#dfe7f3,#eef2f8 45%,#e4e9f2);
-      --app-mesh:radial-gradient(38vw 38vw at 14% 18%,rgba(37,99,235,.55),transparent 70%),radial-gradient(30vw 30vw at 88% 12%,rgba(13,148,136,.42),transparent 70%),radial-gradient(36vw 36vw at 62% 78%,rgba(99,102,241,.42),transparent 70%),radial-gradient(26vw 26vw at 30% 95%,rgba(56,189,248,.40),transparent 70%);
+      /* 유리 뒤 배경 = 바탕(--app-base) + 옅은 빛(--app-mesh) + 등고선(--app-contour 색, 선 모양은 img/bg-contour.svg).
+         2026-12-09 사용자 선택 '정적 배경 C 등고선' — 오른쪽 아래·오른쪽 위 두 봉우리 지형도 선과 그 자리의 옅은 빛. 움직이지 않는다.
+         빛은 글자가 많은 왼쪽 위·사이드바를 비킨다(옛 '아이스 블루' 빛 덩어리 넷은 그 자리 작은 글자를 4.5:1 아래로 만들었다).
+         유리판이 투명해도 뒤에 비칠 것이 있어야 반투명으로 읽힌다. 판에는 색을 넣지 않는다 */
+      --app-base:linear-gradient(160deg,#e9eff8,#f1f4fa 45%,#e6ecf5);
+      --app-mesh:radial-gradient(42vw 40vh at 86% 88%,rgba(37,99,235,.30),transparent 70%),radial-gradient(36vw 30vh at 76% 6%,rgba(13,148,136,.24),transparent 70%),radial-gradient(40vw 34vh at 14% 100%,rgba(99,102,241,.22),transparent 70%);
+      --app-contour:rgba(30,58,138,.26);
       --glass-blur:26px;--glass-sat:180%;--glass-edge:rgba(255,255,255,.75);--glass-hi:rgba(255,255,255,.95);--glass-rim:rgba(255,255,255,.25);
       --glass:rgba(255,255,255,.34);--glass-hover:rgba(255,255,255,.46);
       --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.10) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.18));
@@ -153,9 +156,10 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
        네이비는 다크 토큰을 이어받고 바탕·유리·글자 톤만 남색으로 덮어쓴다. */
     [data-theme="dark"],[data-theme="navy"] {
       --bg1:#0f1013;--bg2:#09090b;--bg3:#060607;
-      /* 다크 = '그라파이트'(무채색 회색 빛, 은은하게 — 2026-11-25 사용자 선택) */
+      /* 다크 = '그라파이트'(무채색, 2026-11-25 사용자 선택) + 등고선 C(2026-12-09) — 오른쪽 아래 회색 빛 하나와 아주 옅은 흰 선 */
       --app-base:linear-gradient(160deg,#09090b,#0f1013 50%,#060607);
-      --app-mesh:radial-gradient(55vw 50vw at 14% 18%,rgba(148,163,184,.13),transparent 70%),radial-gradient(45vw 42vw at 88% 12%,rgba(100,116,139,.14),transparent 70%),radial-gradient(52vw 48vw at 62% 78%,rgba(71,85,105,.18),transparent 70%),radial-gradient(40vw 36vw at 30% 95%,rgba(203,213,225,.06),transparent 70%);
+      --app-mesh:radial-gradient(44vw 40vh at 86% 88%,rgba(148,163,184,.10),transparent 70%);
+      --app-contour:rgba(226,232,240,.12);
       --glass:rgba(255,255,255,.055);--glass-hover:rgba(255,255,255,.09);
       --glass-edge:rgba(255,255,255,.16);--glass-hi:rgba(255,255,255,.28);--glass-rim:rgba(255,255,255,.04);
       --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.02) 38%,rgba(255,255,255,0) 60%,rgba(255,255,255,.04));
@@ -183,11 +187,11 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     /* ── 디자인 토큰 ─ 네이비 ─────────────────────────────── */
     [data-theme="navy"] {
       --bg1:#0a2240;--bg2:#071a2c;
-      /* 네이비 = '아틱 시안'(남색 바탕 + 청록 빛, 은은하게 — 2026-11-25 사용자 선택). 유리판은 색 없는 흰 투명 */
-      --app-base:linear-gradient(160deg,#071a2c,#0a2240 50%,#061526);
-      /* 빛 자리(2026-12-09 '제안대로'): 왼쪽 위 빛이 사이드바 환율 칸·첫 지표 칸 뒤에 있어 보조 글자가 2.8:1 — 화면 위 가운데 밖으로
-         올리고, 네 빛을 조금 옅게·오른쪽 아래로. 색(아틱 시안)은 그대로 */
-      --app-mesh:radial-gradient(55vw 50vw at 52% -12%,rgba(34,211,238,.16),transparent 70%),radial-gradient(45vw 42vw at 92% 8%,rgba(56,189,248,.14),transparent 70%),radial-gradient(52vw 48vw at 70% 86%,rgba(14,165,233,.15),transparent 70%),radial-gradient(40vw 36vw at 96% 104%,rgba(103,232,249,.10),transparent 70%);
+      /* 네이비 = '아틱 시안'(남색 바탕 + 청록 빛 — 2026-11-25 사용자 선택) + 등고선 C(2026-12-09). 유리판은 색 없는 흰 투명.
+         빛은 오른쪽 아래·오른쪽 위 봉우리에만 — 왼쪽 위 빛이 사이드바 환율 칸·첫 지표 칸 보조 글자를 2.8:1 로 만들었다 */
+      --app-base:linear-gradient(160deg,#061629,#08203a 55%,#061526);
+      --app-mesh:radial-gradient(44vw 40vh at 86% 88%,rgba(14,165,233,.16),transparent 70%),radial-gradient(36vw 30vh at 76% 4%,rgba(34,211,238,.12),transparent 70%);
+      --app-contour:rgba(165,243,252,.2);
       /* 유리 바탕·윗변 반사를 다크 수준으로(.075→.06, 반사 .16→.08) — 카드 왼쪽 위 제목·이름표 자리가 밝아져 글자가 묻혔다 */
       --glass:rgba(255,255,255,.06);--glass-hover:rgba(255,255,255,.11);
       --glass-edge:rgba(255,255,255,.22);--glass-hi:rgba(255,255,255,.35);--glass-rim:rgba(255,255,255,.06);

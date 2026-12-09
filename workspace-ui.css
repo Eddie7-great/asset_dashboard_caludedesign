@@ -276,7 +276,9 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
   .pro-kpi{padding:12px 14px}
   .pro-kpi-v>b,.pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-sub)}
   .pro .pro-p{padding:14px 14px 12px}
+  /* 옆 칸 묶음(.pro-col)을 풀면 그 안 카드가 12칸 격자의 한 칸(약 30px)에 끼어 글자가 단어마다 꺾였다(2026-12-09 발견 — 홈 '확인할 것'·'앞으로 2주') — 한 줄 전체를 쓴다 */
   .pro .pro-col{display:contents}
+  .pro .pro-col>*{grid-column:1/-1}
   .pro-hide-m{display:none}
   .pro-stats-r{margin-left:0}
   /* 카드 머리 오른쪽(기간 버튼·설명)이 좁은 폭에서 카드 밖으로 나가지 않게 제목 아래로 내린다(2026-12-08 균형 점검: 성과 기간 버튼이 잘렸다) */
@@ -2604,6 +2606,11 @@ i.real{background:var(--acc)}
 /* 미세한 입자(그레인) — 유리판이 플라스틱처럼 매끈해 보이지 않게. 본문 뒤(z-index:-1)에 깐다 */
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.04;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* 등고선(2026-12-09 사용자 선택 '정적 배경 C') — 선 모양은 img/bg-contour.svg 한 장을 가림판(mask)으로만 쓰고 색·진하기는 테마 토큰
+   --app-contour 가 정한다(그림 안에 테마 색을 넣지 않는다). 몸통·로그인·로딩이 같은 선을 깔고, 그레인(body::after)이 그 위.
+   움직이지 않는다 — 움직이는 배경(오로라)은 사용자가 고르지 않았다 */
+body::before,#login-overlay::before,.boot-splash::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--app-contour);
+  -webkit-mask:url(img/bg-contour.svg) center/cover no-repeat;mask:url(img/bg-contour.svg) center/cover no-repeat}
 /* 로그인·로딩 — 같은 배경 빛 위에. 로그인은 카드 판 없이 입력칸만 유리(2026-12-08 사용자 결정 C1) */
 #login-overlay,.boot-splash{background:var(--app-mesh),var(--app-base)}
 .login-card{position:relative}

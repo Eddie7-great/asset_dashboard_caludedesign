@@ -115,6 +115,25 @@ assert.match(style, /\[data-theme="navy"\] \{[^}]*--dn:#ff9696;/);
   assert.doesNotMatch(block.match(/--app-mesh:[^;]*;/)[0], /at 14% 18%/, '네이비 빛이 사이드바 위로 돌아오지 않는다');
   assert.match(block, /--glass:rgba\(255,255,255,\.06\);/);
 }
+// 정적 배경 C 등고선(2026-12-09 사용자 선택) — 선 모양은 그림 한 장(img/bg-contour.svg)을 가림판으로만 쓰고 색은 세 테마 토큰 --app-contour.
+// 몸통·로그인·로딩이 같은 선을 깔고, 움직이지 않는다(움직이는 배경은 고르지 않았다)
+{
+  const blockOf = (sel) => { const i = style.indexOf(sel); assert.ok(i >= 0, sel); return style.slice(i, style.indexOf('}', i)); };
+  for (const sel of [':root {', '[data-theme="dark"],[data-theme="navy"] {', '    [data-theme="navy"] {']) {
+    assert.match(blockOf(sel), /--app-contour:rgba\(/, `${sel.trim()} 등고선 색 토큰`);
+  }
+  const rule = ws.match(/body::before,#login-overlay::before,\.boot-splash::before\{[^}]*\}/);
+  assert.ok(rule, '몸통·로그인·로딩이 같은 등고선을 깐다');
+  assert.match(rule[0], /background:var\(--app-contour\)/, '선 색은 토큰');
+  assert.match(rule[0], /;mask:url\(img\/bg-contour\.svg\) center\/cover no-repeat/, '그림은 가림판으로만');
+  assert.match(rule[0], /position:fixed;inset:0;z-index:-1;pointer-events:none/, '본문 뒤에 깔리고 누름을 막지 않는다');
+  assert.doesNotMatch(rule[0], /animation|transition|mix-blend-mode/, '배경은 움직이지 않는다 · 섞기 모드는 마우스 올릴 때 판을 드러낸다');
+  const svg = fs.readFileSync(new URL('img/bg-contour.svg', root), 'utf8');
+  for (const [, c] of svg.matchAll(/<!--([\s\S]*?)-->/g)) assert.ok(!c.includes('--'), 'SVG 주석 안 -- 는 그림 전체를 깨뜨린다');
+  const colors = [...svg.matchAll(/(?:stroke|fill)='([^']*)'/g)].map(m => m[1]).filter(v => v !== 'none' && v !== '#000');
+  assert.deepEqual(colors, [], '그림 안에 테마 색을 넣지 않는다(가림판)');
+  assert.ok((svg.match(/<path /g) || []).length >= 15, '등고선이 그려져 있다');
+}
 assert.match(style, /\[data-theme="dark"\],\[data-theme="navy"\] \{[^}]*--nav-on:#f2f4f7;/);
 assert.match(style, /\[data-theme="navy"\] \{[^}]*--acc:#5cceea;[^}]*--nav-on:var\(--acc\);/);
 assert.match(ws, /#page-sections a\[aria-current\]\{color:var\(--nav-on\);box-shadow:inset 0 -2px 0 var\(--nav-on\)\}/);
