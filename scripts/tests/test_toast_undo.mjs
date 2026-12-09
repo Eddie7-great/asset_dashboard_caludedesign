@@ -98,7 +98,7 @@ assert.match(cobalt, /실현손익 기록을 거래내역 기준으로 교체합
 // 지운 표시: 그 지우기가 새로 남긴 것만 거둔다
 {
   const ctx = vm.createContext({ localStorage: { getItem: () => null, setItem() {} }, _boundedStoredText: s => s, _normalizeAutoTransfers: a => a });
-  const src = script.slice(script.indexOf('let cfDeletedKeys = [];'), script.indexOf('const cfColors = {'));
+  const src = script.slice(script.indexOf('let cfDeletedKeys = [];'), script.indexOf('const cfColors ='));
   vm.runInContext(src.replace('let cfDeletedKeys', 'var cfDeletedKeys') + '\nvar autoTransferData=[{id:7,skipMonths:["2026-09"]}];function saveAutoTransfers(){}', ctx);
   const item = { atId: 7, date: '2026-11-25' };
   const marks = ctx.cfDeletionMarks(item);

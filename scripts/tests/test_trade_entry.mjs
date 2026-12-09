@@ -95,8 +95,8 @@ assert.match(styleSource, /\.btn-action\{[^}]*color:var\(--mut\)/, '관리 버�
 assert.match(workspaceSource, /:where\(a\)\{color:var\(--acc-tx\)\}/, '색을 정하지 않은 링크도 테마 강조색 글자(--acc-tx)를 쓴다')
 assert.match(workspaceSource, /\.fin-ice-seg\.l3\{color:var\(--on-acc\)/, '계좌 막대 글자는 바탕(강조색) 위 글자 토큰')
 assert.doesNotMatch(scriptSource, /ticks:\{font:\{size:(9|10|11)\}/, '차트 눈금 글자도 12px 아래로 내려가지 않는다')
-const dark = styleSource.slice(styleSource.indexOf('--t1:#e7e9ee'), styleSource.indexOf('--t1:#e7e9ee') + 60)
-assert.match(dark, /--t2:#c2c8d2;--t3:#a9b0bc/, '다크 테마의 보조 글자(축 눈금·캡션)는 배경 대비를 높인 값')
+const dark = styleSource.slice(styleSource.indexOf('--t1:#eeede9'), styleSource.indexOf('--t1:#eeede9') + 60)
+assert.match(dark, /--t2:#c8c5be;--t3:#b8b5ae/, '다크 테마의 보조 글자(축 눈금·캡션)는 배경 대비를 높인 값')
 
 console.log('test_trade_entry: ok')
 // 2026-11-18 3차: 창 바깥(어두운 바탕)을 누르면 닫힌다 — 안에서 누른 채 끌고 나온 경우는 닫지 않는다

@@ -47,7 +47,9 @@ function forgetCfDeletion(marks){
     if (at && Array.isArray(at.skipMonths)){ at.skipMonths = at.skipMonths.filter(m=>m!==marks.skip.ym); saveAutoTransfers(false); }
   }
 }
-const cfColors = {'교통/차량':'#4ecdc4','교육':'#f472b6','급여':'#5b9bff','기타':'#94a3c8','문화/생활':'#c084fc','식비':'#f2a33c','의료/건강':'#fb7185','저축/투자':'#56c596','주거/통신':'#e8875a','배당금':'#4ade80','대출납입금':'#fb7185','관리비':'#e8875a','세금':'#e05572','부부 송금':'#94a3c8','아내 지출(추정)':'#f2a33c','적립식':'#3f63c9','카드값':'#8a94a8'};
+// 현금 흐름 카테고리 색 — 테마마다 한 벌(2026-12-10 '숲·밤과 호박'): 저축·적립 = 강조색, 들어온 돈 = 진한 글자색 계열, 지출 = 강조 계열 옅은 단계 + 회색.
+// 값은 그릴 때마다 지금 테마의 hex 를 돌려준다(SVG fill 속성·그라데이션은 CSS 변수를 못 읽는다).
+const cfColors = ((L,D)=>{ const o={}; for (const k in L) Object.defineProperty(o,k,{enumerable:true,get(){ return (typeof isDarkTheme==='function' && isDarkTheme()) ? D[k] : L[k]; }}); return o; })({'교통/차량':'#93a59b','교육':'#aecbbb','급여':'#2d3a33','기타':'#b9c2bc','문화/생활':'#7aa892','식비':'#5e9479','의료/건강':'#a3ada7','저축/투자':'#2d6a4f','주거/통신':'#6f7d75','배당금':'#3f7f62','대출납입금':'#8a948e','관리비':'#6f7d75','세금':'#b8862e','부부 송금':'#b9c2bc','아내 지출(추정)':'#93b9a5','적립식':'#2d6a4f','카드값':'#8a948e'},{'교통/차량':'#8e8c86','교육':'#bdb9b0','급여':'#eeede9','기타':'#6f6d68','문화/생활':'#c99545','식비':'#e8c88a','의료/건강':'#a8a59e','저축/투자':'#e0a44a','주거/통신':'#b07d33','배당금':'#7cc79a','대출납입금':'#7a7872','관리비':'#b07d33','세금':'#d8d6d0','부부 송금':'#6f6d68','아내 지출(추정)':'#f3dcae','적립식':'#e0a44a','카드값':'#7a7872'});
 // 자동이체 등록 데이터: {id, owner, type, cat, desc, amt, cycle, dayOfWeek, dayOfMonth,
 // isFixedCost:true|false|undefined(기존 데이터 검토 필요), startMonth, endMonth, lastApplied}
 let autoTransferData = [];

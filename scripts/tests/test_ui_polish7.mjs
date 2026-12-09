@@ -94,8 +94,8 @@ const plain = v => JSON.parse(JSON.stringify(v))
   assert.match(chart, /<div class="chs-tools">\$\{ranges\}\$\{logBtn\}\$\{frames\}<\/div><\/div>\s*<div class="chs-show-row">\$\{priceHead\}<div class="chs-show-btns"><span>겹쳐 그리기<\/span>\$\{sel\}\$\{measBtn\}<\/div><\/div>/)
   assert.doesNotMatch(chart, /rangeKeys\.length>1 \?/)
   // 200선 색은 무채색 토큰(라이트·다크 둘 다)
-  assert.match(style, /--ma-120:#1f8fb3;--ma-200:#4a5160;/)
-  assert.match(style, /--ma-120:#20a3b8;--ma-200:#c9cfd8;/)
+  assert.match(style, /--ma-120:#7aa892;--ma-200:#8a948e;/)
+  assert.match(style, /--ma-120:#8e8c86;--ma-200:#5d5c58;/)
   assert.match(ws, /\.chs-sw\.ma200\{background:var\(--ma-200\)\}/)
   assert.match(ws, /\.chs-svg \.chs-ma\.ma200\{stroke:var\(--ma-200\)/)
   // 서버는 허용한 봉 단위만 받는다
@@ -106,7 +106,7 @@ const plain = v => JSON.parse(JSON.stringify(v))
 // ── 저축률: 적자 달은 '적자', 정확한 비율은 말풍선(2026-11-26 부터 6개월 누적 막대 cfStackHtml 의 위 숫자) ──
 {
   const ctx = vm.createContext({ Math, Number, String, cfColors: { 기타: '#94a3c8', '아내 지출(추정)': '#f2a33c', '저축/투자': '#81c784' }, ownerColors: { 본인: '#2a78d6' },
-    CF_XFER_EST_CAT: '아내 지출(추정)', CF_XFER_TO: '본인', CF_FLOW_REST_COLOR: '#3f63c9', cfShortWon: v => `${Math.round(v / 10000)}만`, _cfEsc: v => String(v) })
+    CF_XFER_EST_CAT: '아내 지출(추정)', CF_XFER_TO: '본인', cfRestColor: () => '#46524b', cfShortWon: v => `${Math.round(v / 10000)}만`, _cfEsc: v => String(v) })
   vm.runInContext(extractFunction(script, 'cfStackHtml'), ctx)
   const row = (m, tIn, tOut, rate, kept) => ({ y: 2026, m, tIn, tOut, sv: 0, est: 0, xfer: 0, spend: tOut, left: tIn - tOut, kept, rate })
   const html = ctx.cfStackHtml([row(8, 120000, 1220000, -1016.7, -1100000), row(9, 5000000, 4000000, 20, 1000000), row(10, 0, 300000, null, -300000)])

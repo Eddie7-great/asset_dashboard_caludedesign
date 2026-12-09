@@ -46,6 +46,7 @@ vm.runInContext("const CF_XFER_FROM = '아내', CF_XFER_TO = '본인';", ctx)
 assert.match(source, /^const CF_XFER_FROM = '아내', CF_XFER_TO = '본인';$/m, '송금 방향 상수')
 for (const n of ['CF_XFER_CAT', 'CF_XFER_EST_CAT']) vm.runInContext(extractConstLine(n), ctx)
 for (const n of ['CF_FLOW_REST_COLOR', 'CF_FLOW_SMALL_SHARE']) vm.runInContext(extractConstLine(n), ctx)
+vm.runInContext(extractFunction('cfRestColor'), ctx)
 vm.runInContext('var _cfSkSeq = 0;', ctx)
 for (const n of ['cfInScope', 'cfScopeLabel', 'cfIsXferMove', 'cfRowCounts', '_cfRowYm', 'shortWon', 'cfShortWon',
   '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfPersonMonth', 'cfSpouseEstimate', 'cfSpouseSync',

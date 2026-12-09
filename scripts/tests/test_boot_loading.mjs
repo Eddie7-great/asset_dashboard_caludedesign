@@ -107,7 +107,7 @@ assert.ok(ws.indexOf('/* ===== 로그인 뒤 첫 로딩(2026-11-20, 시안 D)') 
 assert.match(block, /\.boot-splash\{position:fixed;inset:0;z-index:9000;[^}]*background:var\(--bg2,var\(--bg1\)\)/, '로그인 화면과 같은 바탕, 로그인 화면(10000) 아래');
 assert.match(block, /\.boot-mark rect\.boot-bar1\{transform:scaleY\(var\(--g1,0\)\)\}/);
 assert.match(block, /\.boot-mark\{[^}]*background:var\(--kpi-hi-bg\)/, '로그인 표식과 같은 토큰');
-assert.match(style, /\.login-mark rect:last-child, \.boot-mark rect\.boot-bar3 \{ fill: #5b9bff; \}/, '마지막 막대 색은 로그인 표식과 한 규칙');
+assert.match(style, /\.login-mark rect:last-child, \.boot-mark rect\.boot-bar3 \{ fill: var\(--login-mark-bar\); \}/, '마지막 막대 색은 로그인 표식과 한 규칙(테마 토큰)');
 assert.match(block, /@media\(prefers-reduced-motion:reduce\)\{\.boot-splash,\.boot-mark rect,\.boot-dots>li\{transition:none!important\}\.boot-dots>li\.is-now\{animation:none!important\}\}/, '움직임 줄이기에서는 전환·고리 깜빡임 없음');
 assert.doesNotMatch(block, /#[0-9a-f]{3,6}\b/i, '색은 토큰만');
 assert.doesNotMatch(block, /font-size:\s*\d/, '글자 크기는 토큰');

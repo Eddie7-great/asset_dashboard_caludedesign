@@ -1,6 +1,6 @@
 ---
 name: screen-review
-description: 화면(CSS·렌더 함수·index.html)을 바꾼 뒤, 또는 시안을 보여 주기 전에 쓴다. 예시 데이터로 앱을 띄워 세 테마 전후 캡처를 찍고, 점검표로 결함을 걸러 고친 뒤 보고한다.
+description: 화면(CSS·렌더 함수·index.html)을 바꾼 뒤, 또는 시안을 보여 주기 전에 쓴다. 예시 데이터로 앱을 띄워 두 테마(숲·밤과 호박) 전후 캡처를 찍고, 점검표로 결함을 걸러 고친 뒤 보고한다.
 ---
 
 # 화면 검수
@@ -22,7 +22,7 @@ node scripts/screen-review/review.mjs compare --before /tmp/sr/before --after /t
   --out /mnt/project-files/<주제>/1-<무엇>-전후-세테마.png
 ```
 
-- 테마는 라이트·네이비·다크 세 개(기본값), 폭은 1280·1440·1680. 날짜는 예시 데이터에 맞춰 2026-12-02 로 고정된다.
+- 테마는 숲(`light`)·밤과 호박(`dark`) 두 개(기본값), 폭은 1280·1440·1680. 날짜는 예시 데이터에 맞춰 2026-12-02 로 고정된다.
 - 창·마우스 올림 같은 상태는 `--inject a.js`(화면을 연 뒤 실행할 스크립트)로 연다. 시안은 `--inject` 로 덮어쓰기 CSS·JS 를 넣어 같은 방법으로 찍는다.
 - **라이트는 카드만 잘라 붙이지 않는다** — 유리판이 반투명이라 뒤 배경 빛이 빠지면 색이 달라 보인다. 도구는 화면 전체를 찍는다.
 - 결과 그림은 `/mnt/project-files/<주제>/` 에 `번호-무엇-전후-세테마.png` 로. 휴대폰(≤768px)이 바뀌면 `--widths 390` 도 찍는다.
@@ -38,8 +38,8 @@ node scripts/screen-review/review.mjs compare --before /tmp/sr/before --after /t
 - 머리줄·ⓘ 설명은 숫자를 읽는 '기준'만인가('~를 관리합니다' 같은 안내 문장 금지).
 
 색·테마
-- 세 테마 모두 글자가 읽히는가. 테마 색은 CSS 변수만(하드코딩 색 금지), 경고 글자는 `--warn-tx`, 강조색 글자는 `--acc-tx`.
-- 글자 대비는 `node scripts/screen-review/review.mjs contrast --views cdash,cashflow`(세 테마, 실제 화면 픽셀 — 글자를 투명하게 한 화면의 같은 자리를 바탕으로 잰다)로 4.5:1 미달을 센다. 시안은 `--inject 시안.css` 로 같은 방법. `₿` 배지(9px 아이콘)는 예외.
+- 두 테마 모두 글자가 읽히는가. 테마 색은 CSS 변수만(하드코딩 색 금지), 경고 글자는 `--warn-tx`, 강조색 글자는 `--acc-tx`.
+- 글자 대비는 `node scripts/screen-review/review.mjs contrast --views cdash,cashflow`(두 테마, 실제 화면 픽셀 — 글자를 투명하게 한 화면의 같은 자리를 바탕으로 잰다)로 4.5:1 미달을 센다. 시안은 `--inject 시안.css` 로 같은 방법. `₿` 배지(9px 아이콘)는 예외.
 - 손익 색(`--up`/`--dn`)을 손익이 아닌 곳에 쓰지 않았는가. 못 받은 값은 지어내지 않고 회색 '—'.
 
 [Vercel Web Interface Guidelines](https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/README.md) · [Make Interfaces Feel Better](https://raw.githubusercontent.com/jakubkrehel/make-interfaces-feel-better/main/skills/make-interfaces-feel-better/SKILL.md) 기준(바뀐 부분만)

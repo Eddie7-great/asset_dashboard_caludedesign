@@ -3,9 +3,9 @@
 // cobalt.js 의 상수·상태는 함수 안에서만 쓴다 — 로드 때 쓰면 아직 없는 이름이라 오류가 난다(test_source_split.mjs).
 
 // ───────────────────────── 페이지: 리스크 진단 ─────────────────────────
-// 종목 집중도(ETF 룩스루) 패널 — 직접 보유(파랑) + ETF 간접 보유(주황) 스택 바
+// 종목 집중도(ETF 룩스루) 패널 — 직접 보유(강조색) + ETF 간접 보유(회색) 스택 바
 function cbLookThroughPanel(ownerFilter){
-  const C_DIR = '#5b9bff', C_VIA = '#f2a33c';
+  const C_DIR = 'var(--acc)', C_VIA = 'var(--t3)';
   const lt = cbLookThrough(ownerFilter);
   const upC=(typeof cssVar==='function'?cssVar('--up','#178a52'):'#178a52'),
         wnC=(typeof cssVar==='function'?cssVar('--warn','#d97706'):'#d97706'),

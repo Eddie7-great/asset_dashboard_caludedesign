@@ -16,13 +16,12 @@ const script = readSource('script.js')
 const perf = read('pages/performance.js')
 const risk = read('pages/risk.js')
 
-// ── 회색 단계 토큰: 세 테마에 네 단계씩(dataviz 서열 램프 검증값) ──
+// ── 회색 단계 토큰: 두 테마(숲·밤과 호박)에 네 단계씩 ──
 {
   const blockOf = (sel) => { const i = style.indexOf(sel); assert.ok(i >= 0, sel); return style.slice(i, style.indexOf('}', i)) }
   const want = {
-    ':root {': ['#2b3650', '#58657f', '#7f8ba2', '#a0aabd'],
-    '[data-theme="dark"],[data-theme="navy"] {': ['#e3e7ee', '#aab2c0', '#7a8394', '#5a6272'],
-    '    [data-theme="navy"] {': ['#e6eeff', '#a9b8d6', '#7889a9', '#566684'],
+    ':root {': ['#1f2a24', '#4d5a53', '#7a867f', '#a3ada7'],
+    '[data-theme="dark"] {': ['#eeede9', '#b5b3ad', '#85837e', '#5d5c58'],
   }
   for (const [sel, hex] of Object.entries(want)) {
     const b = blockOf(sel)

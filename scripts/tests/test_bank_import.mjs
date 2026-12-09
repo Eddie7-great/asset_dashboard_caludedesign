@@ -278,7 +278,7 @@ same(JSON.parse(JSON.stringify(nctx._normalizeCfImport({ map: { 'out|국세': { 
 same(nctx._normalizeCfImport({ accts: { a1b2: '  급여  ', 'BAD-KEY': 'x', '123-456-789012': '번호', a3: '' } }).accts, { a1b2: '급여' }, '통장 이름 — 기호 열쇠만, 계좌번호 모양 열쇠는 버린다')
 assert.equal(nctx._normalizeCfImport(null), null)
 assert.match(script, /onclick="cfImportOpen\('bank'\)">거래내역 올리기<\/button>/, '생키 카드 버튼')
-assert.match(script, /'카드값':'#8a94a8'/, '카드값 색')
+assert.match(script, /'카드값':'#8a948e'[\s\S]*'카드값':'#7a7872'/, '카드값 색(숲·밤과 호박)')
 assert.match(script, /const CF_OUT_CATS=\['카드값',/, '카드값 카테고리')
 assert.match(html, /id="cf-import-modal"[\s\S]*?role="dialog" aria-modal="true" aria-labelledby="cf-import-title"/)
 assert.match(html, /<script defer src="pages\/bank-import\.js\?v=\d+"><\/script>\n<script defer src="cobalt\.js/, 'cobalt.js 앞에 로드')
