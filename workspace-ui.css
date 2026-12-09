@@ -1090,6 +1090,47 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 }
 @media(max-width:768px){.side-sub,.menu-btn .sub-chev{display:none!important}}
 @media(prefers-reduced-motion:reduce){.menu-btn .sub-chev{transition:none!important}}
+/* ===== 빠른 찾기 창(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') — navigation.js navFindOpen =====
+   Ctrl+K(맥 ⌘K)·사이드바 '찾기'로 연다. PC 만(휴대폰은 아래 탭·더보기 — 단추도 숨긴다).
+   판은 설명 상자·알림과 같은 불투명 톤(backdrop-filter 없음 — 흐림 층이 새로 생기면 다른 유리판 흐림까지 다시 그린다), 나타나는 움직임 없음.
+   본문 가운데에 놓는다: 사이드바 210px + 틈·여백 15px 씩이라 화면 가운데보다 120px 오른쪽, 사이드바를 접으면 화면 가운데.
+   고른 줄 --acc-soft, 찾은 글자 --acc-tx(손익 색 --up/--dn 은 수익률 글자에만), 단축키 글자는 중립 톤. */
+.qf-back{position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,.45)}
+.qf{position:fixed;z-index:3001;top:12vh;left:calc(50% + 120px);transform:translateX(-50%);display:flex;flex-direction:column;width:640px;max-width:calc(100vw - 280px);max-height:80vh;box-sizing:border-box;border:1px solid var(--tipbd);border-radius:var(--r-lg);background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:var(--tipshadow);color:var(--tiptx);font:500 var(--fs-body)/1.45 var(--font-ui);overflow:hidden}
+body.side-collapsed .qf{left:50%;max-width:calc(100vw - 48px)}
+.qf-in{display:flex;align-items:center;gap:10px;flex-shrink:0;padding:11px 14px 11px 16px;border-bottom:1px solid var(--bd2)}
+.qf-in-ico{display:inline-flex;color:var(--t3)}
+.qf-in-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.qf-in input{flex:1;min-width:0;height:32px;padding:0;border:0;background:transparent;color:var(--tx);font:500 var(--fs-card) var(--font-ui);outline:none}
+.qf-in input::placeholder{color:var(--t3)}
+/* 입력칸은 창 안의 하나뿐인 초점 자리라 창 자체가 초점 표시 — 키보드로 열어도 칸에 파란 테두리를 덧그리지 않는다(글자 막대는 보인다) */
+.qf-in input:focus-visible{outline:none!important}
+.qf-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;min-height:22px;box-sizing:border-box;padding:0 6px;border:1px solid var(--bd2);border-bottom-width:2px;border-radius:var(--r-sm);background:var(--inner);color:var(--t2);font:700 var(--fs-micro)/1 var(--font-ui);white-space:nowrap}
+.qf-list{flex:1 1 auto;min-height:0;max-height:min(540px,62vh);overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 8px}
+.qf-grp-h{padding:10px 8px 4px;color:var(--lab);font-size:var(--fs-cap);font-weight:700}
+.qf-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:44px;box-sizing:border-box;padding:6px 8px;border:0;border-radius:var(--r-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.qf-row[aria-selected="true"]{background:var(--acc-soft)}
+.qf-ico{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:var(--r-sm);background:var(--inner);color:var(--t2)}
+.qf-ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.qf-ico.is-flag{background:transparent}
+.qf-txt{min-width:0}
+.qf-txt b{display:block;color:var(--tx);font-weight:700;overflow-wrap:anywhere}
+.qf-txt b mark{background:none;color:var(--acc-tx)}
+.qf-txt small{display:block;color:var(--t2);font-size:var(--fs-cap);overflow-wrap:anywhere}
+.qf-right{display:flex;flex-direction:column;align-items:flex-end;color:var(--t2);font-size:var(--fs-cap);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.qf-right b{color:var(--tx);font-size:var(--fs-body);font-weight:700}
+.qf-empty{margin:0;padding:22px 8px;color:var(--t2);text-align:center}
+.qf-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;flex-shrink:0;padding:9px 16px;border-top:1px solid var(--bd2);color:var(--t3);font-size:var(--fs-cap)}
+.qf-foot span{display:inline-flex;align-items:center;gap:5px}
+.qf-foot .qf-foot-end{margin-left:auto}
+/* 사이드바 '찾기' — 환율 칸과 같은 안쪽 톤의 찾기 칸 모양 단추 */
+.side-find{display:flex;align-items:center;gap:10px;flex-shrink:0;width:100%;min-height:38px;box-sizing:border-box;margin:0 0 10px;padding:0 8px 0 12px;border:1px solid var(--side-line);border-radius:var(--r-md);background:var(--side-inner);color:var(--side-mut);font:500 var(--fs-body) var(--font-ui);text-align:left;cursor:pointer}
+.side-find:hover{background:var(--side-hover);color:var(--side-tx)}
+.side-find-ico{display:inline-flex}
+.side-find-ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.side-find .qf-kbd{margin-left:auto;border-color:var(--side-line);background:transparent;color:var(--side-dim)}
+@media(max-width:768px){.side-find,.qf,.qf-back{display:none!important}}
+@media print{.qf,.qf-back{display:none}}
 /* ===== 알림 쌓기(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') — core/ui-shell.js showToast =====
    오른쪽 아래 한 자리, 최근 것이 맨 아래. 카드 톤 불투명 바탕(차트 설명 상자와 같은 틀, backdrop-filter 없음).
    점 색: 끝남 --acc2 · 경고 --warn · 되돌리기 --acc(손익 색 --up/--dn 은 쓰지 않는다).
