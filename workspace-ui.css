@@ -285,6 +285,24 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
   .pro-h{flex-wrap:wrap;row-gap:6px}
   .pro-h-r{flex-wrap:wrap;white-space:normal}
 }
+/* 좁은 PC 창(769~1100px) — 카드 머리 오른쪽(기간 버튼·보기 버튼)이 들어가지 않으면 제목 아래 줄로 내린다(휴대폰과 같은 방식).
+   2026-12-09: 900px 아래에서 성과 '지금 보유 가정' 버튼이 카드 밖으로 잘렸다. 넉넉한 폭에서는 줄이 바뀌지 않는다 */
+@media(min-width:769px) and (max-width:1100px){
+  .pro-h{flex-wrap:wrap;row-gap:6px}
+  .pro-h-r{flex-wrap:wrap}
+  /* 성과 '기간별 수익률·최대 낙폭 표' — 막대 칸 최소 폭을 140 → 70px 로 줄이고(900px 창까지 한 번에 보인다), 그래도 안 들어가면 표 안에서 옆으로 민다.
+     예전엔 오른쪽 칸(S&P 500 대비·MDD)이 잘려 안 보였다 */
+  .cb-perf-detail-head,.cb-perf-detail-row{grid-template-columns:minmax(80px,110px) minmax(70px,2fr) repeat(6,minmax(46px,1fr)) minmax(62px,1fr) minmax(52px,.9fr);min-width:min-content}
+  .cb-perf-detail-table{overflow-x:auto}
+}
+/* 900px 아래 좁은 PC 창 — 리스크 'ETF 속 종목 포함 집중도' 막대 최소 폭을 줄여 '직접/ETF' 칸이 카드 밖으로 밀리지 않게,
+   홈 '상위 종목' 표는 휴대폰처럼 비중 칸을 접는다(비중은 자산 관리 화면에 그대로) */
+@media(min-width:769px) and (max-width:900px){
+  .cb-lt-bar{min-width:80px}
+}
+@media(min-width:769px) and (max-width:860px){
+  .pro-home .pro-top .pro-top-wt{display:none}
+}
 /* 성과(2026-12-06) — 지표 7칸 · 누적 수익률 + 낙폭 · 월별 수익률 표 · 손익 기여 · 넣은 돈/계단 */
 .pro-kpis.is-perf{grid-template-columns:repeat(7,minmax(0,1fr))}
 .pro-legend{display:flex;align-items:center;gap:14px;font-size:var(--fs-cap);color:var(--mut)}
@@ -385,6 +403,8 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
   .pro-kpis.is-six>.pro-kpi:nth-child(n+4){border-top:1px solid var(--bd)}
   .pro-kpis.is-six .pro-kpi.is-wide .pro-kpi-v>b{font-size:var(--fs-title)}
 }
+/* 배당 구성원 목록 — 기본 규칙이 아래 폭별 규칙(휴대폰 1칸·1180px 이하 2칸)보다 뒤에 있어 늘 4칸이었다(2026-12-09 발견: 좁은 창에서 금액이 옆 칸으로 넘침) — 기본을 먼저 둔다 */
+.cb-divo-list{display:grid;grid-template-columns:repeat(min(var(--n),4),minmax(0,1fr));gap:4px 28px}
 @media(max-width:768px){
   .pro-kpis.is-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pro-kpis.is-wrap>.pro-kpi{border-left:1px solid var(--bd);border-top:1px solid var(--bd)}
@@ -394,7 +414,6 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 }
 @media(min-width:769px) and (max-width:1180px){.cb-divo-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cb-div-history-status{color:var(--lab)}
-.cb-divo-list{display:grid;grid-template-columns:repeat(min(var(--n),4),minmax(0,1fr));gap:4px 28px}
 .cb-divo{display:grid;grid-template-columns:auto minmax(40px,1fr) auto;gap:6px 12px;align-items:center;padding:4px 0}
 .cb-divo>b{font-size:var(--fs-body);font-weight:800;font-variant-numeric:tabular-nums}
 .cb-divo>small{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 10px;font-size:var(--fs-cap);line-height:1.5;color:var(--lab)}
@@ -1046,8 +1065,8 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .side-collapse-btn{display:none}
 @media(min-width:769px){
   /* 손잡이(2026-11-26 사용자 결정 D안) — 펼친 동안은 사이드바 오른쪽 가장자리 세로 가운데(‹), 접힌 동안은 화면 왼쪽 가장자리(›).
-     사이드바 오른쪽 끝 = .layout 여백 15px + 첫 칸 210px. 손잡이 폭 16px 의 가운데가 그 선 위에 온다. 위쪽 빈 줄은 없앴다. */
-  .side-collapse-btn{position:fixed;top:50%;left:217px;z-index:30;display:inline-flex;align-items:center;justify-content:center;width:16px;height:60px;padding:0;transform:translateY(-50%);border:1px solid var(--side-line);border-radius:var(--r-md);background:var(--side-bg);color:var(--side-mut);box-shadow:var(--gshadow);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));cursor:pointer;transition:left calc(var(--dur)*1.6) var(--ease-out),border-radius var(--dur) var(--ease-out),background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
+     사이드바 오른쪽 끝 = .layout 여백(--layout-pad) + 첫 칸(--side-col). 손잡이 폭 16px 의 가운데가 그 선 위에 온다(넓은 화면 217px). 위쪽 빈 줄은 없앴다. */
+  .side-collapse-btn{position:fixed;top:50%;left:calc(var(--layout-pad) + var(--side-col) - 8px);z-index:30;display:inline-flex;align-items:center;justify-content:center;width:16px;height:60px;padding:0;transform:translateY(-50%);border:1px solid var(--side-line);border-radius:var(--r-md);background:var(--side-bg);color:var(--side-mut);box-shadow:var(--gshadow);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));cursor:pointer;transition:left calc(var(--dur)*1.6) var(--ease-out),border-radius var(--dur) var(--ease-out),background-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
   .side-collapse-btn:hover{background:var(--side-inner);color:var(--side-tx)}
   body.side-collapsed .side-collapse-btn{left:0;border-left:0;border-radius:0 var(--r-md) var(--r-md) 0;transition-timing-function:var(--ease-in)}
   .side-collapse-btn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -1056,13 +1075,21 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
   .layout{transition:grid-template-columns calc(var(--dur)*1.6) var(--ease-out),gap calc(var(--dur)*1.6) var(--ease-out)}
   /* 접기·펴기는 옆으로 밀려 들어가고 나온다(손잡이 쪽으로) */
   .menu-col{min-width:0;overflow:hidden;transition:opacity calc(var(--dur)*1.6) var(--ease-out),transform calc(var(--dur)*1.6) var(--ease-out),padding calc(var(--dur)*1.6) var(--ease-out),border-width calc(var(--dur)*1.6) var(--ease-out)}
-  /* 여백·테두리를 포함해 188px — content-box 로 두면 환율 상자(안쪽 여백+테두리 26px)가 사이드바 밖으로 나가 오른쪽 값이 잘린다 */
-  .menu-col>*{box-sizing:border-box;width:188px;flex-shrink:0}
+  /* 여백·테두리를 포함해 칸 폭 − 22px(사이드바 안쪽 여백 10px·테두리 1px 씩) = 넓은 화면 188px·1100px 아래 168px.
+     content-box 로 두면 환율 상자(안쪽 여백+테두리)가 사이드바 밖으로 나가 오른쪽 값이 잘린다. 폭을 고정해 두는 건 접는 동안 글자가 다시 흐르지 않게 하려는 것 */
+  .menu-col>*{box-sizing:border-box;width:calc(var(--side-col) - 22px);flex-shrink:0}
   body.side-collapsed .layout{grid-template-columns:0px 1fr;gap:0;transition-timing-function:var(--ease-in)}
   body.side-collapsed .menu-col{opacity:0;transform:translateX(-40px);padding-left:0;padding-right:0;border-width:0;pointer-events:none;transition-timing-function:var(--ease-in)}
   /* 접힌 동안 제목이 왼쪽 손잡이에 붙지 않게 */
   #page-head{transition:padding-left calc(var(--dur)*1.6) var(--ease-out)}
   body.side-collapsed #page-head{padding-left:30px!important}
+}
+/* 1100px 아래(사이드바 안쪽 168px): 도구 줄 세 칸에 '새로고침'이 넉넉히 한 줄로 들어가게 틈·옆 여백을 줄이고, 환율 상자 옆 여백도 10px 로(엔화 1,000원 넘는 값까지 한 줄).
+   그래도 넘치는 환율 줄(금 kg 처럼 긴 값)은 값만 다음 줄 오른쪽으로 내려간다(style.css .side-rate-row 줄바꿈) */
+@media(min-width:769px) and (max-width:1100px){
+  .sidebar-tools{gap:4px}
+  .sidebar-tools .footer-btn{padding-left:1px;padding-right:1px}
+  .menu-col .side-rates{padding-left:10px;padding-right:10px}
 }
 @media(prefers-reduced-motion:reduce){.layout,.menu-col,.side-collapse-arrow,#page-head{transition:none!important}}
 /* ===== 사이드바 하위 메뉴(2026-12-09 사용자 결정 — 디자이너 리뷰 시안 '마음에 들어') — navigation.js navSideSync =====
@@ -1093,10 +1120,10 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 /* ===== 빠른 찾기 창(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') — navigation.js navFindOpen =====
    Ctrl+K(맥 ⌘K)·사이드바 '찾기'로 연다. PC 만(휴대폰은 아래 탭·더보기 — 단추도 숨긴다).
    판은 설명 상자·알림과 같은 불투명 톤(backdrop-filter 없음 — 흐림 층이 새로 생기면 다른 유리판 흐림까지 다시 그린다), 나타나는 움직임 없음.
-   본문 가운데에 놓는다: 사이드바 210px + 틈·여백 15px 씩이라 화면 가운데보다 120px 오른쪽, 사이드바를 접으면 화면 가운데.
+   본문 가운데에 놓는다: 본문 = 여백 + 사이드바 칸 + 틈 뒤부터 오른쪽 여백 앞까지라 화면 가운데보다 (칸 + 여백) ÷ 2 오른쪽(넓은 화면 112.5px), 사이드바를 접으면 화면 가운데.
    고른 줄 --acc-soft, 찾은 글자 --acc-tx(손익 색 --up/--dn 은 수익률 글자에만), 단축키 글자는 중립 톤. */
 .qf-back{position:fixed;inset:0;z-index:3000;background:rgba(15,23,42,.45)}
-.qf{position:fixed;z-index:3001;top:12vh;left:calc(50% + 120px);transform:translateX(-50%);display:flex;flex-direction:column;width:640px;max-width:calc(100vw - 280px);max-height:80vh;box-sizing:border-box;border:1px solid var(--tipbd);border-radius:var(--r-lg);background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:var(--tipshadow);color:var(--tiptx);font:500 var(--fs-body)/1.45 var(--font-ui);overflow:hidden}
+.qf{position:fixed;z-index:3001;top:12vh;left:calc(50% + (var(--side-col) + var(--layout-pad)) / 2);transform:translateX(-50%);display:flex;flex-direction:column;width:640px;max-width:calc(100vw - var(--side-col) - var(--layout-pad) * 3 - 24px);max-height:80vh;box-sizing:border-box;border:1px solid var(--tipbd);border-radius:var(--r-lg);background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:var(--tipshadow);color:var(--tiptx);font:500 var(--fs-body)/1.45 var(--font-ui);overflow:hidden}
 body.side-collapsed .qf{left:50%;max-width:calc(100vw - 48px)}
 .qf-in{display:flex;align-items:center;gap:10px;flex-shrink:0;padding:11px 14px 11px 16px;border-bottom:1px solid var(--bd2)}
 .qf-in-ico{display:inline-flex;color:var(--t3)}
@@ -2040,7 +2067,8 @@ body{font-variant-numeric:tabular-nums}
 @media(max-width:1439px){
   .cb-risk-list-head,.cb-risk-row{grid-template-columns:10px 150px 48px 72px minmax(170px,1fr) minmax(180px,1fr);column-gap:12px}
   .cb-risk-row .cb-meter-dir{display:none}   /* 좁으면 '낮을수록 안전'이 눈금 숫자에 붙는다 — 방향은 게이지 말풍선에 그대로 있다 */}
-@media(max-width:860px){
+/* 한 줄 격자(1439px 이하 최소 690px)가 카드 안에 들어가지 않으면 쌓는다 — 사이드바 칸 폭과 상관없이 넘치지 않게 940px(예전 860px: 900px 언저리에서 줄이 카드 밖으로 잘렸다, 2026-12-09) */
+@media(max-width:940px){
   .cb-risk-list-head{display:none}
   /* 판정·값 칸은 고정 폭 — auto 면 값 글자 길이('—'·'9.4개'·'미국 45.2%')에 따라 배지가 줄마다 다른 자리에 선다(2026-11-27 사용자 지적) */
   .cb-risk-row{grid-template-columns:10px minmax(0,1fr) 44px 82px;row-gap:6px;padding:8px 4px}
@@ -2418,7 +2446,8 @@ body{font-variant-numeric:tabular-nums}
 .scr-sector{display:flex;align-items:center;gap:6px;font-size:var(--fs-cap);color:var(--lab)}
 .scr-sector select{height:32px;min-width:140px}
 .scr-mac{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:var(--r-md);border:1px solid var(--bd2);background:var(--inner-bg);color:var(--tx);font-size:var(--fs-cap);font-weight:700;cursor:pointer}
-.scr-wrap{position:relative;max-height:620px}
+/* 표가 칸보다 넓으면(약 1250px 아래 창) 옆으로 민다 — .cb-scroll 의 overflow-x:hidden 이 오른쪽 칸(자세히 ›)을 잘라 안 보였다(2026-12-09) */
+.scr-wrap{position:relative;max-height:620px;overflow-x:auto}
 .scr-table{width:100%;border-collapse:collapse;font-size:var(--fs-body)}
 .scr-table th{position:sticky;top:0;z-index:1;background:var(--sticky-bg);backdrop-filter:blur(var(--glass-blur));text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd2);font-size:var(--fs-cap);color:var(--lab);font-weight:700;white-space:nowrap}
 .scr-table th.is-num,.scr-table td.is-num{text-align:right}

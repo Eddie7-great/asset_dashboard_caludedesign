@@ -30,6 +30,8 @@
       --fw-regular:500;--fw-strong:700;--fw-heavy:800;
       --font-ui:'Manrope','Noto Sans KR',sans-serif;--font-num:var(--font-ui);
       --r-sm:4px;--r-md:8px;--r-lg:12px;--bar-h:6px;--bar-h-lg:12px;--btn-h:36px;
+      /* 화면 틀 — 사이드바 칸 폭·바깥 여백. 좁은 PC 폭에서 줄이고(아래 '반응형'), 사이드바 안 내용 폭·접기 손잡이·빠른 찾기 창 위치가 이 값을 따른다 */
+      --side-col:210px;--layout-pad:15px;
       /* 소유주·기간 탭 같은 세그먼트 컨트롤 — 회색 바탕 + 선택 항목 흰 바탕 */
       --seg-bg:rgba(255,255,255,.30);--seg-on:rgba(255,255,255,.85);
       /* 강조 숫자 카드(홈 투자자산 총액) */
@@ -269,7 +271,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     body{margin:0;padding:0;height:100vh;height:100dvh;overflow:hidden;background:var(--app-base);background-attachment:fixed;font-family:var(--font-ui);color:var(--t1);letter-spacing:-0.01em;transition:background .3s,color .3s}
     .f-col{display:flex;flex-direction:column}.f-row{display:flex;align-items:center}.f-between{display:flex;justify-content:space-between;align-items:center}
     .glass-panel{border:1px solid var(--panel-border);border-radius:var(--r-lg);padding:14px;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;min-width:0;transition:background .3s,border .3s}
-    .layout{display:grid;grid-template-columns:210px 1fr;gap:15px;padding:15px;height:100vh;height:100dvh;box-sizing:border-box}
+    .layout{display:grid;grid-template-columns:var(--side-col) 1fr;gap:var(--layout-pad);padding:var(--layout-pad);height:100vh;height:100dvh;box-sizing:border-box}
     /* 모바일 햄버거/백드롭 — 데스크톱에서는 비활성 (모바일 규칙은 파일 말미 @media 블록) */
     .hamburger-btn{display:none}
     /* 데스크톱은 소제목이 헤더에 그대로 보이므로 토글이 필요 없다 (모바일 미디어쿼리에서 켠다) */
@@ -286,11 +288,13 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     /* ── 사이드바 환율/금 위젯 ─────────────────────── */
     .side-rates{margin-bottom:12px;padding:11px 12px;border:1px solid var(--bd);border-radius:var(--r-lg);display:flex;flex-direction:column;gap:7px;flex-shrink:0}
     .side-rates-date{font-family:var(--font-num);font-size:var(--fs-micro);font-weight:600;color:var(--lab);letter-spacing:.06em;text-align:center;border-bottom:1px solid var(--bd);padding-bottom:7px;margin-bottom:1px}
-    .side-rate-row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+    .side-rate-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 6px}
     .side-rate-label{font-size:var(--fs-micro);letter-spacing:.08em;color:var(--lab);font-weight:600}
-    .side-rate-val{font-family:var(--font-num);font-size:var(--fs-body);font-weight:600;color:var(--tx)}
+    .side-rate-val{margin-left:auto;font-family:var(--font-num);font-size:var(--fs-body);font-weight:600;color:var(--tx)}
     .side-rates-sep{height:1px;background:var(--bd);margin:1px 0}
-    #gold-unit-select{background:transparent;border:none;color:var(--lab);font-size:var(--fs-micro);font-family:var(--font-num);cursor:pointer;padding:0;outline:none}
+    /* 금 단위 고르기 — 운영체제 기본 화살표(폭 ~28px)는 좁은 사이드바에서 금 줄을 두 줄로 밀어 내서, 글자 색을 따르는 작은 꺾쇠로 바꿨다(2026-12-09) */
+    #gold-unit-select{appearance:none;-webkit-appearance:none;background:transparent;border:none;color:var(--lab);font-size:var(--fs-micro);font-family:var(--font-num);cursor:pointer;margin:0;padding:0 14px 0 0;field-sizing:content;outline:none}
+    .side-gold-label::after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 0 -10px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);vertical-align:middle;pointer-events:none}
     .cf-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.55);z-index:9999;align-items:center;justify-content:center}
     .cf-modal.active{display:flex;animation:fadeIn .2s}
     .cf-modal-content{background:var(--bg1);border-radius:var(--r-lg);padding:20px;width:400px;max-width:90%;position:relative;box-shadow:var(--gshadow);border:1px solid var(--border-light);max-height:80vh;overflow-y:auto;overscroll-behavior:contain}
@@ -580,13 +584,15 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       color: #f8fafc;
     }
 
-    /* ── 반응형: 창 폭이 좁아질 때 레이아웃 보호 ── */
-
+    /* ── 반응형: 창 폭이 좁아질 때 레이아웃 보호 ──
+       사이드바 칸은 1100px 아래에서 190px(안쪽 168px)로 한 번만 줄이고, 안 내용은 이 폭을 따른다(workspace-ui.css '사이드바 접기').
+       예전엔 칸만 180·160px 로 줄고 안 내용은 188px 그대로라 환율 값·메뉴 화살표·다크·모바일 버튼이 잘렸다(2026-12-09).
+       190px 보다 좁으면 상태 줄 '전일 종가 연동 · 오후 12:40'이 말줄임으로 시각을 잃고, 160px 은 도구 줄 '새로고침'이 세 칸에 들어가지 않는다 — 900px 아래는 여백만 줄인다. */
     @media (max-width: 1100px) {
-      .layout { grid-template-columns: 180px 1fr; gap: 10px; padding: 10px; }
+      :root { --side-col: 190px; --layout-pad: 10px; }
     }
     @media (max-width: 900px) {
-      .layout { grid-template-columns: 160px 1fr; gap: 8px; padding: 8px; }
+      :root { --layout-pad: 8px; }
     }
 
     /* 로그인 오버레이 — 공통 디자인 규칙(테두리 카드·토큰 색·글자 크기)과 움직임 토큰을 따른다.

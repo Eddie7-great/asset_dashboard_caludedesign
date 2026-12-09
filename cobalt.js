@@ -1359,16 +1359,16 @@ function cbDashTopHtml(merged, nw, ownerF){
   const day=r=>{ const i=r.i; return (i.grp==='주식'||i.grp==='가상화폐')&&i.dayP!=null&&i.prevP>0&&!cbRowPriceStale(r)?i.dayP/i.prevP:null; };
   const sum=top.reduce((s,r)=>s+r.val,0), gsum=top.filter(r=>!r.i.costUnknown).reduce((s,r)=>s+r.gain,0);
   const ownCol=!ownerF;
-  return `<table class="pro-t pro-top"><thead><tr><th>종목</th>${ownCol?'<th class="l pro-hide-m">소유주</th>':''}<th class="pro-hide-m">비중</th><th>평가액</th><th>오늘</th><th class="pro-hide-m">평가손익</th><th>수익률</th></tr></thead><tbody>`
+  return `<table class="pro-t pro-top"><thead><tr><th>종목</th>${ownCol?'<th class="l pro-hide-m">소유주</th>':''}<th class="pro-hide-m pro-top-wt">비중</th><th>평가액</th><th>오늘</th><th class="pro-hide-m">평가손익</th><th>수익률</th></tr></thead><tbody>`
     +top.map(r=>{ const d=day(r), off=r.i.costUnknown, stale=cbRowPriceStale(r);
       return `<tr><td><span class="pro-nm is-item" title="${cbEsc([r.title,cbStrip(r.i.tkr)].filter(Boolean).join(' · '))}">${cbFlagCell(r,22,14)}<b>${cbEsc(r.title)}</b>${stale?'<span class="cb-home-stale" title="시세 미조회 · 직전 값으로 계산"></span><span class="sr-only">시세 미조회</span>':''}</span></td>`
         +(ownCol?`<td class="l pro-hide-m">${cbOwnerTag(r.i.owner)}</td>`:'')
-        +`<td class="pro-hide-m cb-num">${nw>0?(r.val/nw*100).toFixed(1):'0.0'}%</td>`
+        +`<td class="pro-hide-m pro-top-wt cb-num">${nw>0?(r.val/nw*100).toFixed(1):'0.0'}%</td>`
         +`<td class="cb-num" data-live-key="${liveKeyOf(r.i,true)}">${cbDisp(r.val)}</td>`
         +`<td class="cb-num" style="${cbGainStyle(d,d==null)}">${d==null?'—':cbPct(d)}</td>`
         +`<td class="pro-hide-m cb-num" style="${cbGainStyle(r.gain,off)}">${off?'—':cbSignDisp(r.gain)}</td>`
         +`<td class="cb-num" style="${cbGainStyle(r.gainPct,off||r.gainPct==null)}">${off||r.gainPct==null?'—':cbPct(r.gainPct)}</td></tr>`; }).join('')
-    +`</tbody><tfoot><tr><td>상위 ${top.length}종목</td>${ownCol?'<td class="pro-hide-m"></td>':''}<td class="pro-hide-m cb-num">${nw>0?(sum/nw*100).toFixed(1):'0.0'}%</td><td class="cb-num">${cbDisp(sum)}</td><td></td><td class="pro-hide-m cb-num" style="${cbGainStyle(gsum,false)}">${cbSignDisp(gsum)}</td><td></td></tr></tfoot></table>`;
+    +`</tbody><tfoot><tr><td>상위 ${top.length}종목</td>${ownCol?'<td class="pro-hide-m"></td>':''}<td class="pro-hide-m pro-top-wt cb-num">${nw>0?(sum/nw*100).toFixed(1):'0.0'}%</td><td class="cb-num">${cbDisp(sum)}</td><td></td><td class="pro-hide-m cb-num" style="${cbGainStyle(gsum,false)}">${cbSignDisp(gsum)}</td><td></td></tr></tfoot></table>`;
 }
 function cbRenderDash(){
   cbEnsureDivHist();
