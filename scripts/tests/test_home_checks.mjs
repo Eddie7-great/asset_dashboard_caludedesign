@@ -52,6 +52,6 @@ assert.match(cobalt, /const tag=k\.go\?'button':'div';/, '이동 칸은 진짜 b
 assert.match(cobalt, /\{key:'div',label:'12개월 배당'[^\n]*value:divPending\?'확인 중…':cbDisp\(divAnnual\)[^\n]*go:"switchView\('divm'\)"/, '배당 칸은 배당 화면으로');
 assert.match(cobalt, /\{key:'risk',label:'리스크 점수'[^\n]*value:String\(risk\.score\)[^\n]*go:"switchView\('risk2'\)"/, '리스크 칸은 리스크 화면으로');
 // 평가손익 % 분모는 보유 목록과 같다 — 현금·취득가 미상을 뺀 매입금액
-assert.match(cobalt, /const costTot = rows\.reduce\(\(s,r\)=>s\+\(r\.i\.grp==='현금'\|\|r\.i\.costUnknown\?0:r\.cost\),0\) \|\| 1;[\s\S]*cbPct\(gainAbs\/costTot\)/);
+assert.match(cobalt, /const costReal = rows\.reduce\(\(s,r\)=>s\+\(r\.i\.grp==='현금'\|\|r\.i\.costUnknown\?0:r\.cost\),0\), costTot = costReal \|\| 1;[\s\S]*cbPct\(gainAbs\/costTot\)/);
 
 console.log('ok - home checks');

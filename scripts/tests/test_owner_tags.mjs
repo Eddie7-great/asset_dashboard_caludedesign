@@ -1,5 +1,5 @@
-// 소유주 표시 A안(2026-12-09 사용자 결정 '사람은 이름표').
-// 사람은 색 없이 테두리 이름표, 사람끼리 나누는 막대·선만 회색 진하기 네 단계(--own-1~4), 성과 그래프의 S&P 500 은 점선.
+// 소유주 표시 A안(2026-12-09 사용자 결정 '사람은 이름표') + 같은 날 '소유주 박스 만들지 말자'(테두리 상자도 걷음).
+// 사람은 색·테두리 없이 이름 글자, 사람끼리 나누는 막대·선만 회색 진하기 네 단계(--own-1~4), 성과 그래프의 S&P 500 은 점선.
 // 예전 네 색(파랑·주황·초록·자주)은 자산군 색(CB_CLS)과 같은 색이라 비중 그래프와 사람 그래프가 섞여 읽혔다.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -53,17 +53,17 @@ const risk = read('pages/risk.js')
   for (const [name, re] of [['보유 목록', /holdings-owner-dot/], ['어디서나', /cb-owner-dot/], ['고정비 표', /cf-fixed-owner"><i/], ['배당 설명 상자', /cb-div-tip-owner"><i/], ['배당 달력', /cb-divm-who"[^>]*><i/]]) {
     assert.doesNotMatch(script + cobalt, re, `${name}: 사람 색 점을 다시 그리지 않는다`)
   }
-  // CSS: 세 곳이 같은 테두리 이름표 — 색 없는 테(--bd2)·알약 모서리·보조 글자색
+  // CSS: 세 곳이 같은 이름 글자 — 테두리·바탕·안쪽 여백 상자 없이 보조 글자색(2026-12-09 '소유주 박스 만들지 말자')
   for (const sel of ['.cb-owner-tag{', '#view-holdings .holdings-owner{', '.cf-fixed-owner{']) {
     const css = (sel.startsWith('.cb-owner-tag') ? ws : style)
     const i = css.indexOf(sel)
     assert.ok(i >= 0, sel)
     const rule = css.slice(i, css.indexOf('}', i))
-    assert.match(rule, /border:1px solid var\(--bd2\);border-radius:999px/, `${sel} 테두리 이름표`)
+    assert.doesNotMatch(rule, /border|background|padding|inline-flex/, `${sel} 테두리 상자를 다시 만들지 않는다`)
     assert.match(rule, /color:var\(--t2\)/, `${sel} 보조 글자색(사람 색 아님)`)
-    assert.doesNotMatch(rule, /background:var\(--own|var\(--own-/, `${sel} 사람 색을 칠하지 않는다`)
+    assert.doesNotMatch(rule, /var\(--own-/, `${sel} 사람 색을 칠하지 않는다`)
   }
-  assert.match(ws, /\.cb-owner-tag\.is-none\{color:var\(--dim\);border-color:transparent\}/, '미지정은 테 없이 흐린 글자')
+  assert.match(ws, /\.cb-owner-tag\.is-none\{color:var\(--dim\)\}/, '미지정은 흐린 글자')
   assert.doesNotMatch(style + ws, /\.cb-owner-dot\{|holdings-owner-dot\{|\.cf-fixed-owner i\{|\.cb-div-tip-owner i\{|\.cb-divm-who>i\{|\.cb-owner-tag>i\{/, '없앤 점 규칙이 남지 않는다')
 }
 

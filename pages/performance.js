@@ -97,7 +97,7 @@ function cbPerfReal(ownerF, todayKey){
     const st=cbPerfChainStats(days.map(d=>d.r), cbDaySpan(days[0].prev,days[days.length-1].date));
     const pts=[{key:days[0].prev,c:0,b:{'S&P 500':b0['S&P 500']!=null?0:null,KOSPI:b0.KOSPI!=null?0:null},dd:0}]
       .concat(days.map((d,i)=>{ const b={}; keys.forEach(k=>{ const v=at(k,d.date); b[k]=v!=null&&b0[k]!=null?(1+v/100)/(1+b0[k]/100)-1:null; }); return {key:d.date,c:st.cumArr[i],b,dd:st.ddArr[i]}; }));
-    return {mode:'daily', pts, st, flows:days.reduce((s,d)=>s+d.flow,0), n:days.length, from:days[0].prev, costDays:days.length};
+    return {mode:'daily', pts, st, days, flows:days.reduce((s,d)=>s+d.flow,0), n:days.length, from:days[0].prev, costDays:days.length};
   }
   if(typeof reportTwrSeries!=='function') return {mode:'none', costDays:days.length};
   const ok=reportTwrSeries(reportTimeline(ownerF,todayKey),ownerF,reportLastYms(todayKey,12)).filter(m=>!m.none);
@@ -108,6 +108,28 @@ function cbPerfReal(ownerF, todayKey){
     const b={}; ['S&P 500','KOSPI'].forEach(k=>{ const r=cbBenchMonthReturn(ends[k],m.ym); if(r==null) ba[k]=false; else bc[k]*=1+r; b[k]=ba[k]?bc[k]-1:null; });
     return {key:m.ym,c:m.cum,b,dd:st.ddArr[i],live:m.live}; }));
   return {mode:'monthly', pts, st, flows:ok.reduce((s,m)=>s+m.flow,0), n:ok.length, from:reportPrevYm(ok[0].ym), costDays:days.length};
+}
+// 지표 칸 작은 그림(2026-12-10 소연 '성과만 넣기' — 시안 그대로). 값은 cbPerfReal 이 이미 구한 것만 쓴다.
+// 수익률·S&P 500·KOSPI = 한 눈금(0 세로선) 막대, 지수 칸의 강조색 눈금 = 내 수익률. 변동성 = 최근 거래일 30일 하루 등락(±1.5% 고정),
+// 샤프 = 0~3 막대(눈금 1 = 좋은 편), 최대 낙폭 = 깊이 막대(0~20%, 더 깊으면 그만큼 · 눈금 = 지금 깊이).
+// 날짜별 낙폭은 실제 기록 그래프 아랫단이, 달마다 넣은 돈은 '넣은 돈과 값 변동'이 그리므로 같은 그림을 칸에 두지 않는다(순입금 그림 없음).
+const CB_PERF_VIZ_DAYS=30, CB_PERF_VIZ_DAY_MAX=0.015, CB_PERF_VIZ_DD_FLOOR=0.2;
+function cbPerfWeekday(key){ const w=new Date(String(key)+'T12:00:00').getDay(); return w!==0&&w!==6; }
+function cbPerfKpiViz(real){
+  const st=real&&real.st, last=real&&real.pts?real.pts[real.pts.length-1]:null, out={};
+  if(!st||!last) return out;
+  const sp=last.b['S&P 500'], ks=last.b.KOSPI;
+  const all=[st.cum,sp,ks].filter(Number.isFinite), lo=Math.min(0,...all), hi=Math.max(0,...all);
+  const bar=(v,o)=>Number.isFinite(v)?cbVizMeter(v,hi,Object.assign({lo},o)):'';
+  out.twr=bar(st.cum,{color:'var(--acc)'});
+  out.sp=bar(sp,{color:'var(--t3)',tick:st.cum,tickColor:'var(--acc)'});
+  out.ks=bar(ks,{color:'var(--t3)',tick:st.cum,tickColor:'var(--acc)'});
+  if(real.mode==='daily'&&st.vol!=null){
+    out.vol=cbVizDiv((real.days||[]).filter(d=>cbPerfWeekday(d.date)).slice(-CB_PERF_VIZ_DAYS).map(d=>d.r),{max:CB_PERF_VIZ_DAY_MAX});
+    if(st.sharpe!=null) out.sharpe=cbVizMeter(Math.max(0,st.sharpe),3,{tick:1,color:'var(--acc)'});
+  }
+  if(st.mdd<0) out.mdd=cbVizMeter(-st.mdd,Math.max(CB_PERF_VIZ_DD_FLOOR,-st.mdd),{tick:Math.max(0,-(st.now||0)),color:'var(--dn)'});
+  return out;
 }
 function cbPerfPct(v){ return v==null||!Number.isFinite(v)?'—':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(1)+'%'; }
 function cbPerfPp(v){ return v==null||!Number.isFinite(v)?'—':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(1)+'%p'; }
@@ -266,17 +288,18 @@ function cbRenderPerf(){
   const sp=last?last.b['S&P 500']:null, ks=last?last.b.KOSPI:null;
   const volOk=real.mode==='daily'&&st&&st.vol!=null;
   const volWait=`기록 ${real.costDays||0}일 · ${CB_PERF_VOL_MIN}일부터`;
+  const pv=cbPerfKpiViz(real);
   const kpis=cbProKpis([
-    {key:'twr',label:'수익률',tip:"넣은 돈을 뺀 시간가중 수익률입니다. 매일 기록이 20일 이상 쌓이면 일별로, 그 전에는 월말 기록으로 잽니다.",
-      value:has?cbPerfPct(st.cum):'—',tone:has?cbGainStyle(st.cum,false):grey,countUp:has,left:basis,right:has?`${cbPerfKeyLab(real.from)}부터`:''},
-    {key:'sp',label:'S&amp;P 500',tip:'같은 기간 S&P 500(^GSPC) 수익률입니다.',value:cbPerfPct(sp),tone:sp==null?grey:cbGainStyle(sp,false),countUp:sp!=null,left:'초과',right:has&&sp!=null?`<b class="cb-num" style="${cbGainStyle(st.cum-sp,false)}">${cbPerfPp(st.cum-sp)}</b>`:'—'},
-    {key:'ks',label:'KOSPI',tip:'같은 기간 KOSPI(^KS11) 수익률입니다.',value:cbPerfPct(ks),tone:ks==null?grey:cbGainStyle(ks,false),countUp:ks!=null,left:'초과',right:has&&ks!=null?`<b class="cb-num" style="${cbGainStyle(st.cum-ks,false)}">${cbPerfPp(st.cum-ks)}</b>`:'—'},
-    {key:'vol',label:'변동성',tip:`넣은 돈을 뺀 일별 수익률의 표준편차를 1년으로 환산했습니다. 매일 기록의 매입원가가 ${CB_PERF_VOL_MIN}일 쌓여야 의미가 있어 그 전에는 비워 둡니다.`,
-      value:volOk?(st.vol*100).toFixed(1)+'%':'—',tone:volOk?'':grey,countUp:volOk,left:volOk?`일별 ${real.n}일 · 연 환산`:volWait},
-    {key:'sharpe',label:'샤프 지수',tip:'(연 환산 수익률 − 무위험 3%) ÷ 변동성. 흔들림 한 단위당 얼마나 벌었는지입니다. 1 이상이면 좋은 편으로 봅니다.',
-      value:volOk&&st.sharpe!=null?st.sharpe.toFixed(2):'—',tone:volOk&&st.sharpe!=null?'':grey,countUp:volOk&&st.sharpe!=null,left:volOk?'무위험 3% 가정':volWait},
-    {key:'mdd',label:'최대 낙폭',tip:'넣은 돈을 뺀 수익률 사슬에서 고점 대비 가장 깊이 내려간 값입니다(월말 기록이면 달 사이의 하락은 보이지 않습니다).',
-      value:has?cbPerfPct(st.mdd):'—',tone:has&&st.mdd<0?'color:var(--dn)':grey,countUp:has&&st.mdd<0,left:has?`지금 ${st.now<0?cbPerfPct(st.now):'고점'}`:''},
+    {key:'twr',label:'수익률',tip:"넣은 돈을 뺀 시간가중 수익률입니다. 매일 기록이 20일 이상 쌓이면 일별로, 그 전에는 월말 기록으로 잽니다. 막대는 S&P 500·KOSPI 칸과 같은 눈금(세로선 = 0%)입니다.",
+      value:has?cbPerfPct(st.cum):'—',tone:has?cbGainStyle(st.cum,false):grey,countUp:has,viz:pv.twr,left:basis,right:has?`${cbPerfKeyLab(real.from)}부터`:''},
+    {key:'sp',label:'S&amp;P 500',tip:'같은 기간 S&P 500(^GSPC) 수익률입니다. 막대 = 지수, 강조색 눈금 = 내 수익률(막대 끝보다 오른쪽이면 지수보다 높음).',value:cbPerfPct(sp),tone:sp==null?grey:cbGainStyle(sp,false),countUp:sp!=null,viz:pv.sp,left:'초과',right:has&&sp!=null?`<b class="cb-num" style="${cbGainStyle(st.cum-sp,false)}">${cbPerfPp(st.cum-sp)}</b>`:'—'},
+    {key:'ks',label:'KOSPI',tip:'같은 기간 KOSPI(^KS11) 수익률입니다. 막대 = 지수, 강조색 눈금 = 내 수익률(막대 끝보다 오른쪽이면 지수보다 높음).',value:cbPerfPct(ks),tone:ks==null?grey:cbGainStyle(ks,false),countUp:ks!=null,viz:pv.ks,left:'초과',right:has&&ks!=null?`<b class="cb-num" style="${cbGainStyle(st.cum-ks,false)}">${cbPerfPp(st.cum-ks)}</b>`:'—'},
+    {key:'vol',label:'변동성',tip:`넣은 돈을 뺀 일별 수익률의 표준편차를 1년으로 환산했습니다. 매일 기록의 매입원가가 ${CB_PERF_VOL_MIN}일 쌓여야 의미가 있어 그 전에는 비워 둡니다. 막대 = 최근 거래일 ${CB_PERF_VIZ_DAYS}일 하루 등락(눈금 ±${CB_PERF_VIZ_DAY_MAX*100}% 고정).`,
+      value:volOk?(st.vol*100).toFixed(1)+'%':'—',tone:volOk?'':grey,countUp:volOk,viz:pv.vol,left:volOk?`일별 ${real.n}일 · 연 환산`:volWait},
+    {key:'sharpe',label:'샤프 지수',tip:'(연 환산 수익률 − 무위험 3%) ÷ 변동성. 흔들림 한 단위당 얼마나 벌었는지입니다. 1 이상이면 좋은 편으로 봅니다. 막대는 0~3, 세로 눈금 = 1.',
+      value:volOk&&st.sharpe!=null?st.sharpe.toFixed(2):'—',tone:volOk&&st.sharpe!=null?'':grey,countUp:volOk&&st.sharpe!=null,viz:pv.sharpe,left:volOk?'무위험 3% 가정':volWait},
+    {key:'mdd',label:'최대 낙폭',tip:'넣은 돈을 뺀 수익률 사슬에서 고점 대비 가장 깊이 내려간 값입니다(월말 기록이면 달 사이의 하락은 보이지 않습니다). 막대 = 깊이(0~20%), 세로 눈금 = 지금.',
+      value:has?cbPerfPct(st.mdd):'—',tone:has&&st.mdd<0?'color:var(--dn)':grey,countUp:has&&st.mdd<0,viz:pv.mdd,left:has?`지금 ${st.now<0?cbPerfPct(st.now):'고점'}`:''},
     {key:'flow',label:'순입금',tip:'같은 기간 매입금액(현금 포함)이 늘어난 만큼 = 새로 넣은 돈입니다. 위 수익률에서는 이 돈을 뺐습니다.',
       value:has?(real.flows>0?'+':real.flows<0?'−':'')+shortWon(Math.abs(real.flows)).replace(/^−/,''):'—',tone:has?'':grey,countUp:has,left:'수익률에서 뺀 돈'},
   ],'is-perf');

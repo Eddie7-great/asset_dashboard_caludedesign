@@ -74,10 +74,11 @@ const dividendContext = {
   cbEscWrap: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   cssVar: (_name, fallback) => fallback,
   _cbDivMonthFilter: null,
+  _cbDivOwner: '전체',
   cbOwnerColor: () => '#999',
 }
 vm.createContext(dividendContext)
-for (const name of ['cbAmtGridSvg', 'cbAxisTicks', 'cbDefaultDivMonths', 'cbAddDivMonthDetail', 'cbDivMonthlyForYear', 'cbDivShortWon', 'cbDivMonthName', 'cbDivMonthsHtml']) {
+for (const name of ['cbAmtGridSvg', 'cbAxisTicks', 'cbDefaultDivMonths', 'cbAddDivMonthDetail', 'cbDivMonthlyForYear', 'cbDivShortWon', 'cbDivMonthName', 'cbDivMonthsHtml', 'cbDivMapRows', 'cbDivMapHtml']) {
   vm.runInContext(extractFunction(cobaltSource, name), dividendContext)
 }
 vm.runInContext(extractFunction(scriptSource, 'shortWon'), dividendContext)
@@ -114,7 +115,27 @@ const divMonths = dividendContext.cbDivMonthsHtml(divCal, -1)
 assert.match(divMonths, /onmousemove="cbDivBarHover\(event,0\)"/, '배당 달에 종목별 상세 호버 연결')
 assert.match(divMonths, /onclick="cbDivMonthPick\(0\)"/, '배당 달 클릭을 월별 종목 필터에 연결')
 assert.match(divMonths, /data-div-month="1" aria-pressed="false"[^>]*disabled>/, '배당 없는 달은 누를 수 없다')
-assert.match(divMonths, /<span class="cb-divm-who" title="[^"]*">VOO<\/span>/, '받는 종목 이름표는 이름만(미국은 티커, 한국·일본은 이름) — 사람 색 점은 없앴다(2026-12-09 소유주 A안)')
+{
+  // PC: 달 막대 아래 종목 × 달 점 지도(2026-12-09 '4화면 전부 넣기' — 12-07 달별 이름표 한 줄을 대신한다).
+  // 줄 = 사람별 종목(큰 순서), 칸 = 달, 점 넓이 = 그 달 받는 돈. 휴대폰 목록은 이름표 한 줄 그대로.
+  const desk = divMonths.slice(0, divMonths.indexOf('class="cb-divm-list"'))
+  const mobile = divMonths.slice(divMonths.indexOf('class="cb-divm-list"'))
+  assert.match(desk, /class="cb-divm-cal has-map"/, '점 지도가 있으면 달력 격자가 이름 칸 + 12달')
+  assert.doesNotMatch(desk, /cb-divm-who/, 'PC 달 막대 아래 이름표 줄은 점 지도로 바뀌었다')
+  const rowsHtml = desk.match(/<div class="cb-divm-maprow"[\s\S]*?<\/div>/g) || []
+  assert.equal(rowsHtml.length, 2, '같은 종목도 사람마다 한 줄(아내 · 본인)')
+  assert.match(rowsHtml[0], /<b>VOO<\/b><small>아내<\/small>/, '큰 줄이 위, 미국 종목은 티커, 가족 전체면 사람 이름 글자')
+  assert.equal((rowsHtml[0].match(/class="cb-divm-mapc/g) || []).length, 12, '줄마다 12칸')
+  assert.match(rowsHtml[0], /data-tip="1월 · VOO · 아내 · ₩200"><i style="--d:22px">/, '가장 큰 점 22px, 설명은 달 · 종목 · 사람 · 금액')
+  assert.match(rowsHtml[1], /<i style="--d:16px">/, '점 넓이 = 금액의 제곱근(100 은 200 의 0.71배 → 16px)')
+  assert.match(rowsHtml[0], /aria-hidden="true"/, '점 지도는 그림 — 읽는 값은 막대 버튼·아래 표에 있다')
+  assert.match(mobile, /<span class="cb-divm-who" title="[^"]*">VOO<\/span>/, '휴대폰 목록 이름표는 이름만(미국은 티커, 한국·일본은 이름) — 사람 색 점은 없앴다(2026-12-09 소유주 A안)')
+  // 달을 고르면 그 달 칸만 진하게
+  const picked = dividendContext.cbDivMapHtml(dividendContext.cbDivMapRows(divCal.monthDetails), -1, 0)
+  assert.match(picked, /class="cb-divm-mapc is-sel"/)
+  assert.match(picked, /class="cb-divm-mapc is-dim is-none"/)
+  assert.equal(dividendContext.cbDivMapHtml([], -1, null), '', '받는 종목이 없으면 지도 없음')
+}
 {
   const amt = [0, 120000, 0, 265000, 0, 80000, 0, 0, 0, 0, 0, 0]
   const html = dividendContext.cbDivMonthsHtml({ monthAmt: amt, monthDetails: Array.from({ length: 12 }, () => []) }, -1)
@@ -361,7 +382,7 @@ assert.doesNotMatch(cobaltSource, /cb-family-mix-card|cb-family-mix-track/, '옆
 assert.match(cobaltSource, /<div class="cb-fam-card-grid">/, '구성원 카드 그리드를 클래스로 노출')
 assert.doesNotMatch(cobaltSource, /style="display:grid;grid-template-columns:repeat\(\d,1fr\)/, '반응형이 필요한 다중 컬럼 그리드를 인라인 스타일로 두지 않는다')
 assert.match(styleSource, /\.cb-fam-card-grid\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, '넓은 화면은 구성원 5장 한 줄')
-assert.match(styleSource, /@media \(max-width: 1080px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/, '중간 폭에서는 3열')
+assert.match(styleSource, /@media \(max-width: 1279px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/, '1280px 아래는 3열(다섯 장이면 ₩8천만대 금액이 잘렸다, 2026-12-09)')
 assert.match(styleSource, /@media \(max-width: 720px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/, '좁은 화면에서는 2열로 내려 금액 잘림 방지')
 // 홈 자산 배분·섹터 종목 창(2026-11-23)은 2026-12-02 재설계에서 자산군별 장부가 대신한다 — 창·상태·Esc 처리를 남기지 않는다.
 assert.doesNotMatch(cobaltSource + scriptSource, /cb-dash-pop|_cdashAllocOpen|_cdashSecOpen|cbDashPopClose/, '홈 종목 창은 없앴다')
@@ -753,7 +774,7 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
 // 2026-11-25 숫자 카드 한 벌 — 보조 문구는 값 아래 줄(다른 화면 숫자 카드와 같은 순서)로 옮겼다
 {
   // 2026-12-02 재설계 → 2026-12-06 시안3: 큰 합계·사실 줄은 지표 한 줄(cbDivKpis) 첫 칸 '1년 배당 예상'(기준·지금 보유 기준을 밝힘) 한 번.
-  assert.match(cobaltSource, /\{label:'1년 배당 예상', value:cbDisp\(divAnnual\), wide:true, countUp:true, left:`\$\{basisLabel\} · 지금 보유 기준`\}/, '큰 합계 한 번')
+  assert.match(cobaltSource, /\{label:'1년 배당 예상', value:cbDisp\(divAnnual\), wide:true, countUp:true,\n\s*viz:cbVizSeg\([^\n]*\n\s*left:`\$\{basisLabel\} · 지금 보유 기준`/, '큰 합계 한 번(아래 작은 그림 = 종목 조각, 2026-12-09)')
   assert.doesNotMatch(cobaltSource + workspaceSource, /cb-divh-total|cb-divh-fact|cb-fin-income-/, '옛 큰 합계·사실 줄·소유주 배당세 카드는 없앴다')
   assert.doesNotMatch(cobaltSource + workspaceSource, /cb-div-summary-|cb-div-top3-/, '예전 숫자 카드·TOP 3 카드는 없앴다')
   assert.match(workspaceSource, /\.cb-dca-head,\.cb-dca-row\{display:grid;grid-template-columns:62px minmax\(170px,2\.4fr\) minmax\(84px,\.8fr\) minmax\(84px,\.8fr\) minmax\(84px,\.8fr\) minmax\(124px,\.9fr\) minmax\(76px,\.7fr\) minmax\(88px,\.8fr\);column-gap:8px;align-items:center;min-width:840px;/, '적립식 규칙 표는 격자 — 종목 칸이 남는 폭을 독차지하지 않는다(월 환산 칸 없음, 2026-11-25)')
@@ -788,7 +809,7 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
 {
   const pagesSource = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
   const tables = cobaltSource + pagesSource
-  assert.match(cobaltSource, /function cbOwnerTag\(owner, fallback\)\{[\s\S]*class="cb-owner-tag/, '소유주 이름표는 한 함수가 그린다(2026-12-09 부터 색 점 없이 테두리 이름표)')
+  assert.match(cobaltSource, /function cbOwnerTag\(owner, fallback\)\{[\s\S]*class="cb-owner-tag/, '소유주 표시는 한 함수가 그린다(2026-12-09 부터 색 점·테두리 없이 이름 글자)')
   assert.doesNotMatch(tables, /width:7px;height:7px;border-radius:50%;background:\$\{(cbOwnerColor|ownerOf)/, '소유주 점을 표마다 인라인으로 복사하지 않는다')
   assert.ok((tables.match(/cbOwnerTag\(/g) || []).length >= 6, '가족·배당·적립식·세금 표가 같은 소유주 표시를 쓴다(계좌별 보기는 트리의 소유주 줄, 홈은 2026-12-02 부터 자산군 장부의 색 점)')
   assert.match(pagesSource, /holdingName:h=>`<span class="acct-asset" title="[^"]*">\$\{cbFlagCell\(h,24,14\)\}/, '계좌별 보기의 종목 줄에도 국기·자산 아이콘')

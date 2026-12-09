@@ -219,7 +219,7 @@ function getFilteredAssets(owner) {
   return filterByOwner(pfolioData, owner);
 }
 
-// 소유주 — 사람은 색 없이 이름표(cbOwnerTag), 사람끼리 나누는 막대·선만 회색 진하기 네 단계(2026-12-09 사용자 결정 A안).
+// 소유주 — 사람은 색 없이 이름 글자(cbOwnerTag, 테두리 상자도 없음), 사람끼리 나누는 막대·선만 회색 진하기 네 단계(2026-12-09 사용자 결정 A안).
 // 값은 테마 토큰(style.css --own-1~4)이라 세 테마에서 저절로 바뀐다 — 여기에 색 숫자를 다시 적지 않는다.
 // 예전 네 색(파랑·주황·초록·자주)은 자산군 색(CB_CLS)과 같은 색이라 비중 그래프와 사람 그래프가 섞여 읽혔다.
 const ownerColors = {'전체':'var(--lab)','본인':'var(--own-1)','아내':'var(--own-2)','자녀1':'var(--own-3)','아버지':'var(--own-4)'};
