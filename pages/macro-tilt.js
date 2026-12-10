@@ -252,7 +252,9 @@ function mtlEvents(M, now){
   const list = MTL_EVENTS.map(e=>({kind:e[0], day:e[1], at:Date.parse(e[2]), month:e[3]||null, name:mtlEventName(e), reflected:mtlEventReflected(e, M)}));
   const passed = list.filter(e=>e.at<=now), next = list.find(e=>e.at>now) || null;
   const waiting = passed.filter(e=>!e.reflected && now-e.at < 21*86400000);   // 3주 넘게 안 들어오면 표에서 뺀다(오래됨 표시가 맡는다)
-  return {list, passed, next, waiting};
+  // 달력이 60일 안에 끝나면 알린다 — 채우지 않으면 이벤트 직후 검토가 조용히 멈춘다
+  const last = list[list.length-1], ends = last && last.at - now < 60*86400000 ? {day:last.day} : null;
+  return {list, passed, next, waiting, ends};
 }
 // 연준 결정일 — 목표범위가 바뀐 날(적용일)의 바로 앞 FOMC 둘째 날. 일정표에 없으면(긴급 결정) 적용일 전날.
 function mtlFedDecisionDay(changedAt){
@@ -512,6 +514,7 @@ function mtlHeadHtml(a){
   const notes = [];
   if (!a.chk.ok) notes.push(`설정 오류로 제안하지 않았습니다 — ${cbEsc(a.chk.errors.join(' · '))}`);
   if (reg.hold) notes.push(cbEsc(reg.hold));
+  if (reg.events.ends){ const [y, m, d] = reg.events.ends.day.split('-').map(Number); notes.push(`경제 이벤트 달력(FOMC·미국 CPI)이 ${y}년 ${m}월 ${d}일까지입니다 — 다음 해 일정을 채워야 이벤트 직후 검토가 이어집니다`); }
   if (reg.mismatch) notes.push(`확정 국면(${word[reg.regime]})과 점수 부호가 어긋나 국면 기울기를 0 으로 뒀습니다`);
   if (reg.newConf) notes.push(`판정이 '${word[reg.newConf]}'(으)로 확정됐습니다 — 다음 검토(${mtlMdw(reg.week.next)})에 반영합니다`);
   else if (reg.pending) notes.push(`판정 전환 대기 중 — '${word[reg.pending.to]}' ${reg.pending.run}/${reg.pending.of}번`);

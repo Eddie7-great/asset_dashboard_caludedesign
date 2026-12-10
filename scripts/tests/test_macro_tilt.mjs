@@ -154,6 +154,11 @@ const mkMacro = (kinds, more = {}) => {
     fedTarget: FED0, cpi: { month: '2026-10', date: '2026-10-01', index: 320, yoy: 2.9, prevYoy: 3.0 }, ...more }
 }
 const WED = Date.parse('2026-11-18T10:00:00+09:00')   // 수요일 — 이번 주 월요일 11/16, 정기 검토 자료 = 지난 금요일 11/13
+
+// 이벤트 달력이 60일 안에 끝나면 알린다(해마다 다음 해 일정을 채워야 한다)
+assert.equal(C.mtlEvents(null, WED).ends, null)
+assert.deepEqual(J(C.mtlEvents(null, Date.parse('2027-11-01T09:00:00+09:00')).ends), { day: '2027-12-10' })
+assert.match(tiltSrc, /reg\.events\.ends[\s\S]{0,200}경제 이벤트 달력\(FOMC·미국 CPI\)이/)
 assert.deepEqual(J(C.mtlWeek(WED)), { monday: '2026-11-16', cut: '2026-11-13', next: '2026-11-23' })
 {
   const R = C.mtlRegime(mkMacro('r'), null, WED, cfg)

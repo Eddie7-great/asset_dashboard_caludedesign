@@ -2916,6 +2916,9 @@ i.real{background:var(--acc)}
 .mtl-tr:last-child{border-bottom:0}
 .mtl-tr.mtl-th{padding:6px 2px;font-size:var(--fs-cap);font-weight:var(--fw-strong);color:var(--lab)}
 .mtl-tr .r{text-align:right}
+/* 오른쪽 맞춤 숫자 칸 바로 뒤의 왼쪽 맞춤 칸(판단·근거)은 띄운다 — 붙으면 '+2.9%p 부족'·'₩3,458,406 불리 국면'처럼 한 덩어리로 읽힌다(2026-12-10 소연). 머리글도 같은 칸이라 함께 움직인다 */
+.mtl-tr>:nth-child(6){padding-left:18px}
+.mtl-tr>:nth-child(8){padding-left:28px}
 .mtl-name{display:flex;align-items:center;gap:7px;min-width:0;font-weight:var(--fw-strong);word-break:keep-all}
 .mtl-name>i{flex:none;width:9px;height:9px;border-radius:var(--r-sm)}
 .mtl-tr b{font-weight:var(--fw-heavy)}
@@ -2956,14 +2959,15 @@ details:not([open])>summary .mtl-link::after{transform:rotate(-90deg)}
 .fin-tsell-empty{margin:4px 2px 2px;font-size:var(--fs-body);color:var(--mut)}
 @media(max-width:1365px){.mtl-nums{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1250px){
-  .mtl-tr{grid-template-columns:minmax(96px,1.2fr) 58px 58px 58px 66px minmax(90px,1fr) 88px}
+  .mtl-tr{grid-template-columns:minmax(96px,1.2fr) 58px 58px 58px 66px minmax(112px,1fr) 88px}
   .mtl-tr>.mtl-why{grid-column:1/-1;padding-left:16px}
   .mtl-th>span:last-child{display:none}
 }
 @media(max-width:900px){.mtl-cls-head{display:none}.mtl-cls-row{grid-template-columns:minmax(0,1fr) auto}.mtl-cls-row>span:nth-child(3){grid-column:1/-1}.mtl-cls-row>span:nth-child(4):empty{display:none}}
 @media(max-width:768px){
   .mtl-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .mtl-tr{grid-template-columns:minmax(0,1fr) 52px 52px 88px;gap:8px}
+  .mtl-tr{grid-template-columns:minmax(0,1fr) 52px 52px 96px;gap:8px}
+  .mtl-tr>:nth-child(6){padding-left:10px}
   .mtl-tr>:nth-child(2),.mtl-tr>:nth-child(5),.mtl-tr>:nth-child(7){display:none}
   .mtl-tr>.mtl-why{padding-left:0}
   .mtl .fin-section-head>small{max-width:none;text-align:left}
