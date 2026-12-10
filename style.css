@@ -584,11 +584,12 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       transition: opacity 160ms var(--ease-in);
     }
     #login-overlay.is-leaving { opacity: 0; }
-    /* 2026-12-08 사용자 결정(시안 C1 '크게'): 카드 판 없이 배경 빛 위에 큰 표식 · 인사말 · 큰 제목 · 둥근 입력칸 하나.
+    /* 2026-12-10 사용자 결정 '너무 커서 축소': 폭 560 → 400, 표식 88 → 60, 제목 --fs-hero → --fs-big, 입력칸 64 → 50px.
+       2026-12-08 사용자 결정(시안 C1): 카드 판 없이 배경 빛 위에 큰 표식 · 인사말 · 큰 제목 · 둥근 입력칸 하나.
        유리는 입력칸만 쓴다(효과 규칙은 workspace-ui.css 맨 끝 '리퀴드 글래스' 블록). */
     .login-card {
       width: 100%;
-      max-width: 560px;
+      max-width: 400px;
       padding: 0;
       text-align: center;
       gap: 0;
@@ -612,16 +613,16 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .login-sub { animation-delay: 780ms; }
     .login-input-wrap { animation-delay: 810ms; }   /* 확인 버튼은 입력칸 안이라 함께 올라온다 */
     .login-mark {
-      width: 88px;
-      height: 88px;
-      margin: 0 auto 28px;
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 18px;
       border-radius: calc(var(--r-lg) * 2);
       display: flex;
       align-items: center;
       justify-content: center;
       background: var(--kpi-hi-bg);
     }
-    .login-mark svg { fill: var(--kpi-hi-tx); width: 46px; height: 46px; }
+    .login-mark svg { fill: var(--kpi-hi-tx); width: 32px; height: 32px; }
     .login-mark rect:last-child, .boot-mark rect.boot-bar3 { fill: var(--login-mark-bar); }   /* 로딩 스플래시(시안 D)의 같은 표식도 */
     .login-greet {
       margin: 0 0 4px;
@@ -630,16 +631,16 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       color: var(--mut);
     }
     .login-title {
-      margin: 0 0 14px;
-      font-size: var(--fs-hero);
+      margin: 0 0 8px;
+      font-size: var(--fs-big);
       font-weight: var(--fw-heavy);
       letter-spacing: -.04em;
       line-height: 1.05;
       color: var(--tx);
     }
     .login-sub {
-      margin: 0 0 36px;
-      font-size: var(--fs-card);
+      margin: 0 0 24px;
+      font-size: var(--fs-body);
       color: var(--mut);
     }
     .login-input-wrap {
@@ -649,14 +650,14 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .login-input {
       width: 100%;
       box-sizing: border-box;
-      height: 64px;
-      padding: 0 124px 0 28px;
+      height: 50px;
+      padding: 0 100px 0 22px;
       border-radius: 999px;
       border: 1px solid var(--bd2);
       background: var(--inner-bg);
       color: var(--t1);
       font-family: inherit;
-      font-size: var(--fs-sub);
+      font-size: var(--fs-card);
       outline: none;
       transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
     }
@@ -671,10 +672,10 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .login-reveal {
       position: absolute;
       top: 50%;
-      right: 66px;
+      right: 52px;
       transform: translateY(-50%);
-      width: 40px;
-      height: 40px;
+      width: 36px;
+      height: 36px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -697,10 +698,10 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     /* 확인 = 입력칸 안 오른쪽의 둥근 → 버튼. 색은 표식과 같은 --kpi-hi-* (2026-12-08 사용자 결정 C1) */
     .login-btn {
       position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 52px;
-      height: 52px;
+      top: 5px;
+      right: 5px;
+      width: 40px;
+      height: 40px;
       padding: 0;
       display: inline-flex;
       align-items: center;
@@ -721,7 +722,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       animation: cbFade var(--dur) var(--ease-out) both;
     }
     /* 로그인 화면에서도 테마를 고른다(2026-12-10 사용자 요청) — 사이드바와 같은 세그먼트 모양, 카드 아래 가운데 */
-    .login-theme { width: 220px; margin: 22px auto 0; }
+    .login-theme { width: 200px; margin: 18px auto 0; }
     .login-theme .side-seg-btn { padding: 6px 0; font-size: var(--fs-cap); }
 
     /* =================================================== */
@@ -1259,7 +1260,6 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
 
     /* 로그인 카드는 390px급 모바일에서도 화면 가장자리와 안전 여백을 둔다. */
     @media (max-width:768px){
-      .login-title{font-size:var(--fs-display)}
       .login-input{font-size:var(--fs-card)}
     }
 
