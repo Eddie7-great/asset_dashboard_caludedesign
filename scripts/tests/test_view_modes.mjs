@@ -38,7 +38,7 @@ const sections = groups.flatMap(g => g.views.map(v => v[0]));
 assert.deepEqual(sections, ['cdash', 'holdings', 'perf2', 'risk2', 'bubble', 'chart2', 'screen2', 'divm', 'plan2', 'rebal2', 'cashflow', 'tax2', 'gift2', 'report2']);
 const hosted = JSON.parse(vm.runInContext('JSON.stringify(NAV_HOST)', ctx));
 const modes = JSON.parse(vm.runInContext('JSON.stringify(NAV_MODES)', ctx));
-assert.equal(sections.length + Object.keys(hosted).length, 23, '화면 23개(데이터 상태 제외) — 세부 메뉴 14(차트 공부 2026-11-25·종목 찾기 2026-11-26 추가, 투자 시뮬레이터 2026-12-05 합침) + 보기·탭·종목 상세로 오가는 9');
+assert.equal(sections.length + Object.keys(hosted).length, 22, '화면 22개(데이터 상태 제외, 구성원별 2026-12-10 없앰) — 세부 메뉴 14(차트 공부 2026-11-25·종목 찾기 2026-11-26 추가, 투자 시뮬레이터 2026-12-05 합침) + 보기·탭·종목 상세로 오가는 9');
 for (const [view, host] of Object.entries(hosted)) {
   assert.ok(html.includes(`id="view-${view}"`), `${view} 화면은 그대로 있다(옛 #view= 주소)`);
   assert.ok(sections.includes(host), `${view} 의 자리 ${host} 는 세부 메뉴`);
@@ -58,7 +58,7 @@ assert.ok(!modes.cashflow, '현금 흐름은 머리줄 탭이 맡는다(보기 �
 active = 'acct2'; ctx.navSync('acct2');
 const bar = els['view-mode-bar'];
 assert.equal(bar.hidden, false);
-assert.match(bar.innerHTML, /<button type="button" class="cb-btn" data-view-mode="holdings" aria-pressed="false" onclick="navMode\('holdings'\)">종목별<\/button>/);
+assert.match(bar.innerHTML, /<button type="button" class="cb-btn" data-view-mode="holdings" aria-pressed="false" onclick="navMode\('holdings'\)">보유 종목<\/button>/);
 assert.match(bar.innerHTML, /data-view-mode="acct2" aria-pressed="true"[^>]*>계좌별</);
 assert.equal(bar.attrs['aria-label'], '보유 목록 보기 전환');
 assert.equal(els['main-title'].textContent, '자산 관리');
@@ -71,7 +71,7 @@ active = 'cdash'; ctx.navSync('cdash');
 assert.equal(bar.hidden, true, '보기가 없는 화면은 줄을 숨긴다');
 assert.equal(bar.innerHTML, '');
 active = 'acct2'; switched.length = 0; ctx.navMode('acct2'); assert.deepEqual(switched, [], '지금 보기를 누르면 아무 일 없음');
-ctx.navMode('fam2'); assert.deepEqual(switched, ['fam2']);
+ctx.navMode('dca2'); assert.deepEqual(switched, ['dca2']);
 
 // ── 현금 흐름 탭: 일정은 cal2 화면, 월별·고정비는 현금 흐름을 먼저 연 뒤 구역 전환 ──
 active = 'cal2'; ctx.navSync('cal2');

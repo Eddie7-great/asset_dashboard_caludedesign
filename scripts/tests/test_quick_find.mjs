@@ -64,7 +64,7 @@ const titles = list => [...list].map(it => it.title);
 
 // ── 화면 목록 = 사이드바 하위 메뉴와 같은 이름 ──
 const screens = ctx.navFindScreens();
-for (const t of ['홈', '자산 관리 · 종목별', '자산 관리 · 계좌별', '투자 분석 · 비중 지도', '투자 분석 · ETF 속 종목', '현금 흐름 · 월별 현금흐름',
+for (const t of ['홈', '자산 관리 · 보유 종목', '자산 관리 · 계좌별', '투자 분석 · 비중 지도', '투자 분석 · ETF 속 종목', '현금 흐름 · 월별 현금흐름',
   '현금 흐름 · 고정비 관리', '현금 흐름 · 일정', '세금·증여 · 가족 증여', '결산 리포트 · 연간', '데이터 상태']) {
   assert.ok(titles(screens).includes(t), `화면 목록에 '${t}'`);
 }

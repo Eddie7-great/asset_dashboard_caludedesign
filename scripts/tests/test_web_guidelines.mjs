@@ -6,7 +6,6 @@ import { readSource } from './_source.mjs'
 const style = fs.readFileSync('style.css', 'utf8');
 const ws = fs.readFileSync('workspace-ui.css', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
-const family = fs.readFileSync('pages/family.js', 'utf8');
 const allJs = readSource('script.js') + readSource('cobalt.js') + html;
 
 // 숫자는 어디서나 같은 폭 — 시세가 바뀔 때 금액 글자가 흔들리지 않고 세로 자릿수가 맞는다
@@ -24,8 +23,6 @@ assert.match(ws, /#owner-tabs-container \.owner-btn,#cb-head-widgets \.owner-tab
 
 // 이름표 없는 입력칸 없음
 assert.match(html, /<select id="gold-unit-select" aria-label="금 시세 단위"/, '금 단위 선택 이름표');
-assert.match(family, /<label class="cb-fam-search">[\s\S]{0,80}<input type="search" aria-label="보유 종목 검색"/, '구성원별 검색 칸 이름표');
-assert.doesNotMatch(family, /border-radius:9px|outline:none/, '구성원별 검색 칸 인라인 모서리·포커스 없앰 금지');
 
 // 로딩 글자는 말줄임표 문자(…) 하나 — 마침표 셋 금지
 assert.doesNotMatch(allJs, /중\.\.\./, "'~ 중...' 대신 '~ 중…'");

@@ -975,17 +975,28 @@ if (typeof document!=='undefined' && !window._tableFloatTipEventsBound){
   }, true);
   window.addEventListener('resize', ()=>hideTableFloatTip());
 }
-function getHoldingsBrokerCellHtml(item){
-  const broker = item.broker || '—';
-  const account = item.acc || '—';
-  // 윗줄 증권사, 아랫줄 계좌 — 한 줄에 '미래에셋증권 / 연금저축'을 이어 쓰면 둘 다 잘렸다.
-  // 계좌 앞 색 네모는 세제 유형(일반·ISA·연금 = --acct-*)으로, 계좌별 보기·리밸런싱 트리와 같은 색이다.
-  // 이 함수가 '계좌 칸'의 단일 구현이다 — 구성원 비교 표도 cbAccountCell(cobalt.js)로 이것을 쓴다.
+// 보유 목록 표의 증권사 | 계좌 두 칸(2026-12-10 소연 '증권사와 계좌 칼럼을 별개로 놓고 한 줄로') — 각 칸 한 줄, 넘치면 말줄임 + 말풍선.
+// 계좌 앞 색 네모는 세제 유형(일반·ISA·연금 = --acct-*)으로, 계좌별 보기·리밸런싱 트리와 같은 색이다.
+function getHoldingsAcctTdsHtml(item){
+  const broker = item.broker || '—', account = item.acc || '—';
   const type=typeof getAccountDivTaxInfo==='function'?getAccountDivTaxInfo(item.acc).type:'일반';
   const kind=type==='ISA'?'isa':(type==='연금'?'pen':'gen');
-  return `<span class="holdings-inline-cell holdings-broker-cell cb-acct-cell cb-tip-block" data-overflow-tip="${holdingsEsc(broker+' / '+account)}">`
-    + `<span class="broker-txt cb-acct-broker" data-overflow-watch>${holdingsEsc(broker)}</span>`
-    + `<span class="holdings-account cb-acct-name" data-overflow-watch><i class="fin-tree-kind ${kind}" aria-hidden="true"></i>${holdingsEsc(account)}</span></span>`;
+  return `<td class="text-left holdings-tooltip-cell holdings-broker-td"><span class="broker-txt cb-tip-block" data-overflow-tip="${holdingsEsc(broker)}" data-overflow-watch>${holdingsEsc(broker)}</span></td>`
+    + `<td class="text-left holdings-tooltip-cell holdings-acc-td"><span class="holdings-account cb-tip-block" data-overflow-tip="${holdingsEsc(account)}" data-overflow-watch><i class="fin-tree-kind ${kind}" aria-hidden="true"></i>${holdingsEsc(account)}</span></td>`;
+}
+// 보유 목록 기본 정렬 — 소유주 → 증권사 → 계좌 → 국가(한국·미국·일본·그 밖) → 이름(a-b-c · 가-나-다). 2026-12-10 소연.
+const HOLDINGS_COUNTRY_ORDER=['KR','US','JP'];
+function holdingsCountryRank(i){
+  const f=typeof curMeta==='function'?curMeta(i.cur).flag:'';
+  const k=HOLDINGS_COUNTRY_ORDER.indexOf(f); return k<0?HOLDINGS_COUNTRY_ORDER.length:k;
+}
+function holdingsDefaultOrder(a,b){
+  const oa=OWNERS.indexOf(a.owner), ob=OWNERS.indexOf(b.owner);
+  const ow=(oa<0?99:oa)-(ob<0?99:ob); if(ow!==0)return ow;
+  const br=(a.broker||'').localeCompare(b.broker||'','ko'); if(br!==0)return br;
+  const ac=(a.acc||'').localeCompare(b.acc||'','ko'); if(ac!==0)return ac;
+  const co=holdingsCountryRank(a)-holdingsCountryRank(b); if(co!==0)return co;
+  return (a.name||a.tkr||'').localeCompare(b.name||b.tkr||'','ko');
 }
 function getHoldingsAssetCellHtml(name,ticker,item,tradeIdx){
   const parts = [name,ticker].filter(Boolean);
@@ -1016,8 +1027,8 @@ function getHoldingsAssetCellHtml(name,ticker,item,tradeIdx){
 }
 // 보유 목록 정렬 머리글. 숫자 칸은 첫 클릭 내림차순, 글자 칸(소유주·계좌·종목)은 오름차순(sortPortfolioTable).
 // 머리글 모양(화살표·aria-sort)은 지금 정렬 상태로 그린다 — 표를 다시 그려도 상태가 남아 있으면 그대로 보인다.
-const PORTFOLIO_SORT_FIELDS=['owner','acct','name','dca','qty','avgP','curP','valKRW','profit','profitPct'];
-const PORTFOLIO_SORT_ASC_FIRST=['owner','acct','name'];
+const PORTFOLIO_SORT_FIELDS=['owner','acct','broker','acc','name','dca','qty','avgP','curP','valKRW','profit','profitPct'];
+const PORTFOLIO_SORT_ASC_FIRST=['owner','acct','broker','acc','name'];
 function portfolioSortHeader(group,field,label,cls){
   const safeGroup=['주식','가상화폐','금','현금'].includes(group)?group:'주식';
   const safeField=PORTFOLIO_SORT_FIELDS.includes(field)?field:'qty';
@@ -1032,7 +1043,7 @@ function portfolioSortData(values){
 // 정렬 값에 쓰는 소유주 순서·계좌 이름·적립식 월 환산(원화). 적립식이 꺼진 종목은 값 없음(끝).
 function portfolioSortKeys(i){
   const k=OWNERS.indexOf(i.owner);
-  return {owner:k<0?OWNERS.length:k, acct:[i.broker||'',i.acc||''].join(' ').trim(), name:String(i.name||i.tkr||''),
+  return {owner:k<0?OWNERS.length:k, broker:String(i.broker||''), acc:String(i.acc||''), name:String(i.name||i.tkr||''),
     dca:i.dca&&typeof cbDcaPerMonthKRW==='function'?cbDcaPerMonthKRW(i):null};
 }
 

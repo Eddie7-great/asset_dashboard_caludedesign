@@ -100,7 +100,7 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
   assert.match(cols[2], /<i class="is-in" style="--d:20px"><\/i><i class="is-out" style="--d:10px"><\/i><b>1\/1<\/b>/, '새 달 첫날은 월/일, 점 넓이 = 금액의 제곱근')
   assert.match(cols[5], /<i class="is-out" style="--d:7px"><\/i><b>4<\/b>/, '작은 금액도 7px')
   assert.equal(ctx.cbHomeSoonStripHtml({ start, dayIn: Array(14).fill(0), dayOut: Array(14).fill(0) }), '', '2주 안에 일정이 없으면 띠 없음')
-  assert.match(cobalt, /const evs=soon\.events\.slice\(0,HOME_SOON_MAX\)\.map\(e=>row\(`\$\{e\.date\.getMonth\(\)\+1\}\/\$\{e\.date\.getDate\(\)\} <small>\$\{WD\[e\.date\.getDay\(\)\]\}<\/small>`/, "목록 날짜와 요일은 한 줄('12/10 목', 2026-12-09 소연)")
+  assert.match(cobalt, /items\.push\(row\(`\$\{md\(e\.date\)\} <small>\$\{WD\[e\.date\.getDay\(\)\]\}<\/small>`/, "목록 날짜와 요일은 한 줄('12/10 목', 2026-12-09 소연)")
   assert.match(css, /\.cb-home-soon-when\{[^}]*white-space:nowrap/, '날짜 칸은 줄을 바꾸지 않는다')
 }
 // ── 화면마다 연결 ──

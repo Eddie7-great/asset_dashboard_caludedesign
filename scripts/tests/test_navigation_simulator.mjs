@@ -19,11 +19,12 @@ for(const group of groups){
 assert.equal(ctx.navResolve('snap'),'cdash');assert.equal(ctx.navResolve('dashboard'),'cdash');
 assert.equal(ctx.navResolve('risk2'),'risk2');assert.equal(ctx.navGroup('unknown'),undefined);
 let previous='holdings';ctx.document={querySelector:()=>({id:'view-'+previous})};
-ctx.currentOwner='아내';ctx._famKey='all';ctx._finPlanOwner='본인';ctx._cbDcaOwner='전체';
-ctx._holdingsQ='삼성';ctx._famQ='';ctx._bubbleOwner='전체';ctx._etfOwner='전체';ctx._cfOwner='전체';ctx._calOwner='전체';ctx._acctOwner='전체';
-ctx.navPrepare('fam2');assert.equal(ctx._famKey,'아내');assert.equal(ctx._famQ,'삼성','보유 목록 검색어를 구성원별로 잇는다');
+ctx.currentOwner='아내';ctx._finPlanOwner='본인';ctx._cbDcaOwner='전체';
+ctx._holdingsQ='삼성';ctx._bubbleOwner='전체';ctx._etfOwner='전체';ctx._cfOwner='전체';ctx._calOwner='전체';ctx._acctOwner='전체';
+// 구성원별(fam2)은 2026-12-10 없앴다(소연) — 예전 주소는 보유 종목으로 간다
+assert.equal(ctx.navResolve('fam2'),'holdings');assert.equal(ctx.navGroup('fam2').menu,'holdings');
 // 페이지 통폐합(2026-11-19): 구성(bubble)은 투자 분석으로 옮겨 자산 관리와 다른 메뉴다 — 소유주를 잇지 않는다.
-previous='fam2';ctx.currentOwner='전체';ctx.navPrepare('bubble');assert.equal(ctx.currentOwner,'전체');
+previous='holdings';ctx.currentOwner='전체';ctx.navPrepare('bubble');assert.equal(ctx.currentOwner,'전체');
 previous='etf2';ctx._etfOwner='아내';ctx.navPrepare('bubble');
 assert.equal(ctx.currentOwner,'아내');assert.equal(ctx._bubbleOwner,'아내');assert.equal(vm.runInContext('_navKeepOwner',ctx),true,'레거시 화면이 소유주를 되돌리지 않게 표식');
 ctx.CF_OWNERS=['본인','아내'];
@@ -36,7 +37,7 @@ previous='plan2';ctx.navPrepare('sim2');assert.equal(vm.runInContext('_simOwner'
 // 적립식(dca2)은 2026-11-23 보유 목록의 넷째 보기로 옮겼다 — 보유 목록 가족 안에서 소유주를 잇고, 투자 계획과는 잇지 않는다.
 assert.equal(ctx.navGroup('dca2').menu,'holdings','적립식은 자산 관리 메뉴에 속한다');
 previous='holdings';ctx.currentOwner='아내';ctx.navPrepare('dca2');assert.equal(ctx._cbDcaOwner,'아내');
-previous='dca2';ctx._cbDcaOwner='자녀1';ctx.navPrepare('fam2');assert.equal(vm.runInContext('_famKey',ctx),'자녀1');
+previous='dca2';ctx._cbDcaOwner='자녀1';ctx.navPrepare('acct2');assert.equal(ctx._acctOwner,'자녀1');
 previous='plan2';ctx._cbDcaOwner='전체';ctx.navPrepare('dca2');assert.equal(ctx._cbDcaOwner,'전체','다른 메뉴에서 오면 소유주를 잇지 않는다');
 // All former top-level destinations remain reachable in the corresponding family.
 for(const id of ['holdings','acct2','fam2','bubble','etf2','perf2','risk2','plan2','dca2','cal2','tax2','gift2','report2','reporty'])assert.ok(ctx.navGroup(id));

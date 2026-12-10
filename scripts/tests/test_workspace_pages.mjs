@@ -11,8 +11,8 @@ const src = read('workspace-pages.js'), nav = read('navigation.js'), html = read
 // 연결: 상위 메뉴는 8개(2026-11-11 결산 리포트 추가). 이 파일은 cobalt.js 보다 먼저 로드된다.
 assert.equal((nav.match(/\{menu:'/g) || []).length, 8, '상위 메뉴 8개');
 // 페이지 통폐합(2026-11-19): 계좌별 보기는 보유 목록의 보기 전환, 일정은 현금 흐름 탭이다(세부 메뉴에서 빠지고 NAV_HOST 로 속한다).
-assert.match(nav, /holdings:\[\['holdings','종목별'\],\['acct2','계좌별'\],\['fam2','구성원별'\],\['dca2','적립식'\]\]/);
-assert.match(nav, /const NAV_HOST = \{trend2:'screen2', value2:'screen2', macro2:'screen2', acct2:'holdings', fam2:'holdings', dca2:'holdings', etf2:'bubble', reporty:'report2', cal2:'cashflow'\};/);
+assert.match(nav, /holdings:\[\['holdings','보유 종목'\],\['acct2','계좌별'\],\['dca2','적립식'\]\]/, '구성원별은 보유 종목과 겹쳐 없앴다(2026-12-10 소연)');
+assert.match(nav, /const NAV_HOST = \{trend2:'screen2', value2:'screen2', macro2:'screen2', acct2:'holdings', dca2:'holdings', etf2:'bubble', reporty:'report2', cal2:'cashflow'\};/);
 assert.match(cobalt, /acct2:cbRenderAccounts, cal2:cbRenderCalendar[,}]/);
 assert.ok(html.indexOf('workspace-pages.js') > html.indexOf('etf-explorer.js') && html.indexOf('workspace-pages.js') < html.indexOf('cobalt.js?'), 'cobalt.js 앞에 로드');
 assert.match(html, /<div id="view-acct2" class="view-section"><div class="cb-scroll" id="cb-acct2">/);
@@ -86,7 +86,7 @@ d = ctx.acctGroups('아내');
 assert.equal(d.total, 2500);
 assert.equal(d.groups[0].share, 100, '비중 분모는 그 소유주의 투자자산');
 
-// ── 자녀1 증여 계좌 ↔ 증여 이체 누계(cbGiftRecords('child') 그대로 — 기록장 + 증여로 연결한 자동이체) ──
+// ── 증여계좌 종류(자녀1 의 일반 계좌 + 이름에 '증여') ──
 {
   rows = [
     row({ i: { owner: '자녀1', broker: '메리츠', acc: '일반' }, val: 3000, cost: 2600, gain: 400 }),
@@ -97,16 +97,6 @@ assert.equal(d.groups[0].share, 100, '비중 분모는 그 소유주의 투자�
   ctx.cbGiftRecords = kind => gifts.filter(r => !kind || r.kind === kind);
   d = ctx.acctGroups(null);
   assert.deepEqual(plain(d.kinds.map(k => [k.kind, k.value, k.accounts])), [['일반', 0, 0], ['ISA', 0, 0], ['연금', 0, 0], ['증여계좌', 5900, 3]], "자녀1 의 메리츠·토스 + 이름에 '증여'");
-  assert.deepEqual(plain(ctx.acctGiftCompare(d.groups, null)), { value: 5000, gifted: 4000, diff: 1000, count: 2, accounts: 2 }, '비교는 자녀1 증여계좌만(다른 소유주의 증여 이름 계좌 제외)');
-  assert.deepEqual(plain(ctx.acctGiftCompare(ctx.acctGroups('자녀1').groups, '자녀1')).value, 5000);
-  assert.equal(ctx.acctGiftCompare(ctx.acctGroups('본인').groups, '본인'), null, '자녀1 이 범위에 없으면 그리지 않는다');
-  gifts = [];
-  assert.equal(ctx.acctGiftCompare(d.groups, null).count, 0, '기록이 없으면 count 0 — 연결 안내를 그린다');
-  ctx.window = { _kvLoadState: { assets: 'ready', ext: 'failed' } };
-  assert.equal(ctx.acctGiftCompare(d.groups, null), null, "재무 기록을 못 불러왔으면 '기록 없음'이라 단정하지 않는다");
-  ctx.window._kvLoadState.ext = 'ready';
-  assert.equal(ctx.acctGiftCompare(d.groups, null).count, 0);
-  delete ctx.window;
   delete ctx.cbGiftRecords;
 }
 
@@ -158,20 +148,14 @@ assert.equal(d.groups[0].share, 100, '비중 분모는 그 소유주의 투자�
   vm.runInContext("_cbTableSort={acct:{key:'value',dir:-1}};cbRenderAccounts();", ctx);
   h = els['cb-acct2'].innerHTML;
   assert.ok(h.indexOf('<b>아내</b>') < h.indexOf('<b>본인</b>'), '내림차순이면 큰 소유주(아내 2500)가 먼저');
-  // 증여계좌 카드: 자녀1 증여 이체 누계와 평가액·차이, 기록이 없으면 가족 증여로 가는 안내
+  // 증여계좌 카드: '증여 이체 누계 · 평가액 · 차이' 줄은 없앴다(2026-12-10 소연 '카드 높이 맞추기')
   vm.runInContext("_cbTableSort={};", ctx);
   rows = [row({ i: { owner: '자녀1', broker: '메리츠', acc: '일반' }, title: '자녀 ETF', val: 3000, cost: 2600, gain: 400 })];
   ctx.cbGiftRecords = () => [{ kind: 'child', amt: 2500 }];
   vm.runInContext("_acctOwner='전체';cbRenderAccounts();", ctx);
   h = els['cb-acct2'].innerHTML;
-  assert.match(h, /<span class="acct-gift-line"><span>자녀1 증여 이체 누계 <b class="cb-num">₩2,500<\/b><\/span>/);
-  assert.match(h, /평가액 ₩3,000 · <span data-tip="차이 = 자녀1 증여계좌 평가액 − 증여 이체 누계\.[^"]*증여세 신고가액\(유기정기금 평가액\)과 다릅니다\.">차이<\/span> <b class="cb-num" style="color:var\(--up\)">\+500<\/b>/);
+  assert.doesNotMatch(h, /acct-gift-line|증여 이체 누계/, '증여계좌 카드에 누계·평가액 줄이 없다');
   assert.match(h, /<em class="acct-kind-chip">증여계좌<\/em>/, '트리 계좌 줄에도 증여계좌 표식');
-  ctx.cbGiftRecords = () => [];
-  vm.runInContext("cbRenderAccounts();", ctx);
-  assert.match(els['cb-acct2'].innerHTML, /<span class="acct-gift-line is-empty"><span>증여 이체 기록이 없습니다\.<\/span><button type="button" class="acct-gift-link" onclick="switchView\('gift2'\)">/);
-  vm.runInContext("_acctOwner='아내';cbRenderAccounts();_acctOwner='전체';", ctx);
-  assert.doesNotMatch(els['cb-acct2'].innerHTML, /acct-gift-line/, '자녀1 이 범위 밖이면 비교 줄이 없다');
   delete ctx.cbGiftRecords;
 }
 

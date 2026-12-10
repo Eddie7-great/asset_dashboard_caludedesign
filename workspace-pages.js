@@ -33,20 +33,6 @@ function acctKind(acc, owner){
   if(type==='연금') return '연금';
   return owner===ACCT_GIFT_OWNER?'증여계좌':'일반';
 }
-// 자녀1 증여 계좌 평가액 ↔ 증여 이체 누계(가족 증여 기록장 + 증여로 연결한 자동이체 — cbGiftRecords('child') 그대로).
-// 누계는 기록된 이체의 단순 합이다: 연결한 자동이체는 최근 10년·오늘까지만 센다(cbGiftTransferRecords). 증여세 신고가액(유기정기금 평가액)과 다르다.
-// 소유주 범위에 자녀1 이 없거나 자녀1 의 증여계좌가 없으면 null.
-function acctGiftCompare(groups, ownerF){
-  if(ownerF&&ownerF!==ACCT_GIFT_OWNER) return null;
-  // 재무 기록(증여 기록장·자동이체)을 아직 못 불러왔으면 '기록이 없다'고 단정하지 않는다.
-  if(typeof window!=='undefined'&&window._kvLoadState&&window._kvLoadState.ext!=='ready') return null;
-  const mine=(groups||[]).filter(g=>g.owner===ACCT_GIFT_OWNER&&g.kind==='증여계좌');
-  if(!mine.length) return null;
-  const value=mine.reduce((s,g)=>s+g.value,0);
-  const records=typeof cbGiftRecords==='function'?cbGiftRecords('child'):[];
-  const gifted=records.reduce((s,r)=>s+(Number(r.amt)||0),0);
-  return {value,gifted,diff:value-gifted,count:records.length,accounts:mine.length};
-}
 function acctGroups(ownerF){
   const rows=finRows(ownerF), total=rows.reduce((s,r)=>s+r.val,0), map=new Map();
   rows.forEach(r=>{
@@ -103,16 +89,11 @@ function cbRenderAccounts(){
     el.innerHTML=`<div class="cb-panel">${cbEmptyHtml(`${ownerF?cbEsc(ownerF)+' 소유의 ':''}보유 자산이 없습니다`,'종목을 등록하면 증권사·계좌별로 묶어 평가액·손익·연 배당을 보여 드립니다.',[CB_EMPTY_ADD])}</div>`;
     return;
   }
-  const gift=acctGiftCompare(data.groups,ownerF);
-  const giftLine=!gift?'':gift.count
-    ? `<span class="acct-gift-line"><span>${ACCT_GIFT_OWNER} 증여 이체 누계 <b class="cb-num">${cbDisp(gift.gifted)}</b></span>
-        <span>평가액 ${cbDisp(gift.value)} · <span data-tip="차이 = ${ACCT_GIFT_OWNER} 증여계좌 평가액 − 증여 이체 누계. 투자 손익과 기록 안 한 입출금이 섞입니다. 누계는 증여 기록장·증여 자동이체(최근 10년)의 단순 합이라 증여세 신고가액(유기정기금 평가액)과 다릅니다.">차이</span> <b class="cb-num" style="${cbGainStyle(gift.diff,false)}">${cbSignDisp(gift.diff)}</b></span></span>`
-    : `<span class="acct-gift-line is-empty"><span>증여 이체 기록이 없습니다.</span><button type="button" class="acct-gift-link" onclick="switchView('gift2')">가족 증여에서 자동이체 연결 ›</button></span>`;
+  // 증여계좌 카드의 '증여 이체 누계 · 평가액 · 차이' 줄은 2026-12-10 없앴다(소연 '카드 높이 맞추기') — 증여 기록은 가족 증여 화면에서 본다.
   const kindCards=data.kinds.map(k=>`<div class="cb-panel acct-kind-card${k.accounts?'':' is-empty'}">
       <span class="acct-kind-label">${k.kind}</span>
       <b class="acct-kind-value">${k.accounts?cbDisp(k.value):'—'}</b>
       <span class="acct-kind-sub">${k.accounts?`${k.share.toFixed(1)}% · 계좌 ${k.accounts}개 · ${k.holdings}종목`:'해당 계좌 없음'}</span>
-      ${k.kind==='증여계좌'?giftLine:''}
       <span class="acct-kind-note">${ACCT_KIND_NOTE[k.kind]}</span>
     </div>`).join('');
   // 소유주 → 증권사 → 계좌 → (펼치면) 종목 트리 — 리밸런싱 '계좌 배치 진단'과 같은 부품(finTreeHtml)이다.

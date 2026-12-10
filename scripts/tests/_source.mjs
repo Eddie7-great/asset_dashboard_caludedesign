@@ -28,7 +28,6 @@ export const SOURCE_PARTS = {
   ],
   'cobalt.js': [
     'pages/performance.js',
-    'pages/family.js',
     'pages/risk.js',
     'pages/dividend.js',
     'pages/gift.js',

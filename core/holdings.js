@@ -140,16 +140,10 @@ function renderPortfolio(owner, opts) {
       const fb=_holdingsBrokerFilter.slice(0,_si),fa=_holdingsBrokerFilter.slice(_si+_BROKER_ACC_SEP.length);
       grpItems=grpItems.filter(i=>(i.broker||'')===fb&&(i.acc||'')===fa);
     }
-    // 정렬: 소유주 → 증권사 → 계좌 → 종목명 오름차순 (자산군은 섹션 자체가 분리)
-    grpItems.sort((a,b)=>{
-      const oa=OWNERS.indexOf(a.owner), ob=OWNERS.indexOf(b.owner);
-      const ow=(oa<0?99:oa)-(ob<0?99:ob); if(ow!==0)return ow;
-      const br=(a.broker||'').localeCompare(b.broker||'','ko'); if(br!==0)return br;
-      const ac=(a.acc||'').localeCompare(b.acc||'','ko'); if(ac!==0)return ac;
-      return (a.name||a.tkr||'').localeCompare(b.name||b.tkr||'','ko');
-    });
+    // 기본 정렬: 소유주 → 증권사 → 계좌 → 국가 → 이름(a-b-c·가-나-다) — 2026-12-10 소연. 자산군은 탭으로 나뉜다.
+    grpItems.sort(holdingsDefaultOrder);
     let grpTotal=0,grpInvest=0,grpKnownTotal=0,grpKnownCount=0,rowsHtml='';
-    const colspan=grpName==='현금' ? (showOwner?6:5) : (showOwner?11:10);
+    const colspan=grpName==='현금' ? (showOwner?7:6) : (showOwner?12:11);
     if(grpItems.length===0){rowsHtml=`<tr><td colspan="${colspan}" style="text-align:center;padding:30px;color:var(--t3)">등록된 자산 내역이 없습니다.</td></tr>`;}
     else{
       grpItems.forEach(i=>{
@@ -158,7 +152,7 @@ function renderPortfolio(owner, opts) {
         const _wCls=x=>typeof cbCountryMain==='function'?cbCountryMain(x):typeof cbCls==='function'?cbCls(x):'';
         const pIdx=pfolioData.indexOf(i); // 중복 티커 대비 인덱스 기반
         let ownerTag=showOwner?`<td class="text-left holdings-owner-cell"><span class="holdings-owner">${holdingsEsc(i.owner||'미지정')}</span></td>`:'';
-        const brokerCell=getHoldingsBrokerCellHtml(i);
+        const brokerCell=getHoldingsAcctTdsHtml(i); // 증권사 | 계좌 두 칸(2026-12-10 소연 '증권사와 계좌 칼럼을 별개로, 한 줄로')
         let mgmtBtns=`<span class="holdings-actions"><button class="btn-action" type="button" aria-label="${holdingsEsc(i.name||i.tkr||'자산')} 수정" onclick="event.stopPropagation();editItem('','',${pIdx})">✎</button><button class="btn-action holdings-del" type="button" aria-label="${holdingsEsc(i.name||i.tkr||'자산')} 삭제" onclick="event.stopPropagation();deleteItem('','',${pIdx})">✕</button></span>`;
 
         if(grpName==='현금'){
@@ -174,7 +168,7 @@ function renderPortfolio(owner, opts) {
           // [8] 클릭으로 잔액 수정
           const fBalEdit=`<button type="button" class="editable-val editable-val-button" aria-label="잔액 수정" onclick="makeEditable(this,'','','qty',true,${pIdx})">${fBal}</button>`;
           // [9] 자산명 + 통화 배지 나란히
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),dca:null,valKRW:cashKRW})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,i.cur,i)}</td><td style="text-align:right;font-weight:600;color:var(--t1)">${fBalEdit}</td><td class="holdings-val-cell">${fKRW}<!--w:${cashKRW}:cash--></td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),dca:null,valKRW:cashKRW})}>${ownerTag}${brokerCell}<td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,i.cur,i)}</td><td style="text-align:right;font-weight:600;color:var(--t1)">${fBalEdit}</td><td class="holdings-val-cell">${fKRW}<!--w:${cashKRW}:cash--></td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
 
         } else if(grpName==='금'){
           // [7] 금: g기준 실시간 원화, 헤더 수정
@@ -195,7 +189,7 @@ function renderPortfolio(owner, opts) {
           // [7] 수익금에 (₩)
           const fProfit=i.costUnknown?'<span class="cost-unknown-note">산정 제외</span>':(profit<0?'-':'+')+' ₩'+Math.round(Math.abs(profit)).toLocaleString();
           const fProfitPct=i.costUnknown?'<span class="cost-unknown-note">—</span>':sign+profitPct.toFixed(2)+'%';
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.costUnknown?null:avgPKRW,curP:curPKRW,valKRW:current,profit:i.costUnknown?null:profit,profitPct:i.costUnknown?null:profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,'',i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${fProfitPct}${i.costUnknown?'':`<!--g:${profitPct}-->`}</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.costUnknown?null:avgPKRW,curP:curPKRW,valKRW:current,profit:i.costUnknown?null:profit,profitPct:i.costUnknown?null:profitPct})}>${ownerTag}${brokerCell}<td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,'',i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${fProfitPct}${i.costUnknown?'':`<!--g:${profitPct}-->`}</td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
 
         } else if(grpName==='가상화폐'){
           // 가상화폐: avgP/curP를 저장통화 기준으로 KRW 환산
@@ -214,7 +208,7 @@ function renderPortfolio(owner, opts) {
           const fCurP='₩'+curPKRW.toLocaleString();
           const fAmt=fmtMoney(current);
           const fProfit=(profit<0?'-':'+')+' ₩'+Math.round(Math.abs(profit)).toLocaleString();
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:avgPKRW,curP:curPKRW,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,i.tkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%<!--g:${profitPct}--></td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:avgPKRW,curP:curPKRW,valKRW:current,profit,profitPct})}>${ownerTag}${brokerCell}<td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,i.tkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%<!--g:${profitPct}--></td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
 
         } else {
           // 주식 (국내/해외)
@@ -235,7 +229,7 @@ function renderPortfolio(owner, opts) {
           const tkrStripped=normTkr(i.tkr);
           const isKR=/^[0-9A-Z]{6}$/.test(tkrStripped)&&i.cur==='KRW';
           const dispTkr=isKR?tkrStripped+(i.market==='KOSDAQ'?'.KQ':'.KS'):i.tkr;
-          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.avgP*rate,curP:i.curP*rate,valKRW:current,profit,profitPct})}>${ownerTag}<td class="text-left holdings-tooltip-cell">${brokerCell}</td><td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,dispTkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%<!--g:${profitPct}--></td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
+          rowsHtml+=`<tr ${portfolioSortData({...portfolioSortKeys(i),qty:i.qty,avgP:i.avgP*rate,curP:i.curP*rate,valKRW:current,profit,profitPct})}>${ownerTag}${brokerCell}<td class="text-left holdings-tooltip-cell">${getHoldingsAssetCellHtml(i.name,dispTkr,i,pIdx)}</td><td class="dca-cell">${getDcaMergedCellHtml(i,_mobileHoldings?null:pIdx)}</td><td>${fQty}</td><td>${fAvg}</td><td data-live-key="${liveKeyOf(i)}">${fCurP}${holdingsDayHtml(i)}</td><td class="holdings-val-cell" data-live-key="${liveKeyOf(i)}">${fAmt}<!--w:${current}:${_wCls(i)}--></td><td class="${cCls}">${fProfit}</td><td class="${cCls}">${sign+profitPct.toFixed(2)}%<!--g:${profitPct}--></td><td class="mgmt-cell">${mgmtBtns}</td></tr>`;
         }
         // 검색·시세 미조회 필터는 행만 숨긴다(합계는 위에서 이미 더했다). 현금은 이 시점에 _priceStale 이 정해진다.
         if(!holdingsRowMatches(i)) rowsHtml=rowsHtml.slice(0,_rowStart);
@@ -256,27 +250,28 @@ function renderPortfolio(owner, opts) {
     let theadHtml='';
     const ownerTh=showOwner?portfolioSortHeader(grpName,'owner','소유주','text-left holdings-owner-head'):'';
     if(grpName==='현금'){
-      theadHtml=`<tr>${ownerTh}${portfolioSortHeader(grpName,'acct','증권사 / 계좌','text-left')}${portfolioSortHeader(grpName,'name','종목','text-left holdings-asset-head')}<th>보유금액</th>${portfolioSortHeader(grpName,'valKRW','평가액')}<th class="mgmt-head">관리</th></tr>`;
+      theadHtml=`<tr>${ownerTh}${portfolioSortHeader(grpName,'broker','증권사','text-left holdings-broker-head')}${portfolioSortHeader(grpName,'acc','계좌','text-left holdings-acc-head')}${portfolioSortHeader(grpName,'name','종목','text-left holdings-asset-head')}<th>보유금액</th>${portfolioSortHeader(grpName,'valKRW','평가액')}<th class="mgmt-head">관리</th></tr>`;
     } else if(grpName==='금'){
-      theadHtml=`<tr>${ownerTh}${portfolioSortHeader(grpName,'acct','거래소 / 계좌','text-left')}${portfolioSortHeader(grpName,'name','종목','text-left holdings-asset-head')}${portfolioSortHeader(grpName,'dca','적립식','dca-head')}${portfolioSortHeader(grpName,'qty','수량')}${portfolioSortHeader(grpName,'avgP','평균단가')}${portfolioSortHeader(grpName,'curP','현재가')}${portfolioSortHeader(grpName,'valKRW','평가액')}${portfolioSortHeader(grpName,'profit','평가손익')}${portfolioSortHeader(grpName,'profitPct','수익률')}<th class="mgmt-head">관리</th></tr>`;
+      theadHtml=`<tr>${ownerTh}${portfolioSortHeader(grpName,'broker','거래소','text-left holdings-broker-head')}${portfolioSortHeader(grpName,'acc','계좌','text-left holdings-acc-head')}${portfolioSortHeader(grpName,'name','종목','text-left holdings-asset-head')}${portfolioSortHeader(grpName,'dca','적립식','dca-head')}${portfolioSortHeader(grpName,'qty','수량')}${portfolioSortHeader(grpName,'avgP','평균단가')}${portfolioSortHeader(grpName,'curP','현재가')}${portfolioSortHeader(grpName,'valKRW','평가액')}${portfolioSortHeader(grpName,'profit','평가손익')}${portfolioSortHeader(grpName,'profitPct','수익률')}<th class="mgmt-head">관리</th></tr>`;
     } else {
       const brokerLabel=grpName==='가상화폐'?'거래소':'증권사';
-      theadHtml=`<tr>${ownerTh}${portfolioSortHeader(grpName,'acct',brokerLabel+' / 계좌','text-left')}${portfolioSortHeader(grpName,'name','종목','text-left holdings-asset-head')}${portfolioSortHeader(grpName,'dca','적립식','dca-head')}${portfolioSortHeader(grpName,'qty','수량')}${portfolioSortHeader(grpName,'avgP','평균단가')}${portfolioSortHeader(grpName,'curP','현재가')}${portfolioSortHeader(grpName,'valKRW','평가액')}${portfolioSortHeader(grpName,'profit','평가손익')}${portfolioSortHeader(grpName,'profitPct','수익률')}<th class="mgmt-head">관리</th></tr>`;
+      theadHtml=`<tr>${ownerTh}${portfolioSortHeader(grpName,'broker',brokerLabel,'text-left holdings-broker-head')}${portfolioSortHeader(grpName,'acc','계좌','text-left holdings-acc-head')}${portfolioSortHeader(grpName,'name','종목','text-left holdings-asset-head')}${portfolioSortHeader(grpName,'dca','적립식','dca-head')}${portfolioSortHeader(grpName,'qty','수량')}${portfolioSortHeader(grpName,'avgP','평균단가')}${portfolioSortHeader(grpName,'curP','현재가')}${portfolioSortHeader(grpName,'valKRW','평가액')}${portfolioSortHeader(grpName,'profit','평가손익')}${portfolioSortHeader(grpName,'profitPct','수익률')}<th class="mgmt-head">관리</th></tr>`;
     }
     // 주식/가상화폐/금 표 컬럼 폭 동일화: 동일 colgroup + table-layout:fixed → 세 표가 세로로 줄 맞음
     const _isFixed=grpName!=='현금';
     let colgroupHtml='';
     if(_isFixed){
-      const ownerCol=showOwner?'<col class="hc-own" style="width:6.5%">':'';
-      // 순서: [소유주] 증권사/계좌 · 종목 · 적립식 · 수량 · 평균단가 · 현재가 · 평가액 · 평가손익 · 수익률 · 관리
-      // 증권사/계좌·종목·적립식은 두 줄(윗줄·아랫줄)이라 한 줄일 때보다 좁아도 잘리지 않는다.
+      const ownerCol=showOwner?'<col class="hc-own" style="width:5.5%">':'';
+      // 순서: [소유주] 증권사 · 계좌 · 종목 · 적립식 · 수량 · 평균단가 · 현재가 · 평가액 · 평가손익 · 수익률 · 관리
+      // 적립식·평가액·수익률은 두 줄(윗줄·아랫줄). 종목은 1366px 이상에서 이름 옆에 코드 한 줄(2026-12-10 소연) — 그만큼 종목 칸을 넓혔다.
       // 'DCA 주기'·'회당 금액' 두 칸을 '적립식' 한 칸으로 합쳐 얻은 폭을 종목 칸에 준다(15% → 19%).
       // 숫자 글꼴(Manrope)은 한글 글꼴의 숫자보다 넓다 — 평가액 칸은 아랫줄 비중 막대까지 들어가게 둔다.
       // % 폭은 1366px 이상에서만 쓴다 — 더 좁은 창은 칸 이름(hc-*)으로 workspace-ui.css 가 숫자 칸을 내용 폭(px)으로 덮는다.
+      // 증권사·계좌는 따로 두 칸, 한 줄씩(2026-12-10 소연).
       const widths=showOwner
-        ?['9.5%','19.5%','8%','6%','9%','9.5%','10%','10%','6.5%','5.5%']
-        :['12%','21%','8%','6%','9%','9%','12%','9.5%','7%','6.5%'];
-      const colCls=['acct','name','dca','qty','avg','cur','val','pl','pct','act'];
+        ?['6.5%','6.5%','22%','8%','5.5%','7.5%','7.5%','10%','9%','6.5%','5.5%']
+        :['7.5%','7%','23.5%','8%','5.5%','8%','8%','11%','9.5%','6.5%','5.5%'];
+      const colCls=['broker','acc','name','dca','qty','avg','cur','val','pl','pct','act'];
       colgroupHtml='<colgroup>'+ownerCol+widths.map((w,k)=>`<col class="hc-${colCls[k]}" style="width:${w}">`).join('')+'</colgroup>';
     }
     const _fixedCls=_isFixed?' pt-table-fixed':'';

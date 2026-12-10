@@ -44,10 +44,10 @@ assert.ok(divoBase < ws.indexOf('  .cb-divo-list{grid-template-columns:1fr}'), '
 
 // 원래부터 잘리던 곳(2026-12-09 소연 '잘리던거 고쳐야지 당연히')
 // 자산 관리 표: 1366px 아래·수정 창을 연 때는 숫자·이름표 칸을 내용 폭(px)으로, 남는 폭은 종목 칸. 1200px 이하는 표 안에서 옆으로
-assert.match(script, /const colCls=\['acct','name','dca','qty','avg','cur','val','pl','pct','act'\];/, '칸 이름은 % 폭 배열과 같은 순서');
-assert.match(script, /<col class="hc-own" style="width:6\.5%">/);
+assert.match(script, /const colCls=\['broker','acc','name','dca','qty','avg','cur','val','pl','pct','act'\];/, '칸 이름은 % 폭 배열과 같은 순서');
+assert.match(script, /<col class="hc-own" style="width:5\.5%">/);
 assert.match(script, /`<col class="hc-\$\{colCls\[k\]\}" style="width:\$\{w\}">`/);
-const HC = { own: 70, acct: 90, dca: 76, qty: 48, avg: 86, cur: 92, val: 96, pl: 94, pct: 60, act: 56 };
+const HC = { own: 70, broker: 84, acc: 74, dca: 76, qty: 48, avg: 86, cur: 92, val: 96, pl: 94, pct: 60, act: 56 };
 const hcBlock = ws.slice(ws.indexOf('@media(min-width:769px) and (max-width:1365px){'));
 const sideBlock = ws.slice(ws.indexOf('@media(min-width:1101px){\n  body:has(#add-modal.active) #view-holdings .pt-table td'));
 for (const [k, w] of Object.entries(HC)) {
@@ -97,6 +97,6 @@ assert.match(etfCss, /@media\(min-width:769px\) and \(max-width:860px\)\{\.etf-t
 assert.match(etfCss, /@media\(max-width:1100px\)\{\.etf-layout\{grid-template-columns:1fr\}/);
 // 적립식: 769~860px 지표 두 칸·다가오는 매수 세 칸
 assert.match(ws, /@media\(min-width:769px\) and \(max-width:860px\)\{\.cb-dca-kpis\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
-assert.match(ws, /@media\(min-width:769px\) and \(max-width:860px\)\{\.cb-dca-upcoming-list\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}\}/);
+assert.match(ws, /@media\(min-width:769px\) and \(max-width:860px\)\{\.cb-dca-upcoming-list\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/);
 
 console.log('PASS 좁은 PC 창');

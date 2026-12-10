@@ -22,13 +22,13 @@
 ### Frontend — vanilla JS SPA (프레임워크·번들러 없음)
 
 - 스크립트 순서는 아래 줄. `cobalt.js` 는 `switchView`, `changeOwner`, `saveAssetsToKV`, `loadAssetsFromKV`, `loadExtDataFromKV`, `fetchDivData`, `setTheme`, `liveRefresh`, `refreshPyData` 를 감싸 활성 화면을 다시 그리고 신선도를 찍는다. `CB_VIEWS` 가 앞 파일의 렌더 함수를 참조하므로 맨 뒤에 로드한다.
-- 화면 = `index.html` 의 `<div id="view-*">` 형제들, `switchView(viewId)` 가 `.active` 를 바꾼다. 새 화면 = 뷰/컨테이너 + `CB_VIEWS` 렌더러 + `APP_NAV` 가족 항목. 상위 메뉴는 8개를 유지한다. 레거시 화면 설명은 `CB_LEGACY_SUB`.
+- 화면 = `index.html` 의 `<div id="view-*">` 형제들, `switchView(viewId)` 가 `.active` 를 바꾼다(구성원별 `fam2` 는 2026-12-10 없앴다 — 옛 주소는 보유 종목). 새 화면 = 뷰/컨테이너 + `CB_VIEWS` 렌더러 + `APP_NAV` 가족 항목. 상위 메뉴는 8개를 유지한다. 레거시 화면 설명은 `CB_LEGACY_SUB`.
 - 예전 `script.js` 는 `core/*.js` 13개 + `script.js` 로 이어서 잘랐다 — 이 문서의 'script.js 의 X' 는 그 조각들 어딘가를 뜻한다. 공유 전역은 진짜 `window.` 전역(`pfolioData`, `currentOwner`, `_bubbleOwner`, `_divDataCache`, `RATES`, `benchData`, `divHistory`, `_netWorthHistory`, `_balanceSheet`, `_targetAlloc`, `goalData` 등)이고 모듈 시스템이 없어 순서가 중요하다.
 - 차트: 차트 라이브러리는 **Plotly 2.26.0(비중 지도 트리맵 `renderBubbleChart`, CDN + SRI)뿐**이다. Chart.js 는 없앴다 — 다시 들이려면 CDN 을 `CDN_GLOBALS`(test_layout_guards.mjs)에 등록하고 사용부를 `typeof` 로 가드한다. 코발트 화면은 인라인 SVG(`cbMultiLineSvg`, `finNwChartSvg` 등)와 HTML 막대만 쓴다(innerHTML 재렌더라 차트 인스턴스 수명 관리를 피한다). 지표 칸 작은 그림은 `cbViz*`, 표 숫자 옆 막대는 `cbBarCell` 한 벌(`docs/rules/ui-common.md`). `cdnjs.cloudflare.com` 은 pdf.js(거래내역 올리기) 때문에 CSP 에 남는다.
 - 영구 상태는 Upstash Redis(KV) — `getKV`/`setKV` → 서버 프록시 `api/kv.ts`(자격 증명은 Vercel env `KV_REST_API_URL`·`KV_REST_API_TOKEN`, 클라이언트에 없음). `localStorage` 는 짧은 캐시(`divCache_<YYYY-MM-DD>`, `cfData` 등)만.
-- **스크립트 순서:** `tax-rules.js` → `core/data.js` → `core/dividend.js` → `core/stored-data.js` → `core/transfers.js` → `core/ui-shell.js` → `core/stock-search.js` → `core/holdings.js` → `core/cashflow.js` → `core/live-prices.js` → `core/ext-data.js` → `core/auth-boot.js` → `core/startup.js` → `core/bubble.js` → `script.js` → `finance.js` → `navigation.js` → `simulator.js` → `etf-explorer.js` → `workspace-pages.js` → `pages/performance.js` → `pages/family.js` → `pages/risk.js` → `pages/dividend.js` → `pages/gift.js` → `pages/tax.js` → `pages/dca.js` → `pages/chart-study.js` → `pages/minervini.js` → `pages/bank-import.js` → `cobalt.js`. 새 모듈은 코발트가 렌더할 때까지 함수만 정의한다.
+- **스크립트 순서:** `tax-rules.js` → `core/data.js` → `core/dividend.js` → `core/stored-data.js` → `core/transfers.js` → `core/ui-shell.js` → `core/stock-search.js` → `core/holdings.js` → `core/cashflow.js` → `core/live-prices.js` → `core/ext-data.js` → `core/auth-boot.js` → `core/startup.js` → `core/bubble.js` → `script.js` → `finance.js` → `navigation.js` → `simulator.js` → `etf-explorer.js` → `workspace-pages.js` → `pages/performance.js` → `pages/risk.js` → `pages/dividend.js` → `pages/gift.js` → `pages/tax.js` → `pages/dca.js` → `pages/chart-study.js` → `pages/minervini.js` → `pages/bank-import.js` → `cobalt.js`. 새 모듈은 코발트가 렌더할 때까지 함수만 정의한다.
 - **`core/*.js` + `script.js` 는 예전 한 파일을 순서대로 자른 조각이다** — 이으면 예전 파일과 같다. 나눈 뒤에는 함수가 파일 전체로 끌어올려지지 않으므로 **조각의 함수 밖 코드는 앞 조각이나 자기 조각의 이름만** 쓴다(함수 안은 괜찮다). 조각끼리 같은 이름(function 포함)을 두 번 선언하지 않는다. 테스트는 `readSource('script.js')`(Python 은 `read_js_source`)로 이어 읽는다. 새 조각은 index.html 과 `SOURCE_PARTS['script.js']` 에 같은 순서로. `test_source_split.mjs`.
-- **화면 렌더러는 `pages/*.js`**(performance·family·risk·dividend·gift·tax·dca·chart-study·minervini·bank-import). cobalt.js 에는 공통 상태·헬퍼·ETF 룩스루·SVG·홈·라우팅만. **pages 파일의 함수 밖 코드에서 cobalt.js 의 `let`/`const` 를 쓰지 않고, 파일끼리 같은 `let`/`const` 이름을 선언하지 않는다.** 테스트는 `readSource('cobalt.js')`(scripts/tests/_source.mjs). 새 파일은 index.html 과 `SOURCE_PARTS` 에. CSS 순서 `style.css` → `workspace-ui.css` → `etf-explorer.css`.
+- **화면 렌더러는 `pages/*.js`**(performance·risk·dividend·gift·tax·dca·chart-study·minervini·bank-import). cobalt.js 에는 공통 상태·헬퍼·ETF 룩스루·SVG·홈·라우팅만. **pages 파일의 함수 밖 코드에서 cobalt.js 의 `let`/`const` 를 쓰지 않고, 파일끼리 같은 `let`/`const` 이름을 선언하지 않는다.** 테스트는 `readSource('cobalt.js')`(scripts/tests/_source.mjs). 새 파일은 index.html 과 `SOURCE_PARTS` 에. CSS 순서 `style.css` → `workspace-ui.css` → `etf-explorer.css`.
 
 ### Backend — `api/` 의 Vercel 서버리스 함수(자세히 `docs/rules/backend.md`)
 
@@ -41,7 +41,7 @@
 | CSS·테마·글자·버튼·움직임, 메뉴·보기 전환·사이드바·로그인·로딩, 표·입력·정렬·빈 화면 (화면을 바꾸는 일이면 거의 늘) | `docs/rules/ui-common.md` |
 | 금액·환율·배당 계산·세금 엔진·순자산 기록·KV 저장·새로고침·소유주 필터·데이터 상태 판정 | `docs/rules/domain.md` |
 | 홈·프로 대시보드 틀(`cbPro*`) | `docs/rules/home.md` |
-| 보유 목록·계좌별·구성원별·매수/매도 창 | `docs/rules/holdings.md` |
+| 보유 종목·계좌별·적립식 화면·매수/매도 창 | `docs/rules/holdings.md` |
 | 성과·리스크·비중 지도·차트 공부·종목 찾기·추세추종·가치투자·매크로 | `docs/rules/analysis.md` |
 | ETF 속 종목·룩스루 | `docs/rules/etf.md` |
 | 배당 화면·배당 일정 | `docs/rules/dividend.md` |

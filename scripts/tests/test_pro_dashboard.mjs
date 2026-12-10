@@ -41,7 +41,24 @@ assert.doesNotMatch(src, /data-twr-owner|data-nw-owner="\$\{cbEsc\(o\)\}"[^\n]*c
 
 // ── 홈 ──
 assert.match(src, /el\.innerHTML = kpis\+chart\+alloc\+top\+side;/, '지표 줄 → 추이 | 배분 → 상위 | 확인·일정')
-assert.match(src, /const HOME_TOP_N=8;/)
+assert.match(src, /const HOME_TOP_N=5;/, '보유 상위 5(2026-12-10 소연)')
+// 앞으로 2주 — 한 종류(적립 매수·배당)가 5건을 넘으면 한 줄로 묶는다(2026-12-10 소연), 매일 적립은 둘부터(2026-12-03)
+{
+  const c = vm.createContext({ cbEsc: v => String(v), shortWon: v => String(v), cbHomeSoonStripHtml: () => '', cbOwnerRank: o => ['본인', '아내'].indexOf(o) })
+  vm.runInContext(constSrc('HOME_SOON_MAX') + constSrc('HOME_SOON_GROUP') + 'var _cdashSoonOpen={};' + fnSrc('cbHomeSoonHtml'), c)
+  const d = n => new Date(2026, 11, n)
+  const dca = n => ({ kind: 'dca', date: d(n), title: 'A' + n, owner: '본인', amount: 10 })
+  const div = n => ({ kind: 'div', date: d(n), title: 'D' + n, owner: '아내', amount: 5, est: true })
+  let h = c.cbHomeSoonHtml({ daily: [], events: [dca(3), dca(4), dca(5), dca(6), dca(7), div(8)] })
+  assert.doesNotMatch(h, /cb-home-soon-group/, '5건이면 묶지 않는다')
+  h = c.cbHomeSoonHtml({ daily: [], events: [dca(3), dca(4), dca(5), dca(6), dca(7), dca(9), div(8)] })
+  assert.match(h, /<li class="cb-home-soon-group" data-g="dca"><button type="button" class="cb-home-soon-row" aria-expanded="false" onclick="cbDashSoonToggle\('dca'\)"><span class="cb-home-soon-when">12\/3 <small>목<\/small><\/span><span class="cb-home-soon-what"><b>적립 매수 6건/, '6건이면 첫 날짜 자리에 한 줄')
+  assert.match(h, /본인 · 12\/3~12\/9<\/small><\/span><em class="cb-num">60<\/em>/, '사람 · 기간 · 합계')
+  assert.equal((h.match(/cb-home-soon-sub"/g) || []).length, 6, '펼치면(마우스를 올리면) 6건')
+  assert.ok(h.indexOf('적립 매수 6건') < h.indexOf('D8'), '배당 한 건은 그대로 날짜 순')
+  h = c.cbHomeSoonHtml({ daily: [{ title: 'X', owner: '본인', count: 10, amount: 100, per: 10 }, { title: 'Y', owner: '본인', count: 10, amount: 50, per: 5 }], events: [] })
+  assert.match(h, /data-g="daily"[\s\S]*매일 적립 2종목/, '매일 적립은 둘부터 묶는다')
+}
 assert.match(src, /\{key:'ytd',label:'올해 수익률'[^\n]*\n[^\n]*go:"switchView\('perf2'\)"/, '올해 수익률 칸은 성과로')
 assert.match(src, /reportTwrSeries\(reportTimeline\(ownerF,todayKey\),ownerF,yms\)/, '올해 수익률 = 성과와 같은 reportTwrSeries')
 assert.doesNotMatch(src, /cbHomeLedgerGroups|cbHomeBandHtml|cbTrendChartHtml|cbHomeTargetOf|cb-home-band/, '예전 장부·가족 띠·30일 카드는 없앴다')

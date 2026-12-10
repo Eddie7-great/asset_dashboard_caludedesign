@@ -82,7 +82,7 @@ function applyPortfolioSort(table, st) {
   });
   const tbody = table.querySelector('tbody');
   const rows = Array.from(tbody.querySelectorAll('tr'));
-  const text = st.field === 'acct' || st.field === 'name';
+  const text = st.field === 'acct' || st.field === 'broker' || st.field === 'acc' || st.field === 'name';
   const getVal = row => {
     const raw = row.getAttribute('data-sort-' + st.field.toLowerCase());
     if (raw == null || raw === '') return null;
