@@ -110,19 +110,11 @@
 #cb-head-widgets,#owner-tabs-container,#bubble-owner-bar{margin-left:0!important}
 /* 리밸런싱 목표 입력 — 규칙은 여기 한 곳만 둔다(예전엔 두 파일 네 곳이 서로 덮어써 라벨이 '가상화'처럼 잘렸다).
    6개 자산군 + 허용 편차 + 목표 저장 = 4칸×2줄. 라벨은 이름 줄과 '입력|단위' 줄의 2단이라 칸이 좁아도 이름이 잘리지 않는다. */
-.fin-target-inputs{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch;margin-bottom:10px}.fin-target-inputs>label{display:flex;align-items:center;gap:4px;flex:1 1 auto;max-width:210px;min-width:0;width:auto;padding:4px 6px;background:var(--inner);border-radius:var(--r-md)}.fin-target-inputs>label>span{flex:1 1 auto;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap}.fin-target-inputs>label.threshold>span{color:var(--lab)}.fin-target-inputs label i{display:inline-block;width:7px;height:7px;border-radius:var(--r-sm);margin-right:5px}.fin-target-inputs input{flex:0 0 44px;min-width:0;height:28px;padding:4px 6px;text-align:right}.fin-target-inputs em{font-style:normal;font-size:var(--fs-micro);color:var(--dim)}.fin-target-status{flex:0 0 auto;align-self:center;padding:0 6px;font-size:var(--fs-micro);color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}.fin-target-status .is-fail{color:var(--warn-tx);font-weight:var(--fw-strong)}.fin-target-status.is-warn{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:var(--r-md);background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-tx);font-size:var(--fs-cap);font-weight:var(--fw-strong)}.fin-target-status.is-warn::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:var(--r-sm);background:var(--warn)}.fin-target-inputs.is-off>label.fin-target-field,.fin-target-inputs>label.is-bad{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 55%,transparent)}.fin-rebal-main{min-width:0}
-.fin-rebal-comparison{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:14px;align-items:start}
-.fin-rebal-table>div{min-width:0}
-.fin-rebal-table>div{grid-template-columns:minmax(76px,1fr) 52px 52px 60px minmax(90px,1fr) minmax(90px,1fr)!important;gap:6px!important;font-size:var(--fs-micro);padding:8px 2px!important}.fin-rebal-table>div>span:not(:first-child){text-align:right}
 /* 계좌 배치 진단의 평가액·비중도 숫자 열이므로 헤더까지 오른쪽 정렬 — 다른 표와 기준선을 맞춘다. */
-/* 왼쪽 '현재 비중 vs 목표'(.fin-bullet: 위 바깥 여백 4 + 안 여백 10)와 제목 높이·글꼴을 맞춘다(2026-12-08 소연) */.fin-reference{border-left:1px solid var(--bd);padding:14px 0 0 14px;font-size:var(--fs-cap)}.fin-reference h4{margin:0 0 8px;font-size:var(--fs-cap);font-weight:var(--fw-heavy);color:var(--lab)}.fin-reference article{padding:9px 0;border-bottom:1px solid var(--bd)}.fin-reference b{display:block}.fin-reference p{margin:5px 0;line-height:1.6;color:var(--mut)}.fin-reference a{color:var(--acc-tx)}
 
 #fin-goal-form .fin-form-grid{display:flex;gap:9px;flex-wrap:wrap;align-items:end}#fin-goal-form .fin-form-grid>label{flex:1 1 145px}#fin-goal-form .fin-form-actions{flex:0 0 auto;margin:0;align-self:end}#fin-goal-form button{white-space:nowrap}
 .cb-tax-bottom-grid{grid-template-columns:1fr!important}.cb-tax-entry-form select,.cb-tax-entry-form input{font-size:var(--fs-cap);padding:5px 7px}.cb-tax-head-grid{display:block;width:auto;white-space:nowrap}.cb-tax-history-panel .cb-thead>span{flex-shrink:0}
-@media(max-width:1100px){.fin-rebal-comparison{grid-template-columns:1fr}.fin-reference{border-left:0;padding-left:0;padding-top:0}}
-@media(max-width:768px){#page-sections{order:2;flex-basis:100%;justify-content:flex-start;margin:0;overflow-x:auto;flex-wrap:nowrap}#cb-head-widgets,#owner-tabs-container{margin-left:auto!important}.cb-tax-entry-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.cb-tax-entry-form>label{flex-direction:column;align-items:stretch;white-space:normal}.cb-tax-entry-form .cb-input,.cb-tax-entry-form #cb-tax-pl{width:100%}.cb-tax-entry-form>label.cb-tax-memo-field{max-width:none}.fin-target-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.fin-target-inputs>label{max-width:none}.fin-target-inputs input{pointer-events:none;opacity:.7}.fin-rebal-table{overflow-x:auto}.fin-rebal-table>div{min-width:500px}
-/* 좁은 화면에서는 표를 옆으로 밀어 보므로 자산군 칸을 고정해 어느 행인지 잃지 않게 한다. */
-.fin-rebal-table>div>span:first-child{position:sticky;left:0;z-index:1;background:var(--panelSolid)}.fin-rebal-table::before{content:'옆으로 밀어 필요 조정액·월 DCA 보정안 보기 →';position:sticky;left:0;display:block;padding:0 2px 6px;font-size:var(--fs-micro);color:var(--dim)}}
+@media(max-width:768px){#page-sections{order:2;flex-basis:100%;justify-content:flex-start;margin:0;overflow-x:auto;flex-wrap:nowrap}#cb-head-widgets,#owner-tabs-container{margin-left:auto!important}.cb-tax-entry-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.cb-tax-entry-form>label{flex-direction:column;align-items:stretch;white-space:normal}.cb-tax-entry-form .cb-input,.cb-tax-entry-form #cb-tax-pl{width:100%}.cb-tax-entry-form>label.cb-tax-memo-field{max-width:none}}
 @media(max-width:768px){#page-sections{grid-column:1/-1;width:100%;box-sizing:border-box}}
 .sim-view-tabs{display:flex;gap:7px;margin-bottom:10px}.sim-view-tabs button[aria-pressed=true]{background:var(--accSoft);color:var(--acc-tx)}
 /* Keep descriptive titles together and group controls without space-between gaps. */
@@ -154,19 +146,6 @@
 @media(min-width:769px){#cf-monthly-section{grid-template-columns:minmax(0,1fr) minmax(390px,.65fr)}}
 @media(max-width:768px){.etf-inspection-row{grid-template-columns:1fr auto}.etf-inspection-row>span{grid-column:1/-1}}
 
-/* 리밸런싱 '현재 vs 목표' 막대(finRebalBulletHtml). 표 숫자를 대신하지 않는 보조 시각화다. */
-.fin-bullet{margin:4px 0 12px;padding:10px 12px;border-radius:var(--r-md);background:var(--inner)}
-.fin-bullet-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:var(--fs-cap);font-weight:800;color:var(--lab)}
-.fin-bullet-head small{font-weight:500;font-size:var(--fs-micro);color:var(--dim);display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
-.fin-bullet-key{display:inline-block;margin-left:6px}.fin-bullet-key.bar{width:10px;height:6px;border-radius:0 2px 2px 0;background:var(--mut)}.fin-bullet-key.target{width:2px;height:10px;background:var(--tx)}.fin-bullet-key.band{width:12px;height:8px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--up) 34%,transparent)}
-.fin-bullet-row[data-tip]{border-bottom:0;cursor:default}
-.fin-bullet-row{display:grid;grid-template-columns:minmax(72px,110px) minmax(0,1fr);align-items:center;gap:10px;min-height:24px;font-size:var(--fs-cap)}
-.fin-bullet-label{display:flex;align-items:center;gap:6px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fin-bullet-label i{width:7px;height:7px;border-radius:var(--r-sm);flex-shrink:0}
-.fin-bullet-track{position:relative;height:var(--bar-h-lg);border-radius:var(--r-sm);background:var(--panelSolid)}
-.fin-bullet-band{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--up) 18%,transparent);border-radius:var(--r-sm)}
-.fin-bullet-bar{position:absolute;left:0;top:3px;bottom:3px;border-radius:0 3px 3px 0}
-.fin-bullet-target{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--tx);box-shadow:0 0 0 2px var(--panelSolid)}
-@media(max-width:768px){.fin-bullet-row{grid-template-columns:72px minmax(0,1fr);gap:6px}}
 
 /* ===== 프로 대시보드 공통 틀(2026-12-06 사용자 결정 '전 화면에 같은 규칙으로') =====
    머리줄 한 줄(소유주·기준) → 지표 한 줄(칸을 선으로만 나눈 한 판) → 큰 그래프 → 표. 12칸 격자, 짧은 제목, 설명은 말풍선.
@@ -900,7 +879,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-page-entering #main-title,.cb-page-entering #main-title-sub{animation:cbFade calc(var(--dur-page)*.6) var(--ease-page) both}
 @media(max-width:768px){:root{--rise-page:14px}}
 /* 막대 채움 — 왼쪽부터 */
-.is-entering :is(.home-weight-bar i,.fin-bullet-bar,.etf-rank-track>i){transform-origin:left center;animation:cbGrow calc(var(--dur)*2) var(--ease-out) both;animation-delay:calc(var(--stagger)*3)}
+.is-entering :is(.home-weight-bar i,.etf-rank-track>i){transform-origin:left center;animation:cbGrow calc(var(--dur)*2) var(--ease-out) both;animation-delay:calc(var(--stagger)*3)}
 /* 추이 그래프 선은 왼쪽부터 그려지고(pathLength=1 기준) 면은 뒤따라 나타난다. 숫자 카운트업은 cbCountUp(cobalt.js) */
 @keyframes cbDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .is-entering .fin-nw-line{stroke-dasharray:1;animation:cbDraw calc(var(--dur)*2.5) var(--ease-out) both}
@@ -2160,8 +2139,6 @@ button,input,select,textarea{font-family:var(--font-ui)}
 @media(max-width:768px){.boot-mark{width:96px;height:96px}.boot-mark svg{width:58px;height:58px}.boot-title{font-size:var(--fs-card)}}
 @media(prefers-reduced-motion:reduce){.boot-splash,.boot-mark rect,.boot-dots>li{transition:none!important}.boot-dots>li.is-now{animation:none!important}}
 /* 리밸런싱 표(2026-11-23): 손익색(초록/빨강)을 방향에 쓰지 않는다 — 색은 '범위 밖' 줄에만 주황, 방향은 글자(늘리기·줄이기) */
-.fin-rebal-table>div.warn{background:none} /* 범위 밖은 이름 옆 배지 한 곳만(2026-12-06) — 줄 색칠 없음 */
-.fin-rebal-out{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:var(--r-sm);background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn-tx);font-style:normal;font-size:var(--fs-cap);font-weight:700;white-space:nowrap}
 
 /* 결산 표지 핵심 숫자(2026-11-23) */
 /* 결산 표지(2026-12-02 재설계, 사용자 결정) — 한 줄 문장 + 넣은 돈 | 값 변동 두 조각 막대 + 두 금액, 아래에 핵심 숫자 한 줄.
@@ -2289,7 +2266,10 @@ body{font-variant-numeric:tabular-nums}
 @media(hover:none){.cb-tax-quiet-hint.is-hover{display:none}.cb-tax-quiet-hint.is-touch{display:inline}}
 @media(max-width:768px){#cb-tax2 .cb-tax-summary-grid[class*="is-n"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:769px) and (max-width:1439px){#cb-tax2>.cb-tax-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:769px) and (max-width:1439px){#cb-tax2 .cb-tax-summary-grid.is-n4,#cb-tax2 .cb-tax-summary-grid.is-n5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:769px) and (max-width:1439px){#cb-tax2 .cb-tax-summary-grid.is-n5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* 카드 4장은 1280px 이상 한 줄 4칸, 그 아래는 2×2 — 3칸이면 넷째 카드 한 장이 한 줄을 차지했다(2026-12-10 소연 '카드가 한줄 차지하는게 너무 많아').
+   1180px 4칸은 카드가 220px 라 각주가 네 줄이 됐다 */
+@media(min-width:769px) and (max-width:1279px){#cb-tax2 .cb-tax-summary-grid.is-n4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #cb-tax2>.cb-tax-summary-grid>.cb-tax-summary-card{padding:14px;gap:10px;font-size:var(--fs-cap)}
 /* 보조 한 줄은 제목 줄 오른쪽(2026-12-10 소연 '제목 줄로 올리고 우측 정렬해서 카드 높이 줄일 것') */
 .cb-tax-card-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;min-width:0}
@@ -2306,37 +2286,31 @@ body{font-variant-numeric:tabular-nums}
 .cb-tax-card-row>span{color:var(--mut);min-width:0;white-space:nowrap}
 .cb-tax-card-row>b{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--tx)}
 .cb-tax-card-note{margin-top:auto;font-size:var(--fs-cap);line-height:1.45;color:var(--t3)}
-.cb-tax-saving-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
-.cb-tax-saving-row.is-empty{grid-template-columns:1fr}
-.cb-tax-saving-row.is-empty>.cb-tax-harvest{order:2;min-height:0;padding-top:12px;padding-bottom:12px}
-.cb-tax-saving-row.is-empty .cb-tax-hv-empty{margin:6px 0 2px;color:var(--tx)}
-.cb-tax-saving-row.is-empty .cb-tax-hv-note{margin:0}
-@media(min-width:1100px){.cb-tax-saving-row.is-empty .cb-tax-od-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}}
-@media(min-width:1440px){.cb-tax-saving-row.is-empty .cb-tax-od-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 22px}}
-.cb-tax-owner-ded{padding:15px 16px;min-width:0;display:flex;flex-direction:column}
-.cb-tax-od-sub{font-size:var(--fs-cap);color:var(--dim);margin-top:3px}
-.cb-tax-od-list{display:flex;flex-direction:column;gap:14px;margin-top:14px}
-.cb-tax-od-head{display:flex;align-items:baseline;gap:8px;font-size:var(--fs-body)}
-.cb-tax-od-tag{font-size:var(--fs-cap);color:var(--lab)}
-.cb-tax-od-gain{margin-left:auto;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap}
-.cb-tax-od-track{height:var(--bar-h);border-radius:var(--r-sm);background:var(--inner);overflow:hidden;margin:6px 0 4px}
-.cb-tax-od-track>i{display:block;height:100%;background:var(--acc)}
-.cb-tax-od-track>i.is-over{background:var(--dn)}
-.cb-tax-od-row.is-dependent .cb-tax-od-track>i:not(.is-over){background:var(--warn)}
-.cb-tax-od-msg{font-size:var(--fs-cap);color:var(--mut)}
-@media(max-width:900px){.cb-tax-saving-row{grid-template-columns:1fr}}
+/* 손실 상계 후보 | 줄일 때 세금이 적은 순서 — 같은 줄 두 장(2026-12-10 사용자 결정: '팔 때 세금' 한 장으로 합쳤다가 같은 날 '쪼개봐 같은 줄에서', cbTaxSellRowHtml).
+   1280px 이상 나란히(1 : 1.3 — 1280px 에서 두 카드 종목 이름 칸이 약 120px 씩), 그 아래는 위아래(1200px 은 줄일 때 종목 칸이 74px).
+   둘 다 내용이 있으면 높이를 맞추고 안내문은 카드 바닥,
+   빈 카드(까닭 한 줄)는 옆 카드 높이로 늘지 않는다(2026-12-06 카드 압축). 사람별 해외 기본공제 카드는 없앴다(위 카드 각주). */
+.cb-tax-sell-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;margin-top:12px;align-items:stretch}
+@media(max-width:1279px){.cb-tax-sell-row{grid-template-columns:minmax(0,1fr)}}
+.cb-tax-sell-row>:only-child{grid-column:1/-1}
+.cb-tax-harvest,.cb-tax-sell{display:flex;flex-direction:column;padding:14px 16px;min-width:0}
+.cb-tax-harvest.is-empty,.cb-tax-sell.is-empty{align-self:start}
+.cb-tax-harvest>.fin-disclaimer,.cb-tax-sell>.fin-disclaimer{margin-top:auto;padding-top:10px}
+.cb-tax-sell-scope{color:var(--dim);font-size:var(--fs-cap);font-weight:500}
+.cb-tax-sell-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;min-width:0}
+.cb-tax-sell-head>.pro-link{margin-left:auto}
+.cb-tax-sell-sub{margin:4px 0 0;font-size:var(--fs-cap);color:var(--mut)}
+.cb-tax-sell-row .cb-tax-hv-empty,.cb-tax-sell-row .fin-tsell-empty{margin:6px 0 0;font-size:var(--fs-cap);color:var(--mut)}
 /* 손실 상계 후보(2026-11-25 시안) — 예전 '연말 절세 여력' 패널(위 카드와 같은 숫자 다섯 개)을 종목 목록으로 바꿨다 */
-.cb-tax-harvest{padding:15px 16px;min-width:0}
-.cb-tax-hv-head,.cb-tax-hv-row{display:grid;grid-template-columns:minmax(64px,.7fr) minmax(0,2fr) minmax(88px,1fr) minmax(88px,1fr);gap:10px;align-items:center}
-.cb-tax-hv-head{margin-top:12px;padding:0 0 6px;border-bottom:1px solid var(--bd);font-size:var(--fs-cap);color:var(--lab);font-weight:700}
+/* 소유주 칸은 이름 세 글자(44px) — 반쪽 카드라 남는 폭을 종목 이름에 준다(2026-12-10) */
+.cb-tax-hv-head,.cb-tax-hv-row{display:grid;grid-template-columns:44px minmax(0,2fr) minmax(88px,1fr) minmax(88px,1fr);gap:10px;align-items:center}
+.cb-tax-hv-head{margin-top:8px;padding:0 0 6px;border-bottom:1px solid var(--bd);font-size:var(--fs-cap);color:var(--lab);font-weight:700}
 .cb-tax-hv-list{display:flex;flex-direction:column}
 .cb-tax-hv-row{padding:8px 0;border-bottom:1px solid var(--bd);font-size:var(--fs-body);min-width:0}
 .cb-tax-hv-row:last-child{border-bottom:0}
 .cb-tax-hv-head .r,.cb-tax-hv-row .r{text-align:right}
 .cb-tax-hv-name{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cb-tax-hv-zero{color:var(--lab)}
-.cb-tax-hv-empty{margin:14px 0 0;font-size:var(--fs-cap);color:var(--dim)}
-.cb-tax-hv-note{margin-top:auto;padding-top:10px;font-size:var(--fs-cap);color:var(--t3)}
 
 /* ===== 차트 공부(chart2, 2026-11-25 시안) — pages/chart-study.js. 봉·이동평균·거래량·RSI·MACD 를 한 SVG 의 네 칸에, 칸마다 자기 눈금 =====
    오른 봉은 속이 빈 막대(폭 5px 이상), 내린 봉은 꽉 찬 막대 — 색만으로 오르내림을 가르지 않는다. 색은 손익 토큰(--up/--dn). */
@@ -2829,7 +2803,13 @@ i.real{background:var(--acc)}
 .fin-mc-legend i.goal{height:0;border-top:2px dashed var(--warn);background:none}
 .fin-mc-note{margin:10px 0 0;font-size:var(--fs-cap);color:var(--t3)}
 /* 세금 고려 매도 순서(2026-11-25 시안) — 리밸런싱 표 아래 */
-.fin-tsell-head,.fin-tsell-list>li{display:grid;grid-template-columns:22px 70px minmax(0,2.2fr) minmax(96px,1fr) minmax(104px,1fr) minmax(120px,1.1fr);gap:10px;align-items:center}
+.fin-tsell-head,.fin-tsell-list>li{display:grid;grid-template-columns:22px minmax(0,2.2fr) minmax(92px,1fr) minmax(96px,1fr) minmax(104px,1.1fr);gap:10px;align-items:center}
+/* 종목 칸이 두 줄(이름 · 계좌와 세금 종류)이라 숫자는 이름 줄에 맞춘다 */
+.fin-tsell-list>li{align-items:baseline}
+/* 소유주는 종목 칸 앞(반쪽 카드라 칸 하나를 줄였다, 2026-12-10). 계좌·세금 종류는 이름 아래 줄 — 한 줄이면 말줄임에 같이 잘린다 */
+.fin-tsell-who{display:flex;align-items:baseline;gap:8px;min-width:0}
+.fin-tsell-who>.cb-owner-tag{flex:none}
+.fin-tsell-who>.fin-tsell-name{flex:1 1 auto}
 .fin-tsell-head{font-size:var(--fs-cap);color:var(--lab);font-weight:700;padding:4px 0 6px;border-bottom:1px solid var(--bd)}
 .fin-tsell-head .r,.fin-tsell-list .cb-num{text-align:right}
 .fin-tsell-block{margin-top:8px;border:1px solid var(--bd);border-radius:var(--r-md);background:var(--inner);padding:0 12px}
@@ -2849,11 +2829,13 @@ i.real{background:var(--acc)}
 .fin-tsell-list>li:last-child{border-bottom:0}
 .fin-tsell-n{width:20px;height:20px;border-radius:50%;background:var(--inner);display:flex;align-items:center;justify-content:center;font-size:var(--fs-cap);font-weight:700;color:var(--mut)}
 .fin-tsell-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.fin-tsell-name small{margin-left:8px;font-weight:500;font-size:var(--fs-cap);color:var(--lab)}
+.fin-tsell-name small{display:block;margin-top:1px;font-weight:500;font-size:var(--fs-cap);color:var(--lab);white-space:normal}
 .fin-tsell-tax small{display:block;font-size:var(--fs-cap);color:var(--lab)}
 .fin-tsell-tax small.is-warn{color:var(--warn-tx)}
 .fin-tsell-left{margin:6px 0 0;font-size:var(--fs-cap);color:var(--warn-tx)}
-@media (max-width:900px){.fin-tsell-head{display:none}.fin-tsell-list>li{grid-template-columns:22px minmax(0,1fr) auto auto}.fin-tsell-list>li>.cb-owner-tag,.fin-tsell-gain{display:none}}
+@media (max-width:900px){.fin-tsell-head{display:none}.fin-tsell-list>li{grid-template-columns:22px minmax(0,1fr) auto auto}.fin-tsell-who>.cb-owner-tag,.fin-tsell-gain{display:none}}
+/* 휴대폰: 묶음 머리가 두 줄이 되면 펼침 화살표 하나만 다음 줄로 떨어졌다 — 오른쪽 끝에 고정 */
+@media (max-width:768px){.fin-tsell-title{position:relative;padding-right:18px}.fin-tsell-title>span.fin-tsell-caret{position:absolute;right:2px;top:18px;margin:0}}
 @media (max-width:1100px){.fin-mc-body{grid-template-columns:1fr}}
 
 /* 시세 바뀜 표시(2026-11-25 시안) — liveFlashApply 가 붙인다. 0.6초 동안 옅은 바탕만, 글자색·크기는 그대로. */
@@ -2904,6 +2886,98 @@ i.real{background:var(--acc)}
   body.rep-printing .rep-inner{grid-template-columns:minmax(0,5fr) minmax(0,6fr)!important;max-width:none}
   body.rep-printing .rep-inner.is-single{grid-template-columns:minmax(0,1fr)!important}
   body.rep-printing .rep-diff{max-height:none!important;overflow:visible!important}
+}
+/* ===== 매크로 비중 제안(2026-12-10 사용자 결정 — 목표 비중 카드 대신, pages/macro-tilt.js mtlCardHtml) =====
+   국면·트리거 띠 → 핵심 숫자 여섯 칸 → 새 돈 줄 → 자산군 표(기준·현재·제안·기울기·판단·새 돈·근거) → 기준 비중·설정 → 종목 분류.
+   과다·부족은 판단 칸 배지 한 곳만(줄 색칠 없음 — 리밸런싱 표 2026-12-06 규칙과 같다). 색은 토큰만. */
+.mtl .fin-section-head>small{max-width:760px}
+.mtl-state{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px 12px;border:1px solid var(--bd);border-radius:var(--r-md);font-size:var(--fs-cap);color:var(--mut);line-height:1.6}
+.mtl-state>span{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
+.mtl-state b{color:var(--tx);font-weight:var(--fw-strong)}
+/* 칩 바탕은 불투명(--bg1 섞기) — 카드 왼쪽 위 유리 빛(sheen) 위에서도 글자 대비가 떨어지지 않게 */
+.mtl-chip{display:inline-block;padding:1px 8px;border-radius:var(--r-sm);font-size:var(--fs-cap);font-weight:var(--fw-heavy);color:var(--lab);background:color-mix(in srgb,var(--t3) 14%,var(--bg1));white-space:nowrap}
+.mtl-chip.is-dn{color:var(--warn-tx);background:color-mix(in srgb,var(--warn) 16%,var(--bg1))}
+.mtl-chip.is-up{color:var(--up);background:color-mix(in srgb,var(--up) 14%,var(--bg1))}
+.mtl-chip.is-on{color:var(--acc-tx);background:color-mix(in srgb,var(--acc) 14%,var(--bg1));font-weight:var(--fw-strong)}
+.mtl-dim{color:var(--lab)}
+.mtl-off{margin:6px 2px 0;font-size:var(--fs-cap);color:var(--lab);line-height:1.6}
+.mtl-notes{margin:6px 2px 0}
+.mtl-notes>p{margin:2px 0;font-size:var(--fs-cap);color:var(--warn-tx);line-height:1.55}
+.mtl .is-wait{color:var(--warn-tx);font-weight:var(--fw-strong)}
+.mtl-nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0 0}
+.mtl-num{display:flex;flex-direction:column;gap:3px;min-width:0;padding:10px 12px;border:1px solid var(--bd);border-radius:var(--r-md)}
+.mtl-num-name{font-size:var(--fs-cap);color:var(--mut);font-weight:var(--fw-strong)}
+.mtl-num>b{font:800 var(--fs-title)/1.15 var(--font-num);letter-spacing:-.02em;color:var(--tx);word-break:keep-all}
+.mtl-num>small{font-size:var(--fs-cap);color:var(--lab);line-height:1.45;word-break:keep-all}
+.mtl-num>small.mtl-num-x{color:var(--mut)}
+.mtl-num>small.mtl-num-what{margin-top:auto;padding-top:3px}
+.mtl-num.is-wait{border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+.mtl-num.is-off{border-style:dashed}
+.mtl-num.is-off>b{color:var(--lab)}
+.mtl .fin-newmoney{margin:10px 0 4px}
+.mtl-empty{margin:8px 2px 0;font-size:var(--fs-cap);color:var(--warn-tx)}
+.mtl-table{margin-top:6px;min-width:0}
+.mtl-tr{display:grid;grid-template-columns:minmax(104px,1.1fr) 62px 62px 62px 70px minmax(120px,1fr) 92px minmax(220px,3.2fr);gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--bd);font-size:var(--fs-body)}
+.mtl-tr:last-child{border-bottom:0}
+.mtl-tr.mtl-th{padding:6px 2px;font-size:var(--fs-cap);font-weight:var(--fw-strong);color:var(--lab)}
+.mtl-tr .r{text-align:right}
+/* 오른쪽 맞춤 숫자 칸 바로 뒤의 칸(판단·근거)은 띄운다 — 붙으면 '+2.9%p 부족'·'₩3,458,406 불리 국면'처럼 한 덩어리로 읽힌다(2026-12-10 소연).
+   판단은 칸 가운데(최소 120px) — 왼쪽에 붙이면 18px 띄워도 기울기 숫자에 붙어 보였다('판단 칼럼이 기울기랑 너무 붙어있자나'). 머리글도 같은 칸이라 함께 움직인다 */
+.mtl-tr>:nth-child(6){text-align:center}
+.mtl-tr>:nth-child(8){padding-left:28px}
+.mtl-name{display:flex;align-items:center;gap:7px;min-width:0;font-weight:var(--fw-strong);word-break:keep-all}
+.mtl-name>i{flex:none;width:9px;height:9px;border-radius:var(--r-sm)}
+.mtl-tr b{font-weight:var(--fw-heavy)}
+.mtl-judge{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.mtl-judge small{font-size:var(--fs-cap);color:var(--lab);line-height:1.35;font-variant-numeric:tabular-nums}
+.mtl-j{display:inline-block;padding:1px 8px;border-radius:var(--r-sm);font-style:normal;font-size:var(--fs-cap);font-weight:var(--fw-heavy);color:var(--lab)}
+.mtl-j.is-over,.mtl-j.is-under{color:var(--warn-tx);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.mtl-why{min-width:0;font-size:var(--fs-cap);line-height:1.5;word-break:keep-all}
+.mtl-why>b{display:block;font-weight:var(--fw-strong);color:var(--tx)}
+.mtl-why>small{display:block;color:var(--lab)}
+.mtl-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd);font-size:var(--fs-cap);color:var(--mut)}
+.mtl-foot>span{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.mtl-foot .cb-btn{min-height:28px;padding:3px 10px;font-size:var(--fs-cap)}
+.mtl-sum{margin-left:auto;color:var(--tx);font-weight:var(--fw-heavy)}
+.mtl-cfg>summary,.mtl-cls>summary{list-style:none;cursor:pointer}
+.mtl-cfg>summary::-webkit-details-marker,.mtl-cls>summary::-webkit-details-marker{display:none}
+.mtl-link{font-size:var(--fs-cap);font-weight:var(--fw-strong);color:var(--acc-tx);white-space:nowrap}
+.mtl-link::after{content:"";display:inline-block;width:0;height:0;margin-left:5px;vertical-align:2px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;transition:transform var(--dur-fast) var(--ease-out)}
+details:not([open])>summary .mtl-link::after{transform:rotate(-90deg)}
+.mtl-cfg[open]{flex-basis:100%;order:9}
+.mtl-cfg-t{width:100%;margin-top:8px;border-collapse:collapse;font-size:var(--fs-cap)}
+.mtl-cfg-t th,.mtl-cfg-t td{padding:5px 6px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+.mtl-cfg-t th:first-child{text-align:left;color:var(--mut);font-weight:var(--fw-strong)}
+.mtl-cfg-t thead th{color:var(--lab);font-weight:var(--fw-strong)}
+.mtl-cls{margin-top:10px;border:1px solid var(--bd);border-radius:var(--r-md);padding:0 12px}
+.mtl-cls>summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:9px 0;font-size:var(--fs-cap);color:var(--mut)}
+.mtl-cls[open]{padding-bottom:8px}
+.mtl-cls[open]>summary{border-bottom:1px solid var(--bd)}
+.mtl-cls-head,.mtl-cls-row{display:grid;grid-template-columns:minmax(150px,1.3fr) 110px minmax(190px,2fr) 150px;gap:10px;align-items:center}
+.mtl-cls-head{padding:6px 0;font-size:var(--fs-cap);font-weight:var(--fw-strong);color:var(--lab);border-bottom:1px solid var(--bd)}
+.mtl-cls-head .r,.mtl-cls-row .r{text-align:right}
+.mtl-cls-row{padding:7px 0;border-bottom:1px solid var(--bd);font-size:var(--fs-body)}
+.mtl-cls-row:last-of-type{border-bottom:0}
+.mtl-cls-row>span{min-width:0;word-break:keep-all}
+.mtl-cls-row small{display:block;font-size:var(--fs-cap);color:var(--lab)}
+.mtl-cls-nm{font-weight:var(--fw-strong)}
+.mtl-cls-row select{width:100%;min-height:30px}
+.fin-tsell-empty{margin:4px 2px 2px;font-size:var(--fs-body);color:var(--mut)}
+@media(max-width:1365px){.mtl-nums{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1250px){
+  .mtl-tr{grid-template-columns:minmax(96px,1.2fr) 58px 58px 58px 66px minmax(112px,1fr) 88px}
+  .mtl-tr>.mtl-why{grid-column:1/-1;padding-left:16px}
+  .mtl-th>span:last-child{display:none}
+}
+@media(max-width:900px){.mtl-cls-head{display:none}.mtl-cls-row{grid-template-columns:minmax(0,1fr) auto}.mtl-cls-row>span:nth-child(3){grid-column:1/-1}.mtl-cls-row>span:nth-child(4):empty{display:none}}
+@media(max-width:768px){
+  .mtl-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mtl-tr{grid-template-columns:minmax(0,1fr) 52px 52px 96px;gap:8px}
+  .mtl-tr>:nth-child(2),.mtl-tr>:nth-child(5),.mtl-tr>:nth-child(7){display:none}
+  .mtl-tr>.mtl-why{padding-left:0}
+  .mtl .fin-section-head>small{max-width:none;text-align:left}
+  .mtl-sum{margin-left:0}
+  .mtl .fin-newmoney{display:none}
 }
 /* ===== 리퀴드 글래스(2026-11-24 도입, 2026-11-25 사용자 결정으로 진짜 반투명으로 강화) =====
    카드 = 대각선 빛 반사(--glass-sheen) + 색 없는 반투명 바탕(--glass) + 뒤 흐림(--glass-blur) + 윗변·왼변 빛줄(--glass-hi·--glass-side)
@@ -2987,8 +3061,6 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;appearance
 input[type=number]:hover::-webkit-inner-spin-button,input[type=number]:focus::-webkit-inner-spin-button{opacity:1}
 input[type=number]::-webkit-inner-spin-button:hover{background-color:var(--acc)}
 input[type=number]:disabled::-webkit-inner-spin-button,input[type=number][readonly]::-webkit-inner-spin-button{display:none}
-/* 리밸런싱 목표 비중 칸 — 화살표가 숫자를 가리지 않게 넓힌다(44 → 58px) */
-.fin-target-inputs input{flex-basis:58px;width:58px;padding-right:4px}
 /* 체크박스·라디오도 테마 강조색 */
 input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 /* 적립식 보기 '보유 목록에서 수정 ›' — 글자 링크 모양(스타일이 빠져 브라우저 기본 회색 버튼으로 보였다) */
@@ -3007,7 +3079,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .fin-ice-seg.l1{background:color-mix(in srgb,var(--own) 26%,transparent);box-shadow:inset 0 3px 0 var(--own),inset -2px 0 0 var(--ice-gap),inset 0 -2px 0 var(--ice-gap)}
 .fin-ice-seg.l3{box-shadow:inset -2px 0 0 var(--ice-gap)}
 /* 막대 바탕(리밸런싱 '현재 vs 목표', 계좌 트리 소유주 줄)도 검은 판 대신 글자색을 옅게 깐 바탕 */
-.fin-bullet-track,.fin-tree-row.lv0 .fin-tree-bar{background:color-mix(in srgb,var(--t1) 9%,transparent)}
+.fin-tree-row.lv0 .fin-tree-bar{background:color-mix(in srgb,var(--t1) 9%,transparent)}
 /* 보유 목록 자산군 합계 줄(원화 기준 · 총 평가 · 수익)은 오른쪽 정렬 — 머리 제목이 sr-only 라 왼쪽에 혼자 붙어 보였다(2026-11-25 사용자 요청). 휴대폰은 style.css 의 왼쪽 정렬 규칙을 그대로 둔다. */
 #view-holdings .holdings-group .pt-group-header{justify-content:flex-end}
 /* ===== 휴대폰 핵심만 — 아래 탭 5개(2026-11-27 사용자 결정 B안) =====

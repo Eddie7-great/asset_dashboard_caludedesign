@@ -157,27 +157,43 @@ function cbTaxOwnerDeductionRows(buckets, owners, deduction, dependentLimit, rat
     return {owner, gain, cap, dependent, over, room, used:cap>0?Math.max(0,Math.min(1,gain/cap)):0, due:Math.round(taxOver*(Number(rate)||0))};
   });
 }
-function cbTaxOwnerDeductionHtml(rows){
-  const body=(rows||[]).map(r=>{
-    const msg=r.dependent
-      ? (r.over>0
-          ? `부양가족 소득 기준 <b style="color:var(--dn)">${cbKrw(r.over)} 초과</b> — 다음 해 연말정산에서 부양가족 공제를 못 받을 수 있음`
-          : `부양가족 소득 기준까지 <b style="color:var(--up)">${cbKrw(r.room)}</b> — 넘으면 다음 해 연말정산 부양가족 공제 제외`)
-      : (r.over>0
-          ? `공제 초과 <b style="color:var(--dn)">${cbKrw(r.over)}</b> · 예상 세액 ${cbKrw(r.due)}`
-          : `남은 공제 <b style="color:var(--up)">${cbKrw(r.room)}</b> — 이만큼 이익을 실현해도 양도세 0`);
-    return `<div class="cb-tax-od-row${r.dependent?' is-dependent':''}">
-        <div class="cb-tax-od-head">${cbOwnerTag(r.owner)}<span class="cb-tax-od-tag">${r.dependent?'부양가족 기준 '+cbKrw(r.cap):'기본공제 '+cbKrw(r.cap)}</span><span class="cb-tax-od-gain">실현 ${r.gain?((r.gain>0?'+':'')+cbKrw(r.gain)):cbKrw(0)}</span></div>
-        <div class="cb-tax-od-track"><i class="${r.over>0?'is-over':''}" style="width:${(r.used*100).toFixed(1)}%"></i></div>
-        <div class="cb-tax-od-msg">${msg}</div>
+// 사람별 해외 기본공제는 위 '해외 기본공제' 카드 하나로 본다(2026-12-10 사용자 결정 '소유주별 해외공제 카드는 상단과 중복') —
+// 따로 있던 사람별 카드에만 보이던 것을 그 카드 각주·말풍선에 남긴다. ① 전체 보기에서 올해 실현 기록이 없는 사람의 공제(카드의
+// '남은 공제'는 기록 있는 사람만 더한다) ② 부양가족(자녀1)이 소득 기준을 넘었을 때의 경고(넘지 않았으면 '양도세 0' 안내를 쓰지 않고 기준만).
+// 기록 있는 사람이 둘 이상이면 사람별 남은 공제를 '남은 공제' 말풍선(tip)에. rows = cbTaxOwnerDeductionRows, recorded = 기록 있는 소유주 이름.
+function cbTaxDeductionNotes(rows, recorded, deduction, all){
+  const has=new Set(recorded||[]), list=rows||[], ded=Number(deduction)||0;
+  const none=all?list.filter(r=>!has.has(r.owner)):[], plain=none.filter(r=>!r.dependent), dep=none.filter(r=>r.dependent);
+  const lines=[];
+  if(none.length) lines.push(`실현 기록 없는 ${[plain.length?`${plain.map(r=>cbEsc(r.owner)).join('·')} ${cbKrw(ded)}${plain.length>1?'씩':''}`:'',
+    ...dep.map(r=>`${cbEsc(r.owner)}\u00a0${cbKrw(r.cap)}(부양가족 기준까지)`)].filter(Boolean).join(' · ')}`);
+  const over=list.filter(r=>r.dependent&&r.over>0);
+  over.forEach(r=>lines.push(`<b style="color:var(--dn)">${cbEsc(r.owner)} 부양가족 소득 기준 ${cbKrw(r.over)} 초과</b> — 다음 해 연말정산 부양가족 공제 제외될 수 있음`));
+  const rec=list.filter(r=>has.has(r.owner));
+  const tip=all&&rec.length>1?rec.map(r=>`${r.owner} ${cbKrw(Math.max(0,ded-Math.max(0,r.gain)))}${r.dependent?`(부양가족 기준까지 ${cbKrw(r.room)})`:''}`).join(' · '):'';
+  return {lines, tip, depOver:over.length>0};
+}
+// 손실 상계 후보 | 줄일 때 세금이 적은 순서 — 같은 줄 두 장(2026-12-10 사용자 결정: 한 장으로 합쳤다가 같은 날 '쪼개봐 같은 줄에서').
+// 1280px 이상 나란히(1 : 1.3), 그 아래는 위아래. 둘 다 내용이 있으면 높이를 맞추고, 빈 카드(까닭 한 줄)는
+// 옆 카드 높이로 늘어나지 않는다(2026-12-06 '카드 압축'). sellHtml = mtlTaxSellHtml(소유주) → finTaxAwareSellHtml 카드(빈 문자열이면 없음).
+function cbTaxHarvestCardHtml(harvestRows, scope){
+  const rows=harvestRows||[];
+  return `<div class="cb-panel cb-tax-harvest${rows.length?'':' is-empty'}">
+        <div class="cb-tax-sell-head"><span class="cb-panel-title"><span data-tip="해외 일반계좌 종목 중 지금 평가손실인 것입니다. 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다. 합계는 위 '해외 기본공제' 카드에 있습니다.">손실 상계 후보</span> <span class="cb-tax-sell-scope">· ${cbEsc(scope)}</span></span></div>
+        ${rows.length?`<p class="cb-tax-sell-sub">해외 일반계좌 · 팔면 줄일 수 있는 세금(종목별 최대) · 같은 사람끼리만 상계</p>
+        <div class="cb-tax-hv-head" aria-hidden="true"><span>소유주</span><span>종목</span><span class="r">평가손실</span><span class="r">줄일 세금</span></div>
+        <div class="cb-tax-hv-list">${rows.map(x=>`<div class="cb-tax-hv-row">
+            <span>${cbOwnerTag(x.owner)}</span>
+            <span class="cb-tax-hv-name" data-overflow-tip="${cbEsc(x.i.name||x.i.tkr)}" data-overflow-watch>${cbFlagCell({cls:cbCls(x.i),i:x.i},22,13)}${cbEsc(x.i.name||x.i.tkr)}</span>
+            <b class="cb-num r" style="color:var(--dn)">−${cbKrw(x.lossAbs)}</b>
+            ${x.save>0?`<b class="cb-num r" style="color:var(--up)">${cbKrw(x.save)}</b>`:`<span class="r cb-tax-hv-zero" data-tip="이 사람의 해외 실현이익이 아직 기본공제 안이라(또는 앞 종목 손실로 이미 다 상계돼) 팔아도 줄어드는 세금이 없습니다">—</span>`}
+          </div>`).join('')}</div>
+        <small class="fin-disclaimer">지금 평가손실 기준입니다. 실제 매도 전에 수수료·환율·세법 적용 여부를 확인하세요.</small>`
+        :'<p class="cb-tax-hv-empty">지금 평가손실인 해외 일반계좌 종목이 없습니다.</p>'}
       </div>`;
-  }).join('');
-  const depTip='부양가족 기본공제는 그 사람의 연간 소득금액이 기준 이하일 때만 됩니다. 해외주식 양도차익도 여기에 들어갑니다. 이자·배당·근로소득은 이 앱이 모르니 함께 확인하세요.';
-  return `<div class="cb-panel cb-tax-owner-ded">
-      <div class="cb-panel-title">소유주별 해외 기본공제</div>
-      <div class="cb-tax-od-sub">기본공제는 사람마다 따로 · 가족끼리 나눠 쓸 수 없음${(rows||[]).some(r=>r.dependent)?` · <span data-tip="${cbEsc(depTip)}">자녀는 부양가족 소득 기준으로</span>`:''}</div>
-      <div class="cb-tax-od-list">${body||'<div class="fin-empty">소유주가 없습니다.</div>'}</div>
-    </div>`;
+}
+function cbTaxSellRowHtml(harvestRows, sellHtml, scope){
+  return `<div class="cb-tax-sell-row">${cbTaxHarvestCardHtml(harvestRows, scope)}${sellHtml||''}</div>`;
 }
 function cbNiceStep(raw){
   raw = Math.max(raw||1, 1);
@@ -458,9 +474,11 @@ function cbRenderTax(){
   const harvestRows = cbTaxHarvestRows(taxSummary.buckets, harvestCandidates, taxSummary.foreignRate);
   const dependentLimit = _taxRuleValue('dependent.basicDeductionIncomeLimitKrw', null, year);
   const ownerDedRows = cbTaxOwnerDeductionRows(taxSummary.buckets, _cbTaxOwner==='전체'?OWNERS:[_cbTaxOwner], taxSummary.foreignDeduction, dependentLimit, taxSummary.foreignRate);
+  const dedNotes = cbTaxDeductionNotes(ownerDedRows, taxSummary.buckets.filter(b=>!b.isLegacy).map(b=>b.label), taxSummary.foreignDeduction, _cbTaxOwner==='전체');
   // 부양가족(자녀1)의 남은 250만 공제는 '세금 없이'는 맞지만, 실현하면 부양가족 소득 기준(100만)에 걸릴 수 있다 — '남은 공제'에 든 몫을 밝힌다(2026-11-24 규칙).
+  // 이미 기준을 넘었으면 넘은 금액 경고(dedNotes)만 둔다 — 같은 사람 이야기를 두 줄로 하지 않는다.
   const depRoom = dependentLimit>0 ? taxSummary.buckets.filter(b=>!b.isLegacy&&CB_TAX_DEPENDENT_OWNERS.includes(b.label)).reduce((s,b)=>s+(Number(b.deductionRoom)||0),0) : 0;
-  const depRoomNote = depRoom>0 ? `남은 공제 중 ${CB_TAX_DEPENDENT_OWNERS.map(cbEsc).join('·')} 몫 ${cbKrw(depRoom)} — 실현하면 부양가족 공제에 영향` : '';
+  const depRoomNote = depRoom>0 && !dedNotes.depOver ? `남은 공제 중 ${CB_TAX_DEPENDENT_OWNERS.map(cbEsc).join('·')} 몫 ${cbKrw(depRoom)} — 실현하면 부양가족 공제에 영향` : '';
   const historyList = _cbTaxMonthFilter
     ? list.filter(t=>parseInt(String(t.month).split('-')[1]||'0')===_cbTaxMonthFilter)
     : list;
@@ -500,10 +518,10 @@ function cbRenderTax(){
     {quiet:!(deductionUsePct>0)&&!(harvest.loss>0), card:{tone:'var(--warn)', title:'해외 기본공제', sub:'사용률 · 손실 상계 여력',
         heroLab:'공제 사용률', hero:`${deductionUsePct.toFixed(1)}%`, heroTone:'var(--warn-tx)',
         bar:deductionUsePct,
-        rows:[['남은 공제', cbKrw(deductionRoom)],
+        rows:[[dedNotes.tip?`<span data-tip="사람마다 따로라 가족끼리 나눠 쓸 수 없습니다 — ${cbEsc(dedNotes.tip)}">남은 공제</span>`:'남은 공제', cbKrw(deductionRoom)],
           [`<span data-tip="해외 일반계좌 종목의 지금 평가손실입니다(${harvest.count}종목). 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다.">평가손실</span>`, harvest.loss>0?'−'+cbKrw(harvest.loss):cbKrw(0), harvest.loss>0?'color:var(--dn)':'color:var(--lab)'],
           ['<span data-tip="연말 전에 평가손실 종목을 팔면 줄일 수 있는 세금의 최대치 — 소유주마다 \'손실\'과 \'공제를 넘은 과세표준\' 중 작은 쪽 × 세율. 같은 사람끼리만 상계됩니다.">줄일 세금</span>', harvest.save>0?'최대 '+cbKrw(harvest.save):'—', harvest.save>0?'color:var(--up)':'color:var(--lab)']],
-        note:[harvest.loss>0&&!(harvest.save>0)?'공제 안이라 팔아도 줄어드는 세금 없음':'', depRoomNote].filter(Boolean).join('<br>')}},
+        note:[harvest.loss>0&&!(harvest.save>0)?'공제 안이라 팔아도 줄어드는 세금 없음':'', depRoomNote, ...dedNotes.lines].filter(Boolean).join('<br>')}},
     {quiet:genDom===0, card:{tone:CB_CLS.kr.color, title:'일반 · 국내주식', sub:'소액주주 비과세',
         heroLab:'예상 양도세액', hero:cbKrw(0), heroTone:'var(--lab)',
         rows:[['실현손익', (genDom>0?'+':'')+cbKrw(genDom), cbUpDn(genDom)],
@@ -530,7 +548,6 @@ function cbRenderTax(){
     ${cbTaxQuietHtml(taxQuiet.map(c=>c.card))}
     ${taxSummary.legacy?`<div class="cb-panel" role="note" style="margin-top:10px;padding:10px 13px;border-left:3px solid var(--warn);font-size:var(--fs-cap);color:var(--mut);line-height:1.55"><b style="color:var(--warn-tx)">소유주 미지정 기록 별도 추정</b> · 해외 일반 ${cbKrw(taxSummary.legacy.genFgn)}, ISA ${cbKrw(taxSummary.legacy.isaNet)}, 예상세액 ${cbKrw(taxSummary.legacyDue)}. 어느 사람의 공제를 사용했는지 알 수 없어 하나의 별도 버킷으로 계산했습니다. 기록을 수정해 실제 소유주를 지정하세요.</div>`:''}
     <!-- 월별 실현손익 + 누적 손익·예상 세액 추이 (마우스 오버 시 월별 상세) -->
-    ${cbTaxSavingPanelHtml(year)}
     <div class="cb-panel" style="margin-top:12px;padding:16px 18px 10px">
       <div style="display:flex;gap:14px;margin-bottom:8px;font-size:var(--fs-cap);color:var(--mut);flex-wrap:wrap">
         <span class="cb-panel-title"><span data-tip="달에 마우스를 올리면 국내·전체 누적과 예상 세액까지 보입니다. 달을 누르면(Enter) 아래 내역이 그 달만 보입니다.">${year}년 월별 실현손익 · 누적 추이</span> <span style="color:var(--dim)">· 달을 누르면 내역 필터</span></span>
@@ -541,7 +558,8 @@ function cbRenderTax(){
       </div>
       <div class="cb-chart-scroll">${cbTaxChartSvg(1120,320,list,year)}</div>
     </div>
-    <!-- 하단: 실현손익 내역 + [손실 상계 후보 | 소유주별 해외 기본공제] -->
+    <!-- 하단: 실현손익 기록 → [손실 상계 후보 | 줄일 때 세금이 적은 순서] 같은 줄 두 장 → 연말 절세 체크.
+         사람별 해외 기본공제 카드는 없앴다(2026-12-10 사용자 결정 '상단과 중복' — 각주는 위 '해외 기본공제' 카드에). -->
     <div class="cb-tax-bottom-grid">
       <div class="cb-panel cb-tax-history-panel" style="padding:14px 16px;min-width:0">
         <!-- 제목 · 입력 줄 · 월 필터 · 거래내역 가져오기를 한 줄에 — 폭이 모자라면 입력 줄이 다음 줄로 내려간다 -->
@@ -597,23 +615,10 @@ function cbRenderTax(){
             </details>`).join('') || '<div style="padding:16px;text-align:center;color:var(--dim);font-size:var(--fs-cap)">기록된 실현손익이 없습니다.</div>'}
         </div></div>
       </div>
-      <!-- 손실 상계 후보가 없으면 한 줄 카드로 기본공제 아래에, 기본공제는 넓게 4명 가로(2026-12-06 Eddie '카드 압축' — 빈 카드가 옆 카드 높이만큼 늘어났다) -->
-      <div class="cb-tax-saving-row${harvestRows.length?'':' is-empty'}">
-      <div class="cb-panel cb-tax-saving-panel cb-tax-harvest">
-        <div class="cb-panel-title"><span data-tip="해외 일반계좌 종목 중 지금 평가손실인 것입니다. 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다. 합계는 위 '해외 기본공제' 카드에 있습니다.">손실 상계 후보</span>${ownerSuffix}</div>
-        <div class="cb-tax-od-sub">해외 일반계좌 · 팔면 줄일 수 있는 세금(종목별 최대) · 같은 사람끼리만 상계</div>
-        ${harvestRows.length?`<div class="cb-tax-hv-head" aria-hidden="true"><span>소유주</span><span>종목</span><span class="r">평가손실</span><span class="r">줄일 세금</span></div>
-        <div class="cb-tax-hv-list">${harvestRows.map(x=>`<div class="cb-tax-hv-row">
-            <span>${cbOwnerTag(x.owner)}</span>
-            <span class="cb-tax-hv-name" data-overflow-tip="${cbEsc(x.i.name||x.i.tkr)}" data-overflow-watch>${cbFlagCell({cls:cbCls(x.i),i:x.i},22,13)}${cbEsc(x.i.name||x.i.tkr)}</span>
-            <b class="cb-num r" style="color:var(--dn)">−${cbKrw(x.lossAbs)}</b>
-            ${x.save>0?`<b class="cb-num r" style="color:var(--up)">${cbKrw(x.save)}</b>`:`<span class="r cb-tax-hv-zero" data-tip="이 사람의 해외 실현이익이 아직 기본공제 안이라(또는 앞 종목 손실로 이미 다 상계돼) 팔아도 줄어드는 세금이 없습니다">—</span>`}
-          </div>`).join('')}</div>`:'<p class="cb-tax-hv-empty">지금 평가손실인 해외 일반계좌 종목이 없습니다.</p>'}
-        <div class="cb-tax-hv-note">지금 평가손실 기준입니다. 실제 매도 전에 수수료·환율·세법 적용 여부를 확인하세요.</div>
-      </div>
-      ${cbTaxOwnerDeductionHtml(ownerDedRows)}
-      </div>
     </div>
+    ${cbTaxSellRowHtml(harvestRows, typeof mtlTaxSellHtml==='function'?mtlTaxSellHtml(_cbTaxOwner==='전체'?null:_cbTaxOwner):'', _cbTaxOwner==='전체'?'가구 전체':_cbTaxOwner)}
+    <!-- 연말 절세 체크는 실현손익 카드들 아래(2026-12-10 사용자 결정 '실현손익과 관련한걸 먼저') -->
+    ${cbTaxSavingPanelHtml(year)}
     ${typeof assetTaxRuleDisclosureHtml==='function'?assetTaxRuleDisclosureHtml('capitalGains',year):''}
     ${typeof assetTaxRuleDisclosureHtml==='function'?assetTaxRuleDisclosureHtml('taxSaving',year):''}`;
 }

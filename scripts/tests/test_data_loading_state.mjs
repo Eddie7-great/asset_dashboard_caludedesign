@@ -75,6 +75,7 @@ const context = {
   _normalizeCfImport: value => value || null,
   _normalizeTradeLog: value => Array.isArray(value) ? value : [],
   _normalizeWatchlist: value => Array.isArray(value) ? value : [],
+  _normalizeMacroTilt: value => value || null,
   _normalizeCfBudget: value => value || null,
   _normalizeMonthlyPLRows: value => value,
   _normalizeCfRows: value => value,

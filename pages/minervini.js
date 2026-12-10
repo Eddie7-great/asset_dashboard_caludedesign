@@ -416,7 +416,8 @@ const TRD_Q = {roe:15, netDebtFcf:2, marginBand:10, fcfYears:4};   // ROE 5년 �
 const TRD_PE_BAND = 1.1;                                           // 자기 5년 중앙 PER 의 110% 이하면 '비싸지 않음' (앱 기준)
 // 그레이엄 방어적 투자자 기준(《현명한 투자자》 14장): 유동비율 2↑ · 장기부채 < 운전자본 · 10년 흑자 · 20년 배당 · 10년 이익 3분의 1↑ 성장 · 3년 평균 이익 PER 15↓ · PER×PBR 22.5↓
 const GRH = {curRatio:2, years:10, divYears:20, growth:33, pe:15, pepb:22.5};
-function trdMacro(M){
+// now(선택) = 그때 기준으로 '오래됨'을 가린다 — 기본은 지금. 매크로 비중 제안이 지나간 날의 판정(M.hist)을 그날 기준으로 다시 잰다.
+function trdMacro(M, now){
   if (!M) return {light:'n', word:'자료 없음', items:[], size:1, text:'시장 자료를 받지 못해 크기 조정을 하지 않았습니다'};
   // short — 매크로 카드에 적는 한 줄 설명(판정 기준 위주, 2026-12-07 Eddie '카드 설명 컴팩트하게'). 긴 설명(tip)은 카드에 마우스를 올리면 보인다.
   const it = (key, name, light, text, tip, lens, src=null, short='') => ({key, name, light, text, tip, lens, src, short});
@@ -445,14 +446,21 @@ function trdMacro(M){
     items.push(it('sahm','침체 경보 (삼의 법칙)', M.sahm.now>=TRD_MACRO_X.sahm ? 'r' : 'g', `${f(M.sahm.now)}%p · 기준 ${f(TRD_MACRO_X.sahm)}`, `실업률 3개월 평균이 지난 12개월 최저보다 ${TRD_MACRO_X.sahm}%p 이상 오르면 침체가 이미 시작된 경우가 많았다(연준 경제학자 클로디아 삼, 2019). 기준 숫자는 원문 그대로 · 월 1회 발표`, 'eco', src('SAHMREALTIME'), `실업률이 12개월 저점보다 ${TRD_MACRO_X.sahm}%p 오르면 빨강`));
   if (M.vix && Number.isFinite(M.vix.now))
     items.push(it('vix','시장의 겁 (VIX)', M.vix.now>=TRD_MACRO_X.vixHot ? 'r' : M.vix.now>=TRD_MACRO_X.vixWarm ? 'y' : 'g', `VIX ${f(M.vix.now,1)}`, `앞으로 한 달 S&P 500 이 얼마나 출렁일지 옵션 가격에 담긴 예상치. ${TRD_MACRO_X.vixWarm} 아래 평온, ${TRD_MACRO_X.vixWarm}~${TRD_MACRO_X.vixHot} 불안(노랑), ${TRD_MACRO_X.vixHot} 이상 공포(빨강) — 시장 관례이며 공식 기준이 아님`, 'val', src('VIXCLS'), `${TRD_MACRO_X.vixWarm} 아래 평온 · ${TRD_MACRO_X.vixHot} 이상 공포(빨강)`));
-  const reds = items.filter(x=>x.light==='r').length, spxRed = items.some(x=>x.key==='spx' && x.light==='r');
+  // 오래된 자료(지표마다 공표 주기에 맞춘 기한 staleDays 를 넘겨 새 관측 없음)는 카드에 '오래됨'으로 남기고 판정에서 뺀다(2026-12-10 — 옛 값을 새 값처럼 세지 않는다).
+  const t = Number.isFinite(now) ? now : Date.now();
+  items.forEach(x=>{ const s = x.src; if (!s || !s.date) return; const [y,m,d] = String(s.date).split('-').map(Number);
+    x.stale = Math.floor((t - Date.UTC(y,m-1,d)) / 86400000) > (Number(s.staleDays) || 7); });
+  const live = items.filter(x=>!x.stale);
+  const reds = live.filter(x=>x.light==='r').length, greens = live.filter(x=>x.light==='g').length, spxRed = live.some(x=>x.key==='spx' && x.light==='r');
   // 유동성이 첫째 — 앞으로의 금리와 연준 자산이 둘 다 빨강이면 다른 신호와 상관없이 방어
-  const liqRed = ['fed','bs'].every(k=>items.some(x=>x.key===k && x.light==='r'));
-  const light = reds>=3 || spxRed || liqRed ? 'r' : reds===2 ? 'y' : 'g';
+  const liqRed = ['fed','bs'].every(k=>live.some(x=>x.key===k && x.light==='r'));
+  const judged = live.filter(x=>x.light!=='n').length, staleOut = items.filter(x=>x.stale && x.light!=='n').length;
+  // 판정할 카드가 하나도 없으면(모두 오래됨) 보류 — 빨강이 없다고 '공격'으로 읽지 않는다
+  const light = !judged ? 'n' : reds>=3 || spxRed || liqRed ? 'r' : reds===2 ? 'y' : 'g';
   const size = light==='r' ? 0 : light==='y' ? 0.5 : 1;
-  const word = {g:'공격해도 되는 시장', y:'조심할 시장', r:'새로 사지 않는 시장'}[light];
-  const text = {g:'평소 크기로 삽니다', y:'새 매수는 절반 크기, 손절은 짧게', r:'새 매수를 멈추고 가진 종목은 손절 규칙만 지킵니다'}[light];
-  return {light, word, items, size, reds, judged:items.filter(x=>x.light!=='n').length, liqRed, text, asOf:M.asOf};
+  const word = {g:'공격해도 되는 시장', y:'조심할 시장', r:'새로 사지 않는 시장', n:'판정 보류'}[light];
+  const text = {g:'평소 크기로 삽니다', y:'새 매수는 절반 크기, 손절은 짧게', r:'새 매수를 멈추고 가진 종목은 손절 규칙만 지킵니다', n:'자료가 오래돼 크기 조정을 하지 않았습니다'}[light];
+  return {light, word, items, size, reds, greens, judged, staleOut, liqRed, text, asOf:M.asOf};
 }
 // 금융회사(은행·보험·증권)는 유동자산·매출·설비투자로 재는 기준이 맞지 않는다 — 국내 배치가 F.fin 을 적는다(종목 찾기 '금융' 묶음).
 const TRD_FIN_TEXT = '금융회사라 보지 않음';
@@ -592,7 +600,9 @@ function trdRangePick(r){ _mnvRange = MNV_RANGES[r] ? r : '1Y'; trdRerender(); c
 // 같은 검색 상자·같은 종목을 추세추종·가치투자가 함께 쓴다. 숨은 화면의 내용은 비워 같은 id(trd-q·trd-tip)가 겹치지 않게 한다.
 const TRD_PAGES = ['trend2','value2','macro2','screen2'];
 function trdOnly(id){ TRD_PAGES.forEach(v=>{ if (v!==id){ const o = document.getElementById('cb-'+v); if (o) o.innerHTML = ''; } }); return document.getElementById('cb-'+id); }
-function trdRerender(){ const v = _cobaltActive; if (v==='trend2') cbRenderTrend(); else if (v==='value2') cbRenderValue(); else if (v==='macro2') cbRenderMacro(); else if (v==='screen2') cbRenderScreen(); }
+// 매크로 자료는 리밸런싱(매크로 비중 제안)·홈(확인할 것)·세금(줄일 때 세금이 적은 순서)도 쓴다 — 받으면 그 화면도 다시 그린다.
+function trdRerender(){ const v = _cobaltActive; if (v==='trend2') cbRenderTrend(); else if (v==='value2') cbRenderValue(); else if (v==='macro2') cbRenderMacro(); else if (v==='screen2') cbRenderScreen();
+  else if (v==='rebal2' && typeof cbRenderPlan==='function') cbRenderPlan(); else if (v==='cdash' && typeof cbRenderDash==='function') cbRenderDash(); else if (v==='tax2' && typeof cbRenderTax==='function') cbRenderTax(); }
 // 종목 상세는 종목 찾기 표에서 티커를 눌러 들어오므로 검색 카드를 두지 않는다(2026-11-26 사용자 요청) — 돌아가는 링크와 불러오기 상태·오류만.
 function trdSearchHtml(){
   return `<button class="trd-back" onclick="switchView('screen2')">‹ 종목 찾기로</button>`
@@ -823,7 +833,7 @@ const MAC_STANCE = {
   g:{word:'공격 — 주식 비중 평소대로', tone:'up', why:'나쁜 신호가 하나 이하이고 큰 경고가 없습니다. 드러켄밀러라면 주식 비중을 줄일 이유가 없는 환경입니다.'},
   y:{word:'조심 — 비중 줄이고 현금 늘림', tone:'mid', why:'나쁜 신호가 두 개 켜졌습니다. 새로 살 때 크기를 줄이고 현금을 조금 늘리는 구간입니다.'},
   r:{word:'방어 — 새 매수 멈춤', tone:'dn', why:'유동성이 조여지거나, 나쁜 신호가 여럿이거나, 시장 자체가 하락 추세입니다. 드러켄밀러라면 새로 사지 않고 현금을 늘립니다.'},
-  n:{word:'판정 보류', tone:'mid', why:'시장 자료(FRED)를 받지 못했습니다.'},
+  n:{word:'판정 보류', tone:'mid', why:'시장 자료(FRED)를 받지 못했습니다.', staleWhy:'카드 자료가 모두 오래돼(정해진 기한 안에 새 관측 없음) 판정하지 않았습니다.'},
 };
 // 카드 아래 한 줄 — 자료 날짜 · 직전 관측 대비 · 출처(2026-11-26 사용자 요청). 오래된 자료(지표마다 공표 주기에 맞춘 기한 staleDays 를 넘겨 새 관측 없음)는 표시한다.
 function macSrcHtml(s){
@@ -860,7 +870,7 @@ function macBodyHtml(){
       <div class="trd-verdict">
         <div class="trd-name">미국 시장 <small>${MC.asOf ? cbEsc(MC.asOf)+' 기준' : ''}</small></div>
         <div class="trd-word"><i class="trd-dot"></i>${S.word}</div>
-        <p class="trd-why">${cbEsc(S.why)}</p>
+        <p class="trd-why">${cbEsc(MC.light==='n' && MC.items.length ? S.staleWhy : S.why)}${MC.staleOut ? ` 오래된 자료 ${MC.staleOut}개는 판정에서 뺐습니다.` : ''}</p>
         <small class="trd-who">드러켄밀러의 세 렌즈를 지표로 근사한 판단 · 18개월 뒤를 그리는 상상력은 숫자로 못 옮깁니다 · 투자 권유가 아닙니다</small>
       </div>
       <div class="trd-nums">
@@ -876,7 +886,7 @@ function macBodyHtml(){
         <li>드러켄밀러: "시장 전체를 움직이는 건 이익이 아니라 연준이다 · 중앙은행과 유동성의 움직임에 집중하라", "18개월 뒤를 그려 보라 — 지금에 투자하면 치인다". 그래서 유동성은 지난 변화가 아니라 시장이 예상하는 앞으로의 금리(2년물)와 연준이 푼 돈으로 봅니다. 시장 값(PER) 카드는 무료 공개 자료가 없어 나오지 않습니다.</li>
         <li><b>공격</b> = 빨강 0~1개. <b>조심</b> = 빨강 2개. <b>방어</b> = 유동성 둘(앞으로의 금리·연준 자산)이 모두 빨강, 빨강 3개 이상, 또는 S&amp;P 500 이 내려가는 200일선 아래.</li>
         <li>장단기 금리차·회사채 가산금리·달러·삼의 법칙·VIX 는 드러켄밀러의 말에서 직접 확인한 지표가 아니라 세 렌즈를 채우려고 앱이 고른 것입니다. 기준 숫자(가산금리 3개월 +${TRD_MACRO.hyJump}%p 등)는 앱 기준이고, 삼의 법칙 ${TRD_MACRO_X.sahm}%p 만 원문 기준, VIX ${TRD_MACRO_X.vixWarm}·${TRD_MACRO_X.vixHot} 은 시장 관례입니다.</li>
-        <li>FRED 자료는 미국 평일 장 마감 뒤 하루 한 번 확인하고, 새 관측일이 있을 때만 바꿉니다. 카드마다 자료 날짜를 적습니다 — 받지 못한 날은 마지막으로 받은 값과 그 날짜가 그대로 보입니다.</li>
+        <li>FRED 자료는 미국 평일 장 마감 뒤 하루 한 번 확인하고, 새 관측일이 있을 때만 바꿉니다. 카드마다 자료 날짜를 적습니다 — 받지 못한 날은 마지막으로 받은 값과 그 날짜가 그대로 보이고, 기한(일별 7일 · 주간 14일 · 월간 75일)을 넘긴 카드는 '오래됨'으로 표시하고 판정에서 뺍니다.</li>
         <li>이 화면은 종목을 고르지 않습니다. 매크로 투자자는 주식·채권·통화·원자재 사이에서 돈을 옮기는데, 이 앱은 주식 비중의 방향만 봅니다.</li>
       </ul>
       <small class="fin-callout">출처: Druckenmiller 1988 Barron's 인터뷰·2015 Lost Tree Club 강연. 자료: 미국 연준 FRED — DGS10(10년 국채 금리)·T10Y2Y(10년 − 2년)·BAMLH0A0HYM2(ICE BofA 하이일드 회사채 가산금리)·DTWEXBGS(무역 가중 달러 지수)·DGS2(2년 국채 금리)·DFF(실효 연방기금금리)·WALCL(연준 총자산)·SP500(S&amp;P 500)·SAHMREALTIME(삼의 법칙)·VIXCLS(VIX). 삼의 법칙: Claudia Sahm(2019).</small>

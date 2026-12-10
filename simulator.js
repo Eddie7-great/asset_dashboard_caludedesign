@@ -4,8 +4,9 @@ let _simView='allocation';
 function simView(view){_simView=view==='retire'?'retire':'allocation';cbRenderSimulator();cbRestoreFilterFocus('cb-sim2','data-sim-view',_simView);}
 
 // Allocate a fixed new contribution, without selling existing assets. Rounded to KRW.
+// 자산군은 weights 의 키 그대로 — 리밸런싱 새 돈 배분은 매크로 비중 제안의 일곱 자산군(MTL_KEYS, 2026-12-10)을 넘긴다.
 function simCalculate(current,weights,monthly,months,mode='gap'){
-  const keys=Object.keys(FIN_DEFAULT_TARGET);
+  const keys=Object.keys(weights&&typeof weights==='object'?weights:FIN_DEFAULT_TARGET);
   const validNumber=x=>typeof x==='number'&&Number.isFinite(x);
   if(!validNumber(monthly)||monthly<0||monthly>100000000||!Number.isInteger(months)||months<1||months>120)
     return {error:'월 투자금은 0~10,000만원, 기간은 1~120개월로 입력해 주세요.'};

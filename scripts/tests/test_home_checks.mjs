@@ -7,11 +7,11 @@ import { readSource } from './_source.mjs'
 const cobalt = readSource('cobalt.js');
 const src = cobalt.match(/let _cdashChecks=\[\];\nfunction cbDashChecks[\s\S]*?\nfunction cbDashCheckGo\(n\)\{[^\n]*\}/)[0];
 
-function run({ rows = [], ta = null, pending = 0, status = [] }) {
+function run({ rows = [], flagged = 0, pending = 0, status = [] }) {
   const visits = [];
   const ctx = vm.createContext({
     cbRowPriceStale: (r) => !!r.stale,
-    finTargetAnalysis: () => ta,
+    mtlAnalysis: (ownerF) => ({ ownerF, flagged: Array.from({ length: flagged }, () => ({})) }),
     finMonthlyFixedCost: () => ({ pendingCount: pending }),
     finDataStatusRows: () => status,
     switchView: (v) => visits.push(v),
@@ -30,20 +30,20 @@ const r = run({
     { i: { grp: '현금' }, stale: true }, // 현금은 시세가 없으므로 세지 않는다
     { i: { grp: '주식' }, stale: false },
   ],
-  ta: { total: 100, threshold: 3, result: [{ drift: 4.2 }, { drift: -3 }, { drift: -5 }] },
+  flagged: 2,
   pending: 2,
   status: [{ key: 'prices', state: 'warn' }, { key: 'ext', state: 'warn' }, { key: 'assets', state: 'pending' }],
 });
 assert.deepEqual(r.list.map((c) => c.label), [
   '시세 미조회 1종목',
-  '리밸런싱 범위 밖 2개 자산군', // |편차| > 허용 편차 — 정확히 3%p 는 범위 안 (리밸런싱 막대와 같은 기준)
+  '비중 점검 2개 자산군', // 매크로 비중 제안의 '과다·부족'(현재와 제안이 2%p 넘게 다름) 수 — mtlAnalysis 값 그대로
   '미분류 자동이체 2건',
   '데이터 확인 1건', // 시세 행은 위에서 이미 셌으므로 빼고, '확인 전(pending)'은 경고가 아니다
 ]);
 assert.deepEqual(r.visits, ['holdings', 'rebal2', 'cashflow', 'cf:fixed', 'data2'], '각 항목은 해당 화면으로 이동');
 
-// 투자자산이 0 이면 리밸런싱 편차를 경고로 세지 않는다
-assert.equal(run({ ta: { total: 0, threshold: 3, result: [{ drift: -10 }] } }).list.length, 0);
+// 제안이 없거나(기준 비중·매크로 자료 없음) 모두 '유지'면 세지 않는다
+assert.equal(run({ flagged: 0 }).list.length, 0);
 
 // 렌더(2026-12-06 프로 틀): 경고가 있을 때만 오른쪽 '확인할 것' 카드(개수 칩)를 그리고, 라벨은 이스케이프한다
 assert.match(cobalt, /\(checks\.length\?`<section class="cb-panel cb-home-card cb-home-checks" data-k="checks" role="status">[\s\S]*cbEsc\(c\.label\)[\s\S]*onclick="cbDashCheckGo\(\$\{n\}\)"[\s\S]*`:''\)/);

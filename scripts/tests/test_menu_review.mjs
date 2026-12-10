@@ -238,11 +238,14 @@ console.log('test_menu_review: OK')
   assert.match(divSrc, /owners\.map\(\(o,k\)=>cbDivOwnerRowHtml\(o,ownerMax,k\)\)/, "'누가 얼마 받나' 판 안에 넣는다")
 }
 
-// 세금 화면 카드(2026-11-24 사용자 결정): 손실 상계 여력 · 소유주별 해외 기본공제(자녀1 = 부양가족 소득 기준)
+// 세금 화면 카드(2026-11-24 사용자 결정): 손실 상계 여력 · 사람별 해외 기본공제(자녀1 = 부양가족 소득 기준)
+// 2026-12-10 사용자 결정 '소유주별 해외공제 카드는 상단과 중복' — 사람별 카드는 없애고 위 '해외 기본공제' 카드 각주·말풍선(cbTaxDeductionNotes)으로,
+// '손실 상계 후보'와 '줄일 때 세금이 적은 순서'는 같은 줄 두 장(cbTaxSellRowHtml — 한 장으로 합쳤다가 같은 날 '쪼개봐 같은 줄에서')
 {
   const taxSrc = readSource('cobalt.js')
-  const ctx = vm.createContext({ cbEsc: v => String(v), cbKrw: v => '₩' + Math.round(v).toLocaleString('en-US'), cbOwnerTag: o => o })
-  vm.runInContext(extractFunction(taxSrc, 'cbTaxHarvestPlan') + ';' + 'var CB_TAX_DEPENDENT_OWNERS=[\'자녀1\'];' + extractFunction(taxSrc, 'cbTaxOwnerDeductionRows') + ';' + extractFunction(taxSrc, 'cbTaxOwnerDeductionHtml'), ctx)
+  const ctx = vm.createContext({ cbEsc: v => String(v), cbKrw: v => '₩' + Math.round(v).toLocaleString('en-US'), cbOwnerTag: o => o,
+    cbFlagCell: () => '', cbCls: () => 'us' })
+  vm.runInContext(extractFunction(taxSrc, 'cbTaxHarvestPlan') + ';' + 'var CB_TAX_DEPENDENT_OWNERS=[\'자녀1\'];' + extractFunction(taxSrc, 'cbTaxOwnerDeductionRows') + ';' + extractFunction(taxSrc, 'cbTaxDeductionNotes') + ';' + extractFunction(taxSrc, 'cbTaxHarvestCardHtml') + ';' + extractFunction(taxSrc, 'cbTaxSellRowHtml'), ctx)
   const buckets = [
     { label: '본인', isLegacy: false, genFgn: 7200000, genBase: 4700000, deductionRoom: 0 },
     { label: '아내', isLegacy: false, genFgn: 900000, genBase: 0, deductionRoom: 1600000 },
@@ -257,9 +260,29 @@ console.log('test_menu_review: OK')
   assert.equal(kid.dependent, true); assert.equal(kid.cap, 1000000); assert.equal(kid.over, 300000, '자녀1 은 250만이 아니라 100만 기준')
   assert.equal(rows.find(r => r.owner === '아내').room, 1600000)
   assert.equal(rows.find(r => r.owner === '아버지').gain, 0)
-  const h = ctx.cbTaxOwnerDeductionHtml(rows)
-  assert.match(h, /부양가족 소득 기준 <b[^>]*>₩300,000 초과<\/b>/)
-  assert.doesNotMatch(h.split('자녀1')[1].split('아버지')[0], /양도세 0/, '자녀1 에는 "세금 0" 안내를 쓰지 않는다')
+  assert.equal(typeof ctx.cbTaxOwnerDeductionHtml, 'undefined', '사람별 해외 기본공제 카드는 없앴다')
+  // 전체 보기: 기록 있는 본인·아내·자녀1 은 '남은 공제' 말풍선에 사람별로, 기록 없는 아버지는 각주, 자녀1 은 부양가족 기준 넘음 경고
+  const n = ctx.cbTaxDeductionNotes(rows, ['본인', '아내', '자녀1'], 2500000, true)
+  assert.equal(n.depOver, true)
+  assert.deepEqual([...n.lines], ['실현 기록 없는 아버지 ₩2,500,000', '<b style="color:var(--dn)">자녀1 부양가족 소득 기준 ₩300,000 초과</b> — 다음 해 연말정산 부양가족 공제 제외될 수 있음'])
+  assert.equal(n.tip, '본인 ₩0 · 아내 ₩1,600,000 · 자녀1 ₩1,200,000(부양가족 기준까지 ₩0)')
+  assert.doesNotMatch(n.lines.join(' '), /양도세 0/, '자녀1 에는 "세금 0" 안내를 쓰지 않는다')
+  // 기록 없는 사람이 여럿이면 '씩', 부양가족은 기준 금액으로
+  const none = ctx.cbTaxDeductionNotes(ctx.cbTaxOwnerDeductionRows([], ['본인', '아내', '자녀1', '아버지'], 2500000, 1000000, 0.22), [], 2500000, true)
+  assert.deepEqual([...none.lines], ['실현 기록 없는 본인·아내·아버지 ₩2,500,000씩 · 자녀1\u00a0₩1,000,000(부양가족 기준까지)'])
+  assert.equal(none.tip, '', '기록 있는 사람이 둘 미만이면 말풍선 없음')
+  // 한 사람 보기는 그 사람 줄만 — 기록 없는 사람 각주를 쓰지 않는다
+  assert.deepEqual([...ctx.cbTaxDeductionNotes(rows.filter(r => r.owner === '아버지'), [], 2500000, false).lines], [])
+  // 같은 줄 두 장: [손실 상계 후보 | 줄일 때 세금이 적은 순서(finTaxAwareSellHtml 카드)], 손실 상계 후보 안내문은 후보가 있을 때만
+  const sellCard = '<div class="cb-panel fin-tsell cb-tax-sell"><details class="fin-tsell-block"></details></div>'
+  const row = ctx.cbTaxSellRowHtml([{ owner: '본인', i: { name: '애플', tkr: 'AAPL' }, lossAbs: 500000, save: 110000 }], sellCard, '가구 전체')
+  assert.match(row, /^<div class="cb-tax-sell-row"><div class="cb-panel cb-tax-harvest">[\s\S]*>손실 상계 후보<\/span> <span class="cb-tax-sell-scope">· 가구 전체<\/span>[\s\S]*class="cb-tax-hv-row"[\s\S]*−₩500,000[\s\S]*₩110,000[\s\S]*<small class="fin-disclaimer">지금 평가손실 기준입니다\.[\s\S]*<\/div><div class="cb-panel fin-tsell cb-tax-sell">/, '손실 상계 후보가 먼저, 줄일 때 카드가 같은 줄 둘째')
+  assert.equal((row.match(/class="cb-panel[ "]/g) || []).length, 2, '카드 두 장')
+  assert.doesNotMatch(row, /팔 때 세금/, "합친 '팔 때 세금' 제목은 없다")
+  const empty = ctx.cbTaxHarvestCardHtml([], '본인')
+  assert.match(empty, /^<div class="cb-panel cb-tax-harvest is-empty">[\s\S]*· 본인<\/span>[\s\S]*<p class="cb-tax-hv-empty">지금 평가손실인 해외 일반계좌 종목이 없습니다\.<\/p>/, '빈 카드는 까닭 한 줄(옆 카드 높이로 늘지 않게 is-empty)')
+  assert.doesNotMatch(empty, /fin-disclaimer|cb-tax-hv-head/, '후보가 없으면 머리·안내문 없음')
+  assert.equal(ctx.cbTaxSellRowHtml([], '', '본인').match(/class="cb-panel[ "]/g).length, 1, '줄일 때 카드가 없으면(매크로 모듈 없음) 한 장')
   // 규칙값이 없으면 자녀1 도 일반 기본공제로
   assert.equal(ctx.cbTaxOwnerDeductionRows(buckets, ['자녀1'], 2500000, null, 0.22)[0].dependent, false)
   assert.match(taxSrc, /_taxRuleValue\('dependent\.basicDeductionIncomeLimitKrw'/, '기준은 tax-rules.js 에서만')

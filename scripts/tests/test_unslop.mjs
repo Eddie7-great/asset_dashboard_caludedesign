@@ -78,9 +78,9 @@ assert.doesNotMatch(gift, /CB_GIFT_SEG_COLORS|#5b9bff|#4ecdc4|#c084fc/, '구간�
 assert.match(gift, /color:\(g\.limit>0&&pv>=g\.limit\)\?'var\(--warn\)':'var\(--acc\)'/, '공제 한도 이상 구간만 경고색');
 assert.doesNotMatch(gift, /<rect[^>]*fill="\$\{/, 'CSS 변수 색은 fill 속성이 아니라 style 로');
 
-// ── 리밸런싱 '범위 밖'은 표 배지 한 곳 ──
-assert.doesNotMatch(finance, /fin-bullet-note/, '막대 옆 범위 안/밖 글자 없음');
-assert.match(ws, /\.fin-rebal-table>div\.warn\{background:none\}/, '범위 밖 줄 색칠 없음');
-assert.match(finance, /fin-rebal-out">범위 밖</, '배지는 남긴다');
+// ── 리밸런싱 '과다·부족'은 판단 칸 배지 한 곳(매크로 비중 제안, 2026-12-10) ──
+const tilt = fs.readFileSync('pages/macro-tilt.js', 'utf8');
+assert.doesNotMatch(ws, /\.mtl-tr\.is-flag\{[^}]*background/, '점검 필요 줄 색칠 없음');
+assert.match(tilt, /<em class="mtl-j \$\{j\[1\]\}">\$\{j\[0\]\}<\/em>/, '배지는 판단 칸 한 곳');
 
 console.log('PASS: AI 티 점검 — ⓘ 는 용어에만·목표 한 줄 한 번 말하기·머리줄 설명은 기준만·세금 기록 없는 계좌 단추·증여 한 색·범위 밖 한 번');

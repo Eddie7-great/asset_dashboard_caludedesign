@@ -1,9 +1,9 @@
 name: 매크로 FRED 받기
 
-# 종목 찾기 > 매크로(시장 신호등)의 FRED 지표 10개를 받아 운영 KV(macro_fred)에 넣는다.
+# 종목 찾기 > 매크로(시장 신호등)·리밸런싱 매크로 비중 제안의 FRED 지표 14개를 받아 운영 KV(macro_fred)에 넣는다.
 # Vercel 예약 실행에서는 FRED 가 응답하지 않아(2026-12-01·02 세 번 연속 10개 모두 무응답)
 # 같은 코드(api/macro.ts 의 refreshFredCache)를 GitHub 러너에서 돌린다.
-# 뉴욕 기준 주말·장 마감(16시) 전·같은 날 이미 받은 경우는 스크립트가 스스로 건너뛴다 —
+# 장이 마지막으로 닫힌 뉴욕 평일을 이미 받은 경우만 스크립트가 스스로 건너뛴다 — 몇 시간 늦게 돌아도 그날을 받는다.
 # Vercel 예약 실행이 먼저 받았다면 여기는 아무것도 하지 않는다.
 on:
   schedule:
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: '시각·오늘 받음 여부와 상관없이 받기(최신 관측일이 새로울 때만 바뀜)'
+        description: '이미 받은 날이어도 받기(최신 관측일이 새로울 때만 바뀜)'
         type: boolean
         default: false
 

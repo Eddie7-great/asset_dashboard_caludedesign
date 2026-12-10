@@ -62,7 +62,7 @@ assert.match(scriptSource, /balanceSheet:window\._balanceSheet/, '저장된 부�
 assert.match(financeSource, /function cbRenderPlan\([\s\S]*rebalance\?cbOwnerBtns\(_finPlanOwner,'finPlanOwner'\):''/, '소유주 탭은 리밸런싱에만 — 목표는 가구 공통(2026-12-08 사용자 결정)')
 assert.match(financeSource, /const ownerF=rebalance\?finOwnerF\(_finPlanOwner\):null;/, '목표 화면은 고른 소유주와 상관없이 가구 전체로 계산')
 assert.match(financeSource, /function finNwChartSvg\(/, '순자산 추이 차트 렌더러 제공')
-assert.match(financeSource, /function cbRenderPlan\([\s\S]*목표 비중과 리밸런싱[\s\S]*새 돈 배분[\s\S]*계좌 배치 진단/, '목표·리밸런싱·새 돈 배분·계좌 배치 진단 제공')
+assert.match(financeSource, /function cbRenderPlan\([\s\S]*mtlCardHtml\(ownerF\)[\s\S]*계좌 배치 진단/, '리밸런싱 = 매크로 비중 제안(새 돈 배분 포함, pages/macro-tilt.js) + 계좌 배치 진단 — 목표 비중 카드는 2026-12-10 사용자 결정으로 없앴다')
 assert.match(financeSource, /function cbRenderDataStatus\([\s\S]*데이터 신뢰 점검[\s\S]*최근 확인/, '데이터 출처·최근 확인·상태 센터 제공')
 assert.match(styleSource, /@media \(max-width:768px\)\{\.fin-data-grid\{grid-template-columns:1fr\}/, '데이터 상태 카드 그리드는 모바일에서 1열(목표는 세로 길 — workspace-ui.css)')
 
@@ -162,9 +162,9 @@ vm.runInContext(assetValueSource(), context)
 for (const name of ['cbAmtGridSvg', 'cbAxisTicks', 'cbAmtAxisPad', 'cbOwnerTag', 'cbGainStyle', 'cbProKpi', 'cbProKpis']) vm.runInContext(extractFunction(cobaltSource, name), context)
 vm.runInContext(extractFunction(scriptSource, 'allocateDividendTax'), context)
 vm.runInContext(extractFunction(workspacePagesSource, 'cbEmptyHtml'), context)
-vm.runInContext("var _finTargetDraft=null, _finTargetMsg='';", context) // 목표 비중 자동 저장 상태(메모리)
-vm.runInContext("var FIN_TARGET_WARN_TITLE='';", context)
-for (const name of ['finTargetDraftVal', 'finTargetRead', 'finTargetWarn', 'finTargetStatus', 'finTargetStatusHtml', 'finTargetRowCls', 'finTargetBadCls', 'finRetireHtml', 'finNewMoneyBarHtml', 'finNewMoneyInput', 'finNewMoneyUpdate', 'finMobileNote', 'finGoalFind', 'finSnapshotKind', 'finSnapshotNumber', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finNwSeries', 'finNwStats', 'finNwCoverage', 'finNwCoverageNote', 'finNwChartSvg', 'finInvestTrendCard', 'finGoalCurrent', 'finGoalAllocate', 'finGoalMonthlyDca', 'finGoalStatus', 'finGoalRows', 'finGoalDday', 'finGoalTone', 'finGoalLinkLabel', 'finGoalHeroHtml', 'finMcRng', 'finGoalMonteCarlo', 'finGoalVol', 'finMcTone', 'finGoalMcRows', 'finGoalMcChartSvg', 'finGoalMcHtml', 'finGoalRowHtml', 'finGoalContext', 'finPortfolioReferences', 'finAccountDiagnostics', 'finAccountTree', 'finTreeHtml', 'finAccountTreeHtml', 'finRebalBulletHtml', 'finSellKind', 'finTaxAwareSellPlan', 'finTaxAwareSellHtml', 'cbRenderPlan', 'finFreshAge', 'finDataStatusRows', 'cbRenderDataStatus', 'finSaveAndRender']) {
+// 매크로 비중 제안 카드는 test_macro_tilt.mjs 가 본다 — 여기서는 자리만
+context.mtlCardHtml = ownerF => `<div class="cb-panel fin-section mtl">매크로 비중 제안 · ${ownerF || '가구 전체'}</div>`
+for (const name of ['finRetireHtml', 'finNewMoneyBarHtml', 'finNewMoneyInput', 'finNewMoneyUpdate', 'finMobileNote', 'finGoalFind', 'finSnapshotKind', 'finSnapshotNumber', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finNwSeries', 'finNwStats', 'finNwCoverage', 'finNwCoverageNote', 'finNwChartSvg', 'finInvestTrendCard', 'finGoalCurrent', 'finGoalAllocate', 'finGoalMonthlyDca', 'finGoalStatus', 'finGoalRows', 'finGoalDday', 'finGoalTone', 'finGoalLinkLabel', 'finGoalHeroHtml', 'finMcRng', 'finGoalMonteCarlo', 'finGoalVol', 'finMcTone', 'finGoalMcRows', 'finGoalMcChartSvg', 'finGoalMcHtml', 'finGoalRowHtml', 'finGoalContext', 'finAccountDiagnostics', 'finAccountTree', 'finTreeHtml', 'finAccountTreeHtml', 'finSellKind', 'finTaxAwareSellPlan', 'finTaxAwareSellHtml', 'cbRenderPlan', 'finFreshAge', 'finDataStatusRows', 'cbRenderDataStatus', 'finSaveAndRender']) {
   vm.runInContext(extractFunction(financeSource, name), context)
 }
 assert.equal(Math.round(context.finNwStats([{ v: 100 }, { v: 80 }]).mdd), -20, '양수 순자산은 기존 MDD 계산 유지')
@@ -271,20 +271,25 @@ context.cbDcaPerMonthKRW = perMonthBefore
 elements['view-rebal2']={classList:{contains:()=>true}}
 elements['cb-rebal2']={innerHTML:''}
 context.cbRenderPlan()
-assert.match(elements['cb-rebal2'].innerHTML, /목표 비중과 리밸런싱[\s\S]*계좌 배치 진단/, '리밸런싱 탭 렌더')
-assert.match(elements['cb-rebal2'].innerHTML, /fin-bullet[\s\S]*현재 비중 vs 목표[\s\S]*fin-bullet-row/, '리밸런싱에 현재 vs 목표 막대 표시')
+assert.match(elements['cb-rebal2'].innerHTML, /매크로 비중 제안 · 가구 전체[\s\S]*계좌 배치 진단/, '리밸런싱 탭 렌더 — 매크로 비중 제안이 맨 위')
+assert.doesNotMatch(elements['cb-rebal2'].innerHTML, /목표 비중과 리밸런싱|fin-bullet|fin-target-inputs|대표 자산 배분 비교|줄일 때 세금이 적은 순서/, '목표 비중 카드·대표 배분 비교는 없앴고, 줄일 때 세금 순서는 세금 화면으로 옮겼다(2026-12-10 사용자)')
 {
-  // 막대 위치·범위 판정은 finTargetAnalysis 값 그대로 — 새 계산 없음.
-  const html = context.finRebalBulletHtml({ total: 100, threshold: 5, result: [
-    { key:'us', label:'미국 주식', color:'#5b9bff', currentPct: 44, targetPct: 35, drift: 9 },
-    { key:'kr', label:'한국 주식', color:'#4ecdc4', currentPct: 23, targetPct: 25, drift: -2 },
-  ] })
-  assert.match(html, /눈금 0–50%/, '눈금 상한은 현재·목표+허용 편차를 덮는 10% 단위')
-  assert.match(html, /fin-bullet-row out[^>]*미국 주식 현재 44\.0% · 목표 35\.0% · 허용 ±5%p · 범위 밖/, '허용 편차를 넘은 줄은 글자로도 범위 밖 표시')
-  assert.match(html, /class="fin-bullet-bar" style="width:88\.00%/, '현재 막대 길이 = 현재/눈금 상한')
-  assert.match(html, /class="fin-bullet-target" style="left:70\.00%/, '목표 눈금 위치')
-  assert.doesNotMatch(html, /fin-bullet-row out[^>]*한국 주식/, '허용 범위 안이면 범위 밖이 아니다')
-  assert.equal(context.finRebalBulletHtml({ total: 0, threshold: 5, result: [] }), '', '자산이 없으면 그리지 않는다')
+  // 줄일 때 세금이 적은 순서(세금 화면) — 줄일 자산군·금액은 부르는 쪽(mtlTaxSellHtml)이 정하고, 없으면 그 이유 한 줄만
+  const tsRows = [
+    { i: { owner: '본인', tkr: 'NVDA', name: '엔비디아', grp: '주식', cur: 'USD', acc: '일반' }, val: 2_000_000, gain: 500_000, cls: 'ai' },
+    { i: { owner: '본인', tkr: '005930', name: '삼성전자', grp: '주식', cur: 'KRW', acc: 'ISA' }, val: 3_000_000, gain: 100_000, cls: 'ai' },
+  ]
+  const ts = context.finTaxAwareSellHtml([{ key: 'ai', label: 'AI·반도체', color: '#b8862e', amount: 4_000_000 }], tsRows, null, '줄일 자산군이 없음')
+  assert.match(ts, /줄일 때 세금이 적은 순서[\s\S]*AI·반도체<\/b> ₩4,000,000 줄일 때 <em class="fin-tsell-count">2종목<\/em>/)
+  assert.match(ts, /fin-tsell-name" title="삼성전자">삼성전자<small>ISA · ISA·연금 안 — 지금 세금 없음[\s\S]*엔비디아/, 'ISA 안 매도가 먼저')
+  assert.match(ts, /switchView\('rebal2'\)/, '리밸런싱으로 가는 링크')
+  assert.match(ts, /^<div class="cb-panel fin-tsell cb-tax-sell"><div class="cb-tax-sell-head">[\s\S]*· 가구 전체<\/span>[\s\S]*<small class="fin-disclaimer">지금 평가액 기준 참고값입니다\. ISA·연금은/, '세금 화면 손실 상계 후보 옆 카드 한 장, 안내문은 묶음이 있을 때 카드 끝(2026-12-10 같은 줄 두 장)')
+  assert.match(ts, /<span class="fin-tsell-who"><span class="cb-owner-tag">본인<\/span><span class="fin-tsell-name"/, '반쪽 카드라 소유주는 종목 칸 앞')
+  assert.match(ts, /<div class="fin-tsell-head" aria-hidden="true"><span><\/span><span>소유주 · 종목<\/span><span class="r">매도<\/span>/)
+  const none = context.finTaxAwareSellHtml([], tsRows, '본인', '매크로 비중 제안에서 지금 줄일 쪽(과다)인 자산군이 없습니다.')
+  assert.match(none, /<p class="fin-tsell-empty">매크로 비중 제안에서 지금 줄일 쪽\(과다\)인 자산군이 없습니다\.<\/p>/)
+  assert.doesNotMatch(none, /fin-tsell-block|fin-disclaimer/, '줄일 자산군이 없으면 묶음·안내문 없이 한 줄')
+  assert.match(none, /^<div class="cb-panel fin-tsell cb-tax-sell is-empty">[\s\S]*· 본인<\/span>/, '빈 카드는 옆 카드 높이로 늘지 않게 is-empty')
 }
 assert.doesNotMatch(elements['cb-rebal2'].innerHTML, /fin-goal-form/, '리밸런싱 탭에 목표 입력란을 중복 생성하지 않음')
 assert.match(elements['cb-rebal2'].innerHTML, /연금 과세이연 계좌로 옮긴 단순 가정상 연 최대/, '일반계좌 배당의 과세이연 여력을 금액으로 제시')
