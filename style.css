@@ -915,7 +915,6 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-line-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:cbLineDraw 1.1s cubic-bezier(.4,0,.2,1) forwards}
     .cb-line-fade{opacity:0;animation:cbLineFade .9s ease .25s forwards}
     .cb-tax-bottom-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.85fr);gap:12px;margin-top:12px;align-items:stretch}
-    .cb-tax-saving-panel{display:flex;flex-direction:column}
     /* 연말 절세 체크 · 연금계좌 세액공제 (2026-11-23) */
     .cb-tax-ts{margin-top:12px;padding:15px 18px}
     .cb-tax-ts-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}

@@ -493,7 +493,9 @@ function mtlWhyHtml(r, a){
   if (r.k==='etc') ifs.push('기울기 표에 없는 자산이라 매크로로 기울이지 않습니다');
   else if (!ifs.length && r.judge==='keep') ifs.push(`현재와 제안이 ${cfg.minMove}%p 넘게 벌어지면 과다·부족으로 바뀝니다`);
   else if (!ifs.length && Number.isFinite(drift) && Math.abs(drift)>=cfg.minMove) ifs.push('평가액이 기준 쪽으로 돌아오거나 기준 비중을 다시 찍으면 유지로 바뀝니다');
-  return `<b>${bits.length ? bits.join(' · ') : '기울기 없음'}</b><small>${cbEsc([...new Set(ifs)].join(' · ')) || '—'}</small>`;
+  // 생각이 바뀌는 조건은 문장마다 한 줄(2026-12-10 소연 '근거 설명 문장 줄바꿈') — ' · '로 이으면 칸 끝에서 문장 중간이 끊겼다
+  const lines = [...new Set(ifs)];
+  return `<b>${bits.length ? bits.join(' · ') : '기울기 없음'}</b>${lines.length ? lines.map(t=>`<small>${cbEsc(t)}</small>`).join('') : '<small>—</small>'}`;
 }
 // 머리 두 줄 — 확정 국면·지금 판정·점수·강도·트리거(켜짐/꺼짐), 그리고 축소·설정 오류·전환 대기
 function mtlHeadHtml(a){

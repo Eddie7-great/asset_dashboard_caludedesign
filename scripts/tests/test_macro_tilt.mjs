@@ -399,8 +399,8 @@ const ROWS = [
   assert.doesNotMatch(code(fin), /목표 비중과 리밸런싱|finPortfolioReferences|finRebalBulletHtml|finTargetAutoSave|fin-target-inputs|fin-bullet/)
   assert.match(fin, /el\.innerHTML=rebalance\?`\$\{finMobileNote\('기준 비중 다시 찍기·분류 고치기'\)\}\s*\$\{typeof mtlCardHtml==='function'\?mtlCardHtml\(ownerF\):''\}[\s\S]*계좌 배치 진단/)
   assert.doesNotMatch(fin.slice(fin.indexOf('function cbRenderPlan('), fin.indexOf('function finNewMoneyBarHtml(')), /finTaxAwareSellHtml/, '줄일 때 세금 순서는 리밸런싱에 없다')
-  // 세금 화면으로 옮김(2026-12-10 사용자)
-  assert.match(tax, /\$\{typeof mtlTaxSellHtml==='function'\?mtlTaxSellHtml\(_cbTaxOwner==='전체'\?null:_cbTaxOwner\):''\}/)
+  // 세금 화면으로 옮김(2026-12-10 사용자) — 손실 상계 후보와 한 장('팔 때 세금', 같은 날 사용자 '합치도록해')
+  assert.match(tax, /\$\{cbTaxSellCardHtml\(harvestRows, typeof mtlTaxSellHtml==='function'\?mtlTaxSellHtml\(_cbTaxOwner==='전체'\?null:_cbTaxOwner\):'', _cbTaxOwner==='전체'\?'가구 전체':_cbTaxOwner\)\}/)
   // 홈: 자산 배분·확인할 것이 매크로 제안 기준
   assert.match(cobalt, /cbProHead\('자산 배분','매크로 제안 대비'[^)]*\)\}\$\{typeof mtlDashAllocHtml==='function'\?mtlDashAllocHtml\(ownerF\):''\}/)
   assert.match(cobalt, /mtlAnalysis\(ownerF\)\.flagged\.length[\s\S]{0,120}비중 점검 \$\{out\}개 자산군[\s\S]{0,40}switchView\('rebal2'\)/)
