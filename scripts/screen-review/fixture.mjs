@@ -24,7 +24,7 @@ const nw=[];for(let i=60;i>=1;i--){const dt=new Date(Date.UTC(2026,10,26-i));con
 const goals=[{id:1,name:'비상금',targetAmount:15000000,targetDate:'2027-06-01',linkClass:'cash'},{id:2,name:'자녀 대학 자금',targetAmount:80000000,targetDate:'2034-03-01',linkClass:'investment'},{id:3,name:'은퇴 자금',targetAmount:500000000,targetDate:'2045-01-01',linkClass:'investment'}];
 const pl=[{id:1,month:'2026-03',owner:'본인',category:'foreign',account:'general',amt:1800000,memo:'AAPL 일부'},{id:2,month:'2026-08',owner:'본인',category:'domestic',account:'general',amt:-300000,memo:'삼성전자'}];
 const ext={cfData:cf,autoTransferData:[],netWorthHistory:nw,monthlyPLData:pl,goalData:goals,cfDeletedKeys:[],cashTargetMonths:6};
-const at=[{id:'at1',owner:'본인',type:'지출',cat:'주거/통신',desc:'통신비',amt:120000,cycle:'매월',day:15,isFixedCost:true,startMonth:'2026-01'},{id:'at2',owner:'본인',type:'지출',cat:'보험',desc:'실손보험',amt:180000,cycle:'매월',day:20,isFixedCost:true,startMonth:'2026-01'}];
+const at=[{id:'at1',owner:'본인',type:'지출',cat:'주거/통신',desc:'통신비',amt:120000,cycle:'monthly',dayOfMonth:15,isFixedCost:true,startMonth:'2026-01'},{id:'at2',owner:'본인',type:'지출',cat:'보험',desc:'실손보험',amt:180000,cycle:'monthly',dayOfMonth:20,isFixedCost:true,startMonth:'2026-01'}];
 ext.autoTransferData=at;
 
 function walk(n,seed,drift,vol){let s=seed,v=0;const o=[];for(let i=0;i<n;i++){s=(s*9301+49297)%233280;v+=drift+(s/233280-.5)*vol;o.push(+v.toFixed(2));}return o.map(x=>+(x-o[0]).toFixed(2));}

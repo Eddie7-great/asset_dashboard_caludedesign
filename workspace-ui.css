@@ -580,7 +580,6 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .fin-goal-hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .fin-goal-hero-lead{margin:0;font-size:var(--fs-body);color:var(--mut)}
 .fin-goal-hero-say{margin:4px 0 0;font-size:var(--fs-lead);font-weight:800;line-height:1.35;color:var(--tx)}
-.fin-goal-hero-note{margin:14px 0 0;font-size:var(--fs-cap);line-height:1.6;color:var(--lab)}
 .fin-road{position:relative;margin:18px 8px 0}
 .fin-road.is-few{height:76px}.fin-road.is-many{height:84px}
 .fin-road-line{position:absolute;left:0;right:0;top:34px;height:4px;border-radius:999px;background:var(--bd2)}
@@ -759,7 +758,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .acct-table-panel{padding:16px 18px}
 .acct-kind-chip,.acct-stale-chip{font-style:normal;font-size:var(--fs-micro);padding:1px 7px;border-radius:999px;background:var(--seg-bg);color:var(--mut)}
 .acct-stale-chip{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn-tx)}
-.acct-foot,.cal-foot{margin:12px 0 0;font-size:var(--fs-cap);line-height:1.6;color:var(--dim)}
+
 .cal-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:12px}
 .cal-title{font-size:var(--fs-card);min-width:104px;text-align:center}
 .cal-sum-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
@@ -1272,6 +1271,24 @@ body.side-collapsed .qf{left:50%;max-width:calc(100vw - 48px)}
 @media(max-width:768px){.toast-stack{left:12px;right:12px;width:auto;max-width:none;bottom:calc(88px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.toast,.toast.is-new,.toast.is-out{transition:none!important;transform:none!important}.toast-bar{display:none}}
 @media print{.toast-stack{display:none}}
+/* 카드 '읽는 법'(사용자 결정 2026-12-10 A안) — 늘 펼친 설명·각주를 카드 제목 옆 단추 뒤로. 창은 body 에 하나(#cb-note-pop),
+   설명 상자와 같은 불투명 톤·흐림 없음·나타나는 움직임 없음. 휴대폰은 아래 탭 위로 올라오는 창(.is-sheet). cobalt.js cbNoteBtn */
+.cb-note-btn{display:inline-flex;align-items:center;gap:4px;flex:none;margin-left:8px;padding:2px 9px;min-height:24px;border-radius:999px;border:1px solid var(--bd2);background:var(--inner-bg);color:var(--acc-tx);font:var(--fw-strong) var(--fs-cap)/1.2 var(--font-ui);white-space:nowrap;vertical-align:middle;cursor:pointer}
+.cb-note-btn:hover,.cb-note-btn[aria-expanded="true"]{border-color:var(--acc);background:var(--inner)}
+.cb-note-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.cb-note-i{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1.3px solid currentColor;font:var(--fw-heavy) var(--fs-micro)/1 var(--font-ui);font-style:normal}
+.cb-note-pop{position:fixed;z-index:9000;width:min(560px,calc(100vw - 32px));max-height:min(62vh,560px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px 16px 14px;border-radius:var(--r-lg);background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);border:1px solid var(--tipbd);box-shadow:var(--tipshadow);color:var(--tiptx);font-size:var(--fs-cap);line-height:1.65;text-align:left}
+.cb-note-pop-h{position:sticky;top:-12px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-12px -16px 6px;padding:12px 16px 6px;background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2)}
+.cb-note-pop-h b{font-size:var(--fs-body)}
+.cb-note-x{flex:none;width:28px;height:28px;border:0;border-radius:var(--r-md);background:transparent;color:var(--lab);font-size:var(--fs-body);cursor:pointer}
+.cb-note-x:hover{background:var(--inner)}
+.cb-note-pop-b>*{margin:0 0 8px}.cb-note-pop-b>*:last-child{margin-bottom:0}
+.cb-note-pop-b small,.cb-note-pop-b p{display:block;font-size:var(--fs-cap);color:inherit;line-height:1.65}
+.cb-note-pop-b b{color:var(--t1)}
+.cb-note-pop-b ul{padding-left:18px}.cb-note-pop-b li{margin:0 0 4px}
+.cb-note-pop-b .fin-callout{margin-top:8px}
+.cb-note-pop.is-sheet{left:12px;right:12px;top:auto;bottom:calc(88px + env(safe-area-inset-bottom));width:auto;max-height:60vh}
+@media print{.cb-note-btn,.cb-note-pop{display:none}}
 /* 결산 리포트 줄바꿈 — 한글을 글자 단위로 끊지 않는다(소유주마다 금액 길이가 달라 '전보 / 다'처럼 끊기는 자리가 바뀌었다).
    제목 글자는 한 덩어리로 두고, 배지가 들어갈 자리가 없으면 배지만 다음 줄로 내려간다. */
 .rep-page{word-break:keep-all;overflow-wrap:anywhere}
@@ -2500,7 +2517,6 @@ body{font-variant-numeric:tabular-nums}
 .chs-read.is-up .chs-read-word{color:var(--up)}.chs-read.is-dn .chs-read-word{color:var(--dn)}
 .chs-read p{margin:4px 0 0;font-size:var(--fs-cap);color:var(--mut);line-height:1.5}
 .chs-read small{display:block;margin-top:5px;font-size:var(--fs-cap);color:var(--lab);line-height:1.5}
-.chs-guide{margin-top:12px;padding:16px 18px}
 .chs-guide-list{margin:8px 0 10px;display:grid;grid-template-columns:96px minmax(0,1fr)}
 .chs-guide-list>div{display:contents}
 .chs-guide-list dt,.chs-guide-list dd{margin:0;padding:7px 0;border-bottom:1px solid var(--bd);font-size:var(--fs-body);line-height:1.5}
@@ -2625,7 +2641,6 @@ body{font-variant-numeric:tabular-nums}
 .scr-sec,.scr-mut{color:var(--mut)}
 .scr-sig{display:inline-block;padding:2px 8px;border-radius:20px;font-size:var(--fs-cap);font-weight:800;border:1px solid currentColor}
 .scr-sig.is-up{color:var(--up)}.scr-sig.is-acc{color:var(--acc-tx)}
-.scr-foot{display:block;margin-top:8px;font-size:var(--fs-cap);color:var(--lab)}
 .scr-row{cursor:pointer}
 .scr-vol-hi{color:var(--up);font-weight:800}
 .scr-go{border:0;background:none;padding:0;color:var(--acc-tx);font:inherit;font-size:var(--fs-cap);font-weight:700;cursor:pointer;white-space:nowrap}
@@ -2679,9 +2694,7 @@ body{font-variant-numeric:tabular-nums}
 .trd-sub{font-size:var(--fs-cap);color:var(--lab);font-weight:500;margin-left:6px}
 .trd-more{margin-top:12px;padding:14px 18px}
 .trd-more summary{cursor:pointer;font-weight:700;font-size:var(--fs-body)}
-.trd-note{margin-top:12px;padding:16px 18px}
-.trd-note ul{margin:8px 0 10px;padding-left:18px;font-size:var(--fs-cap);color:var(--mut);line-height:1.7}
-.trd-note b{color:var(--tx)}
+.trd-note-row{display:flex;justify-content:flex-end}
 @media (max-width:900px){.trd-hero{grid-template-columns:1fr}}
 @media (max-width:768px){.trd-word{font-size:var(--fs-kpi)}}
 /* ===== 리스크: 고점 대비 하락 · 스트레스 테스트(2026-11-25 시안) — pages/risk.js ===== */
@@ -2801,7 +2814,6 @@ i.real{background:var(--acc)}
 .fin-mc-legend i.band{height:10px;opacity:.25}
 .fin-mc-legend i.paid{height:0;border-top:2px dashed var(--lab);background:none}
 .fin-mc-legend i.goal{height:0;border-top:2px dashed var(--warn);background:none}
-.fin-mc-note{margin:10px 0 0;font-size:var(--fs-cap);color:var(--t3)}
 /* 세금 고려 매도 순서(2026-11-25 시안) — 리밸런싱 표 아래 */
 .fin-tsell-head,.fin-tsell-list>li{display:grid;grid-template-columns:22px minmax(0,2.2fr) minmax(92px,1fr) minmax(96px,1fr) minmax(104px,1.1fr);gap:10px;align-items:center}
 /* 종목 칸이 두 줄(이름 · 계좌와 세금 종류)이라 숫자는 이름 줄에 맞춘다 */
@@ -2944,7 +2956,9 @@ i.real{background:var(--acc)}
 .mtl-link{font-size:var(--fs-cap);font-weight:var(--fw-strong);color:var(--acc-tx);white-space:nowrap}
 .mtl-link::after{content:"";display:inline-block;width:0;height:0;margin-left:5px;vertical-align:2px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;transition:transform var(--dur-fast) var(--ease-out)}
 details:not([open])>summary .mtl-link::after{transform:rotate(-90deg)}
-.mtl-cfg[open]{flex-basis:100%;order:9}
+.mtl-cfg[open]{flex-basis:100%;order:9;min-width:0;width:100%}
+/* 기울기·한도 표는 휴대폰에서 옆으로 밀어 본다 — 페이지 스크롤 상자(.cb-scroll)를 빌려 쓰면 오른쪽이 잘렸다(2026-12-10 전면 검수) */
+.mtl-cfg-scroll{overflow-x:auto;overscroll-behavior-x:contain}
 .mtl-cfg-t{width:100%;margin-top:8px;border-collapse:collapse;font-size:var(--fs-cap)}
 .mtl-cfg-t th,.mtl-cfg-t td{padding:5px 6px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
 .mtl-cfg-t th:first-child{text-align:left;color:var(--mut);font-weight:var(--fw-strong)}
@@ -3173,7 +3187,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   /* 더보기 › 결산 = 장 그대로(결산 달 고르기·인쇄는 PC) */
   body[data-mview="report2"] #cb-head-widgets .rep-month-pick,#view-report2 .rep-print-btn,body[data-mview="report2"] .rep-print-btn{display:none!important}
   /* 더보기 › 일정 = 요약 카드 + 이 달의 일정 목록(달력 칸은 PC) */
-  #view-cal2 .cal-grid-panel,#view-cal2 .cal-foot,#view-cal2 .cal-sum-grid>.cal-sum-card:nth-child(3){display:none!important}
+  #view-cal2 .cal-grid-panel,#view-cal2 .cal-sum-grid>.cal-sum-card:nth-child(3){display:none!important}
   #view-cal2 .cal-sum-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   #view-cal2 .cal-net-card{grid-column:1/-1}
   #view-cal2 .cal-list-panel,#view-cal2 .cal-list{contain:none!important;max-height:none!important;overflow:visible!important}

@@ -716,7 +716,7 @@ function finGoalHeroHtml(rows, showForm, now=new Date()){
   }
   const soon=dated[0];
   return `<section class="cb-panel fin-goal-hero">
-    <div class="fin-goal-hero-head"><div><p class="fin-goal-hero-lead">가족 목표 ${rows.length}개${done?` · 달성 ${done}개`:''}</p>
+    <div class="fin-goal-hero-head"><div><p class="fin-goal-hero-lead">가족 목표 ${rows.length}개${done?` · 달성 ${done}개`:''}${cbNoteBtn('goal-note',`${many?'<p>번호는 길 위 순서와 같습니다.</p>':''}<p>색은 지금 속도로 닿는지입니다(초록 닿음 · 주황 모자람·기한 경과 · 회색 판정 보류). 속도 판정은 연결 자산의 월 적립식 매수액과 견준 목표별 참고값(수익률 0% 가정)입니다.</p><p>같은 자산에 연결된 목표는 기한이 가까운 목표부터 목표 금액만큼 채우고 남은 돈을 다음 목표에 넘깁니다. 그래서 목표별 금액의 합이 실제 자산을 넘지 않습니다. 목표는 가구 공통입니다.</p>`)}</p>
       <p class="fin-goal-hero-say">${soon?`가까운 목표는 ${cbEsc(soon.g.name)}, ${finGoalDday(soon,now)}`:'날짜를 정한 앞으로의 목표가 없어요'}</p></div>
       ${showForm?'':'<button type="button" class="fin-goal-add-btn" onclick="finGoalOpenForm()">＋ 새 목표 추가</button>'}</div>
     ${road}
@@ -724,7 +724,6 @@ function finGoalHeroHtml(rows, showForm, now=new Date()){
       <div class="fin-goal-row is-head" aria-hidden="true"><span>목표</span><span>기한</span><span>모은 비율</span><span class="r">모은 돈 / 목표</span><span class="r">매달 필요</span><span></span></div>
       ${dated.map((r,k)=>finGoalRowHtml(r, many?k+1:0, k, now)).join('')}${rest.map((r,k)=>finGoalRowHtml(r, 0, dated.length+k, now)).join('')}
     </div>
-    <p class="fin-goal-hero-note">${many?'번호는 길 위 순서와 같습니다 · ':''}색은 지금 속도로 닿는지입니다(초록 닿음 · 주황 모자람·기한 경과 · 회색 판정 보류) · 속도 판정은 연결 자산의 월 적립식 매수액과 견준 목표별 참고값(수익률 0% 가정) · <span data-tip="같은 자산에 연결된 목표는 기한이 가까운 목표부터 목표 금액만큼 채우고 남은 돈을 다음 목표에 넘깁니다. 그래서 목표별 금액의 합이 실제 자산을 넘지 않습니다.">같은 자산은 기한 순서로 나눔</span> · 가구 공통</p>
   </section>`;
 }
 // 목표 한 줄(2026-12-08 사용자 결정 A안 — 예전 목표 카드 finGoalCardHtml 자리). 'AI 티' 점검(2026-12-06)의 '한 번만 말한다'를 그대로:
@@ -835,7 +834,7 @@ function finGoalMcHtml(rows){
   const pct=p=>(p*100).toFixed(0)+'%';
   return `<div class="cb-panel fin-mc">
     <div class="fin-section-head"><span><span data-tip="같은 가정으로 가상의 시장을 2,000번 돌려, 목표일에 목표 금액 이상이 된 비율입니다. 수익률·변동성 가정이 바뀌면 크게 달라지는 참고값이며 예측이 아닙니다.">목표 달성 확률 · 모의실험</span></span>
-      <small>연결 자산 변동성 · 연결 자산 월 적립 · 세금·수수료·물가 제외</small>
+      <small>연결 자산 변동성 · 연결 자산 월 적립 · 세금·수수료·물가 제외${cbNoteBtn('mc-note','<p>수익률이 해마다 고르게 나오지 않는다는 점만 반영한 참고값입니다. 여러 목표가 같은 적립액을 함께 쓰면 목표마다 따로 본 값이라 실제보다 높게 나옵니다.</p>')}</small>
       <span class="fin-mc-ret"><em>연 수익률 가정</em><span class="owner-tabs" role="group" aria-label="연 수익률 가정">${[3,5,7].map(v=>`<button type="button" class="owner-btn${_finMcRet===v?' active':''}" data-mc-ret="${v}" aria-pressed="${_finMcRet===v}" onclick="finMcSetRet(${v})">${v}%</button>`).join('')}</span></span></div>
     <div class="fin-mc-body">
       <div class="fin-mc-list">${list.map(x=>x.mc?`<button type="button" class="fin-mc-row${sel===x?' is-sel':''}" data-mc-goal="${cbEsc(String(x.r.g.id))}" aria-pressed="${sel===x}" onclick="finMcPick(this.dataset.mcGoal)">
@@ -848,7 +847,6 @@ function finGoalMcHtml(rows){
         ${finGoalMcChartSvg(sel)}
         <div class="fin-mc-legend"><span><i class="band"></i>10~90% 범위</span><span><i class="mid"></i>가운데 경우</span><span><i class="paid"></i>넣은 돈만(수익 0%)</span><span><i class="goal"></i>목표 금액</span></div></div>`:''}
     </div>
-    <p class="fin-mc-note">수익률이 해마다 고르게 나오지 않는다는 점만 반영한 참고값입니다. 여러 목표가 같은 적립액을 함께 쓰면 목표마다 따로 본 값이라 실제보다 높게 나옵니다.</p>
   </div>`;
 }
 function finMcSetRet(v){ _finMcRet=v; cbRenderPlan(); if(typeof cbRestoreFilterFocus==='function') cbRestoreFilterFocus('cb-plan2','data-mc-ret',String(v)); }
@@ -946,10 +944,9 @@ function finTaxAwareSellHtml(reduce, rows, ownerF, empty){
   }).join('');
   // 세금 화면 '손실 상계 후보' 옆 카드(cbTaxSellRowHtml — 2026-12-10 사용자 결정: 한 장으로 합쳤다가 같은 날 '쪼개봐 같은 줄에서').
   // 칸이 반쪽이라 소유주는 종목 칸 앞에 붙인다. 줄일 자산군이 없으면 머리 아래 까닭 한 줄만, 안내문은 묶음이 있을 때만.
-  return `<div class="cb-panel fin-tsell cb-tax-sell${blocks?'':' is-empty'}"><div class="cb-tax-sell-head"><span class="cb-panel-title"><span data-tip="매크로 비중 제안에서 과다인 자산군을 제안만큼 줄일 때 그해 세금이 적은 종목부터 고른 참고 순서입니다. 세율·공제와 올해 실현한 해외 손익은 이 화면 기준입니다.">줄일 때 세금이 적은 순서</span> <span class="cb-tax-sell-scope">· ${ownerF?cbEsc(ownerF):'가구 전체'}</span></span><button type="button" class="pro-link" onclick="switchView('rebal2')">리밸런싱 ›</button></div>
+  return `<div class="cb-panel fin-tsell cb-tax-sell${blocks?'':' is-empty'}"><div class="cb-tax-sell-head"><span class="cb-panel-title"><span data-tip="매크로 비중 제안에서 과다인 자산군을 제안만큼 줄일 때 그해 세금이 적은 종목부터 고른 참고 순서입니다. 세율·공제와 올해 실현한 해외 손익은 이 화면 기준입니다.">줄일 때 세금이 적은 순서</span> <span class="cb-tax-sell-scope">· ${ownerF?cbEsc(ownerF):'가구 전체'}</span>${blocks?cbNoteBtn('tsell-note','<p>지금 평가액 기준 참고값입니다. ISA·연금은 만기·인출 때 정산되는 세금이 따로 있고, 국내 상장 해외 ETF·가상화폐·금은 규칙값이 없어 세금을 계산하지 않았습니다. 거래비용·증권거래세는 빠져 있습니다.</p>'):''}</span><button type="button" class="pro-link" onclick="switchView('rebal2')">리밸런싱 ›</button></div>
     ${blocks?`<p class="cb-tax-sell-sub">매크로 제안에서 과다인 자산군 · 매도 금액 · 실현될 손익 · 예상 세금(해외 양도세)</p>
-    ${blocks}
-    <small class="fin-disclaimer">지금 평가액 기준 참고값입니다. ISA·연금은 만기·인출 때 정산되는 세금이 따로 있고, 국내 상장 해외 ETF·가상화폐·금은 규칙값이 없어 세금을 계산하지 않았습니다. 거래비용·증권거래세는 빠져 있습니다.</small>`:`<p class="fin-tsell-empty">${cbEsc(empty||'줄일 자산군이 없습니다.')}</p>`}</div>`;
+    ${blocks}`:`<p class="fin-tsell-empty">${cbEsc(empty||'줄일 자산군이 없습니다.')}</p>`}</div>`;
 }
 function cbRenderPlan(){
   finEnsureState();const rebalance=document.getElementById('view-rebal2')?.classList.contains('active');

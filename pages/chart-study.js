@@ -998,6 +998,11 @@ const CHS_GUIDE = [
   ['옵션 가격대', '가장 가까운 월물 만기 기준 · 콜 벽 = 위쪽 콜 미결제약정 최대, 풋 벽 = 아래쪽 풋 최대, 맥스페인 = 만기에 옵션 매수자가 가장 적게 받는 가격'],
   ['다이버전스', '가격은 더 높은 고점인데 RSI 는 더 낮은 고점 = Bear(오르는 힘이 약해짐), 반대 = Bull · 고점·저점은 오른쪽 5봉이 지나야 확정되므로 늦게 표시됨'],
 ];
+// 읽는 법 — 늘 펼친 카드(약 660px)였던 것을 차트 제목 옆 '읽는 법' 뒤로(사용자 결정 2026-12-10 A안)
+function chsGuideBtn(){
+  return cbNoteBtn('chs-guide', `<dl class="chs-guide-list">${CHS_GUIDE.map(([t,line])=>`<div><dt>${t}</dt><dd>${line}</dd></div>`).join('')}</dl>
+      <small class="fin-callout">공부용 — 지난 가격을 요약한 것이라 매매 신호가 아닙니다. Yahoo Finance 가격(배당·분할 보정 전)이라 증권사 화면과 조금 다를 수 있습니다.</small>`);
+}
 
 // 국기·자산 아이콘 — 내 종목이면 그 항목 그대로, 검색한 종목은 통화로 나라를 고른다
 function chsFlag(info, data){
@@ -1552,14 +1557,9 @@ function cbRenderChart(){
   const star = info.ratio ? '' : `<button type="button" class="chs-star${chsWatchHas(_chsTkr)?' is-on':''}" aria-pressed="${chsWatchHas(_chsTkr)}" onclick="chsWatchToggle('${cbEsc(_chsTkr)}','${cbEsc(info.name)}')" title="${chsWatchHas(_chsTkr)?'관심 종목에서 빼기':'관심 종목에 넣기'}"${chsWatchCanSave()?'':' disabled'}>${chsWatchHas(_chsTkr)?'★':'☆'}<span class="sr-only">관심 종목</span></button>`;
   el.innerHTML = `${chsWatchHtml()}<div class="cb-panel chs-panel${_chsMeasureOn?' is-measuring':''}">
       ${search}
-      <div class="chs-head"><div class="cb-panel-title">${chsFlag(info, data)}<span class="chs-name" title="${cbEsc(info.name)}">${cbEsc(info.name)}</span>${star}${info.name!==info.tkr&&!info.ratio?` <span class="chs-tkr">${cbEsc(info.tkr)}</span>`:''}${row?'<span class="chs-mine">보유</span>':''}${info.ratio?'<span class="chs-mine">비율</span>':''}</div><div class="chs-tools">${ranges}${logBtn}${frames}</div></div>
+      <div class="chs-head"><div class="cb-panel-title">${chsFlag(info, data)}<span class="chs-name" title="${cbEsc(info.name)}">${cbEsc(info.name)}</span>${star}${info.name!==info.tkr&&!info.ratio?` <span class="chs-tkr">${cbEsc(info.tkr)}</span>`:''}${row?'<span class="chs-mine">보유</span>':''}${info.ratio?'<span class="chs-mine">비율</span>':''}${chsGuideBtn()}</div><div class="chs-tools">${ranges}${logBtn}${frames}</div></div>
       <div class="chs-show-row">${priceHead}<div class="chs-show-btns"><span>겹쳐 그리기</span>${sel}${measBtn}</div></div>
       ${body}
-    </div>
-    <div class="cb-panel chs-guide">
-      <div class="cb-panel-title">읽는 법</div>
-      <dl class="chs-guide-list">${CHS_GUIDE.map(([t,line])=>`<div><dt>${t}</dt><dd>${line}</dd></div>`).join('')}</dl>
-      <small class="fin-callout">공부용 — 지난 가격을 요약한 것이라 매매 신호가 아닙니다. Yahoo Finance 가격(배당·분할 보정 전)이라 증권사 화면과 조금 다를 수 있습니다.</small>
     </div>`;
   chsMeasureDraw();
 }

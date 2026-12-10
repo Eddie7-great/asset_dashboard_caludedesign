@@ -458,10 +458,11 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .modal-header{border-bottom:1px solid var(--border-dark);padding-bottom:10px;margin-bottom:5px}
     .modal-close{background:none;border:none;font-size:var(--fs-title);cursor:pointer;color:var(--t3)}
     /* 캘린더/뉴스 관련 스타일 제거됨 */
-    @keyframes flashUp{0%{background:transparent}25%{background:rgba(16,185,129,.25);border-radius:var(--r-sm)}100%{background:transparent}}
-    @keyframes flashDown{0%{background:transparent}25%{background:rgba(239,68,68,.25);border-radius:var(--r-sm)}100%{background:transparent}}
+    @keyframes flashUp{0%{background:transparent}25%{background:color-mix(in srgb,var(--up) 25%,transparent);border-radius:var(--r-sm)}100%{background:transparent}}
+    @keyframes flashDown{0%{background:transparent}25%{background:color-mix(in srgb,var(--dn) 25%,transparent);border-radius:var(--r-sm)}100%{background:transparent}}
     @keyframes flashNeutral{0%{background:transparent}25%{background:var(--acc-soft2);border-radius:var(--r-sm)}100%{background:transparent}}
-    .flash-up{animation:flashUp 1.2s ease-out}.flash-down{animation:flashDown 1.2s ease-out}.flash-neutral{animation:flashNeutral 1s ease-out}
+    /* 사이드바 환율·금값 깜빡임 — 색·길이는 토큰(2026-12-10 전면 검수: 고정 초록·빨강·1.2s 였다) */
+    .flash-up{animation:flashUp calc(var(--dur-page)*2) var(--ease-out)}.flash-down{animation:flashDown calc(var(--dur-page)*2) var(--ease-out)}.flash-neutral{animation:flashNeutral calc(var(--dur-page)*2) var(--ease-out)}
     @keyframes spin{to{transform:rotate(360deg)}}
     /* 글자색을 정하지 않으면 버튼 기본색(검정)이 되어 다크 테마에서 보이지 않는다 */
     .btn-action{background:none;border:none;border-radius:var(--r-sm);cursor:pointer;color:var(--mut);font-size:var(--fs-card);padding:0 4px;transition:0.2s}
@@ -909,11 +910,13 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cost-unknown-badge{display:inline-flex;padding:2px 6px;border-radius:var(--r-sm);background:var(--inner-bg);border:1px solid var(--border-light);color:var(--t2);font-size:var(--fs-micro);font-weight:700;white-space:nowrap}
     .cost-unknown-note{color:var(--t3);font-size:var(--fs-micro);font-weight:700;white-space:nowrap}
 
-    /* 성과 비교 라인 차트 — 렌더 시 자연스러운 드로잉/페이드 인 */
-    @keyframes cbLineDraw{to{stroke-dashoffset:0}}
+    /* 성과 비교 라인 차트 — 화면에 들어올 때만(.is-entering) 선을 그리고, 소유주·기간·범례를 바꿔 다시 그릴 때는 바로 보인다
+       (2026-12-10 전면 검수: 소유주 버튼마다 1.1초씩 처음부터 다시 그려졌다). 선 끝 이름표는 선이 다 그려질 무렵 나타난다. */
+    @keyframes cbLineDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
     @keyframes cbLineFade{from{opacity:0}to{opacity:var(--o,1)}}
-    .cb-line-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:cbLineDraw 1.1s cubic-bezier(.4,0,.2,1) forwards}
-    .cb-line-fade{opacity:0;animation:cbLineFade .9s ease .25s forwards}
+    .is-entering .cb-line-draw{stroke-dasharray:1;animation:cbLineDraw calc(var(--dur-page)*1.1) var(--ease-page) both}
+    .is-entering .cb-line-fade{animation:cbLineFade var(--dur-page) var(--ease-page) var(--stagger-page) both}
+    .is-entering .cb-perf-end-label{animation:cbFade var(--dur) var(--ease-out) calc(var(--dur-page)*.8) both}
     .cb-tax-bottom-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.85fr);gap:12px;margin-top:12px;align-items:stretch}
     /* 연말 절세 체크 · 연금계좌 세액공제 (2026-11-23) */
     .cb-tax-ts{margin-top:12px;padding:15px 18px}

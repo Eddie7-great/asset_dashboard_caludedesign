@@ -70,7 +70,7 @@ const dividendContext = {
   cbNiceStep: () => 100,
   cbTaxAxisLab: value => String(value),
   cbKrw: value => `₩${Math.round(value).toLocaleString('ko-KR')}`,
-  cbEsc: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+  cbNoteBtn: (k, h) => `<button class="cb-note-btn">읽는 법</button><template class="cb-note-body">${h}</template>`, cbEsc: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   cbEscWrap: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   cssVar: (_name, fallback) => fallback,
   _cbDivMonthFilter: null,
@@ -869,7 +869,7 @@ assert.doesNotMatch(workspaceSource, /\.cb-tax-hist-row>:nth-child\(5\)\{text-al
 // 2026-11-18 2차 — 3층 막대 경계 정렬, 일정·시뮬레이터 오른쪽 정렬
 {
   const financeSource = fs.readFileSync(new URL('../../finance.js', import.meta.url), 'utf8')
-  const ctx = { Math, cbEsc: v => String(v), cbDisp: v => String(v), cbOwnerColor: () => '#000' }
+  const ctx = { Math, cbNoteBtn: (k, h) => `<button class="cb-note-btn">읽는 법</button><template class="cb-note-body">${h}</template>`, cbEsc: v => String(v), cbDisp: v => String(v), cbOwnerColor: () => '#000' }
   vm.createContext(ctx)
   vm.runInContext(extractFunction(financeSource, 'finAccountTree') + '\n' + extractFunction(financeSource, 'finTreeHtml'), ctx)
   const row = (owner, broker, acc, value) => ({ owner, broker, acc, value, dividend: 0, share: value / 10, type: '일반', tone: 'ok' })
@@ -890,12 +890,14 @@ assert.doesNotMatch(workspaceSource, /\.cb-tax-hist-row>:nth-child\(5\)\{text-al
   // 점수 고리(cbRingSvg)는 2026-12-02 재설계에서 점수 계산서(cbRiskReceiptHtml)로 바뀌었다 — 잠정 점수는 회색 글자 + 한 줄 안내.
   // 2026-12-06 시안3: 큰 점수는 지표 줄 첫 칸(cbRenderRisk 의 cbProKpis)으로 옮겼다 — 색 규칙은 그 칸에.
   vm.runInContext(extractFunction(cobaltSource, 'cbUpDn'), ctx)
-  vm.runInContext('var cbEsc=v=>String(v);var cbProHead=(t,r)=>`<h>${t}</h>${r}`;' + extractFunction(cobaltSource, 'cbRiskReceiptHtml'), ctx)
+  vm.runInContext('var cbEsc=v=>String(v);var cbNoteBtn=(k,h)=>`<button>읽는 법</button><template>${h}</template>`;var cbProHead=(t,r)=>`<h>${t}</h>${r}`;' + extractFunction(cobaltSource, 'cbRiskReceiptHtml'), ctx)
   const firm = ctx.cbRiskReceiptHtml({ score: 80, grade: '양호', color: 'var(--up)', provisional: false, cards: [{ title: 'a', lvl: 1 }] }, '<dist>')
   const prov = ctx.cbRiskReceiptHtml({ score: 80, grade: '양호', color: 'var(--up)', provisional: true, cards: [{ title: 'a', lvl: 1 }] })
   assert.match(firm, /<h>점수는 이렇게<\/h>[\s\S]*−10[\s\S]*<dist>/, '감점 줄 + 판정 분포')
   assert.doesNotMatch(firm, /data-count-up|잠정 점수/, '큰 점수는 계산서에 두 번 쓰지 않는다')
-  assert.match(prov, /잠정 점수입니다/, '잠정 점수라고 밝힌다')
+  assert.match(prov, /<p class="cb-risk-note">ETF 구성 자료를 다 받기 전이라 잠정 점수입니다/, '잠정 점수라고 화면에 그대로 밝힌다(상태 글은 읽는 법 뒤로 숨기지 않는다)')
+  assert.doesNotMatch(firm, /cb-risk-note/, '늘 같은 설명은 읽는 법 뒤로(사용자 결정 2026-12-10 A안)')
+  assert.match(firm, /<template>[^]*규칙 1개만 점수에 들어갑니다/)
   assert.match(cobaltSource, /col=r\.provisional\?'var\(--lab\)':r\.color;[\s\S]*\{label:'리스크 점수'[^}]*countUp:true, from:100, tone:`color:\$\{col\}`/, '확정 점수는 판정 색, 잠정 점수는 회색(지표 칸)')
   assert.equal(ctx.cbUpDn(0), 'color:var(--lab)', '0 은 회색')
   assert.equal(ctx.cbUpDn(1), 'color:var(--up)')

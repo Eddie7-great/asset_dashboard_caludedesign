@@ -383,4 +383,20 @@ try {
   assert.match(src, /syncDivHistory\(\);if\(render\)changeOwner\(currentOwner, null\);/)
   assert.match(src, /if\(carryLive\) _carryLivePriceFields\(pfolioData,liveRows\);/)
 }
+// 시세 요청이 통째로 실패해도 주식·코인·금에 '못 받음'을 붙인다(2026-12-10 전면 검수) — 예전엔 아무것도 안 붙어
+// 보유 화면이 '모두 오늘 가격'이라 하고 홈 '확인할 것'에서도 빠졌다. 현금은 환율로 정해져 건드리지 않는다.
+{
+  const src = read('script.js')
+  const body = src.match(/async function liveRefresh\(opts\) \{[\s\S]*?\n\}/)[0]
+  const ctx = vm.createContext({
+    console: quiet, Array, Object, Number, String, Set, Math, Error,
+    pfolioData: [{ grp: '주식', tkr: 'AAPL', cur: 'USD' }, { grp: '가상화폐', tkr: 'BTC', cur: 'USD' }, { grp: '금', tkr: 'GOLD' }, { grp: '현금', tkr: 'KRW', cur: 'KRW' }],
+    quoteKey: t => t, _chunkTickers: a => [a], authFetch: async () => { throw new Error('network') },
+    changeOwner: () => {}, currentOwner: '전체',
+  })
+  vm.runInContext(body, ctx)
+  const res = await vm.runInContext('liveRefresh({render:false})', ctx)
+  assert.equal(res.ok, false)
+  assert.deepEqual(ctx.pfolioData.map(i => i._priceStale === true), [true, true, true, false], '통째 실패 → 주식·코인·금은 못 받음, 현금은 그대로')
+}
 console.log('PASS 시세 폴백·응답 모양·영숫자 종목코드')

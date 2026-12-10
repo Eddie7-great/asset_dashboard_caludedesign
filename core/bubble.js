@@ -582,7 +582,7 @@ function _renderBubbleSectorTable(itemsAug, totalVal, isDark) {
   ];
   rows.forEach(([sec, val]) => {
     const pct = (val / totalVal * 100);
-    const pctStr = pct >= 10 ? pct.toFixed(1) : pct.toFixed(2);
+    const pctStr = pct >= 1 ? pct.toFixed(1) : pct.toFixed(2);   // 1% 미만만 두 자리(cbPct 와 같은 규칙)
     const c = _bubbleSectorColor(sec);
     const isSel = _bubbleDrilledSector === sec;
     const safeSec = _cfEsc(sec);
@@ -654,7 +654,7 @@ function _renderBubbleLeavesPanel(sector, itemsAug, isDark, returnHtml = false) 
     const i = x.raw;
     const val = x.val;
     const pctSec = (val / secTotal * 100);
-    const pctStr = pctSec >= 10 ? pctSec.toFixed(1) : pctSec.toFixed(2);
+    const pctStr = pctSec >= 1 ? pctSec.toFixed(1) : pctSec.toFixed(2);
     const name = _cfEsc(_bubbleLeafLabel(i));
     const tkr = normTkr(i.tkr);
     const sub = (tkr && tkr !== _bubbleLeafLabel(i)) ? _cfEsc(tkr) : '';
