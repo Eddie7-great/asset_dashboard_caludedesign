@@ -267,7 +267,7 @@ assert.equal((gift.match(/cfImportCovers\(/g) || []).length, 2, '증여 채움 �
 assert.match(script, /cfImport:window\._cfImport\|\|null,tradeLog:/, '_extSnapshot 에 cfImport')
 assert.match(script, /window\._cfImport=d\.cfImport\|\|null;/, '_extRestore')
 assert.match(script, /cfImport: window\._cfImport \|\| null,/, '저장 payload')
-assert.match(script, /'taxSaving','cfImport'\]/, '로드 objectFields')
+assert.match(script, /objectFields=\[[^\]]*'taxSaving','cfImport'[,\]]/, '로드 objectFields')
 assert.match(script, /window\._cfImport=_normalizeCfImport\(normalized\.cfImport\);/)
 assert.match(script, /row\.importMonth=importMonth;row\.importN=/, '_normalizeCfRows 가 묶은 줄 표식을 지킨다')
 const normSrc = extractFunction(script, '_normalizeCfImport')
@@ -281,7 +281,7 @@ assert.match(script, /onclick="cfImportOpen\('bank'\)">거래내역 올리기<\/
 assert.match(script, /'카드값':'#8a948e'[\s\S]*'카드값':'#7a7872'/, '카드값 색(라이트·다크)')
 assert.match(script, /const CF_OUT_CATS=\['카드값',/, '카드값 카테고리')
 assert.match(html, /id="cf-import-modal"[\s\S]*?role="dialog" aria-modal="true" aria-labelledby="cf-import-title"/)
-assert.match(html, /<script defer src="pages\/bank-import\.js\?v=\d+"><\/script>\n<script defer src="cobalt\.js/, 'cobalt.js 앞에 로드')
+assert.match(html, /<script defer src="pages\/bank-import\.js\?v=\d+"><\/script>\n(?:<script defer src="pages\/[^"]+"><\/script>\n)*<script defer src="cobalt\.js/, 'cobalt.js 앞에 로드')
 const csp = vercel.headers.flatMap(h => h.headers).find(h => h.key === 'Content-Security-Policy').value
 assert.match(csp, /connect-src[^;]*https:\/\/cdn\.jsdelivr\.net/, 'PDF 글자 표(cmaps)')
 assert.match(csp, /script-src[^;]*https:\/\/cdnjs\.cloudflare\.com/, 'pdf.js')

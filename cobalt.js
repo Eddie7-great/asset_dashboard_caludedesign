@@ -1459,20 +1459,6 @@ function cbDashTrendSvg(pts){
     +cbProXhHtml('home')+`</div>`;
 }
 function cbDashTf(tf){ _cdashTf=CB_DASH_TF.some(x=>x[0]===tf)?tf:'1Y'; cbRenderDash(); cbRestoreFilterFocus('cb-cdash','data-tf',_cdashTf); }
-// 자산 배분 vs 목표 — finTargetAnalysis 그대로. 막대 = 지금 비중(가장 큰 값 기준), 세로선 = 목표, 주황 칩 = 허용 편차 밖(리밸런싱 화면과 같은 기준).
-function cbDashAllocHtml(ta){
-  if(!ta||!(ta.total>0)) return `<p class="pro-empty">보유 자산이 생기면 목표와 견줘 보여 드립니다.</p>`;
-  const th=Number(ta.threshold)||0;
-  const list=ta.result.filter(r=>r.currentValue>0||r.targetPct>0).sort((a,b)=>b.currentValue-a.currentValue||b.targetPct-a.targetPct);
-  const mx=Math.max(1,...list.map(r=>Math.max(r.currentPct,r.targetPct)));
-  const out=list.filter(r=>Math.abs(r.drift)>th).length;
-  return `<table class="pro-t pro-alloc"><thead><tr><th>자산군</th><th class="l">지금 · 목표</th><th>지금</th><th>차이</th></tr></thead><tbody>`
-    +list.map((r,k)=>{ const bad=Math.abs(r.drift)>th, dr=`${r.drift>=0?'+':'−'}${Math.abs(r.drift).toFixed(1)}%p`;
-      return `<tr title="${cbEsc(r.label)} · 지금 ${r.currentPct.toFixed(1)}% · 목표 ${r.targetPct}%"><td><span class="pro-nm"><i style="background:${r.color}"></i>${cbEsc(r.label)}</span></td>`
-        +`<td class="pro-wcell"><div class="pro-wbar" style="--k:${k}"><i style="width:${(r.currentPct/mx*100).toFixed(1)}%;background:${r.color}"></i>${r.targetPct>0?`<b style="left:${(r.targetPct/mx*100).toFixed(1)}%"></b>`:''}</div></td>`
-        +`<td class="cb-num">${r.currentPct.toFixed(1)}%</td><td><span class="pro-chip${bad?' is-warn':''}">${dr}</span><span class="sr-only">${bad?' 허용 범위 밖':''} 목표 ${r.targetPct}%</span></td></tr>`; }).join('')
-    +`</tbody></table>${ta.note?`<p class="pro-note">${ta.note}</p>`:''}<p class="pro-note">세로선 = 목표 · 허용 ±${th}%p · 범위 밖 ${out}개 <button type="button" class="pro-link" onclick="switchView('rebal2')">리밸런싱 ›</button></p>`;
-}
 // 보유 상위 5 — 같은 사람의 같은 종목은 계좌를 합친 한 줄(cbMergeRows). 현금은 뺀다. '오늘' = 시세 연동 주식·코인의 전일 대비(시세 미조회면 —).
 function cbDashTopHtml(merged, nw, ownerF){
   const list=merged.filter(r=>r.i.grp!=='현금').sort((a,b)=>b.val-a.val), top=list.slice(0,HOME_TOP_N);
@@ -1565,8 +1551,8 @@ function cbRenderDash(){
     +(tr?cbDashTrendSvg(tr.pts)
       +`<div class="pro-stats"><span>기간 변화 <b class="cb-num" style="${cbGainStyle(tr.change,false)}">${cbSignDisp(tr.change)}</b></span><span>최고 <b class="cb-num">${cbDisp(Math.max(...vs))}</b></span><span>최저 <b class="cb-num">${cbDisp(Math.min(...vs))}</b></span><span class="pro-stats-r">${tr.pts.length}일 기록 · 입금 포함 금액 <button type="button" class="pro-link" onclick="switchView('perf2')">수익률 ›</button></span></div>`
       :`<p class="pro-empty">기록이 이틀 이상 쌓이면 추이를 보여 드립니다.</p>`)+`</section>`;
-  let ta=null; try{ ta=typeof finTargetAnalysis==='function'?finTargetAnalysis(ownerF):null; }catch(e){ ta=null; }
-  const alloc=`<section class="cb-panel pro-p pro-c4" data-k="alloc">${cbProHead('자산 배분','목표 대비','리밸런싱 화면에 적은 목표 비중과 지금 비중입니다. 허용 편차를 넘으면 주황.')}${cbDashAllocHtml(ta)}</section>`;
+  // 자산 배분 — 지금 비중 vs 매크로 비중 제안(2026-12-10 사용자 결정: 직접 적던 목표 비중 대신, pages/macro-tilt.js 의 mtlDashAllocHtml)
+  const alloc=`<section class="cb-panel pro-p pro-c4" data-k="alloc">${cbProHead('자산 배분','매크로 제안 대비','지금 비중과 리밸런싱 화면의 매크로 비중 제안입니다. 2%p 넘게 다르면 주황입니다.')}${typeof mtlDashAllocHtml==='function'?mtlDashAllocHtml(ownerF):''}</section>`;
   const top=`<section class="cb-panel pro-p pro-c8" data-k="top">${cbProHead(`보유 상위 ${HOME_TOP_N}`,`<span>전체 ${mergedRows.length}종목</span><button type="button" class="pro-link" onclick="switchView('holdings')">보유 목록 ›</button>`,'평가액 큰 순입니다. 같은 사람의 같은 종목은 계좌를 합친 한 줄이고, 현금은 뺐습니다.')}${cbDashTopHtml(mergedRows,nw,ownerF)}</section>`;
   const side=`<div class="pro-c4 pro-col">`
     +(checks.length?`<section class="cb-panel cb-home-card cb-home-checks" data-k="checks" role="status"><div class="cb-home-card-head"><b>확인할 것</b><span class="pro-chip is-warn">${checks.length}</span></div>
@@ -1623,18 +1609,16 @@ function cbHoldingSortGetters(){
 }
 // 홈 '확인 필요' 줄 — 이미 다른 화면이 계산하는 경고를 개수로만 모은다(새 판정을 만들지 않는다).
 // 할 일 목록이 아니다: 해당 경고가 하나도 없으면 줄 자체를 그리지 않는다.
-// 소유주로 나눌 수 있는 항목(시세·리밸런싱·고정비)은 선택한 소유주 기준이고, 데이터 상태는 가구 공통이다.
+// 소유주로 나눌 수 있는 항목(시세·비중 점검·고정비)은 선택한 소유주 기준이고, 데이터 상태는 가구 공통이다.
 let _cdashChecks=[];
 function cbDashChecks(ownerF, mergedRows){
   const list=[];
   const stale=(mergedRows||[]).filter(r=>r.i.grp!=='현금' && cbRowPriceStale(r)).length;
   if(stale) list.push({key:'stale',label:`시세 미조회 ${stale}종목`,go:()=>switchView('holdings')});
   try{
-    const ta=typeof finTargetAnalysis==='function'?finTargetAnalysis(ownerF):null;
-    const th=Number(ta?.threshold)||0;
-    // 리밸런싱 화면의 막대(finRebalBulletHtml)와 같은 '범위 밖' 기준: |편차| > 허용 편차
-    const out=ta&&ta.total>0?ta.result.filter(x=>Math.abs(x.drift)>th).length:0;
-    if(out) list.push({key:'rebal',label:`리밸런싱 범위 밖 ${out}개 자산군`,go:()=>switchView('rebal2')});
+    // 리밸런싱 화면 매크로 비중 제안의 '과다·부족'(현재와 제안이 2%p 넘게 다름)과 같은 기준 — mtlAnalysis 값 그대로
+    const out=typeof mtlAnalysis==='function'?mtlAnalysis(ownerF).flagged.length:0;
+    if(out) list.push({key:'rebal',label:`비중 점검 ${out}개 자산군`,go:()=>switchView('rebal2')});
   }catch(e){}
   try{
     const pending=typeof finMonthlyFixedCost==='function'?finMonthlyFixedCost(ownerF).pendingCount:0;
@@ -1706,8 +1690,8 @@ function cbRerender(){
       // 목표 아래 은퇴 자금·리밸런싱 '새 돈으로만' 칸에 입력하는 중이면 화면을 다시 그리지 않고 결과만(입력·포커스 유지)
       else if(_cobaltActive==='plan2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.fin-retire')) retUpdate();
       else if(_cobaltActive==='rebal2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.fin-newmoney')) finNewMoneyUpdate();
-      // 목표 비중 칸에 입력하는 중이면 다시 그리지 않는다(커서·친 글자 유지 — 저장 뒤 finTargetAutoSave 가 그린다)
-      else if(_cobaltActive==='rebal2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.fin-target-inputs')){}
+      // 매크로 비중 제안의 종목 분류 목록을 고르는 중이면 다시 그리지 않는다(열린 목록 유지 — 고르면 mtlSetCls 가 저장 뒤 그린다)
+      else if(_cobaltActive==='rebal2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.mtl-cls')){}
       else CB_VIEWS[_cobaltActive]();
     }catch(e){ console.error('[cobalt render]', e); }
   }

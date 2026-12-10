@@ -203,6 +203,8 @@ window.onload = async function() {
 
 // 예전 목표 & 리밸런싱 화면의 KV 키. 구버전 클라이언트 호환을 위해 read/write 만 유지한다.
 window._targetAlloc = window._targetAlloc || null;  // {groups, region, threshold} — UI 제거, KV 페이로드만 보존
+// 매크로 비중 제안(pages/macro-tilt.js) — {base, cls, cfg}. 기준 비중은 처음 볼 때 자동으로 찍는다.
+window._macroTilt = window._macroTilt || null;
 
 // 국기 인라인 SVG — 이모지 폰트 미지원 환경에서도 태극기(건곤감리)·일장기·성조기를 정확히 렌더
 function _mktFlagSvg(market, px) {

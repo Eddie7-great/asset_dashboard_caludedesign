@@ -614,6 +614,7 @@ function cbRenderTax(){
       ${cbTaxOwnerDeductionHtml(ownerDedRows)}
       </div>
     </div>
+    ${typeof mtlTaxSellHtml==='function'?mtlTaxSellHtml(_cbTaxOwner==='전체'?null:_cbTaxOwner):''}
     ${typeof assetTaxRuleDisclosureHtml==='function'?assetTaxRuleDisclosureHtml('capitalGains',year):''}
     ${typeof assetTaxRuleDisclosureHtml==='function'?assetTaxRuleDisclosureHtml('taxSaving',year):''}`;
 }

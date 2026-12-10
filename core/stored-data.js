@@ -403,6 +403,36 @@ function _normalizeWatchlist(value){
   });
   return out.slice(0,WATCHLIST_MAX);
 }
+// 매크로 비중 제안(2026-12-10 사용자 결정, pages/macro-tilt.js) — {base:{범위:{at,w:{자산군:%}}}, cls:{티커:자산군}, cfg:{설정 덮어쓰기}}.
+// 범위 = '전체'와 소유주, 자산군은 MTL_KEYS 일곱 칸. 모르는 범위·자산군·글자는 버린다. 설정은 아는 칸의 숫자만.
+function _normalizeMacroTilt(value){
+  if(!value||typeof value!=='object'||Array.isArray(value)) return null;
+  const keys=typeof MTL_KEYS!=='undefined'?MTL_KEYS:['cash','kr','us','ai','bond','fx','etc'];
+  const owners=typeof OWNERS!=='undefined'?OWNERS:['본인','아내','자녀1','아버지'];
+  const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const table=(src,lo,hi)=>{ if(!plain(src)) return null; const t={}; keys.forEach(k=>{ if(src[k]!=null&&Number.isFinite(Number(src[k]))) t[k]=_safeStoredNumber(src[k],{min:lo,max:hi}); }); return Object.keys(t).length?t:null; };
+  let base=null;
+  if(plain(value.base)){
+    const out={};
+    ['전체',...owners].forEach(s=>{ const src=value.base[s]; if(!plain(src)||!plain(src.w)) return; const w={}; keys.forEach(k=>{ w[k]=_safeStoredNumber(src.w[k],{min:0,max:100}); }); out[s]={at:_isStoredDateKey(src.at)?String(src.at):'',w}; });
+    if(Object.keys(out).length) base=out;
+  }
+  const cls={};
+  if(plain(value.cls)) Object.keys(value.cls).slice(0,500).forEach(t=>{
+    const key=_boundedStoredText(t,40).toUpperCase(), k=String(value.cls[t]||'');
+    if(key&&/^[0-9A-Z.^=\-\/]+$/.test(key)&&keys.includes(k)) cls[key]=k;
+  });
+  let cfg=null;
+  if(plain(value.cfg)){
+    const c=value.cfg, out={};
+    [['confirmN',1,10],['t10Line',0,20],['fxDayPct',0.1,10],['refScore',0.01,1],['minMove',0,20],['floor',0,100],['cashFloor',0,100],['cap',0,100]].forEach(([k,lo,hi])=>{ if(c[k]!=null&&Number.isFinite(Number(c[k]))) out[k]=_safeStoredNumber(c[k],{min:lo,max:hi}); });
+    const mt=table(c.maxTilt,0,50); if(mt) out.maxTilt=mt;
+    if(plain(c.regime)){ const g=table(c.regime.g,-50,50), r=table(c.regime.r,-50,50); if(g||r) out.regime={...(g?{g}:{}),...(r?{r}:{})}; }
+    if(plain(c.trig)){ const tr={}; ['t10','fx','cpi','fed'].forEach(k=>{ const t=table(c.trig[k],-50,50); if(t) tr[k]=t; }); if(Object.keys(tr).length) out.trig=tr; }
+    if(Object.keys(out).length) cfg=out;
+  }
+  return base||Object.keys(cls).length||cfg?{base,cls,cfg}:null;
+}
 // 거래내역 올리기(2026-11-30) — {map:{'out|적요 열쇠':{cat,name}}, months:{'YYYY-MM':'반영한 날'}}. 파일 내용은 담지 않는다.
 function _normalizeCfImport(value){
   if(!value||typeof value!=='object'||Array.isArray(value)) return null;

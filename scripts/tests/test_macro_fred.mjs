@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 종목 찾기 > 매크로(시장 신호등) 의 FRED 자료 경로(2026-11-26 사용자 결정)
-//  - 공개 CSV 주소만, 지표 11개(2026-12-07 한국 국고채 10년 IRLTLT01KRM156N 더함 · 신용은 2026-12-02 사용자 결정으로 BAMLH0A0HYM2 → BAMLH0A0HYM2), 지표마다 한 번씩, API 키 없음
+//  - 공개 CSV 주소만, 지표 14개(2026-12-07 한국 국고채 10년 IRLTLT01KRM156N · 2026-12-10 연준 목표범위 DFEDTARU·DFEDTARL·미국 물가 CPIAUCNS 더함 · 신용은 2026-12-02 사용자 결정으로 BAA10Y → BAMLH0A0HYM2), 지표마다 한 번씩, API 키 없음
 //  - 브라우저용 GET 은 KV 만 읽고 FRED 를 부르지 않는다. 새로 받기는 CRON_SECRET 예약 실행만
 //  - 최신 관측일이 같으면 KV 를 다시 쓰지 않고, 실패하면 마지막 정상 값을 지킨다
 //  - 화면 신호등은 기존 판정 기준(TRD_MACRO)을 그대로 쓰고 카드마다 날짜·직전 대비·출처를 적는다
@@ -29,7 +29,10 @@ const J = x => JSON.parse(JSON.stringify(x))
 
 // ── 키·비밀값이 코드에 없다 ──
 assert.doesNotMatch(src, /api\.stlouisfed\.org|api_key/i, 'API 키가 필요한 주소를 쓰지 않는다')
-assert.deepEqual([...M.FRED_SERIES], ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS', 'IRLTLT01KRM156N'])
+assert.deepEqual([...M.FRED_SERIES], ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS', 'IRLTLT01KRM156N', 'DFEDTARU', 'DFEDTARL', 'CPIAUCNS'])
+const NS = M.FRED_SERIES.length
+// 물가는 월간·한 달 반 늦게 나와 12개월 전 달까지 잡으려면 더 길게 받는다
+assert.ok(M.startDate(Date.parse('2026-12-10T00:00:00Z'), 'CPIAUCNS') < '2025-08-01' && M.startDate(Date.parse('2026-12-10T00:00:00Z'), 'DGS10') > '2025-11-01')
 assert.equal(M.FRED_CSV_URL, 'https://fred.stlouisfed.org/graph/fredgraph.csv')
 
 // ── CSV 읽기 ──
@@ -41,7 +44,12 @@ assert.throws(() => M.parseFredCsv('observation_date,DGS10\n2026-11-25,', 'DGS10
 // ── 가짜 FRED + 가짜 KV ──
 const mkCsv = (id, rows) => `observation_date,${id}\n` + rows.map(([d, v]) => `${d},${v}`).join('\n') + '\n'
 const series = (base, step, endDay = '2026-11-25', span = 390) => { const out = []; const end = Date.parse(endDay + 'T00:00:00Z'); for (let i = span; i >= 0; i -= 1) { const t = end - i * 86400000; const wd = new Date(t).getUTCDay(); if (wd === 0 || wd === 6) continue; out.push([new Date(t).toISOString().slice(0, 10), +(base + step * (span - i)).toFixed(4)]) } return out }
-let fredData = { DGS10: series(4.0, 0.0004), T10Y2Y: series(0.2, 0.001), BAMLH0A0HYM2: series(3.1, 0.0002), DTWEXBGS: series(118, 0.01), DGS2: series(3.9, 0.0002), DFF: series(3.88, 0), WALCL: series(6700000, -300), SP500: series(6000, 2), SAHMREALTIME: [['2026-09-01', 0.27], ['2026-10-01', 0.3]], VIXCLS: series(18, -0.001), IRLTLT01KRM156N: [['2026-09-01', 4.454], ['2026-10-01', 4.21]] }
+// 연준 목표범위는 주말에도 날짜가 찍히는 7일 자료 — 2026-10-30 에 3.75~4.00 → 4.00~4.25 로 올랐다고 가정(가상)
+const daily7 = (endDay, f) => { const out = []; const end = Date.parse(endDay + 'T00:00:00Z'); for (let i = 390; i >= 0; i -= 1) { const d = new Date(end - i * 86400000).toISOString().slice(0, 10); out.push([d, f(d)]) } return out }
+// 물가 지수(가상) — 2024-10 부터 2026-10 까지 달마다 0.25% 오르고 2025-10 만 0.5%
+const cpiRows = (() => { const out = []; let v = 300; for (let y = 2024, m = 10; y < 2026 || m <= 10; m += 1) { if (m > 12) { m = 1; y += 1 } if (y === 2026 && m > 10) break; out.push([`${y}-${String(m).padStart(2, '0')}-01`, +v.toFixed(3)]); v *= (y === 2025 && m === 10) ? 1.005 : 1.0025 } return out })()
+let fredData = { DGS10: series(4.0, 0.0004), T10Y2Y: series(0.2, 0.001), BAMLH0A0HYM2: series(3.1, 0.0002), DTWEXBGS: series(118, 0.01), DGS2: series(3.9, 0.0002), DFF: series(3.88, 0), WALCL: series(6700000, -300), SP500: series(6000, 2), SAHMREALTIME: [['2026-09-01', 0.27], ['2026-10-01', 0.3]], VIXCLS: series(18, -0.001), IRLTLT01KRM156N: [['2026-09-01', 4.454], ['2026-10-01', 4.21]],
+  DFEDTARU: daily7('2026-11-25', d => d >= '2026-10-30' ? 4.25 : 4.0), DFEDTARL: daily7('2026-11-25', d => d >= '2026-10-30' ? 4.0 : 3.75), CPIAUCNS: cpiRows }
 const kv = new Map(); let sets = 0, fredCalls = [], fredFail = new Set(), fredFlaky = new Map(), runSetFail = false
 const fakeFetch = async (url, init) => {
   const u = String(url)
@@ -64,10 +72,17 @@ const fakeFetch = async (url, init) => {
 process.env.KV_REST_API_URL = 'https://kv.test'
 process.env.KV_REST_API_TOKEN = 't'
 
-// 주말·장 마감 전에는 확인하지 않는다
+// 확인 날짜 = 장이 마지막으로 닫힌 뉴욕 평일 — 예약 실행이 늦게 돌아도 그 실행이 볼 날짜가 정해진다
+// (2026-12-10: 예전에는 뉴욕 '오늘' 16시 전이면 건너뛰어, 다음 날 새벽·아침에 돈 실행이 모두 before_close 로 끝나 12/04 뒤로 멈췄다)
 const thuAfter = Date.parse('2026-11-26T22:30:00Z')       // 목 17:30 ET
-assert.equal((await M.refreshFredCache({ now: Date.parse('2026-11-28T22:30:00Z'), fetchImpl: fakeFetch })).skipped, 'weekend')
-assert.equal((await M.refreshFredCache({ now: Date.parse('2026-11-26T15:00:00Z'), fetchImpl: fakeFetch })).skipped, 'before_close')
+assert.equal(M.closedDay(thuAfter), '2026-11-26')
+assert.equal(M.closedDay(Date.parse('2026-11-26T15:00:00Z')), '2026-11-25', '평일 16시 전은 그 앞 평일')
+assert.equal(M.closedDay(Date.parse('2026-11-28T22:30:00Z')), '2026-11-27', '토요일은 금요일')
+assert.equal(M.closedDay(Date.parse('2026-11-29T05:00:00Z')), '2026-11-27', '일요일(뉴욕 0시)도 금요일')
+assert.equal(M.closedDay(Date.parse('2026-11-30T15:00:00Z')), '2026-11-27', '월요일 장 마감 전은 금요일')
+assert.equal(M.closedDay(Date.parse('2026-12-08T07:56:50Z')), '2026-12-07', '실제로 늦게 돈 실행(화 02:56 ET)은 월요일 장을 본다')
+assert.equal(M.closedDay(Date.parse('2026-07-01T20:30:00Z')), '2026-07-01', '서머타임(16:30 EDT)')
+assert.doesNotMatch(src, /before_close|'weekend'/, '장 마감 전·주말이라고 건너뛰지 않는다(늦은 실행이 할 일을 잃는다)')
 assert.equal(fredCalls.length, 0)
 
 // 첫 확인 — 네 지표 모두 저장
@@ -79,14 +94,15 @@ const first = JSON.parse(kv.get(M.CACHE_KEY))
 assert.equal(first.series.DGS10.date, '2026-11-25'); assert.ok(first.series.DGS10.fetchedAt)
 // 실행마다 서버 전용 기록을 남긴다 — 지표별 결과·FRED 가 준 최신 날짜(값·비밀값 없음)
 let run = JSON.parse(kv.get(M.RUN_KEY))
-assert.equal(run.day, '2026-11-26'); assert.equal(run.updated, 11); assert.equal(run.failed, 0); assert.equal(run.force, false); assert.deepEqual(run.retried, [])
+assert.equal(run.day, '2026-11-26'); assert.equal(run.updated, NS); assert.equal(run.failed, 0); assert.equal(run.force, false); assert.deepEqual(run.retried, [])
 assert.deepEqual(run.series.DGS10, { status: 'updated', date: '2026-11-25', latest: '2026-11-25' })
 assert.doesNotMatch(kv.get(M.RUN_KEY), /kv\.test|"t"|value/, '기록에 저장소 주소·토큰·값을 담지 않는다')
 assert.ok(!['assets', 'ext_data', 'data_freshness'].includes(M.RUN_KEY), '화면용 KV allowlist 밖의 키')
 
-// 같은 날 두 번째 확인은 하지 않는다
+// 같은 날 두 번째 확인은 하지 않는다 · 다음 날 장 마감 전에 늦게 돈 실행도 이미 본 날이면 건너뛴다
 fredCalls = []
 assert.equal((await M.refreshFredCache({ now: thuAfter + 3600000, fetchImpl: fakeFetch })).skipped, 'already_checked')
+assert.equal((await M.refreshFredCache({ now: Date.parse('2026-11-27T15:00:00Z'), fetchImpl: fakeFetch })).skipped, 'already_checked')
 assert.equal(fredCalls.length, 0)
 
 // 다음 날 — 관측일이 그대로면 KV 를 다시 쓰지 않는다
@@ -95,8 +111,10 @@ r = await M.refreshFredCache({ now: friAfter, fetchImpl: fakeFetch })
 assert.equal(r.cacheUpdated, false); assert.equal(sets, 1, '관측일이 같으면 다시 쓰지 않음')
 for (const id of M.FRED_SERIES) assert.equal(r.report[id].status, 'unchanged')
 run = JSON.parse(kv.get(M.RUN_KEY))
-assert.equal(run.unchanged, 11); assert.equal(run.series.DGS10.latest, '2026-11-25', 'FRED 가 옛 날짜를 줬는지 기록으로 보인다')
-assert.match(M.runSummary(run), /^day=2026-11-27 updated=0 unchanged=11 failed=0 ms=\d+$/)
+assert.equal(run.unchanged, NS); assert.equal(run.series.DGS10.latest, '2026-11-25', 'FRED 가 옛 날짜를 줬는지 기록으로 보인다')
+assert.match(M.runSummary(run), new RegExp(`^day=2026-11-27 updated=0 unchanged=${NS} failed=0 ms=\\d+$`))
+// 토요일 새벽에 늦게 돈 실행 — 금요일은 이미 봤으니 건너뛴다
+assert.equal((await M.refreshFredCache({ now: Date.parse('2026-11-28T07:00:00Z'), fetchImpl: fakeFetch })).skipped, 'already_checked')
 
 // 한 지표만 새 날짜 + 한 지표 실패 — 새 것만 바뀌고, 실패한 지표는 지난 값·날짜 유지
 fredData.DGS10 = [...fredData.DGS10, ['2026-11-27', 4.2]]
@@ -144,11 +162,16 @@ const monAfter = Date.parse('2026-11-30T23:07:00Z')
 for (const id of M.FRED_SERIES) fredFail.add(id)
 r = await M.refreshFredCache({ now: monAfter, fetchImpl: fakeFetch, retryDelayMs: 0 })
 assert.equal(r.cacheUpdated, false); assert.notEqual(kv.get(M.CHECK_KEY), '2026-11-30', '전부 실패면 확인 표시 안 함')
-assert.equal(JSON.parse(kv.get(M.RUN_KEY)).failed, 11)
+assert.equal(JSON.parse(kv.get(M.RUN_KEY)).failed, NS)
 fredFail.clear(); fredCalls = []
 r = await M.refreshFredCache({ now: Date.parse('2026-12-01T01:30:00Z'), fetchImpl: fakeFetch, retryDelayMs: 0 })
-assert.ok(!r.skipped && fredCalls.length === 11, '예비 실행이 다시 받는다'); assert.equal(kv.get(M.CHECK_KEY), '2026-11-30')
+assert.ok(!r.skipped && fredCalls.length === NS, '예비 실행이 다시 받는다'); assert.equal(kv.get(M.CHECK_KEY), '2026-11-30')
 assert.equal((await M.refreshFredCache({ now: Date.parse('2026-12-01T02:30:00Z'), fetchImpl: fakeFetch })).skipped, 'already_checked')
+assert.equal((await M.refreshFredCache({ now: Date.parse('2026-12-01T12:54:00Z'), fetchImpl: fakeFetch })).skipped, 'already_checked', '화요일 아침(뉴욕)에 늦게 돈 실행은 월요일을 이미 봤다')
+// 실제로 멈췄던 경우: 수요일 새벽(뉴욕)에 늦게 돈 실행 — 화요일 장을 아직 안 봤으니 받는다
+fredCalls = []
+r = await M.refreshFredCache({ now: Date.parse('2026-12-02T07:16:00Z'), fetchImpl: fakeFetch, retryDelayMs: 0 })
+assert.ok(!r.skipped && fredCalls.length === NS, '다음 날 새벽에 돈 실행도 받는다'); assert.equal(r.day, '2026-12-01'); assert.equal(kv.get(M.CHECK_KEY), '2026-12-01')
 
 // ── 화면용 값 ──
 const P = M.macroPayload(JSON.parse(kv.get(M.CACHE_KEY)))
@@ -160,6 +183,32 @@ assert.equal(M.macroPayload(null).success, false, '자료가 없으면 지어내
 assert.ok(P.spx && P.spx.close > P.spx.ma200 && P.spx.ma200 > P.spx.ma200ago, '200일선은 마지막 200개 평균, 20거래일 전 평균과 비교')
 assert.ok(P.bs.ago6m > P.bs.now && P.fed.now === 3.88 && P.sahm.now === 0.3 && Number.isFinite(P.vix.now))
 assert.equal(P.series.SAHMREALTIME.staleDays, 75); assert.equal(P.series.WALCL.staleDays, 14); assert.equal(P.series.DGS10.staleDays, 7)
+// 연준 목표범위 — 지금 범위·중간값·마지막으로 바뀐 날(FRED 날짜 = 새 범위가 적용된 날)·방향
+assert.deepEqual(J(P.fedTarget), { hi: 4.25, lo: 4.0, mid: 4.125, date: '2026-11-25', changedAt: '2026-10-30', prevHi: 4.0, prevLo: 3.75, dir: 1 })
+assert.equal(M.fedTargetOf({}), null, '목표범위가 없으면 지어내지 않는다')
+// 미국 물가 — 지난 12개월 상승률(BLS 발표 방식, 계절조정 안 한 지수)과 그 앞 달 상승률
+{
+  const v = m => cpiRows.find(r => r[0] === m + '-01')[1]
+  assert.equal(P.cpi.month, '2026-10'); assert.equal(P.cpi.date, '2026-10-01'); assert.equal(P.series.CPIAUCNS.staleDays, 75)
+  assert.equal(P.cpi.yoy, +((v('2026-10') / v('2025-10') - 1) * 100).toFixed(2))
+  assert.equal(P.cpi.prevYoy, +((v('2026-09') / v('2025-09') - 1) * 100).toFixed(2))
+  assert.ok(P.cpi.yoy > P.cpi.prevYoy - 1 && P.cpi.yoy < 4)
+  const short = M.cpiOf({ CPIAUCNS: { id: 'CPIAUCNS', date: '2026-10-01', value: 310, obs: [['2026-09-01', 309], ['2026-10-01', 310]] } })
+  assert.equal(short.yoy, null, '12개월 전 달이 없으면 상승률을 비운다')
+}
+// 지나간 판정 — 마지막 20거래일 저녁마다의 신호등 입력(화면이 '판정이 두 번 이어졌나'를 잰다)
+assert.equal(P.hist.length, 20)
+assert.equal(P.hist.at(-1).day, '2026-11-27'); assert.equal(P.hist.at(-1).t10, 4.2)
+assert.equal(P.hist.at(-2).day, '2026-11-25'); assert.equal(P.hist.at(-2).t10, P.series.DGS10.prevValue, '그날까지의 관측만 쓴다')
+assert.deepEqual(J(P.hist.at(-1).series.SP500), { id: 'SP500', date: '2026-11-25', staleDays: 7 }, '지표 날짜를 함께 싣는다(그날 기준 오래됨을 가린다)')
+assert.deepEqual(J(P.hist.at(-2).spx), J(P.spx))
+assert.ok(P.hist.every((h, k) => k === 0 || h.day > P.hist[k - 1].day) && P.hist.every(h => !('obs' in h)), '날짜순 · 관측 목록은 싣지 않는다')
+assert.ok(JSON.stringify(P).length < 60000, '화면이 받는 크기')
+// 기준 날짜는 신호등 지표만 — 주말에도 날짜가 찍히는 목표범위는 넣지 않는다
+{
+  const c = JSON.parse(kv.get(M.CACHE_KEY)); c.series.DFEDTARU = { ...c.series.DFEDTARU, date: '2026-11-29' }
+  assert.equal(M.macroPayload(c).asOf, '2026-11-27')
+}
 
 // ── HTTP: 세션 GET 은 KV 만 읽고, 예약 실행만 FRED 를 부른다 ──
 process.env.SESSION_SECRET = 'test-session-secret-that-is-long-enough'
@@ -194,10 +243,21 @@ const pick = name => { const i = page.indexOf(`function ${name}(`); assert.ok(i 
 const constLine = name => page.split('\n').find(l => l.startsWith(`const ${name} =`))
 const ctx = vm.createContext({ cbEsc: s => String(s), Date, Number, Math, String, Object, Array })
 vm.runInContext([constLine('TRD_MACRO'), constLine('TRD_MACRO_X'), pick('trdMacro'), pick('macSrcHtml'), 'this.trdMacro=trdMacro;this.macSrcHtml=macSrcHtml;'].join('\n'), ctx)
-const mc = ctx.trdMacro(P)
+const sat = Date.parse('2026-11-28T12:00:00Z')   // 가짜 자료(11/25~27)를 본 다음 날
+const mc = ctx.trdMacro(P, sat)
 assert.deepEqual(J(mc.items.map(x => x.key)).sort(), ['bs', 'credit', 'curve', 'dxy', 'fed', 'rate', 'sahm', 'spx', 'vix'])
 assert.equal(mc.items.find(x => x.key === 'rate').light, 'n', '10년물은 기존 판정 기준이 없어 참고값')
-assert.equal(mc.judged, 8)
+assert.equal(mc.judged, 8); assert.equal(mc.staleOut, 0); assert.equal(mc.greens + mc.reds + mc.items.filter(x => x.light === 'y').length, 8)
+// 오래된 자료는 카드에 남기고 판정에서 뺀다(2026-12-10) — 모두 오래되면 '공격'이 아니라 판정 보류
+{
+  const old = ctx.trdMacro(P, Date.parse('2027-06-01T00:00:00Z'))
+  assert.equal(old.judged, 0); assert.equal(old.light, 'n'); assert.equal(old.word, '판정 보류'); assert.equal(old.staleOut, 8)
+  const red = { series: { BAMLH0A0HYM2: { id: 'BAMLH0A0HYM2', date: '2026-11-01', staleDays: 7 }, VIXCLS: { id: 'VIXCLS', date: '2026-11-27', staleDays: 7 } }, credit: { now: 2.0, ago3m: 0.9 }, vix: { now: 31 } }
+  const one = ctx.trdMacro(red, sat)
+  assert.deepEqual(J(one.items.map(x => [x.key, x.light, !!x.stale])), [['credit', 'r', true], ['vix', 'r', false]], '카드 색은 그대로, 오래됨 표시')
+  assert.equal(one.reds, 1); assert.equal(one.judged, 1); assert.equal(one.staleOut, 1); assert.equal(one.light, 'g', '오래된 빨강은 세지 않는다')
+  assert.equal(ctx.trdMacro(red, Date.parse('2026-11-05T00:00:00Z')).reds, 2, '그때 기준으로는 둘 다 센다(지나간 날 판정)')
+}
 assert.equal(mc.items.find(x => x.key === 'fed').src.source, 'FRED · DGS2 · DFF')
 for (const lens of ['liq', 'eco', 'val']) assert.equal(mc.items.filter(x => x.lens === lens).length, 3, '세 묶음 모두 3장')
 // 기존 기준: 3개월 +1%p 빨강 · 5% 이상 노랑 / 달러 3개월 +5% 빨강 · +2% 노랑 / 금리차 역전 노랑

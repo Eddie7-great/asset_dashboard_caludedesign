@@ -36,6 +36,7 @@ export const SOURCE_PARTS = {
     'pages/chart-study.js',
     'pages/minervini.js',
     'pages/bank-import.js',
+    'pages/macro-tilt.js',
     'cobalt.js',
   ],
 }

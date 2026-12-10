@@ -716,16 +716,11 @@ assert.match(styleSource, /@media \(max-width: 768px\) \{[\s\S]*\.cb-gift-field\
 assert.match(cobaltSource, /const field = \(label, input, cls\) => `<label class="cb-gift-field\$\{cls\?' '\+cls:''\}" style="display:flex;flex-direction:column;gap:5px">/, '증여 입력 라벨이 폭 상한 클래스를 달고, 폭은 인라인 style 에 두지 않는다')
 assert.match(styleSource, /\.cb-scroll\{[^}]*padding:0 6px 24px 0\}/, '본문 하단 데드 스페이스 축소')
 assert.match(styleSource, /\.fin-section\{padding:13px 16px;margin-top:9px/, '재무 카드 내부·바깥 여백 압축')
-assert.match(financeSource, /<div class="fin-target-inputs\$\{finTargetRowCls\(\)\}">[\s\S]*label class="threshold\$\{finTargetBadCls\('threshold'\)\}"[\s\S]*\$\{finTargetStatusHtml\(\)\}<\/div><div class="fin-rebal-comparison"><div class="fin-rebal-main">\$\{finRebalBulletHtml\(ta\)\}\$\{finNewMoneyBarHtml\(ta\)\}<div class="fin-rebal-table"[\s\S]*finPortfolioReferences/, '자산군·허용 편차·자동 저장 상태를 카드 전체 폭 한 줄에 두고, 그 아래 좌측에 조정표를 배치')
-assert.doesNotMatch(financeSource, /fin-target-actions/, '별도 저장 줄은 없앴다 — 한 줄이 통째로 여백이었다')
-assert.doesNotMatch(workspaceSource, /\.fin-target-actions/, '도달 불가 CSS 도 함께 제거한다')
-assert.match(workspaceSource, /\.fin-target-inputs\{display:flex;flex-wrap:wrap;/, '자산군 6개 + 허용 편차 + 목표 저장을 한 줄(좁으면 줄바꿈)로 배치')
-assert.match(workspaceSource, /\.fin-target-inputs>label\{display:flex;align-items:center;/, '자산군 이름과 입력란을 나란히 둔다')
-assert.match(workspaceSource, /\.fin-target-inputs>label>span\{[^}]*white-space:nowrap\}/, '자산군 이름은 말줄임 없이 온전히 보인다')
-assert.doesNotMatch(workspaceSource, /\.fin-target-inputs>label>span\{[^}]*text-overflow:ellipsis/, "'가상화'·'미국 주'처럼 잘리던 말줄임을 되살리지 않는다")
-assert.match(workspaceSource, /@media\(max-width:768px\)\{[^@]*\.fin-target-inputs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/, '모바일에서는 2열 유지')
-assert.match(workspaceSource, /\.fin-rebal-table>div>span:not\(:first-child\)\{text-align:right\}/, '리밸런싱 표의 숫자 칼럼(현재·목표·편차·조정액·DCA)을 우측 정렬한다')
-assert.match(financeSource, /비교용 예시이며 맞춤 추천이 아닙니다\.<br>왼쪽은 실제 투자 국가별/, "'아닙니다.' 뒤에서 줄바꿈해 대표 자산 배분 비교 문장을 두 줄로 나눈다")
+// 목표 비중 카드(목표 입력·현재 vs 목표·대표 자산 배분 비교)는 2026-12-10 사용자 결정으로 없앴다 — 매크로 비중 제안(pages/macro-tilt.js)
+assert.doesNotMatch(financeSource, /fin-target-inputs|fin-target-actions|fin-rebal-table|finPortfolioReferences/, '목표 비중 입력·조정표·대표 배분 비교는 없다')
+assert.doesNotMatch(workspaceSource + styleSource, /\.fin-target-|\.fin-rebal-|\.fin-reference|\.fin-bullet/, '쓰지 않는 CSS 도 함께 걷어 낸다')
+assert.match(workspaceSource, /\.mtl-tr\{display:grid;grid-template-columns:minmax\(104px,1\.1fr\) [^}]*\}/, '매크로 제안 표는 클래스 격자(인라인 폭 없음)')
+assert.match(workspaceSource, /\.mtl-tr \.r\{text-align:right\}/, '숫자 칸(기준·현재·제안·기울기·새 돈)은 머리글까지 오른쪽 정렬')
 // 고정비 등록 줄의 세로 정렬 — 세 값은 항상 같아야 한다
 {
   const h = [...styleSource.matchAll(/(?:\.btn-submit\{[^}]*|\.cf-fixed-form \.form-input\{[^}]*|\.cf-fixed-check\{[^}]*)height:(\d+)px/g)].map(m => m[1])
@@ -907,13 +902,6 @@ assert.doesNotMatch(workspaceSource, /\.cb-tax-hist-row>:nth-child\(5\)\{text-al
 }
 assert.doesNotMatch(cobaltSource, />=0\?'\+':''\)\+cbKrw\(/, '세금 카드의 0원에 + 를 붙이지 않는다')
 assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0\)\)[\s\S]*const YB=panel\(vals,40000,/, '빈 세금 그래프 눈금이 +0만을 반복하지 않게 바닥값(월별 줄 4만 원)')
-{
-  const tbl = financeSource.slice(financeSource.indexOf('<div class="fin-rebal-table">'), financeSource.indexOf('<small class="fin-disclaimer">조정액은'))
-  assert.match(tbl, /const out=Math\.abs\(x\.drift\)>ta\.threshold/, '범위 밖 판정은 막대 차트와 같은 > 기준')
-  assert.match(tbl, /fin-rebal-out">범위 밖</, '범위 밖은 글자로도 알린다')
-  assert.match(tbl, / 늘리기':' 줄이기'/, '조정 방향을 말로 적는다')
-  assert.doesNotMatch(tbl, /class="(up|dn)"/, '범위 안 행은 위·아래 색을 칠하지 않는다')
-}
 {
   const ws = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
   assert.match(ws, /\$\{reportCoverStats\(cur,prev,adjacent,ownerF,todayKey,live,!!split,/, '결산 표지에 핵심 숫자(넣은 돈 막대가 있으면 전월 대비 칸은 그 막대가 대신한다)')

@@ -152,9 +152,8 @@ assert.match(ws, /#view-holdings \.pt-table th,[^{]*\.cb-thead,[^{]*\{\s*backgro
 assert.doesNotMatch(ws, /\.cb-family-table-panel \.cb-family-head,\.cb-div-history-panel \.cb-div-head\{background:var\(--sticky-bg\)/);
 // 보유 목록 표 묶음은 바깥 카드 안에서 유리를 한 번 더 겹치지 않는다
 assert.match(ws, /#view-holdings \.holdings-card \.pt-group\{background:transparent;[^}]*backdrop-filter:none\}/);
-// 숫자 칸 화살표는 테마 글자색(마스크) — 브라우저 기본 흑백 금지, 리밸런싱 칸은 58px
+// 숫자 칸 화살표는 테마 글자색(마스크) — 브라우저 기본 흑백 금지(리밸런싱 목표 비중 칸은 2026-12-10 매크로 비중 제안으로 바꾸며 없앴다)
 assert.match(ws, /input\[type=number\]::-webkit-inner-spin-button\{-webkit-appearance:none;[^}]*background-color:var\(--t3\)/);
-assert.match(ws, /\.fin-target-inputs input\{flex-basis:58px;width:58px/);
 // 화살표 버튼은 테두리 없음
 assert.match(ws, /\.nav-arrow-btn,[^{]*\{[^}]*border:0!important;background:transparent!important/);
 // 현금 흐름 달 이동 ◀ ▶ 는 2026-12-06 월 요약 카드를 없애며 생키 머리(core/cashflow.js cfFlowCardHtml)로 옮겼다
