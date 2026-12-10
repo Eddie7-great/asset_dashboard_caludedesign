@@ -1506,7 +1506,8 @@ function cbRenderDash(){
   // 평가손익 % 의 분모는 보유 목록 숫자 카드와 같은 '매입금액(현금·취득가 미상 제외)'이다.
   const costReal = rows.reduce((s,r)=>s+(r.i.grp==='현금'||r.i.costUnknown?0:r.cost),0), costTot = costReal || 1;
   const divAnnual = rows.reduce((s,r)=>s+cbDivIncomeKRW(r.i),0);
-  // 배당 '지금 가격 대비' 분모 = 현금을 뺀 투자자산(배당 화면 cbDivKpis 와 같은 값 — 예전 홈은 현금까지 넣어 더 낮게 보였다, 2026-12-10)
+  // 배당 '수익률' 분모 = 현금을 뺀 투자자산(배당 화면 cbDivKpis '지금 가격 대비'와 같은 값 — 예전 홈은 현금까지 넣어 더 낮게 보였다, 2026-12-10).
+  // 이름표는 짧게 '수익률' — '지금 가격 대비'는 1366~1599px 여섯 칸 폭에서 두 줄이 되어 지표 줄 전체가 높아진다.
   const divBase = rows.filter(r=>r.i.grp!=='현금').reduce((s,r)=>s+r.val,0);
   // 로딩 화면이 시세까지만 기다리므로 배당 조회가 끝나기 전에 홈이 보일 수 있다 — 그동안은 '확인 중'이라고 밝힌다.
   const divPending = cbSnapDivCoverage(rows).status==='pending';
@@ -1548,9 +1549,9 @@ function cbRenderDash(){
       viz:ytd?cbVizLine(ytd.line,{ref:ytd.spLine,zero:true,area:false}):'',
       left:ytd?`S&amp;P <b class="cb-num">${ytd.sp!=null?cbPct(ytd.sp):'—'}</b>`:'월말 기록 2달부터',
       right:ytd?`${Number(ytd.from.slice(5))}월부터`:''},
-    {key:'div',label:'12개월 배당',tip:'지금 보유를 1년 들고 있으면 받을 세전 배당 추정입니다(배당 화면과 같은 값). 막대 = 달마다 받을 배당.',value:divPending?'확인 중…':cbDisp(divAnnual),countUp:!divPending,go:"switchView('divm')",
+    {key:'div',label:'12개월 배당',tip:'지금 보유를 1년 들고 있으면 받을 세전 배당 추정입니다(배당 화면과 같은 값). 수익률 = 배당 ÷ 현금 뺀 투자자산(배당 화면 \'지금 가격 대비\'). 막대 = 달마다 받을 배당.',value:divPending?'확인 중…':cbDisp(divAnnual),countUp:!divPending,go:"switchView('divm')",
       viz:divCal?cbVizCols(divCal.monthAmt,{color:'var(--div-bar)',hi:[new Date().getMonth()]}):'',
-      left:divPending?'':`월 ${shortWon(divAnnual/12)}`,right:!divPending&&divBase>0?`지금 가격 대비 ${(divAnnual/divBase*100).toFixed(2)}%`:''},
+      left:divPending?'':`월 ${shortWon(divAnnual/12)}`,right:!divPending&&divBase>0?`수익률 ${(divAnnual/divBase*100).toFixed(2)}%`:''},
     {key:'risk',label:'리스크 점수',tip:'기본 100점에서 경고 −20 · 주의 −10을 뺀 점수입니다(리스크 화면과 같은 값). 눈금은 50·75점(주의·안정 경계).',value:String(risk.score),unit:'/ 100',countUp:true,from:100,go:"switchView('risk2')",
       tone:risk.provisional?'color:var(--lab)':`color:${risk.color||'var(--tx)'}`,
       viz:cbVizMeter(risk.score,100,{color:risk.provisional?'var(--t3)':(risk.color||'var(--acc)'),marks:[50,75]}),

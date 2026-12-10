@@ -23,4 +23,4 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 - **`get_dividends` 는 yfinance 를 부르지 않는다** — 국내는 관문이 참일 때만 '수익률 × 직전 종가, 12월 가정', 아니면 미조회. 해외는 늘 미조회, `fetchPyDividends` 는 국내만 보낸다. Vercel 의 `KRX_ID`/`KRX_PW` 는 선택. 배당 조회에 yfinance 를 다시 넣지 않는다(테스트).
 - `fetchPyDividends` 는 `PY_DIVIDEND_TICKER_LIMIT`(20)씩. `test_dashboard_krx_gate.py`·`test_ticker_chunking.mjs`.
 - **미국 상장 종목(달러로 사고파는 주식·ETF)의 일반계좌 배당은 15%(2026-12-10, 점검 '전부 고치는게 맞다')** — 미국에서 뗀 15%(한미 조세조약 제한세율)가 국내 14% 보다 높아 국내에서 더 떼지 않는다(금융소득 2천만 이하·W-8BEN 가정, 값은 `tax-rules.js` `dividend.usTreatyWithholdingRate`). `divUsListed(i)` 로 가려 `getAccountDivTaxInfo(acc, usListed)`·`allocateDividendTax` 항목의 `us` 로 넘긴다(배당 화면·현금 흐름 배당 줄·배당 이력·계좌 배치 진단 모두). 원화로 산 미국 ETF 는 국내 상품(15.4%). ISA·연금 구분은 그대로. 이름표는 '일반·미국, 15.0%'.
-- **홈 '12개월 배당' 칸의 비율은 '지금 가격 대비'(분모 = 현금 뺀 투자자산, 배당 화면 `cbDivKpis` 와 같은 값, 2026-12-10)** — 예전 홈은 현금까지 넣어 나눠 배당 화면보다 낮았다.
+- **홈 '12개월 배당' 칸의 '수익률'은 배당 화면 '지금 가격 대비'와 같은 값(분모 = 현금 뺀 투자자산, `cbDivKpis`, 2026-12-10)** — 예전 홈은 현금까지 넣어 나눠 배당 화면보다 낮았다. 이름표는 짧게 '수익률'(설명 상자에 '지금 가격 대비'라고 적음) — '지금 가격 대비'를 그대로 쓰면 1366~1599px 여섯 칸 폭에서 두 줄이 되어 지표 줄 전체가 높아진다.
