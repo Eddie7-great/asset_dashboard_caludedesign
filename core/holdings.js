@@ -51,7 +51,9 @@ function makeEditable(el,owner,tkr,field,isCash=false,itemIdx=-1) {
   input.className='editable-input';
   input.style.cssText='width:'+(isCash?'110px':'80px')+';min-width:60px;max-width:120px;padding:3px 5px;font-size:var(--fs-cap);border:1px solid var(--acc);border-radius:4px;background:var(--modal-bg);color:var(--t1);font-family:var(--font-num);display:inline-block;box-sizing:border-box';
   if(item.grp==='현금'&&field==='qty') input.style.width='110px';
-  input.value = (item.grp==='가상화폐'&&field==='avgP') ? Math.round(item.avgP) : item[field];
+  // 가상화폐 평단가는 칸에 보이는 그대로 원화로 받는다(2026-12-10) — 예전엔 달러로 저장된 평단(52,000)이 그대로 떠 표의 ₩71,760,000 과 달랐다.
+  const cryptoAvg=item.grp==='가상화폐'&&field==='avgP';
+  input.value = cryptoAvg ? cryptoAvgKRWValue(item) : item[field];
   let cancelled=false;
   let isSaving=false;
   const save=async()=>{
@@ -59,8 +61,9 @@ function makeEditable(el,owner,tkr,field,isCash=false,itemIdx=-1) {
     isSaving=true;
     const rawVal=input.value.replace(/,/g,'');
     const newValue=parseFloat(rawVal);
-    if(!isNaN(newValue)&&newValue!==originalValue){
+    if(!isNaN(newValue)&&(cryptoAvg?newValue!==cryptoAvgKRWValue(item):newValue!==originalValue)){
       item[field]=newValue;
+      if(cryptoAvg) item.avgKRW=true;
       if(isCash){item.curP=1;item.avgP=1;}
       // 수량·매입가를 직접 고쳤으면 그 값이 오늘 기준이다 — 이전 분할을 다시 곱하지 않는다.
       if(field==='qty'||field==='avgP') item.splitCheckedAt=finLocalDateKey(new Date());
@@ -78,6 +81,11 @@ function makeEditable(el,owner,tkr,field,isCash=false,itemIdx=-1) {
   el.innerHTML='';el.appendChild(input);input.focus();input.select();
 }
 
+// 가상화폐 평단가를 원화로(입력 칸·매수 창에 보이는 값). 100원 아래 코인은 소수 둘째 자리까지.
+function cryptoAvgKRWValue(item){
+  const v=assetAvgNative(item)*curRate('USD');
+  return v>=100?Math.round(v):Math.round(v*100)/100;
+}
 // 보유 목록 화면 상태 — 자산군 탭·검색·시세 미조회만 보기. 메모리에만 두고 저장하지 않는다.
 let _holdingsTab='주식', _holdingsQ='', _holdingsStaleOnly=false;
 const HOLDINGS_TABS=['주식','가상화폐','금','현금'];
@@ -307,7 +315,8 @@ function renderPortfolio(owner, opts) {
   const gainParts=profitAll>=0?[{v:investNonCash,c:'var(--t3)',op:.32},{v:profitAll,c:'var(--up)'}]:[{v:investNonCash+profitAll,c:'var(--t3)',op:.32},{v:-profitAll,c:'var(--dn)'}];
   const sgn=v=>v>0?'+':v<0?'−':'';
   const tone=v=>v>0?'color:var(--up)':v<0?'color:var(--dn)':'color:var(--lab)';
-  const pctTxt=(a,b)=>b>0?`${sgn(a)}${Math.abs(a/b*100).toFixed(2)}%`:'—';
+  // 비율 자릿수는 홈(cbPct)과 같게 — 10% 이상은 소수 한 자리(예전엔 같은 수익률이 보유 +41.76%·홈 +41.8%, 2026-12-10)
+  const pctTxt=(a,b)=>{ if(!(b>0)) return '—'; const r=Math.abs(a/b); return `${sgn(a)}${(r*100).toFixed(r<0.1?2:1)}%`; };
   const kpiCells=[
     {key:'nw', label:'지금 가치', value:money(sumOf('total')), wide:true, countUp:true, viz:t30?cbVizLine(t30.pts.map(p=>p.v)):'', left:`주식·코인·금·현금 ${items.length}종목`},
     {key:'cost', label:'산 돈', tip:'평균단가 × 수량의 합입니다. 현금과 산 값을 모르는 자산은 뺍니다. 막대 = 산 돈 | 번 돈.', value:money(investNonCash), viz:viz&&investNonCash>0?cbVizSeg(costParts):'', left:'현금·산 값 모르는 것 빼고'},
@@ -450,7 +459,10 @@ function editItem(owner,tkr,idx=-1) {
   document.getElementById('add-qty').value=item.qty.toLocaleString();
   const unitSel=document.getElementById('add-unit');
   if(unitSel)unitSel.value=item.unit||'g';
-  document.getElementById('add-avgp').value=(Math.round(item.avgP*100)/100||item.avgP).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:dec});
+  // 가상화폐는 원화로 보여 주고 원화로 받는다(2026-12-10, 칸 이름 '평균단가 (원)')
+  document.getElementById('add-avgp').value=item.grp==='가상화폐'
+    ?cryptoAvgKRWValue(item).toLocaleString(undefined,{maximumFractionDigits:2})
+    :(Math.round(item.avgP*100)/100||item.avgP).toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:dec});
   const fxEl=document.getElementById('add-avgfx'); if(fxEl) fxEl.value=Number(item.avgFx)>0?(Math.round(item.avgFx*avgFxUnitOf(item.cur)*100)/100).toLocaleString(undefined,{maximumFractionDigits:2}):'';
   updateAvgFxRow();
   document.getElementById('add-dca').checked=!!item.dca;
@@ -551,7 +563,7 @@ function submitAddModal() {
   if(grp==='현금'){cur=document.getElementById('add-currency').value;}
   else if(grp==='금'){cur='KRW';} // 금은 항상 원화 기준 (이중환율 방지)
   else{const cs=document.getElementById('add-currency-stock');cur=cs?cs.value:(market==='US'||market==='CRYPTO'?'USD':'KRW');}
-  // [4] 가상화폐 avgP는 KRW 그대로 저장
+  // [4] 가상화폐 avgP는 원화로 받아 그대로 저장하고 avgKRW 표식을 단다(2026-12-10, assetCryptoAvgKRW) — 금액이 작아도 달러로 읽히지 않는다
   let avgP = avgPRaw;
   if(costUnknown) avgP=0;
   const isDca=document.getElementById('add-dca').checked;
@@ -586,12 +598,17 @@ function submitAddModal() {
   }
   const editingItem=(ownerMode&&tkrMode)?pfolioData.find(i=>i.tkr===tkrMode&&i.owner===ownerMode):null;
   const goldUnitFactor=unit==='돈'?3.75:(unit==='kg'?1000:1);
-  const initialCurP=costUnknown
+  // 현재가: 같은 종목·같은 화폐를 고치면 받아 둔 시세를 그대로 둔다(예전엔 평균단가로 덮여 새 시세가 올 때까지 손익이 0이었다).
+  // 새 종목은 평균단가로 채운다 — 가상화폐 평단은 원화라 지금 환율로 달러로 바꾼다(현재가는 달러).
+  const sameQuote=!!(editingItem&&String(editingItem.tkr||'')===tkr&&editingItem.cur===cur&&Number(editingItem.curP)>0);
+  const initialCurP=sameQuote?editingItem.curP:costUnknown
     ? ((editingItem&&editingItem.curP>0)?editingItem.curP:(window._GOLD_G_KRW||0)*goldUnitFactor)
-    : avgP;
+    : grp==='가상화폐'?avgP/curRate('USD'):avgP;
   // splitCheckedAt: 사용자가 지금 값을 입력했으므로 오늘이 분할 기준일이다. 빠뜨리면
   // 수정할 때마다 기준일이 사라져 등록 전 분할까지 자동 반영 대상이 된다.
   const newData={grp,owner,broker,acc,name,tkr,qty,unit,avgP,curP:initialCurP,cur,market:savedMarket,costUnknown,dca:isDca,dcaCycle,dcaAmt,dcaCur,dcaMode,dcaQty,dcaDays,dcaDay:dcaDayVal,splitCheckedAt:finLocalDateKey(new Date())};
+  if(grp==='가상화폐') newData.avgKRW=true;
+  if(sameQuote) ['prevP','dayP','_priceStale'].forEach(k=>{ if(k in editingItem) newData[k]=editingItem[k]; });
   // 매수 평균 환율(선택) — 외화 주식만. 비우면 저장하지 않는다(환율 효과에서 '미입력'으로 센다).
   const avgFxRaw=parseFloat((document.getElementById('add-avgfx')?.value||'').replace(/,/g,''))||0;
   if(grp==='주식'&&cur!=='KRW'&&avgFxRaw>0) newData.avgFx=avgFxRaw/avgFxUnitOf(cur);
@@ -630,6 +647,13 @@ function tradeApplyPlan(item, t){
   if(side==='buy'){
     if(item.costUnknown) return fail('취득가 미상 자산은 평균단가를 계산할 수 없습니다. ✎ 수정에서 직접 고쳐 주세요.');
     if(!Number.isFinite(price)||price<=0) return fail('매수 단가를 입력하세요.');
+    // 가상화폐는 원화 단가로 받아 평단도 원화로 다시 낸다(2026-12-10, avgKRW) — 달러로 남은 예전 평단은 이번 환율(t.usd)로 바꿔 더한다.
+    if(item.grp==='가상화폐'){
+      const usd=Number(t&&t.usd)||0, krwAvg=assetCryptoAvgKRW(item);
+      if(!krwAvg&&held>0&&!(usd>0)) return fail('환율을 몰라 평균단가를 원화로 바꿀 수 없습니다.');
+      const base=krwAvg?avg:avg*usd, nextQty=r8(held+qty);
+      return {ok:true,side,next:{qty:nextQty,avgP:(held*base+qty*price)/nextQty,avgKRW:true},remove:false,pl:null};
+    }
     const nextQty=r8(held+qty), next={qty:nextQty,avgP:(held*avg+qty*price)/nextQty};
     // 매수 평균 환율이 적힌 외화 주식은 매입금액(외화) 가중으로 환율도 평균낸다 — 이번 매수 환율(t.fx)을 모르면 지워 '미입력'으로 돌린다(틀린 값을 남기지 않는다).
     if(item.grp==='주식'&&String(item.cur||'KRW').toUpperCase()!=='KRW'&&Number(item.avgFx)>0){
@@ -675,7 +699,8 @@ function _tradeInput(){
   // 국내 종목은 사용자가 손익 칸을 직접 고쳤을 때만 그 값을 쓴다(아니면 단가로 계산).
   return {side:_tradeSide,qty:_tradeNum('trade-qty'),price:_tradeNum('trade-price'),date:document.getElementById('trade-date')?.value||'',
     today:_cfLocalDateKey(new Date()),realizedKrw:(foreign||_tradePlTouched)?plRaw:'',skipPl:!!document.getElementById('trade-pl-skip')?.checked,
-    fx:foreign?curRate(_tradeItem.cur):undefined};   // 매수 평균 환율 갱신용 — 입력하는 날의 환율로 가정한다
+    fx:foreign?curRate(_tradeItem.cur):undefined,   // 매수 평균 환율 갱신용 — 입력하는 날의 환율로 가정한다
+    usd:_tradeItem&&_tradeItem.grp==='가상화폐'?curRate('USD'):undefined};   // 달러로 남은 예전 코인 평단을 원화로 바꿀 때
 }
 // 이 종목의 매도가 실현손익 기록에 이미 있는지(같은 소유주 · 메모에 종목명이나 티커). 판정이 아니라 안내용이다.
 function tradeExistingPlRows(item, rows){
@@ -695,9 +720,11 @@ function openTradeModal(idx){
   const unit=item.unit||(item.grp==='가상화폐'?'개':'주');
   document.getElementById('trade-title').textContent=`${item.name||item.tkr} 매수·매도`;
   document.getElementById('trade-qty-label').textContent=`수량 (${unit})`;
-  document.getElementById('trade-price-label').textContent=item.grp==='주식'?`단가 (${item.cur||'KRW'})`:'단가 (평균단가와 같은 단위)';
+  // 단가 단위: 주식은 종목 화폐, 가상화폐·금은 원화(2026-12-10 — 예전 '평균단가와 같은 단위'는 코인 평단이 원화인지 달러인지 알 수 없었다)
+  document.getElementById('trade-price-label').textContent=item.grp==='주식'?`단가 (${item.cur||'KRW'})`:'단가 (원)';
+  const avgNow=item.grp==='가상화폐'?cryptoAvgKRWValue(item):(Number(item.avgP)||0);
   document.getElementById('trade-now').innerHTML=`<span>${escHtml(item.owner||'')} · ${escHtml(item.broker||'')} / ${escHtml(item.acc||'')}</span>`
-    +`<span>보유 <b>${(Number(item.qty)||0).toLocaleString(undefined,{maximumFractionDigits:8})}${escHtml(unit)}</b> · 평균단가 <b>${item.costUnknown?'미상':(Number(item.avgP)||0).toLocaleString(undefined,{maximumFractionDigits:4})}</b></span>`;
+    +`<span>보유 <b>${(Number(item.qty)||0).toLocaleString(undefined,{maximumFractionDigits:8})}${escHtml(unit)}</b> · 평균단가 <b>${item.costUnknown?'미상':(item.grp==='주식'?'':'₩')+avgNow.toLocaleString(undefined,{maximumFractionDigits:4})}</b></span>`;
   const modal=document.getElementById('trade-modal');
   window._tradeModalReturnFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   modal.classList.add('active');modal.setAttribute('aria-hidden','false');
@@ -753,7 +780,7 @@ function tradePreview(){
   const unit=escHtml(item.unit||(item.grp==='가상화폐'?'개':'주'));
   let html=plan.remove
     ?`<div><span>반영 후</span><b>전량 매도 — 보유 목록에서 삭제</b></div>`
-    :`<div><span>반영 후 수량</span><b>${fmt(item.qty)} → ${fmt(plan.next.qty)}${unit}</b></div><div><span>반영 후 평균단가</span><b>${item.costUnknown?'미상':fmt(item.avgP)+' → '+fmt(plan.next.avgP)}</b></div>`;
+    :`<div><span>반영 후 수량</span><b>${fmt(item.qty)} → ${fmt(plan.next.qty)}${unit}</b></div><div><span>반영 후 평균단가</span><b>${item.costUnknown?'미상':fmt(item.grp==='가상화폐'?cryptoAvgKRWValue(item):item.avgP)+' → '+fmt(item.grp==='가상화폐'&&plan.next.avgKRW!==true?cryptoAvgKRWValue(item):plan.next.avgP)}</b></div>`;
   if(plan.pl) html+=`<div><span>실현손익 기록</span><b class="${plan.pl.amt>0?'c-up':plan.pl.amt<0?'c-dn':''}">${plan.pl.amt>0?'+':plan.pl.amt<0?'-':''}₩${Math.abs(plan.pl.amt).toLocaleString()} · ${plan.pl.month.slice(5)}월 · ${plan.pl.category==='domestic'?'국내':'해외'} · ${escHtml(plan.pl.account)}</b></div>`;
   else if(_tradeSide==='sell'&&input.skipPl&&item.grp==='주식') html+=`<div><span>실현손익 기록</span><b>추가 안 함 (이미 기록함)</b></div>`;
   else if(_tradeSide==='sell') html+=`<div><span>실현손익 기록</span><b>등록 안 함 (세금 화면은 주식만 다룹니다)</b></div>`;
@@ -774,6 +801,7 @@ function submitTrade(){
   // splitCheckedAt: 지금 수량·단가를 사용자가 확인했으므로 오늘이 분할 기준일이다
   else {
     pfolioData[idx]={...item,qty:plan.next.qty,avgP:plan.next.avgP,splitCheckedAt:_cfLocalDateKey(new Date())};
+    if(plan.next.avgKRW===true) pfolioData[idx].avgKRW=true;
     if('avgFx' in plan.next){ if(plan.next.avgFx>0) pfolioData[idx].avgFx=plan.next.avgFx; else delete pfolioData[idx].avgFx; }
   }
   // 내 매매 기록 — 차트 공부의 산 날·판 날 표시와 복기 표가 읽는다(가상화폐·금 포함, 실현손익 기록과는 별개)

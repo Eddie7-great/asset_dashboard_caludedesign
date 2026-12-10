@@ -44,7 +44,7 @@ const context = {
 vm.createContext(context)
 // 은행 영업일 판정은 _krHolidaySet(연도) 계산기 하나에만 의존한다.
 // 예전에는 테스트가 2026년 공휴일을 손으로 넣었지만, 그러면 실제 판정 로직을 건너뛴다.
-for (const line of ['_MARKET_HOLIDAY_CACHE', '_KR_ONE_OFF_HOLIDAYS', 'cfColors', 'CF_OWNERS']) {
+for (const line of ['_MARKET_HOLIDAY_CACHE', '_KR_ONE_OFF_HOLIDAYS', '_KR_LUNAR_CAL', 'cfColors', 'CF_OWNERS']) {
   vm.runInContext(extractConstLine(line), context)
 }
 for (const name of [
@@ -62,6 +62,8 @@ for (const name of [
   '_autoTransferActiveInMonth',
   '_autoTransferScheduledDate',
   '_autoTransferMonthlyOccurrences',
+  '_autoTransferDow',
+  '_autoTransferTimesInMonth',
   '_autoTransferMonthlyEquivalent',
   '_fixedCostCycleText',
   '_autoTransferOccursOn',
@@ -78,6 +80,11 @@ assert.equal(context._autoTransferMonthlyEquivalent(monthly,2026,8),300_000,'매
 assert.equal(Math.round(context._autoTransferMonthlyEquivalent(weekly,2026,8)),43_333,'매주 고정비는 연 52회 기준으로 월 환산')
 assert.equal(context._fixedCostCycleText(monthly),'매월 25일','결제일 표시')
 assert.equal(context._fixedCostCycleText(weekly),'매주 월요일','요일 표시')
+// 매주는 그달에 그 요일이 실제로 몇 번 있나(2026-12: 월요일 4번·화요일 5번) — 예전엔 늘 4번. 일요일(0)을 월요일로 읽지 않는다.
+assert.equal(context._autoTransferTimesInMonth({cycle:'weekly',dayOfWeek:1},2026,12),4,'2026-12 월요일 7·14·21·28')
+assert.equal(context._autoTransferTimesInMonth({cycle:'weekly',dayOfWeek:2},2026,12),5,'2026-12 화요일 1·8·15·22·29')
+assert.equal(context._autoTransferTimesInMonth({cycle:'daily'},2026,2),28,'매일 = 그달 날 수')
+assert.equal(context._fixedCostCycleText({cycle:'weekly',dayOfWeek:0}),'매주 일요일','일요일은 일요일')
 const legacyMonthStart={owner:'본인',amt:50_000,cycle:'month-start',startMonth:'2026-01'}
 assert.equal(context._normalizeAutoTransferSchedules([legacyMonthStart]),true,'기존 매월초 규칙을 매월 1일로 변환')
 assert.deepEqual([legacyMonthStart.cycle,legacyMonthStart.dayOfMonth],['monthly',1],'매월초 호환 데이터')
@@ -92,10 +99,27 @@ assert.equal(context._autoTransferMonthlyOccurrences({...wooriMortgage,cycle:'mo
 assert.equal(context._autoTransferActiveInMonth({...monthly,endMonth:'2026-07'},2026,8),false,'종료 월 이후 제외')
 assert.equal(context._autoTransferActiveInMonth({...monthly,skipMonths:['2026-08']},2026,8),false,'건너뛴 달 제외')
 const nextDate=context._nextFixedCostDate(monthly,new Date(2026,7,26))
-// 9/25는 추석이고 9/26~27 주말, 9/28은 추석 대체공휴일이라 다음 영업일은 9/29다.
-// (예전 기대값 9/25는 테스트가 손으로 넣은 공휴일 집합에 추석이 빠져 있어서 나온 값이고,
-//  실제 앱은 그때도 9/29를 돌려주고 있었다.)
-assert.deepEqual([nextDate.getFullYear(),nextDate.getMonth()+1,nextDate.getDate()],[2026,9,29],'결제일이 지난 경우 다음 달 예정일 — 추석 연휴를 건너뛴다')
+// 9/25는 추석이고 9/26~27 주말이라 다음 영업일은 9/28(월)이다. 2026 추석 연휴(9/24~26)는 토요일과만 겹쳐 대체공휴일이 없다
+// (설·추석은 일요일이나 다른 공휴일과 겹칠 때만 대체 — 예전 앱은 토요일에도 9/28 을 대체공휴일로 만들어 9/29 를 돌려줬다).
+assert.deepEqual([nextDate.getFullYear(),nextDate.getMonth()+1,nextDate.getDate()],[2026,9,28],'결제일이 지난 경우 다음 달 예정일 — 추석 연휴를 건너뛴다')
+// 대체공휴일 규칙(2026-12-10, 관공서의 공휴일에 관한 규정 제3조 · 2026-04 개정으로 노동절·제헌절 포함)
+{
+  const kr = y => [...context._krHolidaySet(y, false)]
+  for (const [d, want, why] of [
+    ['2026-09-28', false, '설·추석의 토요일은 대체공휴일을 만들지 않는다'],
+    ['2026-08-17', true, '광복절(토) 대체'], ['2026-05-25', true, '부처님오신날(일) 대체'],
+    ['2027-02-09', true, '설 연휴의 일요일 대체(토요일 몫은 없다)'], ['2027-02-10', false, '설 대체는 하나'],
+    ['2027-05-03', true, '노동절(토) 대체'], ['2027-07-19', true, '제헌절(토) 대체'], ['2027-12-27', true, '성탄절(토) 대체'],
+    ['2028-01-27', true, '2028 설날은 한국 음력으로 1/27(중국 음력은 1/26)'], ['2028-01-25', false, '설 전날은 1/26'],
+    ['2028-10-05', true, '추석과 개천절이 겹친 날의 대체'], ['2028-10-06', false, '겹친 날 하루에 대체는 하나'],
+    ['2025-05-06', true, '어린이날·부처님오신날이 겹친 날의 대체'],
+  ]) assert.equal(kr(Number(d.slice(0, 4))).includes(d), want, `${d}: ${why}`)
+  // 미국: 새해 첫날이 토요일이면 앞 금요일(지난해 12/31)에 쉬지 않는다(NYSE), 일요일이면 다음 월요일
+  for (const n of ['_nthWeekday', '_lastWeekday', '_addObservedFixed', '_easterSunday', '_usMarketHolidaySet']) vm.runInContext(extractFunction(n), context)
+  assert.equal(context._usMarketHolidaySet(2027).has('2027-12-31'), false, '2028-01-01(토) — 2027-12-31 은 연다')
+  assert.equal(context._usMarketHolidaySet(2023).has('2023-01-02'), true, '2023-01-01(일) — 다음 월요일 휴장')
+  assert.equal(context._usMarketHolidaySet(2027).has('2027-12-24'), true, '성탄절(토) — 앞 금요일 휴장')
+}
 assert.equal(context._fixedCostOwnerMatches({...monthly,owner:'자녀1'}),false,'부부 합계에는 자녀1·아버지 고정비를 넣지 않는다')
 assert.equal(context._fixedCostOwnerMatches(weekly),true,'부부 합계에는 아내 고정비 포함')
 context._cfOwner='본인'
@@ -148,7 +172,7 @@ console.log('PASS 현금 흐름 고정비 관리')
   assert.equal(k(context.divPayBusinessDay(2026, 4, 31)), '2026-05-29', '말일이 일요일이면 달을 넘기지 않고 직전 금요일')
   assert.equal(k(context.divPayBusinessDay(2026, 7, 15)), '2026-08-18', '광복절(토)·대체공휴일(월)을 건너뛴다')
   assert.equal(k(context.divPayBusinessDay(2026, 1, 31)), '2026-02-27', '2월은 말일로 줄인 뒤 영업일')
-  assert.equal(k(context.divPayBusinessDay(2026, 8, 25)), '2026-09-29', '추석 연휴(24~26일)·대체공휴일(28일)을 건너뛴다')
+  assert.equal(k(context.divPayBusinessDay(2026, 8, 25)), '2026-09-28', '추석 연휴(24~26일)와 주말을 건너뛴다(2026 추석은 대체공휴일 없음)')
   assert.equal(k(context.divPayBusinessDay(2026, 8, 10)), '2026-09-10', '평일은 그대로')
   // 공시된 지급일이 그 달에 있으면 그 날(확정), 없으면 최빈 지급일 추정
   const d = { payDay: 15, payDates: ['2026-12-15', '2026-11-13'] }

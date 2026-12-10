@@ -17,12 +17,12 @@ vm.runInContext(grab(script, '_fixedCostIncomeBase'), ctx);
 // 11월: 월급 4,200,000 + 배당 150,000 / 12월(10일 현재): 배당 150,000 만 적힘
 const totals = { '2026-11': 4350000, '2026-12': 150000, '2025-12': 0, '2026-01': 0 };
 ctx.cfMonthTotals = (y, m) => ({ tIn: totals[`${y}-${String(m).padStart(2, '0')}`] || 0 });
-assert.deepEqual({ ...ctx._fixedCostIncomeBase(2026, 12) }, { income: 4350000, label: '지난달(11월) 수입' }, '월급이 든 지난달 수입으로 나눈다');
+assert.deepEqual({ ...ctx._fixedCostIncomeBase(2026, 12) }, { income: 4350000, label: '11월 수입' }, '월급이 든 지난달 수입으로 나눈다');
 totals['2026-12'] = 300000;
-assert.deepEqual({ ...ctx._fixedCostIncomeBase(2027, 1) }, { income: 300000, label: '지난달(12월) 수입' }, '1월이면 작년 12월');
-assert.deepEqual({ ...ctx._fixedCostIncomeBase(2026, 2) }, { income: 0, label: '이번 달 수입' }, '둘 다 없으면 0 → 비율 —');
+assert.deepEqual({ ...ctx._fixedCostIncomeBase(2027, 1) }, { income: 300000, label: '12월 수입' }, '1월이면 작년 12월');
+assert.deepEqual({ ...ctx._fixedCostIncomeBase(2026, 2) }, { income: 0, label: '2월 수입' }, '둘 다 없으면 0 → 비율 —');
 totals['2026-02'] = 500000;
-assert.deepEqual({ ...ctx._fixedCostIncomeBase(2026, 2) }, { income: 500000, label: '이번 달 수입' }, '지난달 기록이 없을 때만 이번 달');
+assert.deepEqual({ ...ctx._fixedCostIncomeBase(2026, 2) }, { income: 500000, label: '2월 수입' }, '지난달 기록이 없을 때만 이번 달');
 
 const render = grab(script, 'renderFixedCostView');
 assert.match(render, /const incomeBase=_fixedCostIncomeBase\(y,m\), income=incomeBase\.income;/, '비율은 이 수입을 쓴다');

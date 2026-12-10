@@ -78,7 +78,22 @@ assert.equal(e.holdings.length, 4, '수량 0 은 뺀다');
 assert.deepEqual(JSON.parse(JSON.stringify(e.cls['전체'])), { crypto: 63000000, us: 2800000, cash: 1000000, kr: 700000 });
 assert.equal(e.pl['전체'].cost, 2100000 + 40000000, '가상화폐 원화 평단은 달러로 바꿔 원가 계산, 현금·미상 제외');
 assert.equal(e.pl['본인'].gain, 700000);
-assert.deepEqual(Array.from(e.goals, (g) => g.now), [e.total, 1000000, e.total + 4e8]);
+// 자산군(현금)은 투자자산의 일부 — 현금 목표가 먼저 자기 현금을 가져가고 투자자산 목표는 나머지(같은 현금을 두 번 세지 않는다, 2026-12-10).
+// 순자산 목표는 전체 그림이라 따로 센다.
+assert.deepEqual(Array.from(e.goals, (g) => g.now), [e.total - 1000000, 1000000, e.total + 4e8]);
+{
+  // 투자자산 목표의 기한이 더 가까워도 자산군 목표가 먼저 — 비상금 현금이 0 이 되지 않는다. 투자자산이 모자라면 자산군 목표도 그만큼만.
+  const nest = [
+    { name: '집', targetAmount: 1e9, linkClass: 'investment', targetDate: '2027-01-01' },
+    { name: '비상금', targetAmount: 3e6, linkClass: 'cash' },
+    { name: '코인', targetAmount: 5e7, linkClass: 'crypto', targetDate: '2030-01-01' },
+    { name: '미국', targetAmount: 1e9, linkClass: 'us', targetDate: '2029-01-01' },
+  ];
+  const n2 = ctx.reportBuildEntry(items, null, nest, '2026-11-11');
+  assert.deepEqual(Array.from(n2.goals, (g) => g.now), [e.total - 1000000 - 5e7 - 2800000, 1000000, 5e7, 2800000],
+    '자산군 목표는 자기 자산군 안에서(현금 100만·코인 5천만·미국 280만), 투자자산 목표는 그 나머지 — 합이 투자자산을 넘지 않는다');
+  assert.equal(Array.from(n2.goals, (g) => g.now).reduce((a, b) => a + b, 0), e.total);
+}
 // 같은 자산에 연결된 목표는 기한 순서로 나눠 갖는다(2026-11-23) — 합계가 실제 자산을 넘지 않는다
 {
   const shared = [
@@ -116,6 +131,25 @@ assert.equal(d.change, (900 + 960 + 250 + 1100 + 600) - (800 + 600 + 300 + 1000 
 assert.equal(d.market, d.change - d.flow);
 assert.equal(ctx.reportHoldingDiff(null, cur, null), null, '앞 달 종목 기록이 없으면 비교하지 않는다');
 assert.equal(ctx.reportHoldingDiff(prev, cur, '아내').rows.length, 0, '소유주 범위');
+// 넣은 돈(2026-12-10) — 수량이 바뀐 만큼만. 환율만 오르면 0, 팔면 판 값(두 시점 한 주 값의 평균), 외화를 더 사면 앞 달 원가를 그달 환율로 고쳐 뺀다.
+{
+  const U = (t, q, c, v, x, extra = {}) => H(t, q, c, v, { g: 'us', x, ...extra });
+  const fx = ctx.reportHoldingDiff([U('AAPL', 30, 30 * 180 * 1380, 30 * 232 * 1380, 1380)], [U('AAPL', 30, 30 * 180 * 1430, 30 * 232 * 1430, 1430)], null);
+  assert.equal(fx.flow, 0, '수량이 그대로면 환율이 올라도 넣은 돈이 아니다(예전엔 원가 차이 270만 원이 넣은 돈)');
+  assert.equal(fx.market, fx.change, '환율로 늘어난 몫은 값 변동');
+  const sell = ctx.reportHoldingDiff([U('NVDA', 40, 40 * 95 * 1380, 40 * 182 * 1380, 1380), H('KRW_1', 0, 0, 0, { g: 'cash' })],
+    [U('NVDA', 20, 20 * 95 * 1380, 20 * 182 * 1380, 1380), H('KRW_1', 20 * 182 * 1380, 20 * 182 * 1380, 20 * 182 * 1380, { g: 'cash' })], null);
+  assert.equal(sell.flow, 0, '판 돈이 현금으로 들어오면 넣은 돈은 0(예전엔 판 이익 240만 원이 넣은 돈, 같은 만큼 값이 내린 몫)');
+  assert.equal(sell.market, 0, '값이 그대로면 값 변동도 0');
+  const more = ctx.reportHoldingDiff([U('SCHD', 100, 100 * 26 * 1380, 100 * 28 * 1380, 1380)], [U('SCHD', 110, (100 * 26 + 10 * 28) * 1430, 110 * 28 * 1430, 1430)], null);
+  assert.equal(Math.round(more.flow), 10 * 28 * 1430, '더 산 10주 = 산 값(앞 달 원가는 그달 환율로 고쳐 뺀다)');
+  const old = ctx.reportHoldingDiff([H('SCHD', 100, 100 * 26 * 1380, 0, { g: 'us' })], [H('SCHD', 110, (100 * 26 + 10 * 28) * 1430, 0, { g: 'us' })], null);
+  assert.equal(old.flow, (100 * 26 + 10 * 28) * 1430 - 100 * 26 * 1380, '원가 환율(x)이 없는 지난 기록은 고치지 않는다');
+  const unk = ctx.reportHoldingDiff([H('GOLD', 1, 0, 100, { g: 'gold', u: true })], [H('GOLD', 3, 0, 330, { g: 'gold', u: true })], null);
+  assert.equal(unk.flow, 2 * (100 + 110) / 2, '취득가 미상은 늘어난 수량 × 한 단위 값');
+  const dup = ctx.reportHoldingDiff([H('A', 1, 100, 100), H('A', 1, 100, 100)], [H('A', 2, 200, 220)], null);
+  assert.equal(dup.flow, 0, '같은 줄이 둘이면 더해서 본다');
+}
 
 // reportDividendYear — 끝난 달은 현금 흐름 기록, 이번 달부터는 추정
 ctx.cfData = [{ date: '2026-03-25', type: '수입', cat: '배당금', amt: 40, owner: '본인' }, { date: '2026-03-26', type: '수입', cat: '급여', amt: 999, owner: '본인' }];
@@ -139,7 +173,7 @@ assert.match(section, /확정된 지급이 아닙니다/);
 // 불러오기 정규화 — 형식이 틀린 달·숫자가 아닌 값은 버린다(화면이 숫자를 지어내지 않도록)
 {
   const nctx = vm.createContext({});
-  for (const n of ['_safeStoredNumber', '_isStoredDateKey', '_boundedStoredText']) {
+  for (const n of ['_safeStoredNumber', '_isStoredDateKey', '_boundedStoredText', '_normalizeHoldingRows']) {
     const m = script.match(new RegExp(`function ${n}\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n\\}`));
     if (m) vm.runInContext(m[0], nctx);
   }
@@ -147,7 +181,7 @@ assert.match(section, /확정된 지급이 아닙니다/);
   if (typeof nctx._boundedStoredText !== 'function') vm.runInContext("function _boundedStoredText(v,n){return String(v||'').slice(0,n)}", nctx);
   vm.runInContext(script.match(/function _normalizeReportArchive\(raw\)\{[\s\S]*?\n\}/)[0], nctx);
   const out = JSON.parse(JSON.stringify(nctx._normalizeReportArchive({
-    '2026-09': { date: '2026-09-30', total: 100, byOwner: { 본인: 60, 아내: 'x' }, holdings: [{ o: '본인', t: 'A', q: 1, c: 2, v: 3 }, { t: 'B', q: 'x', c: 1, v: 1 }], goals: [{ name: 'g', now: 1, target: 2 }, { name: 'bad' }] },
+    '2026-09': { date: '2026-09-30', total: 100, clsBasis: 'country', byOwner: { 본인: 60, 아내: 'x' }, holdings: [{ o: '본인', t: 'A', q: 1, c: 2, v: 3, x: 1380 }, { t: 'B', q: 'x', c: 1, v: 1 }], goals: [{ name: 'g', now: 1, target: 2 }, { name: 'bad' }] },
     '2026-10': { date: '2026-09-30', total: 1 },
     '2026-13': { date: '2026-13-01', total: 1 },
     '2026-08': { date: '2026-08-31', total: 'NaN?' },
@@ -156,6 +190,9 @@ assert.match(section, /확정된 지급이 아닙니다/);
   assert.deepEqual(Object.keys(out), ['2026-09'], '날짜가 달과 다르거나 총액이 숫자가 아니면 그 달을 버린다');
   assert.deepEqual(out['2026-09'].byOwner, { 본인: 60 });
   assert.deepEqual(out['2026-09'].holdings.map((h) => h.t), ['A']);
+  assert.equal(out['2026-09'].holdings[0].x, 1380, '원가 환율(x)을 지우지 않는다 — 앱이 저장할 때 배치가 남긴 값이 사라진다');
+  assert.equal(out['2026-09'].holdings[0].n, '', '이름이 없으면 빈 글자');
+  assert.equal(out['2026-09'].clsBasis, 'country', '자산군 기준을 지우지 않는다(지우면 지난 결산을 지금 ETF 구성으로 다시 나눈다)');
   assert.deepEqual(out['2026-09'].goals.map((g) => g.name), ['g']);
   assert.deepEqual(JSON.parse(JSON.stringify(nctx._normalizeReportArchive(null))), {});
 }

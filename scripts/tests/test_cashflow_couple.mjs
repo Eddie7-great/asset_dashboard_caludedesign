@@ -49,7 +49,7 @@ for (const n of ['CF_FLOW_REST_COLOR', 'CF_FLOW_SMALL_SHARE']) vm.runInContext(e
 vm.runInContext(extractFunction('cfRestColor'), ctx)
 vm.runInContext('var _cfSkSeq = 0;', ctx)
 for (const n of ['cfInScope', 'cfScopeLabel', 'cfIsXferMove', 'cfRowCounts', '_cfRowYm', 'shortWon', 'cfShortWon',
-  '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfPersonMonth', 'cfSpouseEstimate', 'cfSpouseSync',
+  '_autoTransferDow', '_autoTransferTimesInMonth', '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfPersonMonth', 'cfSpouseEstimate', 'cfSpouseSync',
   '_cfPersonByCat', 'cfSankeyItems', 'cfSkTipHtml', '_cfIncomeLabel', 'cfSankeyData', '_cfSpreadLabels', 'cfSankeySvg', 'cfSankeyListHtml',
   'cfMonthTotals', 'cfSavingRate', 'cfLeftSplitText', 'cfStackRows', 'cfStackHtml', 'cfWifePaySources', '_cfMaterializeAutoTransfer', 'cfWifeSave'])
   vm.runInContext(extractFunction(n), ctx)

@@ -332,7 +332,7 @@ const cctx = {
   _cfEsc: ctx.escHtml, _cfOwner: '본인',
 }
 vm.createContext(cctx)
-;['_cfRowYm', 'cfCardBillCovers', 'cfAutoTransferPaidByCard', '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfPersonMonth', 'cfSankeyItems', 'cfImportRecon', 'cfImportAcctNames', 'cfImportReconHtml']
+;['_cfRowYm', 'cfCardBillCovers', 'cfAutoTransferPaidByCard', '_autoTransferDow', '_autoTransferTimesInMonth', '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfPersonMonth', 'cfSankeyItems', 'cfImportRecon', 'cfImportAcctNames', 'cfImportReconHtml']
   .forEach(n => vm.runInContext(extractFunction(script, n), cctx))
 vm.runInContext("const CF_CARD_CAT='카드값';", cctx)
 const phone = { id: 7, owner: '본인', type: '지출', cat: '주거/통신', desc: '아이폰 할부', amt: 88300, cycle: 'monthly', payCard: true, isFixedCost: true }

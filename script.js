@@ -146,6 +146,10 @@ function fixAssetCurrencies(arr) {
       // 비어 있으면 아직 한 번도 확인하지 않은 항목이라 조회 범위 전체를 후보로 본다.
       splitCheckedAt:_isStoredDateKey(raw.splitCheckedAt)?String(raw.splitCheckedAt):'',
       _priceStale:raw._priceStale===true,
+      // 매수 평균 환율(외화 주식, 선택) — 예전엔 여기서 빠져 불러올 때마다 사라지고 다음 저장 때 원격에서도 지워졌다.
+      ...(grp==='주식'&&cur!=='KRW'&&Number(raw.avgFx)>0?{avgFx:_safeStoredNumber(raw.avgFx,{min:0,max:1_000_000})}:{}),
+      // 가상화폐 평단가가 원화라는 표식(2026-12-10, assetCryptoAvgKRW) — 빼면 1,000만 원 아래 원화 평단이 달러로 읽힌다.
+      ...(grp==='가상화폐'&&raw.avgKRW===true?{avgKRW:true}:{}),
     };
   }).filter(Boolean);
   normalized.forEach(i => {

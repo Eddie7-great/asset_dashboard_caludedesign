@@ -439,19 +439,26 @@ function finGoalCurrent(g){
 // 같은 자산에 연결된 목표끼리 돈을 나눠 갖는다(2026-11-23, 사용자 결정: 기한 순서로 배정).
 // 연결 대상(투자자산·순자산·자산군)이 같은 목표들은 기한이 가까운 것부터 목표 금액만큼 가져가고 남은 돈이 다음 목표로 간다
 // — 예전에는 목표마다 같은 투자자산 전액을 자기 몫으로 세어, 1.18억으로 1억·5억 목표가 '100% + 23.6%'처럼 보였다.
-// 기한 없는 목표는 맨 뒤, 같은 기한은 등록 순. 직접 입력(manual)은 나누지 않는다. 서로 다른 연결 대상 사이(예: 투자자산 ↔ 미국 주식)는
-// 겹쳐도 나누지 않는다. 결산 보관(workspace-pages.js reportBuildEntry · scripts/net_worth_snapshot.py allocate_goals)도 이 함수와 같은 규칙이다.
-// poolOf(g) → {key, value} (key 가 null 이면 나누지 않고 value 그대로).
+// 기한 없는 목표는 맨 뒤, 같은 기한은 등록 순. 직접 입력(manual)은 나누지 않는다.
+// 자산군(미국 주식·현금 등)은 투자자산의 일부다(2026-12-10, 점검 보고 '전부 고치는게 맞다') — 자산군 목표가 가져간 돈은 투자자산에서도 빠진다.
+// 예전에는 현금에 연결한 비상금과 투자자산에 연결한 목표가 같은 현금을 두 번 셌다. 자산군 목표(좁은 연결)가 먼저 자기 자산군에서 가져가고,
+// 투자자산 목표는 그 나머지를 나눈다(비상금 현금을 집 마련 목표가 먼저 가져가 비상금이 0 이 되지 않게). 순자산은 부동산·부채까지 보는 전체 그림이라 따로 센다.
+// 결산 보관(workspace-pages.js reportBuildEntry · scripts/net_worth_snapshot.py allocate_goals)도 이 함수와 같은 규칙이다.
+// poolOf(g) → {key, value, within} — key 가 null 이면 나누지 않고 value 그대로. within = {key, value} 는 이 연결 대상을 품은 큰 대상(자산군 → 투자자산).
 function finGoalAllocate(goals, poolOf){
   const list=Array.isArray(goals)?goals:[];
   const out=list.map(()=>0), left={};
   const due=g=>(g&&typeof g.targetDate==='string'&&g.targetDate)?g.targetDate:'9999-99-99';
-  list.map((g,k)=>({g,k})).sort((a,b)=>{const da=due(a.g),db=due(b.g);return da<db?-1:da>db?1:a.k-b.k;}).forEach(({g,k})=>{
-    const p=poolOf(g)||{key:null,value:0}, v=Number(p.value)||0;
-    if(p.key==null){out[k]=v;return;}
-    if(!(p.key in left)) left[p.key]=Math.max(0,v);
-    const take=Math.min(left[p.key],Math.max(0,Number(g.targetAmount)||0));
-    out[k]=take; left[p.key]-=take;
+  const open=p=>{ if(!(p.key in left)) left[p.key]=Math.max(0,Number(p.value)||0); return p.key; };
+  const inner=p=>!!(p.within&&p.within.key!=null&&p.within.key!==p.key);
+  list.map((g,k)=>({g,k,p:poolOf(g)||{key:null,value:0}})).sort((a,b)=>{
+    const ia=inner(a.p), ib=inner(b.p); if(ia!==ib) return ia?-1:1;
+    const da=due(a.g),db=due(b.g); return da<db?-1:da>db?1:a.k-b.k;
+  }).forEach(({g,k,p})=>{
+    if(p.key==null){out[k]=Number(p.value)||0;return;}
+    const keys=inner(p)?[open(p),open(p.within)]:[open(p)];
+    const take=Math.min(...keys.map(x=>left[x]),Math.max(0,Number(g.targetAmount)||0));
+    out[k]=take; keys.forEach(x=>{left[x]-=take;});
   });
   return out;
 }
@@ -572,15 +579,18 @@ function finAccountDiagnostics(ownerF){
   rows.forEach(r=>{
     const acc=r.i.acc||'미지정';
     const key=[r.i.owner,r.i.broker||'미지정',acc].join(' · ');
-    if(!map[key])map[key]={key,owner:r.i.owner,broker:r.i.broker||'미지정',acc,value:0,dividend:0,count:0};
-    map[key].value+=r.val;map[key].dividend+=cbDivIncomeKRW(r.i);map[key].count++;
+    if(!map[key])map[key]={key,owner:r.i.owner,broker:r.i.broker||'미지정',acc,value:0,dividend:0,divUs:0,count:0};
+    const dv=cbDivIncomeKRW(r.i);
+    map[key].value+=r.val;map[key].dividend+=dv;if(typeof divUsListed==='function'&&divUsListed(r.i))map[key].divUs+=dv;map[key].count++;
   });
   const groups=Object.values(map).sort((a,b)=>b.value-a.value);
   const taxEngineReady=typeof allocateDividendTax==='function';
   const allocated=taxEngineReady
-    ? allocateDividendTax(groups.map(x=>({owner:x.owner,acc:x.acc,gross:x.dividend,key:x.key}))).list
+    ? allocateDividendTax(groups.flatMap(x=>[{owner:x.owner,acc:x.acc,gross:x.dividend-x.divUs,key:x.key},{owner:x.owner,acc:x.acc,us:true,gross:x.divUs,key:x.key}].filter(e=>e.gross>0))).list
     : [];
-  const taxByKey=new Map(allocated.map(x=>[x.key,x]));
+  // 한 계좌의 미국 상장(15%)·그 밖(15.4%) 배당을 따로 넘겼으니 세액은 계좌마다 더한다
+  const taxByKey=new Map();
+  allocated.forEach(x=>{ const t=taxByKey.get(x.key)||{tax:0}; t.tax+=x.tax; taxByKey.set(x.key,t); });
   const generalRate=_taxRuleValue('dividend.generalWithholdingCombinedRate',0.154);
   const isaRate=_taxRuleValue('isa.separateTaxCombinedRate',0.099);
   const isaExemption=_taxRuleValue('isa.generalExemptionKrw',2_000_000);
@@ -595,10 +605,10 @@ function finAccountDiagnostics(ownerF){
     if(info.type==='연금') finding=x.dividend>0?`배당 ${cbDisp(x.dividend)} 전액 과세이연 — 배당 자산을 두기 좋은 계좌입니다.`:'인출 시점까지 과세이연됩니다.';
     else if(info.type==='ISA') finding=x.dividend>0?`배당 ${cbDisp(x.dividend)} · 유지기간 전체 일반형 ${cbDisp(isaExemption)} 비과세 후 ${(isaRate*100).toFixed(1)}% 분리과세. 표시 세액은 ${withheld==null?'계산 불가':'연간 현금흐름 참고 '+cbDisp(withheld)}`:'손익통산·분리과세 혜택 계좌입니다. 실제 세금은 만기·해지 때 정산합니다.';
     else if(x.dividend>0){
-      // 현재 일반계좌 원천징수율 → 연금 과세이연 가정의 연간 이연액
-      saving=x.dividend*generalRate;
+      // 현재 일반계좌 원천징수액(미국 상장 15%·그 밖 15.4%) → 연금 과세이연 가정의 연간 이연액
+      saving=withheld!=null?withheld:x.dividend*generalRate;
       status='배당 과세 점검';tone='warn';
-      finding=`배당 ${cbDisp(x.dividend)} · ${withheld==null?'원천징수 계산 불가':`원천징수 ${cbDisp(withheld)}(${(generalRate*100).toFixed(1)}%)`}. 연금 과세이연 계좌로 옮긴 단순 가정상 연 최대 ${cbDisp(saving)} 이연`;
+      finding=`배당 ${cbDisp(x.dividend)} · ${withheld==null?'원천징수 계산 불가':`원천징수 ${cbDisp(withheld)}(${(withheld/x.dividend*100).toFixed(1)}%)`}. 연금 과세이연 계좌로 옮긴 단순 가정상 연 최대 ${cbDisp(saving)} 이연`;
     }
     else finding=gift?'증여 계좌 — 증여 원금·취득가 기록을 함께 확인하세요.':'배당이 없어 계좌 위치에 따른 과세 차이가 작습니다.';
     if(gift&&info.type==='일반'){status='증여 계좌';if(tone!=='warn')tone='info';}
@@ -664,9 +674,21 @@ function finTreeHtml(tree,total,cfg){
       });
     });
   });
+  if(typeof requestAnimationFrame==='function') requestAnimationFrame(()=>finIceFit());
   return `<div class="fin-ice" role="img" aria-label="소유주, 증권사, 계좌 순으로 나눈 평가액 구성"><div>${l1}</div><div>${l2}</div><div>${l3}</div></div>
     <div class="fin-acct-legend"><span><i style="background:var(--acct-gen)"></i>일반</span><span><i style="background:var(--acct-isa)"></i>ISA</span><span><i style="background:var(--acct-pen)"></i>연금</span>${cfg.legend||''}</div>
     <div class="fin-tree-wrap"><div class="fin-tree${cfg.cls?' '+cfg.cls:''}"><div class="fin-tree-row head"><span>${cfg.nameHead||'소유주 / 증권사 / 계좌'}</span>${cfg.head.join('')}</div>${rowsHtml}</div></div>`;
+}
+// 계좌 배치 띠의 칸 글자는 한 줄에 다 들어갈 때만 보인다 — 칸이 좁으면 숨기고 칸 말풍선(data-tip)으로 읽는다
+// (2026-12-06 '글자는 잘리면 안 돼' — 예전엔 휴대폰·좁은 창에서 글자가 세로로 쪼개져 잘렸다, 2026-12-10). 칸 폭은 창 폭을 따르므로 그린 뒤·창 크기가 바뀔 때 다시 잰다.
+function finIceFit(){
+  if(typeof document==='undefined'||typeof document.querySelectorAll!=='function') return;
+  document.querySelectorAll('.fin-ice-seg>span').forEach(s=>{ s.classList.remove('is-unfit'); if(s.scrollWidth>s.clientWidth+0.5) s.classList.add('is-unfit'); });
+  if(!finIceFit._on&&typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+    finIceFit._on=true; let q=0;
+    window.addEventListener('resize',()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; finIceFit(); }); });
+    document.fonts?.ready?.then(()=>finIceFit());
+  }
 }
 // 리밸런싱 '계좌 배치 진단' — 열: 평가액 · 비중 · 연 배당(세전 추정) · 상태·진단. 점검 대상은 색이 아니라 빗금과 배지 글자로도 알린다.
 function finAccountTreeHtml(tree,total){
@@ -725,7 +747,12 @@ function finGoalStatus(goal,current,now=new Date()){
 // 목표 화면(시간 길·카드·달성 확률)과 결산이 함께 쓰는 행. 금액은 finGoalCurrent 를 finGoalAllocate 로 나눈 몫이다.
 function finGoalRows(now=new Date()){
   const goals=goalData||[];
-  const alloc=finGoalAllocate(goals,g=>({key:(g.linkClass||'investment')==='manual'?null:(g.linkClass||'investment'),value:Number(finGoalCurrent(g))||0}));
+  const inv={key:'investment',value:Number(finGoalCurrent({linkClass:'investment'}))||0};
+  const alloc=finGoalAllocate(goals,g=>{
+    const link=g.linkClass||'investment', value=Number(finGoalCurrent(g))||0;
+    if(link==='manual') return {key:null,value};
+    return link==='investment'||link==='net'?{key:link,value}:{key:link,value,within:inv};
+  });
   return goals.map((g,k)=>{
     const cur=alloc[k];
     const target=Number(g.targetAmount)||0;

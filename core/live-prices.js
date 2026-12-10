@@ -108,7 +108,17 @@ function updateAvgpDecimalMode() {
   if (!avgpEl) return;
   avgpEl.dataset.decimal = '1';
   avgpEl.setAttribute('inputmode', 'decimal');
+  updateAvgpLabel();
   if (typeof updateAvgFxRow === 'function') updateAvgFxRow();
+}
+// 평균단가 칸 이름에 단위(2026-12-10) — 가상화폐·금은 원화로 받고, 주식은 고른 화폐다.
+// 예전엔 단위가 없어 코인 평단을 원화로 적어도 1,000만 원 아래면 달러로 읽혔다(assetCryptoAvgKRW).
+function updateAvgpLabel() {
+  const lab = document.getElementById('label-avgp');
+  if (!lab) return;
+  const grp = document.getElementById('add-grp')?.value;
+  const cur = grp === '주식' ? (document.getElementById('add-currency-stock')?.value || 'KRW') : 'KRW';
+  lab.textContent = `평균단가 (${cur === 'KRW' ? '원' : curSymbol(cur)})`;
 }
 
 // 시세 바뀜 표시(2026-11-25 시안) — 새 시세로 현재가가 바뀐 줄의 현재가·평가액 칸만 0.6초 옅게 밝힌다(오르면 초록, 내리면 빨강).

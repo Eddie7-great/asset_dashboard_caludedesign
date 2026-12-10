@@ -84,30 +84,41 @@ def asset_value_js():
     """종목 한 줄의 원화 금액 — 단일 출처(core/data.js)의 함수 묶음(2026-11-25 숫자 일관성 점검)."""
     import re
     data_js = open(os.path.join(ROOT, 'core', 'data.js'), encoding='utf-8').read()
-    const = re.search(r'const CRYPTO_KRW_AVG_THRESHOLD = [^;]+;', data_js).group(0)
-    return '\n'.join([const] + [extract_js_function(data_js, n)
-                                 for n in ('curRate', 'assetAvgNative', 'assetValueKRW', 'assetCostKRW', 'assetGainKRW')])
+    consts = [re.search(r'const %s = [^;]+;' % n, data_js).group(0) for n in ('CRYPTO_KRW_AVG_THRESHOLD', 'NW_HOLDINGS_KEEP')]
+    return '\n'.join(consts + [extract_js_function(data_js, n)
+                                for n in ('curRate', 'assetCryptoAvgKRW', 'assetAvgNative', 'assetValueKRW', 'assetCostKRW', 'assetGainKRW',
+                                          # 넣은 돈(2026-12-10) — 배치 holding_row·holdings_flow_krw 와 대조한다
+                                          'assetCostRate', 'assetHoldingRow', 'holdingRowsByKey', 'holdingRowRate',
+                                          'holdingRowSplit', 'holdingRowFlow', 'holdingsFlowKRW')])
 
 
-def js_entry():
-    """script.js의 updateNetWorthSnapshot을 같은 입력으로 실행한 결과."""
+def js_entry(assets=None, rates=None, history=None, date=None):
+    """script.js의 updateNetWorthSnapshot을 같은 입력으로 실행한 결과.
+
+    history 를 주면 그 기록 뒤에 오늘 기록을 붙인다(앞 기록의 날짜는 오늘보다 이르게 바꿔 넣는다 — 앱은 실행한 날이 오늘이다).
+    """
     script_js = read_js_source('script.js')
-    parts = [asset_value_js()] + [extract_js_function(script_js, n)
+    cobalt_js = open(os.path.join(ROOT, 'cobalt.js'), encoding='utf-8').read()
+    parts = [asset_value_js()] + [extract_js_function(cobalt_js, n) for n in ('cbStrip', 'cbCls')] + [extract_js_function(script_js, n)
              for n in ('filterByOwner', 'getFilteredAssets', '_cfLocalDateKey', 'updateNetWorthSnapshot')]
     harness = """
 const RATES = %s;
 const OWNERS = %s;
 const pfolioData = %s;
-const window = { _balanceSheet: %s, _netWorthHistory: [] };
+const window = { _balanceSheet: %s, _netWorthHistory: %s };
 %s
+const today = _cfLocalDateKey(new Date());
+window._netWorthHistory.forEach((h, k, all) => { h.date = '2000-01-0' + (k + 1); });
 const entry = updateNetWorthSnapshot();
 // 날짜는 실행 시점(오늘)이라 비교 대상이 아니다 — 배치와 같은 날짜로 맞춘 뒤 나머지를 비교한다.
 entry.date = %s;
+if (entry.flowFrom) entry.flowFrom = %s;
 console.log(JSON.stringify(entry));
 """ % (
-        json.dumps(RATES), json.dumps(batch.OWNERS, ensure_ascii=False),
-        json.dumps(ASSETS, ensure_ascii=False), json.dumps(BALANCE_SHEET, ensure_ascii=False),
-        '\n'.join(parts), json.dumps(DATE),
+        json.dumps(rates or RATES), json.dumps(batch.OWNERS, ensure_ascii=False),
+        json.dumps(assets or ASSETS, ensure_ascii=False), json.dumps(BALANCE_SHEET, ensure_ascii=False),
+        json.dumps(history or [], ensure_ascii=False),
+        '\n'.join(parts), json.dumps(date or DATE), json.dumps((history or [{}])[-1].get('date')),
     )
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
         f.write(harness)
@@ -136,6 +147,50 @@ except (FileNotFoundError, subprocess.CalledProcessError) as e:
     js = None
 if js is not None:
     check('전체 항목이 script.js updateNetWorthSnapshot 과 동일', py, js)
+
+print('\n[넣은 돈 — 앞 기록과 종목 수량 견주기(2026-12-10)]')
+# 예전 정의(이틀의 매입원가 차이)는 환율이 오르면 달러 원가만큼 '넣은 돈'이 되고, 팔면 판 이익만큼 '값이 내린 몫'이 됐다.
+FLOW_PREV_RATES = {'USD': 1350.0, 'JPY': 9.5, 'KRW': 1}
+FLOW_PREV = [
+    {'owner': '본인', 'grp': '주식', 'tkr': 'SCHD', 'cur': 'USD', 'qty': 100, 'curP': 78, 'avgP': 60.5},
+    {'owner': '본인', 'grp': '주식', 'tkr': '005930', 'cur': 'KRW', 'qty': 50, 'curP': 70000, 'avgP': 61000},
+    {'owner': '본인', 'grp': '주식', 'tkr': 'NVDA', 'cur': 'USD', 'qty': 20, 'curP': 180, 'avgP': 100},
+    {'owner': '아내', 'grp': '가상화폐', 'tkr': 'BTC', 'cur': 'USD', 'qty': 0.5, 'curP': 90000, 'avgP': 98000000},
+    {'owner': '아버지', 'grp': '현금', 'tkr': 'KRW_1', 'cur': 'KRW', 'qty': 5000000, 'curP': 1, 'avgP': 1},
+    {'owner': '자녀1', 'grp': '주식', 'tkr': '360750', 'cur': 'KRW', 'qty': 10, 'curP': 20000, 'avgP': 18000},
+]
+FLOW_CUR = [
+    {'owner': '본인', 'grp': '주식', 'tkr': 'SCHD', 'cur': 'USD', 'qty': 100, 'curP': 80, 'avgP': 60.5},        # 환율만 오름 → 0
+    {'owner': '본인', 'grp': '주식', 'tkr': '005930.KS', 'cur': 'KRW', 'qty': 60, 'curP': 72000,
+     'avgP': (50 * 61000 + 10 * 72000) / 60},                                                                  # 10주 삼 → 720,000
+    {'owner': '본인', 'grp': '현금', 'tkr': 'USD_1', 'cur': 'USD', 'qty': 3600, 'curP': 1, 'avgP': 1},          # NVDA 판 돈 → +5,040,000
+    {'owner': '아내', 'grp': '가상화폐', 'tkr': 'BTC', 'cur': 'USD', 'qty': 0.6, 'curP': 95000, 'avgP': 100000000},  # 원화 평단 → +11,000,000
+    {'owner': '아버지', 'grp': '현금', 'tkr': 'KRW_1', 'cur': 'KRW', 'qty': 4000000, 'curP': 1, 'avgP': 1},     # 1,000,000 뺌
+    {'owner': '자녀1', 'grp': '주식', 'tkr': '360750', 'cur': 'KRW', 'qty': 20, 'curP': 10000, 'avgP': 9000},   # 2:1 분할 → 0
+]
+flow_prev = batch.build_entry(FLOW_PREV, BALANCE_SHEET, FLOW_PREV_RATES, '2026-09-01')
+flow_cur = batch.build_entry(FLOW_CUR, BALANCE_SHEET, RATES, '2026-09-02', [flow_prev])
+check('첫 기록은 견줄 앞 기록이 없어 넣은 돈을 남기지 않는다', 'flow' in flow_prev, False)
+check('줄마다 수량이 바뀐 만큼만(NVDA 모두 팖 = 20주 × 앞 기록 값)', flow_cur['flowByOwner'],
+      {'본인': 720000 - 20 * 180 * 1350 + 3600 * 1400, '아내': 11000000, '자녀1': 0, '아버지': -1000000})
+check('전체 넣은 돈 = 소유주 합', flow_cur['flow'], sum(flow_cur['flowByOwner'].values()))
+check('견준 기록 날짜', flow_cur['flowFrom'], '2026-09-01')
+check('예전 정의(원가 차이)였다면 환율·판 이익이 섞였다', flow_cur['cost'] - flow_prev['cost'] != flow_cur['flow'], True)
+try:
+    js_flow = js_entry(FLOW_CUR, RATES, [flow_prev], '2026-09-02')
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    if os.environ.get('CI'):
+        print('  FAIL  넣은 돈 대조 불가 — CI 에서 node 실행이 실패했다 (%s)' % type(e).__name__)
+        FAIL.append('넣은 돈 대조 실행')
+    js_flow = None
+if js_flow is not None:
+    check('넣은 돈·종목 수량이 script.js updateNetWorthSnapshot 과 동일', flow_cur, js_flow)
+_h = []
+for _i in range(5):
+    _h = batch.merge_history(_h, {'date': '2026-09-0%d' % (_i + 1), 'total': _i, 'holdings': [{'o': '본인'}]})
+check('종목 수량은 마지막 3건에만 남는다', [('holdings' in h) for h in _h], [False, False, True, True, True])
+check('지난 달 보관 줄도 원가 환율(x)을 남긴다', sorted({h.get('x') for h in batch.build_month_entry(
+    FLOW_CUR, BALANCE_SHEET, [], RATES, '2026-09-02')['holdings']}), [1.0, 1400.0])
 
 
 # ── 2. 규칙별 단위 검증 ─────────────────────────────────────────
@@ -263,6 +318,9 @@ REPORT_ASSETS = ASSETS + [
     {'owner': '아내', 'grp': '주식', 'tkr': '442580', 'cur': 'KRW', 'qty': 11, 'curP': 31500, 'name': 'PLUS 글로벌HBM반도체'},
     {'owner': '본인', 'grp': '주식', 'tkr': '133690', 'cur': 'KRW', 'qty': 3, 'curP': 141000, 'name': 'TIGER 미국나스닥100'},
     {'owner': '아내', 'grp': '주식', 'tkr': 'EWJ', 'cur': 'USD', 'qty': 5, 'curP': 70.3, 'name': 'iShares MSCI Japan ETF'},
+    # 원화 평단 표식(2026-12-10) — 1,000만 원 아래라도 원화(표식이 없으면 달러로 읽어 1,400배가 된다)
+    {'owner': '본인', 'grp': '가상화폐', 'tkr': 'SOL', 'cur': 'USD', 'qty': 3, 'curP': 150, 'avgP': 180000, 'avgKRW': True,
+     'broker': '업비트', 'acc': '일반', 'name': '솔라나'},
 ]
 REPORT_ETF_DOC = {'etfs': {
     '360750': {'asOf': '2026-12-03', 'holdings': [{'t': 'AAPL', 'n': 'APPLE', 'w': 61.7}, {'t': 'BRK.B', 'n': 'BERKSHIRE', 'w': 38.65}]},
@@ -329,9 +387,18 @@ except (FileNotFoundError, subprocess.CalledProcessError) as e:
 if js_month is not None:
     check('월간 요약이 workspace-pages.js reportBuildEntry 와 동일', _norm(py_month), _norm(js_month))
 check('수량 0 종목은 빼고, 평가액 큰 순', [h['t'] for h in py_month['holdings']][:2], ['BTC', 'SCHD'])
+check('원화 평단 표식이 있으면 1,000만 원 아래도 원화(원가 54만 원, 원가 환율 1)',
+      [(h['c'], h['x']) for h in py_month['holdings'] if h['t'] == 'SOL'], [(540000, 1.0)])
 check('현금·취득가 미상은 손익에서 뺀다',
       sorted(h['t'] for h in py_month['holdings'] if h['u']), ['000660'])
 check('목표: 직접 입력은 그 값', py_month['goals'][3]['now'], 3500000)
+check('목표: 자산군(미국) 목표가 먼저 가져간 만큼 투자자산 목표 몫에서 빠진다(같은 돈 두 번 세지 않음)',
+      abs(py_month['goals'][0]['now'] + py_month['goals'][2]['now'] - min(py_month['total'], 1e9 + 5e7)) <= 1, True)
+_nest = batch.allocate_goals(
+    [{'targetAmount': 100, 'linkClass': 'investment', 'targetDate': '2027-01-01'}, {'targetAmount': 30, 'linkClass': 'cash'},
+     {'targetAmount': 50, 'linkClass': 'net'}],
+    lambda g: {'investment': ('investment', 110), 'cash': ('cash', 40, ('investment', 110)), 'net': ('net', 60)}[g['linkClass']])
+check('목표 나누기: 현금 목표 먼저(30), 투자자산 목표는 나머지(80), 순자산은 따로(50)', _nest, [80.0, 30.0, 50.0])
 check('결산 자산군은 실제 투자 국가 기준 표시', py_month.get('clsBasis'), 'country')
 _sp = batch.country_split({'grp': '주식', 'cur': 'KRW', 'tkr': '360750.KS', 'name': 'TIGER 미국S&P500'}, REPORT_ETF_DOC)
 check('원화 S&P500 ETF 는 전부 미국(비중 합 100 초과는 합으로 나눔)', round(_sp.get('us', 0), 9), 1.0)

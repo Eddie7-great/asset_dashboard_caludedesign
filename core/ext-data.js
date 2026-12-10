@@ -26,8 +26,8 @@ function updateNetWorthSnapshot() {
   const todayStr = _cfLocalDateKey(new Date());
   // 평가액은 화면과 같은 assetValueKRW(core/data.js) — 배치 asset_value_krw 와 test_net_worth_snapshot.py 가 대조한다.
   const sumAssets = (arr) => arr.reduce((s, a) => s + assetValueKRW(a), 0);
-  // 매입원가(현금 포함, 2026-12-06) — 이틀 기록의 원가 차이 = 그날 넣거나 뺀 돈. 성과의 일별 수익률이 입금일을 '오른 날'로 세지 않게 한다.
-  // 월말 보관 reportHoldingDiff 의 flow 와 같은 정의(assetCostKRW). 배치 build_entry 가 report_cost_krw 로 같은 값을 남긴다.
+  // 매입원가(현금 포함, 2026-12-06) — 배치 build_entry 가 report_cost_krw 로 같은 값을 남긴다. 넣은 돈은 2026-12-10 부터 아래 flow 가 맡고,
+  // 이틀의 원가 차이는 flow 가 없는 그 전 기록에서만 넣은 돈 대신 쓴다(cbDailyTwr).
   const sumCost = (arr) => arr.reduce((s, a) => s + assetCostKRW(a), 0);
   const portfolio = sumAssets(getFilteredAssets('전체'));
   const bs = window._balanceSheet || {};
@@ -49,10 +49,23 @@ function updateNetWorthSnapshot() {
   // 정의가 섞이면 순자산 변화 분석의 잔차가 왜곡되므로 버전을 함께 기록한다.
   const entry = { date: todayStr, schemaV: 2, total: Math.round(total), portfolio: Math.round(portfolio), nonInvestmentAssets:Math.round(nonInvestmentAssets), liabilities:Math.round(liabilities), portfolioByOwner, netByOwner, cost: Math.round(sumCost(getFilteredAssets('전체'))), costByOwner };
   const hist = window._netWorthHistory;
+  // 넣은 돈(2026-12-10) — 앞 기록의 종목 수량과 견줘 그날 넣거나 뺀 돈(holdingsFlowKRW, core/data.js)을 남긴다. 성과의 일별 수익률이
+  // 판 날을 '내린 날'로, 환율 오른 날을 '넣은 날'로 세지 않게 한다. flowFrom = 견준 기록의 날짜(그 사이에 기록이 끼면 쓰지 않는다).
+  // 종목 수량(holdings)은 넣은 돈을 셀 때만 쓰므로 마지막 NW_HOLDINGS_KEEP 건에만 남긴다(배치 merge_history 와 같은 규칙).
+  const rows = getFilteredAssets('전체').filter(i => (Number(i.qty)||0) > 0).map(assetHoldingRow);
+  const prev = hist.filter(h => h && h.date < todayStr).pop();
+  if (prev && Array.isArray(prev.holdings)) {
+    entry.flow = Math.round(holdingsFlowKRW(prev.holdings, rows, null));
+    entry.flowByOwner = {};
+    owners.forEach(o => { entry.flowByOwner[o] = Math.round(holdingsFlowKRW(prev.holdings, rows, o)); });
+    entry.flowFrom = prev.date;
+  }
+  entry.holdings = rows;
   const idx = hist.findIndex(h => h.date === todayStr);
   if (idx > -1) hist[idx] = entry;
   else { hist.push(entry); hist.sort((a,b) => a.date.localeCompare(b.date)); }
   if (hist.length > 365) hist.splice(0, hist.length - 365);
+  hist.forEach((h, k) => { if (k < hist.length - NW_HOLDINGS_KEEP && h && h.holdings) delete h.holdings; });
   return entry;
 }
 

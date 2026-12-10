@@ -45,6 +45,7 @@ MAX_HISTORY = 365
 MAX_ARCHIVE_MONTHS = 240
 ARCHIVE_DETAIL_MONTHS = 36
 CRYPTO_KRW_AVG_THRESHOLD = 10000000   # cobalt.js cbAvgNative 와 같은 임계값
+NW_HOLDINGS_KEEP = 3                  # 매일 기록에 종목 수량을 남기는 마지막 기록 수(core/data.js 와 같은 값)
 KST = datetime.timezone(datetime.timedelta(hours=9))
 
 # api/kv.ts의 쓰기 Lua 스크립트와 동일 — 개정번호가 기대값과 같을 때만 쓰고 1 올린다.
@@ -303,7 +304,7 @@ def sum_amounts(rows, owner=None):
     return total
 
 
-def build_entry(assets, balance_sheet, rates, date_str):
+def build_entry(assets, balance_sheet, rates, date_str, history=None):
     bs = balance_sheet if isinstance(balance_sheet, dict) else {}
     portfolio = sum(asset_value_krw(a, rates) for a in assets)
     non_investment = sum_amounts(bs.get('assets'))
@@ -322,7 +323,7 @@ def build_entry(assets, balance_sheet, rates, date_str):
             + sum_amounts(bs.get('assets'), owner)
             - sum_amounts(bs.get('liabilities'), owner)
         )
-    return {
+    entry = {
         'date': date_str,
         'schemaV': 2,
         'total': round(portfolio + non_investment - liabilities),
@@ -334,6 +335,17 @@ def build_entry(assets, balance_sheet, rates, date_str):
         'cost': _round(sum(report_cost_krw(a, rates) for a in assets)),
         'costByOwner': cost_by_owner,
     }
+    # 넣은 돈(2026-12-10) — 앱 updateNetWorthSnapshot 과 같은 규칙: 앞 기록(날짜가 더 이른 마지막 기록)의 종목 수량과 견준다.
+    rows = [holding_row(a, rates) for a in assets if _num(a.get('qty')) > 0]
+    earlier = [h for h in (history or []) if isinstance(h, dict) and str(h.get('date') or '') < date_str]
+    earlier.sort(key=lambda h: str(h.get('date')))
+    prev = earlier[-1] if earlier else None
+    if prev is not None and isinstance(prev.get('holdings'), list):
+        entry['flow'] = _round(holdings_flow_krw(prev['holdings'], rows, None))
+        entry['flowByOwner'] = {o: _round(holdings_flow_krw(prev['holdings'], rows, o)) for o in OWNERS}
+        entry['flowFrom'] = prev['date']
+    entry['holdings'] = rows
+    return entry
 
 
 def merge_history(history, entry):
@@ -344,6 +356,10 @@ def merge_history(history, entry):
     rows.sort(key=lambda h: str(h.get('date')))
     if len(rows) > MAX_HISTORY:
         rows = rows[-MAX_HISTORY:]
+    # 종목 수량(holdings)은 넣은 돈을 셀 앞 기록에만 필요하다 — 마지막 NW_HOLDINGS_KEEP 건에만 남긴다(앱과 같은 규칙).
+    for k, h in enumerate(rows):
+        if k < len(rows) - NW_HOLDINGS_KEEP and 'holdings' in h:
+            rows[k] = {key: v for key, v in h.items() if key != 'holdings'}
     return rows
 
 
@@ -468,21 +484,100 @@ def report_value_krw(item, rates):
     return _num(item.get('qty')) * _num(item.get('curP')) * _rate(item, rates)
 
 
+def crypto_avg_krw(item):
+    """가상화폐 평단가가 원화인지 — core/data.js assetCryptoAvgKRW(avgKRW 표식 또는 1,000만 이상)."""
+    return (item.get('grp') == '가상화폐' and item.get('cur') == 'USD'
+            and (item.get('avgKRW') is True or _num(item.get('avgP')) >= CRYPTO_KRW_AVG_THRESHOLD))
+
+
 def report_cost_krw(item, rates):
     if item.get('costUnknown'):
         return 0.0
     avg = _num(item.get('avgP'))
-    if item.get('grp') == '가상화폐' and item.get('cur') == 'USD' and avg >= CRYPTO_KRW_AVG_THRESHOLD:
+    if crypto_avg_krw(item):
         usd = rates.get('USD')
         avg = avg / (1.0 if usd is None else float(usd))
     return _num(item.get('qty')) * avg * _rate(item, rates)
 
 
+def asset_cost_rate(item, rates):
+    """원가 환율 — 매입원가를 원화로 바꾼 환율(core/data.js assetCostRate). 가상화폐 원화 평단은 원가가 이미 원화라 1."""
+    if crypto_avg_krw(item):
+        return 1.0
+    return _rate(item, rates)
+
+
+def holding_row(item, rates):
+    """매일 기록의 종목 한 줄(core/data.js assetHoldingRow) — 넣은 돈을 셀 때만 쓴다."""
+    return {
+        'o': owner_of(item), 'b': str(item.get('broker') or ''), 'a': str(item.get('acc') or ''),
+        't': str(item.get('tkr') or ''), 'g': cls_of(item), 'q': _num(item.get('qty')),
+        'c': _round(report_cost_krw(item, rates)), 'v': _round(report_value_krw(item, rates)),
+        'x': asset_cost_rate(item, rates), 'u': bool(item.get('costUnknown')),
+    }
+
+
+def holding_rows_by_key(rows, owner=None):
+    """같은 줄(소유주·증권사·계좌·티커, 접미사 뗌)은 더한다 — core/data.js holdingRowsByKey."""
+    out = {}
+    for h in rows or []:
+        if not isinstance(h, dict) or (owner and h.get('o') != owner):
+            continue
+        key = (h.get('o'), h.get('b'), h.get('a'), _strip_tkr(h.get('t')))
+        if key not in out:
+            out[key] = dict(h, q=_num(h.get('q')), c=_num(h.get('c')), v=_num(h.get('v')))
+            continue
+        s = out[key]
+        s['q'] += _num(h.get('q'))
+        s['c'] += _num(h.get('c'))
+        s['v'] += _num(h.get('v'))
+        s['u'] = bool(s.get('u') or h.get('u'))
+    return out
+
+
+def _row_rate(p, c):
+    px, cx = (_num(p.get('x')) if p else 0), (_num(c.get('x')) if c else 0)
+    return cx / px if p and c and px > 0 and cx > 0 else 1.0
+
+
+def _row_split(p, c):
+    if not p or not c or p.get('u') or c.get('u') or p.get('g') == 'cash':
+        return False
+    pc, r = _num(p.get('c')), _row_rate(p, c)
+    return pc > 0 and abs(_num(c.get('c')) - pc * r) <= max(1, pc * r * 0.005)
+
+
+def holding_row_flow(p, c):
+    """한 줄의 넣은 돈 — core/data.js holdingRowFlow 와 같은 규칙(수량이 바뀐 만큼만)."""
+    pq = _num(p.get('q')) if p else 0.0
+    cq = _num(c.get('q')) if c else 0.0
+    if abs(cq - pq) <= 1e-9 * max(1, abs(pq), abs(cq)) or _row_split(p, c):
+        return 0.0
+    ref = p or c
+    cash = ref.get('g') == 'cash'
+    unknown = bool((p and p.get('u')) or (c and c.get('u')))
+    if (cq > pq or cash) and not unknown:
+        return (_num(c.get('c')) if c else 0.0) - ((_num(p.get('c')) * _row_rate(p, c)) if p else 0.0)
+
+    def unit(h):
+        return _num(h.get('v')) / _num(h.get('q')) if h and _num(h.get('q')) > 0 else None
+    pu, cu = unit(p), unit(c)
+    u = (pu + cu) / 2 if pu is not None and cu is not None else cu if cu is not None else pu if pu is not None else 0.0
+    return (cq - pq) * u
+
+
+def holdings_flow_krw(prev_rows, cur_rows, owner=None):
+    prev, cur = holding_rows_by_key(prev_rows, owner), holding_rows_by_key(cur_rows, owner)
+    keys = list(prev) + [k for k in cur if k not in prev]
+    return sum(holding_row_flow(prev.get(k), cur.get(k)) for k in keys)
+
+
 def allocate_goals(goals, pool_of):
     """같은 연결 대상의 목표는 기한 순서로 나눠 갖는다. finance.js finGoalAllocate 와 같은 규칙.
 
-    pool_of(goal) → (key, value). key 가 None 이면 나누지 않고 value 그대로.
-    기한 없는 목표는 맨 뒤, 같은 기한은 등록 순.
+    pool_of(goal) → (key, value) 또는 (key, value, (큰 key, 큰 value)). key 가 None 이면 나누지 않고 value 그대로.
+    세 번째 값은 이 연결 대상을 품은 큰 대상(자산군 → 투자자산) — 가져간 만큼 큰 쪽에서도 뺀다.
+    자산군 목표(좁은 연결)가 먼저, 그다음 나머지. 그 안에서 기한 없는 목표는 맨 뒤, 같은 기한은 등록 순.
     """
     out = [0.0] * len(goals)
     left = {}
@@ -491,17 +586,28 @@ def allocate_goals(goals, pool_of):
         d = g.get('targetDate')
         return d if isinstance(d, str) and d else '9999-99-99'
 
-    for k in sorted(range(len(goals)), key=lambda k: (due(goals[k]), k)):
-        key, value = pool_of(goals[k])
-        value = float(value or 0)
-        if key is None:
-            out[k] = value
-            continue
+    def open_pool(key, value):
         if key not in left:
-            left[key] = max(0.0, value)
-        take = min(left[key], max(0.0, _num(goals[k].get('targetAmount'))))
+            left[key] = max(0.0, float(value or 0))
+        return key
+
+    def inner(pool):
+        return len(pool) > 2 and pool[2] is not None and pool[2][0] is not None and pool[2][0] != pool[0]
+
+    pools = [pool_of(g) for g in goals]
+    for k in sorted(range(len(goals)), key=lambda k: (0 if inner(pools[k]) else 1, due(goals[k]), k)):
+        pool = pools[k]
+        key, value = pool[0], pool[1]
+        if key is None:
+            out[k] = float(value or 0)
+            continue
+        keys = [open_pool(key, value)]
+        if inner(pool):
+            keys.append(open_pool(pool[2][0], pool[2][1]))
+        take = min(min(left[x] for x in keys), max(0.0, _num(goals[k].get('targetAmount'))))
         out[k] = take
-        left[key] -= take
+        for x in keys:
+            left[x] -= take
     return out
 
 
@@ -536,7 +642,7 @@ def build_month_entry(assets, balance_sheet, goals, rates, date_str, etf_doc=Non
             'o': owner, 'b': str(item.get('broker') or ''), 'a': str(item.get('acc') or ''),
             't': str(item.get('tkr') or ''), 'n': str(item.get('name') or item.get('tkr') or ''),
             'g': kind, 'q': _num(item.get('qty')), 'c': _round(cost), 'v': _round(val),
-            'u': bool(item.get('costUnknown')),
+            'x': asset_cost_rate(item, rates), 'u': bool(item.get('costUnknown')),
         })
 
     bs = balance_sheet if isinstance(balance_sheet, dict) else {}
@@ -551,7 +657,8 @@ def build_month_entry(assets, balance_sheet, goals, rates, date_str, etf_doc=Non
             return link, net
         if link == 'investment':
             return link, total
-        return link, cls['전체'].get(link, 0.0)
+        # 자산군은 투자자산의 일부 — 자산군 목표가 먼저 가져간 만큼 투자자산 목표 몫에서 빠진다
+        return link, cls['전체'].get(link, 0.0), ('investment', total)
 
     goal_now = allocate_goals(goal_list, pool_of)
     goal_rows = [{'name': str(g.get('name') or '목표'), 'now': _round(goal_now[k]),
@@ -611,7 +718,7 @@ def run_once(api, date_str, dry_run=False):
         ext, revision = kv_read('ext_data')
         if not isinstance(ext, dict):
             raise RuntimeError('KV ext_data 형식 오류 — 스냅샷을 남기지 않습니다')
-        entry = build_entry(assets, ext.get('balanceSheet'), rates, date_str)
+        entry = build_entry(assets, ext.get('balanceSheet'), rates, date_str, ext.get('netWorthHistory'))
         ext['netWorthHistory'] = merge_history(ext.get('netWorthHistory'), entry)
         month = build_month_entry(assets, ext.get('balanceSheet'), ext.get('goalData'), rates, date_str, etf_doc)
         ext['reportArchive'] = merge_archive(ext.get('reportArchive'), month)

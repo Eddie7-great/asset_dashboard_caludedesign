@@ -294,6 +294,11 @@ function renderDropdown(items) {
   dd.style.display='block';
 }
 
+// 평균단가 칸 자동 채움 값(사용자가 고칠 수 있다). 가상화폐는 원화로 받는다(2026-12-10) — 시세는 달러라 지금 환율로 바꿔 채운다.
+function avgpFillValue(price, market) {
+  if (market === 'CRYPTO') { const v = price * curRate('USD'); return v >= 100 ? Math.round(v) : Math.round(v * 100) / 100; }
+  return (market === 'KR' || market === 'KOSPI' || market === 'KOSDAQ' || market === 'JP') ? Math.round(price) : parseFloat(price.toFixed(4));
+}
 function selectTicker(tkr, name, rawTkr, market, price) {
   const storeTkr = rawTkr || tkr.replace(/\.(KS|KQ)$/, '');
   document.getElementById('add-search').value = name + ' (' + tkr + ')';
@@ -304,9 +309,7 @@ function selectTicker(tkr, name, rawTkr, market, price) {
   const _priceNum = parseFloat(price);
   if (Number.isFinite(_priceNum) && _priceNum > 0) {
     const avgpEl = document.getElementById('add-avgp');
-    if (avgpEl && !avgpEl.value) {
-      avgpEl.value = (market==='KR'||market==='KOSPI'||market==='KOSDAQ'||market==='JP') ? Math.round(_priceNum) : parseFloat(_priceNum.toFixed(4));
-    }
+    if (avgpEl && !avgpEl.value) avgpEl.value = avgpFillValue(_priceNum, market);
   }
   // [3] 선택한 종목의 시장 정보로 hidden input + 화폐 select 자동 세팅
   const mktEl = document.getElementById('add-market');
@@ -430,7 +433,7 @@ function confirmManualStock() {
 
   // 평균단가 입력란 자동 채움 (사용자가 수정 가능)
   const avgpEl = document.getElementById('add-avgp');
-  if (avgpEl && !avgpEl.value) avgpEl.value = (isKR || isJP) ? Math.round(price) : parseFloat(price.toFixed(4));
+  if (avgpEl && !avgpEl.value) avgpEl.value = avgpFillValue(price, market);
 
   // 내부 선택 캐시 (confirmStockSelection 호환)
   window._stockSearchResult = {
@@ -480,9 +483,7 @@ function confirmStockSelection() {
 
   // 현재가 평균단가 자동 채우기 (사용자가 수정 가능)
   const avgpEl = document.getElementById('add-avgp');
-  if (avgpEl && d.price && !avgpEl.value) {
-    avgpEl.value = (isKR || isJP) ? Math.round(d.price) : parseFloat(d.price.toFixed(4));
-  }
+  if (avgpEl && d.price && !avgpEl.value) avgpEl.value = avgpFillValue(d.price, market);
 
   // 결과 패널 닫기
   const result = document.getElementById('stock-search-result');
@@ -535,7 +536,7 @@ function toggleDcaDay() {
 // ── 시장 휴장일 (NYSE / KRX / JPX) ───────────────────────────────
 // 연도별 하드코딩 대신 규칙으로 생성하고, 선거일처럼 규칙화할 수 없는 날짜만 명시한다.
 const _MARKET_HOLIDAY_CACHE=new Map();
-const _KR_ONE_OFF_HOLIDAYS=new Set(['2026-06-03']); // 전국 단위 선거일 등 확정 공휴일
+const _KR_ONE_OFF_HOLIDAYS=new Set(['2025-01-27','2025-06-03','2026-06-03','2028-04-12']); // 임시공휴일·전국 단위 선거일(임기만료 선거는 법정 공휴일) 등
 function _dateAtNoon(y,m,d){return new Date(y,m,d,12,0,0,0);}
 function _addDateKey(set,date){set.add(_cfLocalDateKey(date));}
 function _nthWeekday(y,m,weekday,n){
@@ -560,7 +561,10 @@ function _easterSunday(y){
 function _usMarketHolidaySet(y){
   const key=`US:${y}`;if(_MARKET_HOLIDAY_CACHE.has(key))return _MARKET_HOLIDAY_CACHE.get(key);
   const set=new Set();
-  _addObservedFixed(set,y,0,1);_addObservedFixed(set,y+1,0,1);
+  // 새해 첫날은 일요일이면 다음 월요일에 쉬고, 토요일이면 앞 금요일(지난해 12/31)에 쉬지 않는다 — NYSE 는 회계 연말이라 열린다
+  // (예전엔 다음 해 1/1 이 토요일이면 그해 12/31 을 휴장으로 넣었다: 2027-12-31).
+  const newYear=_dateAtNoon(y,0,1);_addDateKey(set,newYear);
+  if(newYear.getDay()===0)_addDateKey(set,_dateAtNoon(y,0,2));
   _addDateKey(set,_nthWeekday(y,0,1,3));
   _addDateKey(set,_nthWeekday(y,1,1,3));
   const goodFriday=_easterSunday(y);goodFriday.setDate(goodFriday.getDate()-2);_addDateKey(set,goodFriday);
@@ -571,35 +575,53 @@ function _usMarketHolidaySet(y){
   _addObservedFixed(set,y,11,25);
   _MARKET_HOLIDAY_CACHE.set(key,set);return set;
 }
+// 음력 월·일 — 한국 음력(단기 달력 'dangi', 한국 시간 기준)으로 센다(2026-12-10). 중국 음력('chinese', 베이징 시간)은 초하루가 자정 무렵이면
+// 하루 다르다: 2028 설날은 한국 1/27·중국 1/26, 2030 은 2/3·2/2. dangi 를 모르는 브라우저만 중국 음력으로 대신한다.
+const _KR_LUNAR_CAL=(()=>{ try{ return new Intl.DateTimeFormat('en-u-ca-dangi').resolvedOptions().calendar==='dangi'?'dangi':'chinese'; }catch(e){ return 'chinese'; } })();
 function _krLunarParts(date){
   try{
-    const parts=new Intl.DateTimeFormat('en-u-ca-chinese',{month:'numeric',day:'numeric'}).formatToParts(date);
+    const parts=new Intl.DateTimeFormat(`en-u-ca-${_KR_LUNAR_CAL}`,{month:'numeric',day:'numeric'}).formatToParts(date);
     return {month:Number(parts.find(p=>p.type==='month')?.value),day:Number(parts.find(p=>p.type==='day')?.value)};
   }catch(e){return {month:0,day:0};}
 }
+// 한국 공휴일·휴장일(2026-12-10 대체공휴일 규칙 고침). 관공서의 공휴일에 관한 규정 제2·3조(2026-04 개정 — 노동절·제헌절 공휴일):
+//  - 3·1절·제헌절(2026~)·광복절·개천절·한글날·부처님오신날·노동절(2026~)·어린이날·성탄절은 토·일요일이나 다른 공휴일과 겹치면 대체공휴일.
+//  - 설·추석 연휴(사흘)는 일요일이나 다른 공휴일과 겹칠 때만 — 토요일은 아니다(2026 추석 9/24~26 은 대체공휴일이 없어 9/28 은 평일).
+//  - 신정·현충일·선거일은 대체공휴일이 없다.
+//  한 날에 공휴일이 둘이면 잃은 날은 하루라 대체공휴일도 하나다(2028 추석 + 개천절 10/3 → 10/5, 2025 어린이날 + 부처님오신날 → 5/6).
+//  대체공휴일은 잃은 날 다음의 첫 비공휴일(토·일·공휴일·앞서 정한 대체공휴일이 아닌 날)이다. 예전엔 설·추석의 토요일에도 대체공휴일을 만들고
+//  (2026-09-28), 다른 공휴일과 겹친 날(2028-10-05)과 제헌절(2027-07-19)은 빠뜨렸다.
 function _krHolidaySet(y,includeMarketClosures=true){
   const key=`KR:${y}:${includeMarketClosures?'market':'bank'}`;if(_MARKET_HOLIDAY_CACHE.has(key))return _MARKET_HOLIDAY_CACHE.get(key);
-  const set=new Set(),substituteGroups=[];
-  const addGroup=dates=>{dates.forEach(d=>_addDateKey(set,d));substituteGroups.push(dates);};
-  [[0,1],[2,1],[4,5],[5,6],[7,15],[9,3],[9,9],[11,25]].forEach(([m,d])=>_addDateKey(set,_dateAtNoon(y,m,d)));
-  _addDateKey(set,_dateAtNoon(y,4,1)); // 금융기관·거래소 근로자의 날 휴무
-  if(y>=2026)_addDateKey(set,_dateAtNoon(y,6,17));
+  const events=[]; // kind: 'sub' = 토·일·겹침 대체, 'lunar' = 설·추석(일요일·겹침 대체), 'none' = 대체 없음
+  const add=(date,kind)=>events.push({date,kind});
+  [[0,1,'none'],[2,1,'sub'],[4,5,'sub'],[5,6,'none'],[7,15,'sub'],[9,3,'sub'],[9,9,'sub'],[11,25,'sub']].forEach(([m,d,k])=>add(_dateAtNoon(y,m,d),k));
+  if(y>=2026){add(_dateAtNoon(y,4,1),'sub');add(_dateAtNoon(y,6,17),'sub');}
   let cursor=_dateAtNoon(y,0,1);
   while(cursor.getFullYear()===y){
     const lunar=_krLunarParts(cursor);
     if((lunar.month===1&&lunar.day===1)||(lunar.month===8&&lunar.day===15)){
-      const dates=[-1,0,1].map(offset=>{const d=new Date(cursor);d.setDate(d.getDate()+offset);return d;});addGroup(dates);
-    }else if(lunar.month===4&&lunar.day===8){addGroup([new Date(cursor)]);}
+      [-1,0,1].forEach(offset=>{const d=new Date(cursor);d.setDate(d.getDate()+offset);add(d,'lunar');});
+    }else if(lunar.month===4&&lunar.day===8)add(new Date(cursor),'sub');
     cursor.setDate(cursor.getDate()+1);
   }
-  [[2,1],[4,5],[7,15],[9,3],[9,9],[11,25]].forEach(([m,d])=>substituteGroups.push([_dateAtNoon(y,m,d)]));
-  substituteGroups.forEach(group=>{
-    if(!group.some(d=>d.getDay()===0||d.getDay()===6))return;
-    const next=new Date(group[group.length-1]);
+  _KR_ONE_OFF_HOLIDAYS.forEach(d=>{if(d.startsWith(String(y)+'-')){const [yy,mm,dd]=d.split('-').map(Number);add(_dateAtNoon(yy,mm-1,dd),'none');}});
+  const set=new Set(),byDate=new Map();
+  events.forEach(e=>{
+    _addDateKey(set,e.date);
+    const k=_cfLocalDateKey(e.date),a=byDate.get(k)||{date:e.date,all:0,elig:0},w=e.date.getDay();
+    a.all++; if(e.kind==='sub'||(e.kind==='lunar'&&w!==6)) a.elig++;
+    byDate.set(k,a);
+  });
+  // 잃은 날 — 주말에 걸린 대상 공휴일은 모두, 평일에 겹친 공휴일은 그날 하루 쉬는 몫을 뺀 만큼
+  const lost=[];
+  byDate.forEach(a=>{const w=a.date.getDay(),n=w===0||w===6?a.elig:Math.min(a.elig,a.all-1);for(let i=0;i<n;i++)lost.push(a.date);});
+  lost.sort((a,b)=>a-b).forEach(d=>{
+    const next=new Date(d);
     do{next.setDate(next.getDate()+1);}while(next.getDay()===0||next.getDay()===6||set.has(_cfLocalDateKey(next)));
     if(next.getFullYear()===y)_addDateKey(set,next);
   });
-  _KR_ONE_OFF_HOLIDAYS.forEach(d=>{if(d.startsWith(String(y)+'-'))set.add(d);});
+  if(y<2026)_addDateKey(set,_dateAtNoon(y,4,1)); // 2025년까지 근로자의 날 — 공휴일은 아니지만 금융기관·거래소가 쉬었다(대체 없음)
   if(includeMarketClosures){
     let yearEnd=_dateAtNoon(y,11,31);while(yearEnd.getDay()===0||yearEnd.getDay()===6)yearEnd.setDate(yearEnd.getDate()-1);_addDateKey(set,yearEnd);
   }
@@ -1109,6 +1131,7 @@ function toggleModalFields() {
     if(cRow)cRow.style.display='flex';
     onMarketChange();
   }
+  updateAvgpLabel();
 }
 
 function applyHoldingsOwnerFilter() {

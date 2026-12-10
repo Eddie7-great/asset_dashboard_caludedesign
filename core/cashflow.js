@@ -49,7 +49,6 @@ function cfAutoTransferPaidByCard(at){ return !!at&&at.type!=='수입'&&at.payCa
 // 한 달 합계(_cfAutoTransferMonthTotals)와 아내 월급 입력(cfWifePaySources)이 같은 판정을 쓰도록 한 곳에 둔다.
 function _cfAutoTransferMonthAmount(at, y, m){
   if (!at || !(at.amt || at.loan) || !at.cycle) return 0;
-  const daysInMonth = new Date(y, m, 0).getDate();
   const ymKey = y+'-'+String(m).padStart(2,'0');
   if (typeof cfImportCovers === 'function' && cfImportCovers(at.owner||'미지정', ymKey)) return 0; // 통장 파일로 바꾼 달
   if (at.payCard===true && at.type!=='수입' && typeof cfCardBillCovers==='function' && cfCardBillCovers(at.owner, ymKey)) return 0;                  // 카드값 안에 들어 있다
@@ -75,11 +74,7 @@ function _cfAutoTransferMonthAmount(at, y, m){
       typeof item.desc==='string' && item.desc.includes(at.desc);
   });
   if (hasLegacy) return 0;
-  let times = 0;
-  if (monthlyCycle) times=_autoTransferMonthlyOccurrences(at,y,m).length;
-  else if (at.cycle==='weekly') times=Math.floor(daysInMonth/7);
-  else if (at.cycle==='daily') times=daysInMonth;
-  return _effectiveAutoTransferAmt(at, y, m) * times;
+  return _effectiveAutoTransferAmt(at, y, m) * _autoTransferTimesInMonth(at, y, m);
 }
 // 한 달의 자동이체 가상 금액 합계(소유주 조건 ownerOk) — 수입·지출, 카테고리별
 function _cfAutoTransferMonthTotals(y, m, ownerOk){
@@ -910,10 +905,11 @@ async function autoAddDividendCashFlow(silent=false) {
       if(!item.owner) return;
       const payout=Number(item.qty)*eps*rate;
       if(!(payout>0)) return;
-      const taxInfo=getAccountDivTaxInfo(item.acc);
+      const taxInfo=getAccountDivTaxInfo(item.acc, divUsListed(item));
       annualLots.push({
         owner:item.owner,
         acc:item.acc,
+        us:divUsListed(item),
         gross:payout*months.length,
         ref:{s,tkrNorm,cycleLabel,months,payout,taxInfo}
       });
@@ -1062,7 +1058,7 @@ async function autoAddDividendCashFlow(silent=false) {
       p.name && e.desc && e.desc.startsWith(p.name)
     );
     if (!match) return;
-    const taxInfo = getAccountDivTaxInfo(match.acc);
+    const taxInfo = getAccountDivTaxInfo(match.acc, divUsListed(match));
     // 끝의 괄호 그룹 제거 후 신규 라벨 부착
     const newDesc = (e.desc.replace(/\s*\([^)]*\)\s*$/, '') + ` (${taxInfo.label})`).trim();
     if (newDesc !== e.desc) {
@@ -1293,7 +1289,7 @@ function cfMonthKpisHtml(tIn, tOut, expByCat, rows, incomeByCat){
     {label:'나간 돈', value:won(tOut), viz:viz?cbVizCols(list.map(r=>r.tOut),{color:'var(--t2)',hi}):'', left:savingOut>0?`저축/투자 ${cfShortWon(savingOut)} 포함`:'이 달 지출 합계'},
     {label:'남은 돈', tip:'들어온 돈 − 나간 돈(순현금흐름)입니다. 저축/투자도 나간 돈이라 저축률과 다릅니다. 아내가 보낸 남은 돈은 지출·수입이 아니라 아내 몫의 남은 돈입니다(부부 합계 = 본인 + 아내).', value:net===0?'₩0':(net>0?'+':'')+won(net), tone:net>0?'color:var(--up)':net<0?'color:var(--dn)':'',
       viz:viz?cbVizDiv(list.map(r=>r.left),{hi,w:16}):'', left:(typeof cfLeftSplitText==='function'&&cfLeftSplitText(net))||'들어온 돈 − 나간 돈'},
-    {label:'이번 달 저축률', tip:"소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다. 수입이 없는 달은 내지 않습니다. 세로 눈금 = 6개월 저축률.", value:rateTxt(rate), unit:rate!=null&&rate>=0?'%':'', tone:rate==null?'color:var(--lab)':rate<0?'color:var(--dn)':'color:var(--up)',
+    {label:`${m}월 저축률`, tip:"소득에서 소비지출을 뺀 비율입니다. '저축/투자' 지출은 통장에서 빠져나가도 자산으로 옮겨 간 돈이라 소비에서 제외합니다. 수입이 없는 달은 내지 않습니다. 세로 눈금 = 6개월 저축률.", value:rateTxt(rate), unit:rate!=null&&rate>=0?'%':'', tone:rate==null?'color:var(--lab)':rate<0?'color:var(--dn)':'color:var(--up)',
       viz:viz&&rate!=null?cbVizMeter(Math.max(0,rate),100,{color:'var(--acc)',tick:six!=null?Math.max(0,six):null,marks:[25,50,75]}):'', left:rate==null?'수입이 없는 달':`저축·투자 + 남은 돈 ${cfShortWon(kept)} ÷ 들어온 돈`},
     {label:'6개월 저축률', value:rateTxt(six), unit:six!=null&&six>=0?'%':'', tone:six==null?'color:var(--lab)':six<0?'color:var(--dn)':'',
       viz:viz&&rates.length>1?cbVizLine(rates,{lo:0,hi:50,zero:true}):'', left:'최근 6개월을 합쳐서'},

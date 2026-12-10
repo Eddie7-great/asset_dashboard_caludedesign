@@ -82,22 +82,30 @@ const near = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg
   assert.equal(open.recoverDays, null, '아직 회복하지 못함'); near(open.now, -10)
 }
 
-// ── 스트레스 시나리오: 같은 평가액 함수 · 레버리지 배수 · 외화 자산만 환율 ──
+// ── 스트레스 시나리오: 같은 평가액 함수 · 레버리지 배수 · 실제 투자 국가 · 환율은 외국 몫(환헤지 제외)만 ──
 {
-  const ctx = vm.createContext({ Math, Array, Number, Object, OWNERS: ['본인', '아내', '자녀1', '아버지'], RATES: { USD: 1000, KRW: 1 } })
+  const ctx = vm.createContext({ Math, Array, Number, Object, String, OWNERS: ['본인', '아내', '자녀1', '아버지'], RATES: { USD: 1000, KRW: 1 } })
   vm.runInContext(assetValueSource(), ctx)
   ctx.cbCls = i => i.cls
   ctx.cbLeveragedInverseMeta = i => i.lev || null
+  ctx.cbCountrySplit = i => ({ parts: i.parts || { [i.cls]: 1 } })
+  vm.runInContext(cobalt.match(/const CB_STRESS_HEDGED=.*;/)[0].replace('const ', 'var '), ctx)
   load(ctx, cobalt, ['cbStressRun'])
   const res = ctx.cbStressRun([
     { owner: '본인', grp: '주식', cls: 'us', cur: 'USD', qty: 10, curP: 100 },
     { owner: '아내', grp: '주식', cls: 'kr', cur: 'KRW', qty: 100, curP: 10000 },
     { owner: '본인', grp: '현금', cls: 'cash', cur: 'KRW', qty: 500000, curP: 1 },
-    { owner: '본인', grp: '주식', cls: 'us', cur: 'KRW', qty: 1, curP: 1_000_000, lev: { kind: '레버리지', mult: 2 } },
-  ], { us: -30, kr: -30, jp: 0, crypto: 0, gold: 0, fx: 10 })
-  assert.equal(res.before, 3_500_000)
-  assert.equal(Math.round(res.after), 770_000 + 700_000 + 500_000 + 400_000, '해외 −30%·환율 +10% / 국내 −30% / 현금 그대로 / 2배 레버리지 −60%')
-  assert.deepEqual(plain(res.byOwner).map(o => [o.owner, Math.round(o.after)]), [['본인', 1_670_000], ['아내', 700_000]], '소유주 순서 고정')
+    { owner: '본인', grp: '주식', cls: 'kr', cur: 'KRW', qty: 1, curP: 1_000_000, parts: { us: 1 }, lev: { kind: '레버리지', mult: 2 } },
+    { owner: '아내', grp: '주식', name: 'KODEX 미국S&P500(H)', cls: 'kr', cur: 'KRW', qty: 1, curP: 1_000_000, parts: { us: 1 } },
+    { owner: '자녀1', grp: '주식', cls: 'us', cur: 'USD', qty: 10, curP: 100, parts: { kr: 1 } },
+    { owner: '아버지', grp: '주식', cls: 'kr', cur: 'KRW', qty: 1, curP: 1_000_000, parts: { us: 0.5, kr: 0.5 } },
+  ], { us: -30, kr: -20, jp: 0, crypto: 0, gold: 0, fx: 10 })
+  assert.equal(res.before, 6_500_000)
+  assert.equal(Math.round(res.after), 770_000 + 800_000 + 500_000 + 440_000 + 700_000 + 800_000 + 785_000,
+    '미국 −30%·환율 +10% / 한국 −20% / 현금 그대로 / 원화로 산 미국 2배(환헤지 아님) −60%·환율 / (H) 는 환율 빼고 / 미국 상장 한국 ETF 는 한국 가정·환율 없음 / 반반은 몫대로')
+  assert.deepEqual(plain(res.byOwner).map(o => [o.owner, Math.round(o.after)]), [['본인', 1_710_000], ['아내', 1_500_000], ['자녀1', 800_000], ['아버지', 785_000]], '소유주 순서 고정')
+  assert.deepEqual(plain(res.byCls).map(b => [b.cls, Math.round(b.before), Math.round(b.after)]),
+    [['us', 3_500_000, 2_295_000], ['kr', 2_500_000, 2_000_000], ['cash', 500_000, 500_000]], '자산군 막대도 실제 투자 국가로 나눈 몫')
 }
 
 // ── 진짜 수익률(시간가중): 입금 절반을 기초에 더해 나눈 월 수익률을 이어 곱한다 ──
@@ -214,7 +222,7 @@ const near = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg
   ]
   ctx._autoTransferMonthlyOccurrences = () => [15]
   ctx._effectiveAutoTransferAmt = at => at.amt
-  load(ctx, script, ['cfInScope', 'cfIsXferMove', 'cfRowCounts', '_cfRowYm', '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfMonthTotals', 'cfSavingRate'])
+  load(ctx, script, ['cfInScope', 'cfIsXferMove', 'cfRowCounts', '_cfRowYm', '_autoTransferDow', '_autoTransferTimesInMonth', '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfMonthTotals', 'cfSavingRate'])
   const t = plain(ctx.cfMonthTotals(2026, 11))
   assert.equal(t.tIn, 5_000_000 + 30_000 + 400_000, "날짜 '미정' 배당·수입 자동이체 포함, 부부 송금·자녀 제외")
   assert.equal(t.tOut, 1_000_000 + 2_000_000 + 100_000)

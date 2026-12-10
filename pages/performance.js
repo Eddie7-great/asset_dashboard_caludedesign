@@ -38,22 +38,26 @@ function cbPerfMoreToggle(d){ _cbPerfMoreOpen=!!d.open; const s=d.querySelector(
 // ── 성과(2026-12-06 사용자 결정 — 프로 대시보드 시안. 예전 '한 줄 결승선'·진짜 내 수익률 카드·잔디를 대신한다) ──
 // 머리줄 소유주 → 지표 7칸(수익률·S&P·KOSPI·변동성·샤프·최대 낙폭·순입금) → 누적 수익률(실제 기록 | 지금 보유 가정) + 아래 낙폭
 // → 월별 수익률 표 | 손익 기여 → 넣은 돈과 값 변동 | 이번 달 계단 → 환율 효과.
-// '실제 기록' 수익률은 넣은 돈을 뺀 시간가중이다. 매일 기록에 매입원가(cost)가 쌓인 날이 CB_PERF_DAILY_MIN 일을 넘으면 일별로,
+// '실제 기록' 수익률은 넣은 돈을 뺀 시간가중이다. 넣은 돈(flow, 그 전 기록은 매입원가 차이)을 아는 날이 CB_PERF_DAILY_MIN 일을 넘으면 일별로,
 // 그 전에는 월말 기록(reportTwrSeries, 수정 디츠)으로 잰다. 변동성·샤프는 일별 기록이 CB_PERF_VOL_MIN 일 쌓여야 낸다(그 전엔 회색 '—').
 const CB_PERF_DAILY_MIN=20, CB_PERF_VOL_MIN=60, CB_PERF_RF=0.03;
 let _cbPerfMode=null;   // 'real' | 'hold' | null(자동 — 일별 기록이 충분하면 실제 기록)
-// 일별 넣은 돈 뺀 수익률 — 이틀의 매입원가 차이 = 그날 넣거나 뺀 돈(현금 포함, 2026-12-06 기록부터). 둘 중 하루라도 원가가 없으면 그 날은 건너뛴다.
+// 일별 넣은 돈 뺀 수익률 — 그날 넣거나 뺀 돈은 기록의 flow(앞 기록과 종목 수량을 견준 값, holdingsFlowKRW, 2026-12-10 부터)를 쓴다.
+// flow 가 없거나 바로 앞 기록과 견준 값이 아니면(flowFrom 이 다르면) 이틀의 매입원가 차이로 대신한다(2026-12-06~09 기록) — 그것도 없으면 그 날은 건너뛴다.
 // 그날 수익률 = (오늘 − 어제 − 넣은 돈) ÷ (어제 + 넣은 돈의 절반) — 월말 수익률(reportTwrSeries)과 같은 수정 디츠 식이다.
 function cbDailyTwr(history, ownerF){
   const val=e=>ownerF?finSnapshotOwnerInvestment(e,ownerF):finSnapshotInvestment(e);
-  const cost=e=>{ const v=ownerF?(e.costByOwner&&e.costByOwner[ownerF]):e.cost; const n=Number(v); return v==null||v===''||!Number.isFinite(n)?null:n; };
+  const num=v=>{ const n=Number(v); return v==null||v===''||!Number.isFinite(n)?null:n; };
+  const cost=e=>num(ownerF?(e.costByOwner&&e.costByOwner[ownerF]):e.cost);
+  const flowOf=e=>num(ownerF?(e.flowByOwner&&e.flowByOwner[ownerF]):e.flow);
   const rows=(Array.isArray(history)?history:[]).filter(e=>e&&typeof e.date==='string')
-    .map(e=>({date:e.date,v:val(e),c:cost(e)})).filter(p=>Number.isFinite(p.v)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+    .map(e=>({date:e.date,v:val(e),c:cost(e),f:flowOf(e),from:e.flowFrom})).filter(p=>Number.isFinite(p.v)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   const days=[];
   for(let k=1;k<rows.length;k++){
     const a=rows[k-1], b=rows[k];
-    if(a.c==null||b.c==null||!(a.v>0)) continue;
-    const flow=b.c-a.c, base=a.v+flow/2;
+    const flow=b.f!=null&&b.from===a.date?b.f:a.c!=null&&b.c!=null?b.c-a.c:null;
+    if(flow==null||!(a.v>0)) continue;
+    const base=a.v+flow/2;
     if(!(base>0)) continue;
     days.push({date:b.date,prev:a.date,r:(b.v-a.v-flow)/base,flow,v:b.v});
   }
@@ -300,7 +304,7 @@ function cbRenderPerf(){
       value:volOk&&st.sharpe!=null?st.sharpe.toFixed(2):'—',tone:volOk&&st.sharpe!=null?'':grey,countUp:volOk&&st.sharpe!=null,viz:pv.sharpe,left:volOk?'무위험 3% 가정':volWait},
     {key:'mdd',label:'최대 낙폭',tip:'넣은 돈을 뺀 수익률 사슬에서 고점 대비 가장 깊이 내려간 값입니다(월말 기록이면 달 사이의 하락은 보이지 않습니다). 막대 = 깊이(0~20%), 세로 눈금 = 지금.',
       value:has?cbPerfPct(st.mdd):'—',tone:has&&st.mdd<0?'color:var(--dn)':grey,countUp:has&&st.mdd<0,viz:pv.mdd,left:has?`지금 ${st.now<0?cbPerfPct(st.now):'고점'}`:''},
-    {key:'flow',label:'순입금',tip:'같은 기간 매입금액(현금 포함)이 늘어난 만큼 = 새로 넣은 돈입니다. 위 수익률에서는 이 돈을 뺐습니다.',
+    {key:'flow',label:'순입금',tip:'같은 기간 산 값·판 값(현금 포함)으로 센 새로 넣은 돈입니다. 수량이 그대로면 0입니다. 위 수익률에서는 이 돈을 뺐습니다.',
       value:has?(real.flows>0?'+':real.flows<0?'−':'')+shortWon(Math.abs(real.flows)).replace(/^−/,''):'—',tone:has?'':grey,countUp:has,left:'수익률에서 뺀 돈'},
   ],'is-perf');
   // 누적 수익률 칸 — 실제 기록(넣은 돈 뺀 시간가중) | 지금 보유 가정(백캐스트, 예전 그래프·기간별 표 그대로)
@@ -357,7 +361,7 @@ function cbRenderPerf(){
     </details>
 `;
   const realBody=has&&real.pts.length>1?cbPerfRealSvg(real,color,who)
-    +`<p class="pro-note">${real.mode==='daily'?`매일 기록의 매입원가 차이를 그날 넣은 돈으로 보고 뺐습니다 · ${real.n}일`:`월말 기록끼리 · 넣은 날을 몰라 달 중간에 넣었다고 봅니다(수정 디츠) · 매일 기록의 매입원가가 ${CB_PERF_DAILY_MIN}일 쌓이면 일별로 바뀝니다(지금 ${real.costDays||0}일)`}</p>`
+    +`<p class="pro-note">${real.mode==='daily'?`매일 기록끼리 종목 수량이 바뀐 만큼(산 값·판 값)을 그날 넣은 돈으로 보고 뺐습니다 · ${real.n}일`:`월말 기록끼리 · 넣은 날을 몰라 달 중간에 넣었다고 봅니다(수정 디츠) · 넣은 돈을 아는 매일 기록이 ${CB_PERF_DAILY_MIN}일 쌓이면 일별로 바뀝니다(지금 ${real.costDays||0}일)`}</p>`
     :`<p class="pro-empty">월말 종목 기록이 두 달 이상 쌓이면 보입니다 — 2026년 10월부터 매일 자동 기록이 남기고 있습니다. 그동안은 '지금 보유 가정'을 보세요.</p>`;
   const main=`<section class="cb-panel pro-p pro-c12" data-k="main">${cbProHead(mode==='real'?'누적 수익률 · 넣은 돈 뺀 값':'지금 보유 종목을 그대로 들고 있었다면',
       `${mode==='real'?legend:tfSeg}${modeSeg}`, mode==='real'?'실제로 가졌던 종목·금액의 기록입니다. 넣은 돈은 빼고 잽니다.':'지금 보유 종목을 그 기간 내내 들고 있었다고 가정한 수익률(백캐스트)입니다. 실제 매매·입금은 반영하지 않습니다.')}
@@ -367,7 +371,7 @@ function cbRenderPerf(){
   const prow=ownerF?cbAllRows().filter(r=>r.i.owner===ownerF):cbAllRows();
   const attr=`<section class="cb-panel pro-p pro-c4" data-k="attr">${cbProHead('손익 기여','자산군별 · 매입 이후','어느 자산군이 전체 평가손익을 몇 %p 만들었는지입니다. 막대 길이는 가장 큰 자산군 기준.')}${cbPerfAttributionHtml(cbPerfAttribution(prow))}</section>`;
   const flowSeries=typeof reportFlowSeries==='function'?reportFlowSeries(reportTimeline(ownerF,todayKey),ownerF,reportLastYms(todayKey,6)):[];
-  const flow=`<section class="cb-panel pro-p pro-c8" data-k="flow">${cbProHead('넣은 돈과 값 변동','최근 6개월 · 월말 기록','달마다 투자자산 변화를 \'새로 넣은 돈(매입금액 변화)\'과 \'값이 오르내린 몫\'으로 나눴습니다. 수익률이 아닙니다.')}${reportFlowChartHtml(flowSeries,{compact:true})}</section>`;
+  const flow=`<section class="cb-panel pro-p pro-c8" data-k="flow">${cbProHead('넣은 돈과 값 변동','최근 6개월 · 월말 기록','달마다 투자자산 변화를 \'새로 넣은 돈(산 값·판 값)\'과 \'값이 오르내린 몫\'으로 나눴습니다. 수익률이 아닙니다.')}${reportFlowChartHtml(flowSeries,{compact:true})}</section>`;
   cbSetHead(`${mode==='real'?'실제 기록 · 넣은 돈을 뺀 시간가중':'지금 보유 가정 · 기간 첫날을 0%로'} · <span data-tip="S&P 500(^GSPC)·KOSPI(^KS11) 실지수와 견줍니다. 전일 확정 종가 기준입니다.">전일 종가 기준</span>`, cbOwnerBtns(_cbTwrOwner,'cbTwrOwner'));
   el.classList.add('pro','pro-perf');
   el.innerHTML = kpis+main+months+attr+flow+cbMonthStepsHtml()+cbFxEffectCardHtml()+(typeof finInvestTrendCard==='function'?finInvestTrendCard():'');
@@ -541,5 +545,5 @@ function cbMonthStepsHtml(){
     <div class="cb-step-grid"><svg viewBox="0 0 ${W} ${H}" class="cb-step-svg" role="img" aria-label="${m0}월 말 ${cbDisp(st.start)}에서 넣은 돈 ${lab(bars[1])}, 값 변동 ${lab(bars[2])}로 오늘 ${cbDisp(st.end)}">${g}</svg>
       <div class="cb-step-side"><div>${ch>=0?'늘어난':'줄어든'} 금액 <b class="cb-num" style="${cbUpDn(ch)}">${cbSignDisp(ch)}</b></div>
         <div>움직임 중 ${st.flow>=0?'넣은 돈':'뺀 돈'} <b class="cb-num">${share(st.flow)}%</b> · ${st.market>=0?'값이 오른 몫':'값이 내린 몫'} <b class="cb-num">${share(st.market)}%</b></div>
-        <small>넣은 돈 = 매입금액 변화(현금 포함, 받은 배당도 섞임) · 수익률 아님 · 막대 바닥은 0원 아님</small></div></div></section>`;
+        <small>넣은 돈 = 수량이 바뀐 만큼(현금 포함, 받은 배당도 섞임) · 수익률 아님 · 막대 바닥은 0원 아님</small></div></div></section>`;
 }

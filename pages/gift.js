@@ -339,11 +339,15 @@ function cbGiftFmtInput(el){
 }
 
 // ── 계산 ────────────────────────────────────────────────────
-// 유기정기금 현재가치 계수 — 월이율 i = 연 할인율/12, n개월 통상연금
+// 유기정기금 현재가치 계수(월 이체액에 곱한다) — 법령(상증법 시행령 제62조·시행규칙 제19조의2)처럼
+// 해마다 받을 금액(월 × 12)을 (1 + 연 할인율)^경과연수로 나눠 더한다. 첫해 금액은 증여일에 받는 것으로 보고 할인하지 않는다
+// (경과연수 0 — 해석이 갈리는 곳이라 공제를 더 많이 쓰는 보수적인 쪽, 2026-12-10). 예전 월 근사(연 3% ÷ 12 월이율)는
+// 월 20만 × 10년을 2,071만으로 셌다 → 이제 2,109만(첫해까지 할인하는 해석은 2,047만).
 function cbGiftPvFactor(months, ratePct){
-  const i = (ratePct||0)/100/12;
-  if (i <= 0) return months;
-  return (1 - Math.pow(1+i, -months)) / i;
+  const r = (ratePct||0)/100, m = Math.max(0, Number(months)||0);
+  let f = 0;
+  for (let n=0; n*12<m; n++) f += Math.min(12, m-n*12) / Math.pow(1+r, n);
+  return f;
 }
 // 자녀 연령대별 계획 — 월 이체액 → 명목 총액 / PV / 법정 공제액과의 단순 규모 비교.
 // 연령대가 바뀐다는 이유만으로 직전 10년 증여가 사라지는 것은 아니다.
@@ -588,7 +592,7 @@ function cbRenderGift(){
         <div class="cb-gift-seg-list">
           ${child.map(g=>segRow(g.color, g.label, '('+g.ages+')',
               cbKrw(g.pv)+' <span style="font-size:var(--fs-cap);color:var(--lab);font-weight:600">PV</span>',
-              `명목 ${cbKrw(g.nominal)} · 공제액 대비 계획 규모 ${Math.min(100,g.usePct).toFixed(1)}% · 갱신 판정 아님`,
+              `명목 ${cbKrw(g.nominal)} · 공제액 대비 계획 규모 ${g.usePct.toFixed(1)}%${g.limit>0&&g.pv>g.limit?' · 공제 한도 넘음':''} · 갱신 판정 아님`,
               g.usePct)).join('')}
         </div>
 
@@ -609,7 +613,7 @@ function cbRenderGift(){
   const spouseBody=`
         <div class="cb-gift-seg-list">
           ${spouse.map(g=>segRow(CB_GIFT_SPOUSE_COLOR, g.label, '('+g.years+')',
-              cbKrw(g.total), `공제액 대비 계획 규모 ${g.usePct.toFixed(1)}% · 갱신 판정 아님`, g.usePct)).join('')}
+              cbKrw(g.total), `공제액 대비 계획 규모 ${g.usePct.toFixed(1)}%${g.total>g.limit?' · 공제 한도 넘음':''} · 갱신 판정 아님`, g.usePct)).join('')}
         </div>
 
         <div style="position:relative;margin-top:12px" onmouseleave="cbGiftHide()">

@@ -419,8 +419,10 @@ function cbDrawdownCardHtml(ownerF){
 
 // ── 스트레스 테스트(2026-11-25 시안) ──
 // '이런 일이 생기면 지금 자산이 얼마가 되나'를 자산군별 가정 하나씩으로 계산한다. 예측이 아니라 가정의 산수다.
+// 주식은 실제 투자 국가(cbCountrySplit, 2026-12-10 사용자 결정 '전부 고치는게 맞다') — 원화로 산 미국 ETF 는 미국 주식 가정을 받는다.
 // 레버리지·인버스는 노출 배수만큼(cbLeveragedInverseMeta) 키우고 인버스는 방향을 뒤집는다.
-// 환율 가정은 원화가 아닌 자산 + 가상화폐·금(국제 가격이 달러)에 곱한다.
+// 환율 가정은 미국·일본 몫(이름에 (H)·환헤지가 있는 ETF 는 빼고)·외화 현금·가상화폐·금(국제 가격이 달러)에 곱한다.
+// 한국 몫은 상장된 곳이 미국이어도 환율 가정을 받지 않는다(원화 값이 그대로면 달러 값이 환율만큼 움직인다).
 const CB_STRESS_KEYS=[['us','미국 주식'],['kr','한국 주식'],['jp','일본 주식'],['crypto','가상화폐'],['gold','금'],['fx','원/달러 환율']];
 const CB_STRESS_PRESETS=[
   {id:'mild',label:'가벼운 조정',s:{us:-10,kr:-10,jp:-10,crypto:-20,gold:0,fx:0}},
@@ -429,16 +431,23 @@ const CB_STRESS_PRESETS=[
   {id:'coin',label:'코인만 반토막',s:{us:0,kr:0,jp:0,crypto:-50,gold:0,fx:0}},
 ];
 let _cbStress={id:'crash',s:{...CB_STRESS_PRESETS[1].s}};
+const CB_STRESS_HEDGED=/\(H\)|환헤지/;
 function cbStressRun(items, s){
-  const by={}, owners={}; let before=0, after=0;
+  const by={}, owners={}, fx=1+(Number(s.fx)||0)/100; let before=0, after=0;
   (items||[]).forEach(i=>{
     const v=assetValueKRW(i); if(!(v>0)) return;
-    const cls=cbCls(i), lev=cls==='crypto'||cls==='gold'||cls==='cash'?null:cbLeveragedInverseMeta(i);
-    const shock=(Number(s[cls])||0)/100*(lev?(lev.kind==='인버스'?-lev.mult:lev.mult):1);
-    const fxHit=(i.cur&&i.cur!=='KRW')||cls==='crypto'||cls==='gold';
-    const nv=Math.max(0,v*(1+shock)*(fxHit?1+(Number(s.fx)||0)/100:1));
+    const base=cbCls(i), stock=base==='us'||base==='kr'||base==='jp', lev=stock?cbLeveragedInverseMeta(i):null;
+    const mult=lev?(lev.kind==='인버스'?-lev.mult:lev.mult):1, hedged=CB_STRESS_HEDGED.test(String(i.name||''));
+    const parts=stock?cbCountrySplit(i).parts:{[base]:1};
+    let nv=0;
+    Object.keys(parts).forEach(c=>{
+      const pv=v*parts[c]; if(!(pv>0)) return;
+      const fxHit=c==='crypto'||c==='gold'?true:c==='cash'?String(i.cur||'KRW')!=='KRW':(c==='us'||c==='jp')&&!hedged;
+      const pn=Math.max(0,pv*(1+(Number(s[c])||0)/100*mult)*(fxHit?fx:1));
+      nv+=pn;
+      const b=by[c]||(by[c]={cls:c,before:0,after:0}); b.before+=pv; b.after+=pn;
+    });
     before+=v; after+=nv;
-    const b=by[cls]||(by[cls]={cls,before:0,after:0}); b.before+=v; b.after+=nv;
     const o=owners[i.owner]||(owners[i.owner]={owner:i.owner,before:0,after:0}); o.before+=v; o.after+=nv;
   });
   return {before, after, diff:after-before, pct:before>0?(after/before-1)*100:0,
@@ -459,7 +468,7 @@ function cbStressResultHtml(){
 }
 function cbStressCardHtml(){
   return `<div class="cb-panel pro-p pro-c5 cb-stress-card">
-    ${cbProHead('이런 일이 생기면','<span>예측이 아니라 가정의 산수</span>','자산군마다 가정한 변화율을 지금 평가액에 곱했습니다. 레버리지·인버스는 배수만큼 키우고, 환율 가정은 외화 자산·가상화폐·금에 함께 곱합니다.')}
+    ${cbProHead('이런 일이 생기면','<span>예측이 아니라 가정의 산수</span>','주식은 실제 투자 국가로 나눠 가정을 곱했습니다(원화로 산 미국 ETF 는 미국). 환율 가정은 외국 주식(환헤지 제외)·외화·코인·금에 곱합니다.')}
     <div class="owner-tabs cb-stress-presets" role="group" aria-label="가정 고르기">${CB_STRESS_PRESETS.map(p=>`<button class="owner-btn${_cbStress.id===p.id?' active':''}" data-stress-preset="${p.id}" aria-pressed="${_cbStress.id===p.id}" onclick="cbStressPreset('${p.id}')">${p.label}</button>`).join('')}</div>
     <div class="cb-stress-inputs">${CB_STRESS_KEYS.map(([k,l])=>`<label><span>${l}</span><span class="cb-stress-in"><input class="cb-input" inputmode="decimal" data-neg="1" data-no-comma="1" value="${_cbStress.s[k]}" oninput="cbStressSet('${k}',this.value)"><em>%</em></span></label>`).join('')}</div>
     <div id="cb-stress-result" aria-live="polite">${cbStressResultHtml()}</div>
