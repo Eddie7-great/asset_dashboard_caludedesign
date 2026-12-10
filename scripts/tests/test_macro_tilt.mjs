@@ -33,7 +33,7 @@ function makeCtx (extra = {}) {
     ...extra,
   })
   ctx.window = ctx
-  vm.runInContext([constLine(page, 'TRD_MACRO'), constLine(page, 'TRD_MACRO_X'), fnSrc(page, 'trdMacro'), fnSrc(fin, 'finLocalDateKey'), fnSrc(cobalt, 'cbStrip'), fnSrc(cobalt, 'cbEsc')].join('\n'), ctx)
+  vm.runInContext([constLine(page, 'TRD_MACRO'), constLine(page, 'TRD_MACRO_X'), fnSrc(page, 'trdMacro'), fnSrc(fin, 'finLocalDateKey'), fnSrc(cobalt, 'cbStrip'), fnSrc(cobalt, 'cbEsc'), fnSrc(cobalt, 'cbNoteBtn')].join('\n'), ctx)
   vm.runInContext(tiltSrc, ctx)
   return ctx
 }

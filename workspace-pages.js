@@ -147,9 +147,8 @@ function cbRenderAccounts(){
   const holdingsKpis=typeof renderPortfolio==='function'?(renderPortfolio(_acctOwner,{kpisOnly:true})||''):'';
   el.innerHTML=`${holdingsKpis}<div class="acct-kind-grid">${kindCards}</div>
     <div class="cb-panel acct-table-panel">
-      <div class="acct-tree-head"><span class="cb-panel-title">계좌별 내역 <span style="color:var(--dim)">· ${data.groups.length}개 계좌</span></span><button type="button" class="cb-btn" data-acct-all="1" onclick="acctToggleAll()">${allOpen?'모두 접기':'모두 펼치기'}</button></div>
+      <div class="acct-tree-head"><span class="cb-panel-title">계좌별 내역 <span style="color:var(--dim)">· ${data.groups.length}개 계좌</span>${cbNoteBtn('acct-note',`<p>비중은 ${ownerF?cbEsc(ownerF):'가족 전체'} 투자자산(주식·가상화폐·금·현금) 대비입니다. 현금과 취득가 미상 종목은 평가손익에서 뺍니다. ISA 납입 한도·만기일과 연금 납입 한도는 가입일·납입액 기록이 없어 표시하지 않습니다.</p>`)}</span><button type="button" class="cb-btn" data-acct-all="1" onclick="acctToggleAll()">${allOpen?'모두 접기':'모두 펼치기'}</button></div>
       ${treeHtml}
-      <p class="acct-foot">비중은 ${ownerF?cbEsc(ownerF):'가족 전체'} 투자자산(주식·가상화폐·금·현금) 대비입니다. 현금과 취득가 미상 종목은 평가손익에서 뺍니다. ISA 납입 한도·만기일과 연금 납입 한도는 가입일·납입액 기록이 없어 표시하지 않습니다.</p>
     </div>`;
 }
 
@@ -309,11 +308,10 @@ function cbRenderCalendar(){
         </div>
       </div>
       <div class="cb-panel cal-list-panel">
-        <div class="cal-list-head"><span class="cb-panel-title">${_calDay==null?'이 달의 일정':`${ym.m+1}월 ${_calDay}일 일정`} <span style="color:var(--dim)">· ${listCount}건</span></span>${_calDay!=null?`<button type="button" class="cb-btn cal-day-clear" data-cal-day="${_calDay}" onclick="calPickDay(${_calDay})">이 달 전체 보기 ×</button>`:''}</div>
+        <div class="cal-list-head"><span class="cb-panel-title">${_calDay==null?'이 달의 일정':`${ym.m+1}월 ${_calDay}일 일정`} <span style="color:var(--dim)">· ${listCount}건</span>${cbNoteBtn('cal-note', `<p>배당은 과거 지급 패턴과 현재 보유 수량으로 추정한 세전 금액이며, 지급일을 모르는 종목은 날짜 칸에 넣지 않고 '지급일 미정'으로 둡니다. 적립 매수는 휴장일을 반영한 예정일이고 실제 체결 기록이 아닙니다. 목록은 종류마다 한 줄로 묶었고 누르면 날짜별로 펼쳐집니다. 매일 사는 적립식은 달력 칸에서 빼고 '매일 적립' 묶음에 모았습니다 — 날짜를 누르면 그날 것도 함께 보입니다. 세금 신고 기한은 세금 규칙 자료에 등록돼 있지 않아 표시하지 않습니다.</p>`, '읽는 법')}</span>${_calDay!=null?`<button type="button" class="cb-btn cal-day-clear" data-cal-day="${_calDay}" onclick="calPickDay(${_calDay})">이 달 전체 보기 ×</button>`:''}</div>
         ${listRows?`<div class="cal-list">${listRows}</div>`:(_calDay!=null?`<div class="fin-empty">이 날 일정이 없습니다.</div>`:cbEmptyHtml(`${ownerF?cbEsc(ownerF)+' 소유의 ':''}이 달 일정이 없습니다`,'적립식 규칙·자동이체·배당 종목이 있으면 날짜별로 여기에 모입니다.',[{label:'자동이체 등록하기',onclick:"switchView('cashflow');setTimeout(()=>cfEntryOpen('out','auto'),0)"}],{compact:true}))}
       </div>
-    </div>
-    <p class="cal-foot">배당은 과거 지급 패턴과 현재 보유 수량으로 추정한 세전 금액이며, 지급일을 모르는 종목은 날짜 칸에 넣지 않고 '지급일 미정'으로 둡니다. 적립 매수는 휴장일을 반영한 예정일이고 실제 체결 기록이 아닙니다. 목록은 종류마다 한 줄로 묶었고 누르면 날짜별로 펼쳐집니다. 매일 사는 적립식은 달력 칸에서 빼고 '매일 적립' 묶음에 모았습니다 — 날짜를 누르면 그날 것도 함께 보입니다. 세금 신고 기한은 세금 규칙 자료에 등록돼 있지 않아 표시하지 않습니다.</p>`;
+    </div>`;
 }
 
 // ───────────────────────── 결산 리포트 (report2 월간 · reporty 연간) ─────────────────────────

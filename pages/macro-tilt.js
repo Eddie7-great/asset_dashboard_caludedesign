@@ -579,7 +579,9 @@ function mtlCardHtml(ownerF){
     nextEv ? `다음 이벤트 ${mtlKstTime(nextEv.at)} ${cbEsc(nextEv.name)}` : '',
     reg.events.waiting.length ? `<b class="is-wait">${cbEsc(reg.events.waiting.map(e=>e.name).join('·'))} 반영 대기</b>` : '',
   ].filter(Boolean).join(' · ');
-  const head = `<div class="fin-section-head"><span>매크로 비중 제안 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>${right}</small></div>`;
+  // 늘 같은 안내 글은 제목 옆 '읽는 법' 뒤로(사용자 결정 2026-12-10 A안) — 자료 못 받음·기준 없음 같은 상태 글은 카드에 그대로
+  const note = cbNoteBtn('mtl', `<p>투자 권유가 아닙니다. 최종 판단은 본인이 합니다. 제안은 매주 월요일(지난주 마지막 거래일 자료)과 경제 이벤트·시장 트리거 직후에만 다시 계산하고, 현재와 ${a.cfg?a.cfg.minMove:mtlCfg().minMove}%p 넘게 다를 때만 '과다·부족'으로 표시합니다. 판정은 매크로 화면 신호등(공격 = 유리 · 조심 = 중립 · 방어 = 불리)을 그대로 씁니다. 새 돈 배분은 팔지 않고 위에 적은 새 돈을 제안보다 모자란 자산군에 나눈 결과입니다(가격·환율 고정 · 저장하지 않음).</p>`);
+  const head = `<div class="fin-section-head"><span>매크로 비중 제안 <span style="color:var(--dim);font-weight:500">· ${scope}</span>${note}</span><small>${right}</small></div>`;
   if (a.M===undefined) return `<div class="cb-panel fin-section mtl">${head}${cbEmptyHtml('매크로 자료를 불러오는 중…','매크로 화면과 같은 FRED 지표로 국면을 판정합니다.',[])}</div>`;
   const ro = typeof isMobileLayout==='function' && isMobileLayout();
   const baseLine = a.base ? `기준 비중 · ${mtlMd(a.base.at)} 보유 비중을 찍어 둔 값`
@@ -598,7 +600,6 @@ function mtlCardHtml(ownerF){
     ${empty}${mtlTableHtml(a)}
     <div class="mtl-foot"><span>${baseLine}${canSnap ? ` <button type="button" class="cb-btn" onclick="mtlRebase()"${_mtlSnapBusy?' disabled':''}>${a.base ? '지금 비중으로 다시 찍기' : '지금 비중으로 찍기'}</button>` : ''}</span>${flagged ? `<b class="mtl-sum">${flagged}</b>` : ''}${mtlCfgHtml(a)}</div>
     ${mtlClsHtml(a)}
-    <small class="fin-disclaimer">투자 권유가 아닙니다. 최종 판단은 본인이 합니다. 제안은 매주 월요일(지난주 마지막 거래일 자료)과 경제 이벤트·시장 트리거 직후에만 다시 계산하고, 현재와 ${a.cfg.minMove}%p 넘게 다를 때만 '과다·부족'으로 표시합니다. 판정은 매크로 화면 신호등(공격 = 유리 · 조심 = 중립 · 방어 = 불리)을 그대로 씁니다. 새 돈 배분은 팔지 않고 위에 적은 새 돈을 제안보다 모자란 자산군에 나눈 결과입니다(가격·환율 고정 · 저장하지 않음).</small>
   </div>`;
 }
 // 홈 '자산 배분' — 지금 비중 막대 + 제안 눈금(매크로 비중 제안과 같은 값). 제안이 없으면 지금 비중만.

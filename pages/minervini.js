@@ -698,7 +698,7 @@ function cbRenderTrend(){
   const data = _trdTkr && _chsCache[_trdTkr];
   if (!data){
     _trdView = null;
-    el.innerHTML = search + `<div class="cb-panel">${cbEmptyHtml('고른 종목이 없습니다','종목 찾기 표에서 티커를 누르면 이 화면에서 자세히 봅니다.',[])}</div>` + trdNoteHtml(_scrMkt==='kr');
+    el.innerHTML = search + `<div class="cb-panel"><div class="trd-note-row">${trdNoteHtml(_scrMkt==='kr')}</div>${cbEmptyHtml('고른 종목이 없습니다','종목 찾기 표에서 티커를 누르면 이 화면에서 자세히 봅니다.',[])}</div>`;
     return;
   }
   const kr = trdIsKr(_trdTkr), cur = kr ? 'KRW' : 'USD', mkt = kr ? 'kr' : 'us', doc = scrDoc(mkt);
@@ -726,7 +726,7 @@ function cbRenderTrend(){
   el.innerHTML = search + `
     <div class="cb-panel trd-hero is-${V.tone}">
       <div class="trd-verdict">
-        <div class="trd-name">${title}</div>
+        <div class="trd-name">${title}${trdNoteHtml(kr)}</div>
         <div class="trd-word"><i class="trd-dot"></i>${V.word}</div>
         <p class="trd-why">${cbEsc(V.why)}</p>
         ${V.order ? `<div class="trd-order"><b>${V.order.kind==='wait'?(kr?'다음 장에 걸어 둘 주문':'오늘 밤 걸어 둘 주문'):'다음 장에 산다면'}</b>${V.order.kind==='wait'
@@ -750,7 +750,7 @@ function cbRenderTrend(){
     </div>
     <details class="cb-panel trd-more"><summary>판단 근거 자세히 — 추세 조건 8개</summary>
       <ol class="mnv-checks">${A.tpl.checks.map(x=>`<li class="${x.pass===true?'is-ok':x.pass===false?'is-no':'is-na'}">${mnvCheckIcon(x.pass)}<span data-tip="${cbEsc(x.tip)}">${x.label}</span><em class="cb-num">${x.value}</em></li>`).join('')}</ol>
-    </details>` + trdNoteHtml(kr);
+    </details>`;
 }
 
 // 가치투자 — 그레이엄·버핏·멍거. 타이밍(차트)은 보지 않는다.
@@ -781,7 +781,7 @@ function cbRenderValue(){
   const search = trdSearchHtml();
   const data = _trdTkr && _chsCache[_trdTkr];
   if (!data){
-    el.innerHTML = search + `<div class="cb-panel">${cbEmptyHtml('고른 종목이 없습니다','종목 찾기 표에서 티커를 누르면 이 화면에서 자세히 봅니다.',[])}</div>` + valNoteHtml();
+    el.innerHTML = search + `<div class="cb-panel"><div class="trd-note-row">${valNoteHtml()}</div>${cbEmptyHtml('고른 종목이 없습니다','종목 찾기 표에서 티커를 누르면 이 화면에서 자세히 봅니다.',[])}</div>`;
     return;
   }
   const bars = data.bars, last = bars[bars.length-1], d = chsDate(last.t);
@@ -793,7 +793,7 @@ function cbRenderValue(){
   el.innerHTML = search + `
     <div class="cb-panel trd-hero is-${W.tone}">
       <div class="trd-verdict">
-        <div class="trd-name">${kr ? cbEsc(row && row.name || _trdTkr) : cbEsc(_trdTkr)} <small>${kr ? cbEsc(_trdTkr)+' · ' : ''}${d.m}월 ${d.d}일 종가 · ${F && F.asOf ? `${cbEsc(F.asOf.slice(0,4))}년 ${Number(F.asOf.slice(5,7))}월 말 재무` : '최근 재무'} 기준</small></div>
+        <div class="trd-name">${kr ? cbEsc(row && row.name || _trdTkr) : cbEsc(_trdTkr)} <small>${kr ? cbEsc(_trdTkr)+' · ' : ''}${d.m}월 ${d.d}일 종가 · ${F && F.asOf ? `${cbEsc(F.asOf.slice(0,4))}년 ${Number(F.asOf.slice(5,7))}월 말 재무` : '최근 재무'} 기준</small>${valNoteHtml(kr)}</div>
         <div class="trd-word"><i class="trd-dot"></i>${W.word}</div>
         <p class="trd-why">${cbEsc(W.why)}</p>
         <small class="trd-who">버핏·멍거와 그레이엄의 기준을 따로 숫자로 옮긴 판단 · PER·수익률은 ${d.m}월 ${d.d}일 종가로 다시 계산 · 해자·경영진은 직접 판단하세요 · 투자 권유가 아닙니다</small>
@@ -812,20 +812,18 @@ function cbRenderValue(){
     <div class="cb-panel trd-direct">
       <div class="cb-panel-title">숫자로 못 보는 것 — 직접 판단</div>
       <ul><li><b>해자</b> 경쟁사가 따라오기 어려운 이유가 있나(브랜드·네트워크·비용·전환 비용)</li><li><b>경영진</b> 주주 돈을 아껴 쓰고 솔직한가(주주서한·자사주·인수 기록)</li><li><b>이해</b> 10년 뒤에도 이 사업이 어떻게 돈을 벌지 설명할 수 있나(멍거: 이해 못 하면 '너무 어려움' 상자에)</li></ul>
-    </div>` + valNoteHtml(kr);
+    </div>`;
 }
 function valNoteHtml(kr){
   // 2026-12-07 사용자 '너무 길다' — 기준 숫자는 줄마다(라벨·말풍선)에 있으니 여기엔 읽는 법과 한계만 짧게.
-  return `<div class="cb-panel trd-note">
-    <div class="cb-panel-title">판단 방법과 한계</div>
+  return cbNoteBtn('val-note', `
     <ul>
       <li><b>버핏·멍거</b>는 오래 가질 만큼 훌륭한 회사인지 본 뒤 값을, <b>그레이엄</b>은 틀려도 잃지 않을 만큼 싸고 튼튼한지 봅니다. 기준 숫자는 각 줄에 손을 올리면 보입니다.</li>
       <li>값(PER·수익률·적정가)은 오늘 종가로 다시 재고, 이익은 분기 실적이 나올 때 바뀝니다. 차트·타이밍은 보지 않습니다.</li>
       <li>자사주를 많이 사는 회사는 ROE 가 크게 나오고, 재무가 ${GRH.years}년보다 짧으면 있는 만큼만 봅니다.</li>
       ${kr ? `<li>국내: 은행·보험·증권은 판정하지 않습니다. 금융 자회사가 큰 회사(현대차·기아 등)는 빚·현금흐름이 실제보다 나쁘게 보입니다. 공시가 2015년부터라 배당은 최근 12년까지만 셉니다.</li>` : ''}
     </ul>
-    <small class="fin-callout">출처: 그레이엄 《현명한 투자자》 14장 · 버크셔 해서웨이 인수 기준·주주서한 · 재무 ${kr ? '금감원 DART 공시 · 금리 한국 국고채 10년(FRED) · 주가 네이버' : 'SEC 공시(안 되면 FMP) · 배당 Yahoo · 금리 미국 10년 국채(FRED)'}. 못 받은 칸은 판정 보류. 투자 권유가 아닙니다.</small>
-  </div>`;
+    <small class="fin-callout">출처: 그레이엄 《현명한 투자자》 14장 · 버크셔 해서웨이 인수 기준·주주서한 · 재무 ${kr ? '금감원 DART 공시 · 금리 한국 국고채 10년(FRED) · 주가 네이버' : 'SEC 공시(안 되면 FMP) · 배당 Yahoo · 금리 미국 10년 국채(FRED)'}. 못 받은 칸은 판정 보류. 투자 권유가 아닙니다.</small>`, '판단 방법과 한계');
 }
 
 // 매크로 — 소로스·드러켄밀러. 종목이 아니라 시장 전체를 본다.
@@ -854,6 +852,19 @@ function cbRenderMacro(){
   cbSetHead('FRED 지표 · 드러켄밀러 방식 근사 · 투자 권유 아님');
   el.innerHTML = macBodyHtml();
 }
+// 판단 방법과 한계 — 늘 펼친 카드였던 것을 '미국 시장' 옆 '읽는 법' 뒤로(사용자 결정 2026-12-10 A안)
+function macNoteHtml(){
+  return cbNoteBtn('mac-note', `
+      <ul>
+        <li>드러켄밀러: "시장 전체를 움직이는 건 이익이 아니라 연준이다 · 중앙은행과 유동성의 움직임에 집중하라", "18개월 뒤를 그려 보라 — 지금에 투자하면 치인다". 그래서 유동성은 지난 변화가 아니라 시장이 예상하는 앞으로의 금리(2년물)와 연준이 푼 돈으로 봅니다. 시장 값(PER) 카드는 무료 공개 자료가 없어 나오지 않습니다.</li>
+        <li><b>공격</b> = 빨강 0~1개. <b>조심</b> = 빨강 2개. <b>방어</b> = 유동성 둘(앞으로의 금리·연준 자산)이 모두 빨강, 빨강 3개 이상, 또는 S&amp;P 500 이 내려가는 200일선 아래.</li>
+        <li>장단기 금리차·회사채 가산금리·달러·삼의 법칙·VIX 는 드러켄밀러의 말에서 직접 확인한 지표가 아니라 세 렌즈를 채우려고 앱이 고른 것입니다. 기준 숫자(가산금리 3개월 +${TRD_MACRO.hyJump}%p 등)는 앱 기준이고, 삼의 법칙 ${TRD_MACRO_X.sahm}%p 만 원문 기준, VIX ${TRD_MACRO_X.vixWarm}·${TRD_MACRO_X.vixHot} 은 시장 관례입니다.</li>
+        <li>FRED 자료는 미국 평일 장 마감 뒤 하루 한 번 확인하고, 새 관측일이 있을 때만 바꿉니다. 카드마다 자료 날짜를 적습니다 — 받지 못한 날은 마지막으로 받은 값과 그 날짜가 그대로 보이고, 기한(일별 7일 · 주간 14일 · 월간 75일)을 넘긴 카드는 '오래됨'으로 표시하고 판정에서 뺍니다.</li>
+        <li>이 화면은 종목을 고르지 않습니다. 매크로 투자자는 주식·채권·통화·원자재 사이에서 돈을 옮기는데, 이 앱은 주식 비중의 방향만 봅니다.</li>
+      </ul>
+      <small class="fin-callout">출처: Druckenmiller 1988 Barron's 인터뷰·2015 Lost Tree Club 강연. 자료: 미국 연준 FRED — DGS10(10년 국채 금리)·T10Y2Y(10년 − 2년)·BAMLH0A0HYM2(ICE BofA 하이일드 회사채 가산금리)·DTWEXBGS(무역 가중 달러 지수)·DGS2(2년 국채 금리)·DFF(실효 연방기금금리)·WALCL(연준 총자산)·SP500(S&amp;P 500)·SAHMREALTIME(삼의 법칙)·VIXCLS(VIX). 삼의 법칙: Claudia Sahm(2019).</small>
+    `, '판단 방법과 한계');
+}
 function macBodyHtml(){
   trdLoadMacro();
   const MC = trdMacro(_trdMacro), S = MAC_STANCE[MC.light];
@@ -868,7 +879,7 @@ function macBodyHtml(){
   return `
     <div class="cb-panel trd-hero is-${S.tone}">
       <div class="trd-verdict">
-        <div class="trd-name">미국 시장 <small>${MC.asOf ? cbEsc(MC.asOf)+' 기준' : ''}</small></div>
+        <div class="trd-name">미국 시장 <small>${MC.asOf ? cbEsc(MC.asOf)+' 기준' : ''}</small>${macNoteHtml()}</div>
         <div class="trd-word"><i class="trd-dot"></i>${S.word}</div>
         <p class="trd-why">${cbEsc(MC.light==='n' && MC.items.length ? S.staleWhy : S.why)}${MC.staleOut ? ` 오래된 자료 ${MC.staleOut}개는 판정에서 뺐습니다.` : ''}</p>
         <small class="trd-who">드러켄밀러의 세 렌즈를 지표로 근사한 판단 · 18개월 뒤를 그리는 상상력은 숫자로 못 옮깁니다 · 투자 권유가 아닙니다</small>
@@ -879,18 +890,7 @@ function macBodyHtml(){
         ${trdNumHtml('<span data-tip="나쁜 신호가 3개 이상이거나, 유동성 두 신호(금리·연준 돈)가 모두 빨강이거나, 지수가 200일선 아래로 꺾이면 방어로 봅니다">방어 기준</span>', '빨강 3개 이상')}
       </div>
     </div>
-    ${cards}
-    <div class="cb-panel trd-note">
-      <div class="cb-panel-title">판단 방법과 한계</div>
-      <ul>
-        <li>드러켄밀러: "시장 전체를 움직이는 건 이익이 아니라 연준이다 · 중앙은행과 유동성의 움직임에 집중하라", "18개월 뒤를 그려 보라 — 지금에 투자하면 치인다". 그래서 유동성은 지난 변화가 아니라 시장이 예상하는 앞으로의 금리(2년물)와 연준이 푼 돈으로 봅니다. 시장 값(PER) 카드는 무료 공개 자료가 없어 나오지 않습니다.</li>
-        <li><b>공격</b> = 빨강 0~1개. <b>조심</b> = 빨강 2개. <b>방어</b> = 유동성 둘(앞으로의 금리·연준 자산)이 모두 빨강, 빨강 3개 이상, 또는 S&amp;P 500 이 내려가는 200일선 아래.</li>
-        <li>장단기 금리차·회사채 가산금리·달러·삼의 법칙·VIX 는 드러켄밀러의 말에서 직접 확인한 지표가 아니라 세 렌즈를 채우려고 앱이 고른 것입니다. 기준 숫자(가산금리 3개월 +${TRD_MACRO.hyJump}%p 등)는 앱 기준이고, 삼의 법칙 ${TRD_MACRO_X.sahm}%p 만 원문 기준, VIX ${TRD_MACRO_X.vixWarm}·${TRD_MACRO_X.vixHot} 은 시장 관례입니다.</li>
-        <li>FRED 자료는 미국 평일 장 마감 뒤 하루 한 번 확인하고, 새 관측일이 있을 때만 바꿉니다. 카드마다 자료 날짜를 적습니다 — 받지 못한 날은 마지막으로 받은 값과 그 날짜가 그대로 보이고, 기한(일별 7일 · 주간 14일 · 월간 75일)을 넘긴 카드는 '오래됨'으로 표시하고 판정에서 뺍니다.</li>
-        <li>이 화면은 종목을 고르지 않습니다. 매크로 투자자는 주식·채권·통화·원자재 사이에서 돈을 옮기는데, 이 앱은 주식 비중의 방향만 봅니다.</li>
-      </ul>
-      <small class="fin-callout">출처: Druckenmiller 1988 Barron's 인터뷰·2015 Lost Tree Club 강연. 자료: 미국 연준 FRED — DGS10(10년 국채 금리)·T10Y2Y(10년 − 2년)·BAMLH0A0HYM2(ICE BofA 하이일드 회사채 가산금리)·DTWEXBGS(무역 가중 달러 지수)·DGS2(2년 국채 금리)·DFF(실효 연방기금금리)·WALCL(연준 총자산)·SP500(S&amp;P 500)·SAHMREALTIME(삼의 법칙)·VIXCLS(VIX). 삼의 법칙: Claudia Sahm(2019).</small>
-    </div>`;
+    ${cards}`;
 }
 
 // 종목 찾기 — finviz 처럼 검색 없이 신호가 나온 종목을 표로(2026-11-26 사용자 요청).
@@ -1082,11 +1082,21 @@ function cbRenderScreen(){
   };
   const asOf = D.asOf ? chsDate(Date.parse(D.asOf+'T00:00:00Z')/1000) : null;
   const MC = trdMacro(_trdMacro); trdLoadMacro();
+  // 이 목록은 어떻게 만드나 — 늘 펼친 카드였던 것을 표 머리 '읽는 법' 뒤로(사용자 결정 2026-12-10 A안)
+  const scrNote = cbNoteBtn('scr-note', `<p>${KR?'국내는 가격·시가총액이 원화, 업종은 네이버 업종을 큰 묶음으로 모은 것입니다(업종 칸에 마우스를 올리면 네이버 업종) · ':''}줄을 누르면 ${T==='value'?'가치투자 화면(품질·가격·그레이엄 기준)':'추세추종 화면(판단·살 자리·손절선·과열 정도·거래량)'}으로 갑니다 · ${T==='trend'?`거래량 = 직전 거래일 거래량 ÷ 50일 평균(${MNV_BREAKOUT_VOL}배 이상 진하게) · `:''}${T==='both'?'두 스타일이 각자 규칙으로 같은 종목을 골랐다는 뜻일 뿐, 둘을 섞은 점수가 아닙니다 · ':''}스타일 판정은 각 화면과 같은 규칙입니다.</p>
+      <ul>
+        ${KR ? `<li>대상: 코스피·코스닥 보통주 중 시가총액 상위 300(우선주·스팩·ETF 제외, 네이버 순위). 평일 오후 4시 40분 무렵(한국 시간) 네이버 마감 일봉으로 다시 계산합니다. 상대강도 순위는 이 300종목 안의 순위, 시장 흐름은 KOSPI 지수입니다.</li>
+        <li>실적은 금감원 전자공시(DART)의 분기·사업보고서로 계산하고 종목마다 일주일에 한 번 새로 받습니다${Number.isFinite(D.earnCount)?`(지금 ${D.earnCount}종목)`:''}. 아직 못 받은 종목은 실적 신호가 '자료 없음'이라 판정을 낮추지 않습니다. 재무(가치투자)도 같은 공시로 계산합니다(지금 ${all.filter(r=>r.value).length}종목, 은행·보험·증권은 판정하지 않음).</li>`
+        : `<li>대상: ${cbEsc(D.universe||'S&P 500 + 나스닥 100')}. 평일 아침 8시 무렵(한국 시간) 미국 장 마감 일봉으로 다시 계산합니다. 재무는 SEC 공시(10-K·10-Q)로 직접 계산하며 매일 150종목씩 돌아가며 새로 계산합니다(종목마다 일주일에 한 번). 공시로 계산할 수 없는 칸은 빈칸으로 둡니다.</li>`}
+        <li><b>추세추종 신호</b> = 추세추종 화면의 '매수'·'매수 대기'. <b>가치투자 후보</b> = 가치투자 화면의 '버핏 기준'(훌륭한 회사를 적당한 값에)·'그레이엄 기준'(방어적 투자자 7가지)·'둘 다'. 관망·피하기 종목은 목록에 넣지 않습니다.</li>
+        <li>전 종목을 매일 볼 수 있는 대신, 장중 움직임과 당일 거래량은 반영하지 않습니다. 목록은 출발점일 뿐 — 종목 화면에서 근거를 확인하세요.</li>
+      </ul>
+    `, '이 목록은 어떻게 만드나');
   el.innerHTML = mktBar + `${T==='trend' ? scrHeatHtml(all, asOf, KR) : ''}
     <div class="cb-panel scr-panel">
       <div class="scr-top">
         ${tabs}
-        <div class="scr-meta">${asOf?`${asOf.m}월 ${asOf.d}일 장 마감 기준 · `:''}${cbEsc(D.universe||'')} ${all.length}종목 중 <b>${rows.length}</b>개${!KR && T!=='trend' && fundN < all.length ? ` <span class="scr-mut" data-tip="재무 자료는 SEC 공시에서 매일 150종목씩 차례로 계산합니다(SEC 접속 규칙을 지키려고 나눠 받음). 아직 받지 못했거나 공시로 계산할 수 없는 종목은 가치투자 판정에서 빠집니다.">· 재무 받은 종목 ${fundN}개</span>` : ''}</div>
+        <div class="scr-meta">${asOf?`${asOf.m}월 ${asOf.d}일 장 마감 기준 · `:''}${cbEsc(D.universe||'')} ${all.length}종목 중 <b>${rows.length}</b>개${!KR && T!=='trend' && fundN < all.length ? ` <span class="scr-mut" data-tip="재무 자료는 SEC 공시에서 매일 150종목씩 차례로 계산합니다(SEC 접속 규칙을 지키려고 나눠 받음). 아직 받지 못했거나 공시로 계산할 수 없는 종목은 가치투자 판정에서 빠집니다.">· 재무 받은 종목 ${fundN}개</span>` : ''}${scrNote}</div>
       </div>
       <div class="scr-filters">${sig}${sec}${capSel}
         ${MC.light!=='n' ? `<button class="scr-mac is-${MC.light}" data-scr="tab:macro" onclick="scrPick('tab','macro')" title="매크로 탭에서 자세히"><i class="trd-mini is-${MC.light}"></i>시장(매크로): ${MC.word} ›</button>` : ''}
@@ -1096,18 +1106,8 @@ function cbRenderScreen(){
         <tbody>${sorted.length ? sorted.map(r=>`<tr class="scr-row" data-scr-go="${cbEsc(r.t)}" data-scr-view="${goView}">${cols.map(([k,,ty])=>`<td${ty==='text'?'':' class="is-num cb-num"'}>${cell(r,k)}</td>`).join('')}<td class="scr-go-cell"><button type="button" class="scr-go" onclick="scrOpen('${cbEsc(r.t)}','${goView}')">${goLab} ›</button></td></tr>`).join('')
           : `<tr><td colspan="${cols.length+1}">${cbEmptyHtml('조건에 맞는 종목이 없습니다','섹터나 신호를 바꿔 보세요.',[],{compact:true})}</td></tr>`}</tbody>
       </table></div>
-      <small class="scr-foot">${KR?'국내는 가격·시가총액이 원화, 업종은 네이버 업종을 큰 묶음으로 모은 것입니다(업종 칸에 마우스를 올리면 네이버 업종) · ':''}줄을 누르면 ${T==='value'?'가치투자 화면(품질·가격·그레이엄 기준)':'추세추종 화면(판단·살 자리·손절선·과열 정도·거래량)'}으로 갑니다 · ${T==='trend'?`거래량 = 직전 거래일 거래량 ÷ 50일 평균(${MNV_BREAKOUT_VOL}배 이상 진하게) · `:''}${T==='both'?'두 스타일이 각자 규칙으로 같은 종목을 골랐다는 뜻일 뿐, 둘을 섞은 점수가 아닙니다 · ':''}스타일 판정은 각 화면과 같은 규칙입니다</small>
     </div>
-    <div class="cb-panel trd-note">
-      <div class="cb-panel-title">이 목록은 어떻게 만드나</div>
-      <ul>
-        ${KR ? `<li>대상: 코스피·코스닥 보통주 중 시가총액 상위 300(우선주·스팩·ETF 제외, 네이버 순위). 평일 오후 4시 40분 무렵(한국 시간) 네이버 마감 일봉으로 다시 계산합니다. 상대강도 순위는 이 300종목 안의 순위, 시장 흐름은 KOSPI 지수입니다.</li>
-        <li>실적은 금감원 전자공시(DART)의 분기·사업보고서로 계산하고 종목마다 일주일에 한 번 새로 받습니다${Number.isFinite(D.earnCount)?`(지금 ${D.earnCount}종목)`:''}. 아직 못 받은 종목은 실적 신호가 '자료 없음'이라 판정을 낮추지 않습니다. 재무(가치투자)도 같은 공시로 계산합니다(지금 ${all.filter(r=>r.value).length}종목, 은행·보험·증권은 판정하지 않음).</li>`
-        : `<li>대상: ${cbEsc(D.universe||'S&P 500 + 나스닥 100')}. 평일 아침 8시 무렵(한국 시간) 미국 장 마감 일봉으로 다시 계산합니다. 재무는 SEC 공시(10-K·10-Q)로 직접 계산하며 매일 150종목씩 돌아가며 새로 계산합니다(종목마다 일주일에 한 번). 공시로 계산할 수 없는 칸은 빈칸으로 둡니다.</li>`}
-        <li><b>추세추종 신호</b> = 추세추종 화면의 '매수'·'매수 대기'. <b>가치투자 후보</b> = 가치투자 화면의 '버핏 기준'(훌륭한 회사를 적당한 값에)·'그레이엄 기준'(방어적 투자자 7가지)·'둘 다'. 관망·피하기 종목은 목록에 넣지 않습니다.</li>
-        <li>전 종목을 매일 볼 수 있는 대신, 장중 움직임과 당일 거래량은 반영하지 않습니다. 목록은 출발점일 뿐 — 종목 화면에서 근거를 확인하세요.</li>
-      </ul>
-    </div>`;
+`;
 }
 function trdValueCardHtml(title, R){
   const word = {g:'좋음', y:'보통', r:'나쁨', n:'모름'}[R.light];
@@ -1117,8 +1117,7 @@ function trdValueCardHtml(title, R){
   </div>`;
 }
 function trdNoteHtml(kr){
-  return `<div class="cb-panel trd-note">
-    <div class="cb-panel-title">판단 방법과 한계</div>
+  return cbNoteBtn('trd-note', `
     <ul>
       <li>생각하는 순서: <b>시장(지수)이 상승 단계인가 → 종목이 상승 추세인가 → 실적이 받쳐 주나 → 시장보다 강한가 → 살 자리가 왔나 → 늦지 않았나</b>.</li>
       <li><b>매수</b> = 추세 8개 통과 + 2단계 + 피벗을 거래량 실어 돌파 + 피벗에서 ${TRD_CHASE_PCT}% 안쪽. <b>매수 대기</b> = 8개 통과 + 2단계 + 자리 만드는 중. 지수가 4단계면 둘 다 <b>관망</b>. <b>매도·피하기</b> = 3·4단계, 조건 3개 이하, 또는 이익 감소 + 조건 미달.</li>
@@ -1127,6 +1126,5 @@ function trdNoteHtml(kr){
       ${kr ? `<li>국내: 실적은 금감원 전자공시(DART) 분기·사업보고서로 계산합니다(4분기 = 연간 − 1~3분기 누계, EPS 는 기본주당이익). 아직 못 받은 종목은 실적 신호가 '자료 없음'이고 판정을 낮추지 않습니다. 피벗·손절선은 한국거래소 호가 단위로 맞춘 값입니다(살 자리는 올림, 손절은 내림 — 내림으로 −10%를 넘으면 올림). 이 화면의 차트 일봉은 Yahoo, 종목 찾기 목록은 네이버 일봉이라 거래량 배수가 조금 다를 수 있습니다.</li>` : ''}
       <li>못 하는 것: 실적 서프라이즈·전망 상향 · 장중 거래량 판단. 마감된 일봉만 씁니다.</li>
     </ul>
-    <small class="fin-callout">출처: Mark Minervini, 《Trade Like a Stock Market Wizard》(2013), 《Think &amp; Trade Like a Champion》(2017). 지난 가격으로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>
-  </div>`;
+    <small class="fin-callout">출처: Mark Minervini, 《Trade Like a Stock Market Wizard》(2013), 《Think &amp; Trade Like a Champion》(2017). 지난 가격으로 규칙을 확인한 결과이며 앞으로의 가격을 맞히지 않습니다.</small>`, '판단 방법과 한계');
 }

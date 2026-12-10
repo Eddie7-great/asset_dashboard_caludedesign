@@ -108,7 +108,7 @@ assert.equal(d.groups[0].share, 100, '비중 분모는 그 소유주의 투자�
   Object.assign(ctx, {
     document: { getElementById: id => els[id] || null },
     finOwnerF: o => (o === '전체' ? null : o), cbSetHead: () => {}, cbOwnerBtns: () => '', cbRestoreFilterFocus: () => {},
-    cbEsc: v => String(v ?? ''), cbEscWrap: v => String(v ?? ''), cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'), cbOwnerColor: () => '#000',
+    cbNoteBtn: (k, h) => `<button class="cb-note-btn">읽는 법</button><template class="cb-note-body">${h}</template>`, cbEsc: v => String(v ?? ''), cbEscWrap: v => String(v ?? ''), cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'), cbOwnerColor: () => '#000',
     cbFlagCell: () => '<i class="flag"></i>', cbGainStyle: v => (v > 0 ? 'color:var(--up)' : v < 0 ? 'color:var(--dn)' : 'color:var(--lab)'),
     cbSignDisp: v => (v >= 0 ? '+' : '-') + Math.abs(v), cbPct: v => (v * 100).toFixed(1) + '%',
   });

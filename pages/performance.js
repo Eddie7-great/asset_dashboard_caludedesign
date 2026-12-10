@@ -400,7 +400,7 @@ function cbFxEffectCardHtml(){
   const max=Math.max(1,...known.map(r=>Math.abs(r.gain)+Math.abs(r.fx)));
   const seg=(v,cls)=>v?`<i class="${cls}${v<0?' is-neg':''}" style="width:${(Math.abs(v)/max*100).toFixed(1)}%"></i>`:'';
   return `<div class="cb-panel cb-fx-card">
-    <div class="cb-fx-head"><div class="cb-panel-title"><span data-tip="보유 목록 평가손익은 매입금액도 오늘 환율로 바꿔 환율 몫이 빠져 있습니다. 매수 평균 환율을 적은 종목만 그 몫을 따로 셉니다.">환율 효과</span> <small>· 외화 주식 · 원화로 본 손익 = 평가손익 + 환율 효과</small></div></div>
+    <div class="cb-fx-head"><div class="cb-panel-title"><span data-tip="보유 목록 평가손익은 매입금액도 오늘 환율로 바꿔 환율 몫이 빠져 있습니다. 매수 평균 환율을 적은 종목만 그 몫을 따로 셉니다.">환율 효과</span> <small>· 외화 주식 · 원화로 본 손익 = 평가손익 + 환율 효과</small>${cbNoteBtn('fx-note','<p>엔화는 100엔당 원. 매수·매도 입력 창으로 더 산 몫은 입력한 날 환율로 평균냅니다. 세금 계산(해외주식 양도세)은 거래일 환율 기준이라 이 숫자와 다를 수 있습니다.</p>')}</div></div>
     ${known.length?`<div class="cb-fx-sum">
       <div><small>평가손익 <em>보유 목록과 같은 값</em></small><b style="${cbGainStyle(g)}">${sgn(g)}</b></div>
       <span class="cb-fx-op">+</span>
@@ -421,7 +421,6 @@ function cbFxEffectCardHtml(){
       </div>`).join('')}
     </div>`:`<p class="cb-fx-empty">매수 평균 환율을 적은 외화 주식이 없습니다${missing?`(미입력 ${missing}종목)`:''}. 보유 목록에서 종목을 ✎ 수정해 '매수 평균 환율'을 적으면 여기서 나눠 보입니다.</p>`}
     ${missing&&known.length?`<p class="cb-fx-note">매수 환율 미입력 ${missing}종목은 합계에서 뺐습니다 — 보유 목록 ✎ 수정에서 적을 수 있습니다.</p>`:''}
-    <p class="cb-fx-note">엔화는 100엔당 원. 매수·매도 입력 창으로 더 산 몫은 입력한 날 환율로 평균냅니다. 세금 계산(해외주식 양도세)은 거래일 환율 기준이라 이 숫자와 다를 수 있습니다.</p>
   </div>`;
 }
 // 휴대폰은 그래프를 옆으로 밀어 본다 — 처음에는 가장 궁금한 최신 구간(오른쪽 끝, 선 끝 이름표)을 보여 준다.
