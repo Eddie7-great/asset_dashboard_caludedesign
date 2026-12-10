@@ -507,15 +507,16 @@ function mtlHeadHtml(a){
   const counts = L ? `유리 ${L.G} · 불리 ${L.R} · 중립 ${Math.max(0,L.J-L.G-L.R)} <span class="mtl-dim">(반영 ${L.J}${L.staleOut?` · 오래돼 뺌 ${L.staleOut}`:''})</span>` : '';
   const line1 = `<div class="mtl-state">
       <span>확정 국면 ${chip(word[reg.regime]||'—', tone(reg.regime))}</span>
-      <span>지금 판정 <b>${L ? word[L.light] : '—'}</b> · ${counts}</span>
+      <span>지금 판정 <b>${L ? word[L.light] : '—'}</b>${counts ? ` · ${counts}` : ''}</span>
       ${L && L.drivers.length ? `<span>이끈 지표 ${L.drivers.map(n=>`<b>${cbEsc(n)}</b>`).join(' · ')}</span>` : ''}
-      <span>점수 <b class="cb-num">${Number.isFinite(reg.s) ? (reg.s>=0?'+':'−')+Math.abs(reg.s).toFixed(2) : '—'}</b> · 강도 <b class="cb-num">${reg.k.toFixed(2)}</b></span>
+      <span>점수 <b class="cb-num">${Number.isFinite(reg.s) ? (reg.s>=0?'+':'−')+Math.abs(reg.s).toFixed(2) : '—'}</b> · 강도 <b class="cb-num">${Number.isFinite(reg.s) && Number.isFinite(reg.k) ? reg.k.toFixed(2) : '—'}</b></span>
       <span>켜진 트리거 ${on.length ? on.map(t=>chip(cbEsc(t.label),' is-on')).join('') : '<span class="mtl-dim">없음</span>'}</span>
     </div>
     <div class="mtl-off">꺼짐: ${off.map(t=>`${cbEsc(MTL_TRIG_WORD[t.key]||t.label)}(${cbEsc(t.off)})`).join(' · ')}</div>`;
   const notes = [];
   if (!a.chk.ok) notes.push(`설정 오류로 제안하지 않았습니다 — ${cbEsc(a.chk.errors.join(' · '))}`);
-  if (reg.hold) notes.push(cbEsc(reg.hold));
+  // 자료를 통째로 못 받은 건 표 위 안내(mtl-empty)가 말한다 — 머리에서 같은 말을 두 번 하지 않는다(2026-12-10 전면 검수)
+  if (reg.hold && a.M) notes.push(cbEsc(reg.hold));
   if (reg.events.ends){ const [y, m, d] = reg.events.ends.day.split('-').map(Number); notes.push(`경제 이벤트 달력(FOMC·미국 CPI)이 ${y}년 ${m}월 ${d}일까지입니다 — 다음 해 일정을 채워야 이벤트 직후 검토가 이어집니다`); }
   if (reg.mismatch) notes.push(`확정 국면(${word[reg.regime]})과 점수 부호가 어긋나 국면 기울기를 0 으로 뒀습니다`);
   if (reg.newConf) notes.push(`판정이 '${word[reg.newConf]}'(으)로 확정됐습니다 — 다음 검토(${mtlMdw(reg.week.next)})에 반영합니다`);
@@ -561,7 +562,7 @@ function mtlClsHtml(a){
 }
 function mtlCfgHtml(a){
   const c = a.cfg, row = (name, t) => `<tr><th>${name}</th>${MTL_KEYS.map(k=>`<td class="cb-num">${Number(t[k]||0) ? mtlPp(Number(t[k])) : '0'}</td>`).join('')}</tr>`;
-  return `<details class="mtl-cfg"><summary><span class="mtl-link">기울기·한도 보기</span></summary><div class="cb-scroll"><table class="mtl-cfg-t"><thead><tr><th></th>${MTL_KEYS.map(k=>`<th>${MTL_LABEL[k]}</th>`).join('')}</tr></thead><tbody>
+  return `<details class="mtl-cfg"><summary><span class="mtl-link">기울기·한도 보기</span></summary><div class="mtl-cfg-scroll"><table class="mtl-cfg-t"><thead><tr><th></th>${MTL_KEYS.map(k=>`<th>${MTL_LABEL[k]}</th>`).join('')}</tr></thead><tbody>
     ${row('유리 국면(최대)', c.regime.g)}${row('불리 국면(최대)', c.regime.r)}${row(`10년물 ${c.t10Line}% 위`, c.trig.t10)}${row('원/달러 급등', c.trig.fx)}${row('연준 인상', c.trig.fed)}${row('CPI 예상 상회(꺼짐)', c.trig.cpi)}
     <tr><th>최대 기울기 폭</th>${MTL_KEYS.map(k=>`<td class="cb-num">±${c.maxTilt[k]}%p</td>`).join('')}</tr></tbody></table></div>
     <small class="fin-disclaimer">강도 = |점수| ÷ ${c.refScore}(1 이 최대) · 판정 전환은 ${c.confirmN}번 이어져야 확정 · 현금 하한 ${c.cashFloor}% · 한 자산군 상한 ${c.cap}% · 원/달러 급변 ${c.fxDayPct}% · ${c.minMove}%p 안이면 유지. 반대 방향(급락·인하)은 부호를 뒤집습니다. 기본값은 시작점일 뿐 최적값이라는 근거는 없습니다.</small></details>`;
@@ -571,7 +572,13 @@ function mtlCardHtml(ownerF){
   const a = mtlAnalysis(ownerF), reg = a.reg;
   const scope = ownerF ? cbEsc(ownerF) : '가구 전체';
   const nextEv = reg.events.next;
-  const right = `${reg.review ? `${mtlMdw(reg.review)} 자료로 검토${reg.by ? ` <span class="mtl-dim">(${cbEsc(reg.by.name)} 뒤)</span>` : ''}` : ''} · 다음 검토 ${mtlMdw(reg.week.next)}${nextEv ? ` · 다음 이벤트 ${mtlKstTime(nextEv.at)} ${cbEsc(nextEv.name)}` : ''}${reg.events.waiting.length ? ` · <b class="is-wait">${cbEsc(reg.events.waiting.map(e=>e.name).join('·'))} 반영 대기</b>` : ''}`;
+  // 조각을 모아 ' · '로 잇는다 — 앞 조각이 비면 맨 앞에 점만 남던 것(2026-12-10 전면 검수)
+  const right = [
+    reg.review ? `${mtlMdw(reg.review)} 자료로 검토${reg.by ? ` <span class="mtl-dim">(${cbEsc(reg.by.name)} 뒤)</span>` : ''}` : '',
+    `다음 검토 ${mtlMdw(reg.week.next)}`,
+    nextEv ? `다음 이벤트 ${mtlKstTime(nextEv.at)} ${cbEsc(nextEv.name)}` : '',
+    reg.events.waiting.length ? `<b class="is-wait">${cbEsc(reg.events.waiting.map(e=>e.name).join('·'))} 반영 대기</b>` : '',
+  ].filter(Boolean).join(' · ');
   const head = `<div class="fin-section-head"><span>매크로 비중 제안 <span style="color:var(--dim);font-weight:500">· ${scope}</span></span><small>${right}</small></div>`;
   if (a.M===undefined) return `<div class="cb-panel fin-section mtl">${head}${cbEmptyHtml('매크로 자료를 불러오는 중…','매크로 화면과 같은 FRED 지표로 국면을 판정합니다.',[])}</div>`;
   const ro = typeof isMobileLayout==='function' && isMobileLayout();

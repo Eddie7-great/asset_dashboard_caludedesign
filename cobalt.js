@@ -153,7 +153,8 @@ function cbDisp(vKrw){
 }
 function cbSignDisp(vKrw){ return (Math.round(vKrw)>0?'+':'') + cbDisp(vKrw); }
 function cbKrw(n){ return (n<0?'-':'') + '₩' + Math.abs(Math.round(n)).toLocaleString('ko-KR'); }
-function cbPct(r){ return (r>=0?'+':'') + (r*100).toFixed(Math.abs(r)<0.1?2:1) + '%'; }
+// 소수 둘째 자리는 1% 미만만(오늘 변동 +0.42% 같은 작은 값) — 예전엔 10% 미만이 모두 두 자리라 같은 열에서 +12.8% 옆에 +8.08% 가 섞였다(2026-12-10 전면 검수)
+function cbPct(r){ return (r>=0?'+':'') + (r*100).toFixed(Math.abs(r)<0.01?2:1) + '%'; }
 // 통화 기호·소수 자릿수는 script.js 의 CURRENCY_META 하나만 따른다.
 // 예전에는 여기서도 USD/JPY 를 따로 분기해, 통화를 늘릴 때마다 한쪽만 고쳐지곤 했다.
 function cbFmtNative(n, cur){
@@ -1198,7 +1199,8 @@ function cbHomeSoon(rows, asOf, days=14){
   // 날짜 띠(2026-12-09 '시각화 극한까지') — 아래 목록과 같은 일정을 날마다 더한 금액(들어올 배당 · 나갈 적립, 매일 적립 포함)
   const d0=new Date(asOf.getFullYear(),asOf.getMonth(),asOf.getDate()), dayIn=Array(days).fill(0), dayOut=Array(days).fill(0);
   const dayIdx=dt=>Math.round((new Date(dt.getFullYear(),dt.getMonth(),dt.getDate())-d0)/86400000);
-  const dcaRows=list.filter(r=>typeof dcaState==='function'&&dcaState(r.i)==='on').map(r=>({i:r.i,title:r.title}));
+  // 적립 줄도 배당 줄처럼 미국 종목은 티커 — 같은 목록에서 'NVIDIA'(적립)와 'AAPL'(배당)이 섞였다(2026-12-10 전면 검수)
+  const dcaRows=list.filter(r=>typeof dcaState==='function'&&dcaState(r.i)==='on').map(r=>({i:r.i,title:r.cls==='us'&&typeof cbStrip==='function'?cbStrip(r.i.tkr):r.title}));
   (typeof cbDcaUpcoming==='function'?cbDcaUpcoming(dcaRows,asOf,days):[]).forEach(d=>d.items.forEach(x=>{
     const amount=cbDcaPerOrderKRW(x.i), owner=x.i.owner||'—', di=dayIdx(d.date);
     if(di>=0&&di<days) dayOut[di]+=amount;
@@ -1552,7 +1554,7 @@ function cbRenderDash(){
       +`<div class="pro-stats"><span>기간 변화 <b class="cb-num" style="${cbGainStyle(tr.change,false)}">${cbSignDisp(tr.change)}</b></span><span>최고 <b class="cb-num">${cbDisp(Math.max(...vs))}</b></span><span>최저 <b class="cb-num">${cbDisp(Math.min(...vs))}</b></span><span class="pro-stats-r">${tr.pts.length}일 기록 · 입금 포함 금액 <button type="button" class="pro-link" onclick="switchView('perf2')">수익률 ›</button></span></div>`
       :`<p class="pro-empty">기록이 이틀 이상 쌓이면 추이를 보여 드립니다.</p>`)+`</section>`;
   // 자산 배분 — 지금 비중 vs 매크로 비중 제안(2026-12-10 사용자 결정: 직접 적던 목표 비중 대신, pages/macro-tilt.js 의 mtlDashAllocHtml)
-  const alloc=`<section class="cb-panel pro-p pro-c4" data-k="alloc">${cbProHead('자산 배분','매크로 제안 대비','지금 비중과 리밸런싱 화면의 매크로 비중 제안입니다. 2%p 넘게 다르면 주황입니다.')}${typeof mtlDashAllocHtml==='function'?mtlDashAllocHtml(ownerF):''}</section>`;
+  const alloc=`<section class="cb-panel pro-p pro-c4" data-k="alloc">${cbProHead('매크로 자산군','제안 대비','리밸런싱 화면의 매크로 분류로 나눈 지금 비중과 제안입니다. AI·반도체·채권·외화를 따로 세어 보유 종목 화면의 나라별 비중과 숫자가 다릅니다. 2%p 넘게 다르면 주황입니다.')}${typeof mtlDashAllocHtml==='function'?mtlDashAllocHtml(ownerF):''}</section>`;
   const top=`<section class="cb-panel pro-p pro-c8" data-k="top">${cbProHead(`보유 상위 ${HOME_TOP_N}`,`<span>전체 ${mergedRows.length}종목</span><button type="button" class="pro-link" onclick="switchView('holdings')">보유 목록 ›</button>`,'평가액 큰 순입니다. 같은 사람의 같은 종목은 계좌를 합친 한 줄이고, 현금은 뺐습니다.')}${cbDashTopHtml(mergedRows,nw,ownerF)}</section>`;
   const side=`<div class="pro-c4 pro-col">`
     +(checks.length?`<section class="cb-panel cb-home-card cb-home-checks" data-k="checks" role="status"><div class="cb-home-card-head"><b>확인할 것</b><span class="pro-chip is-warn">${checks.length}</span></div>
@@ -1626,7 +1628,8 @@ function cbDashChecks(ownerF, mergedRows){
   }catch(e){}
   try{
     // 시세 행은 위 '시세 미조회'가 이미 세므로 뺀다 — 같은 문제를 두 번 세지 않는다.
-    const warn=typeof finDataStatusRows==='function'?finDataStatusRows().filter(x=>x.state==='warn'&&x.key!=='prices').length:0;
+    // 다만 미조회 종목이 없는데 시세 행이 경고면(요청 일부 실패 등) 여기서 센다 — 사이드바 '데이터 확인 필요 N건'과 건수가 어긋나지 않게(2026-12-10).
+    const warn=typeof finDataStatusRows==='function'?finDataStatusRows().filter(x=>x.state==='warn'&&(x.key!=='prices'||!stale)).length:0;
     if(warn) list.push({key:'data',label:`데이터 확인 ${warn}건`,go:()=>switchView('data2')});
   }catch(e){}
   _cdashChecks=list;

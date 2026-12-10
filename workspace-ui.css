@@ -2944,7 +2944,9 @@ i.real{background:var(--acc)}
 .mtl-link{font-size:var(--fs-cap);font-weight:var(--fw-strong);color:var(--acc-tx);white-space:nowrap}
 .mtl-link::after{content:"";display:inline-block;width:0;height:0;margin-left:5px;vertical-align:2px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;transition:transform var(--dur-fast) var(--ease-out)}
 details:not([open])>summary .mtl-link::after{transform:rotate(-90deg)}
-.mtl-cfg[open]{flex-basis:100%;order:9}
+.mtl-cfg[open]{flex-basis:100%;order:9;min-width:0;width:100%}
+/* 기울기·한도 표는 휴대폰에서 옆으로 밀어 본다 — 페이지 스크롤 상자(.cb-scroll)를 빌려 쓰면 오른쪽이 잘렸다(2026-12-10 전면 검수) */
+.mtl-cfg-scroll{overflow-x:auto;overscroll-behavior-x:contain}
 .mtl-cfg-t{width:100%;margin-top:8px;border-collapse:collapse;font-size:var(--fs-cap)}
 .mtl-cfg-t th,.mtl-cfg-t td{padding:5px 6px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
 .mtl-cfg-t th:first-child{text-align:left;color:var(--mut);font-weight:var(--fw-strong)}

@@ -419,8 +419,8 @@ function cbFxEffectCardHtml(){
         <span class="cb-num r" style="${cbGainStyle(r.fx)}">${sgn(r.fx)}</span>
         <b class="cb-num r" style="${cbGainStyle(r.total)}">${sgn(r.total)}</b>
       </div>`).join('')}
-    </div>`:`<p class="cb-fx-empty">매수 평균 환율을 적은 외화 주식이 없습니다. 보유 목록에서 종목을 ✎ 수정해 '매수 평균 환율'을 적으면 여기서 나눠 보입니다.</p>`}
-    ${missing?`<p class="cb-fx-note">매수 환율 미입력 ${missing}종목은 합계에서 뺐습니다 — 보유 목록 ✎ 수정에서 적을 수 있습니다.</p>`:''}
+    </div>`:`<p class="cb-fx-empty">매수 평균 환율을 적은 외화 주식이 없습니다${missing?`(미입력 ${missing}종목)`:''}. 보유 목록에서 종목을 ✎ 수정해 '매수 평균 환율'을 적으면 여기서 나눠 보입니다.</p>`}
+    ${missing&&known.length?`<p class="cb-fx-note">매수 환율 미입력 ${missing}종목은 합계에서 뺐습니다 — 보유 목록 ✎ 수정에서 적을 수 있습니다.</p>`:''}
     <p class="cb-fx-note">엔화는 100엔당 원. 매수·매도 입력 창으로 더 산 몫은 입력한 날 환율로 평균냅니다. 세금 계산(해외주식 양도세)은 거래일 환율 기준이라 이 숫자와 다를 수 있습니다.</p>
   </div>`;
 }
