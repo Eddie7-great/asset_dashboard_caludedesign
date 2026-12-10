@@ -155,10 +155,10 @@ const mkMacro = (kinds, more = {}) => {
 }
 const WED = Date.parse('2026-11-18T10:00:00+09:00')   // 수요일 — 이번 주 월요일 11/16, 정기 검토 자료 = 지난 금요일 11/13
 
-// 이벤트 달력이 60일 안에 끝나면 알린다(해마다 다음 해 일정을 채워야 한다)
+// 이벤트 일정이 60일 안에 끝나면 알린다(받기가 멈춘 채 예비 일정까지 끝나 가는 경우)
 assert.equal(C.mtlEvents(null, WED).ends, null)
 assert.deepEqual(J(C.mtlEvents(null, Date.parse('2027-11-01T09:00:00+09:00')).ends), { day: '2027-12-10' })
-assert.match(tiltSrc, /reg\.events\.ends[\s\S]{0,200}경제 이벤트 달력\(FOMC·미국 CPI\)이/)
+assert.match(tiltSrc, /reg\.events\.ends[\s\S]{0,200}경제 이벤트 일정\(FOMC·미국 CPI\)이[^`]*일정 받기\(연준·미국 노동통계국\)가 멈췄는지/)
 assert.deepEqual(J(C.mtlWeek(WED)), { monday: '2026-11-16', cut: '2026-11-13', next: '2026-11-23' })
 {
   const R = C.mtlRegime(mkMacro('r'), null, WED, cfg)
@@ -264,6 +264,45 @@ assert.deepEqual(J(C.mtlWeek(WED)), { monday: '2026-11-16', cut: '2026-11-13', n
   const T = C.mtlTriggers(P, null, R.week.cut, cfg, WED)
   assert.equal(T.find(t => t.key === 'fed').on, false, '10/28 결정은 지난 검토 전')
   assert.equal(C.mtlEvents(P, WED).waiting.length, 0, 'CPI 10월분·10월 FOMC 모두 반영')
+  assert.deepEqual(J(C.mtlEvents(P, WED).src), { fomc: null, cpi: null }, '받은 일정이 없으면 예비 일정')
+
+  // ── 받은 경제 이벤트 일정(2026-12-10 사용자 '일정도 트래킹해서 넣으면 되잖아') — 서버가 연준·노동통계국에서 받은 것을 먼저 쓴다 ──
+  const EV = vm.runInContext('MTL_EVENTS', C)
+  const clock = e => e[0] === 'fomc' ? [14, 0] : [8, 30]
+  // 예비 일정의 한국 시각 = 서버가 뉴욕 시각(서머타임 포함)에서 바꾼 시각 — 손으로 적은 표와 서버 계산이 서로 맞는다
+  for (const e of EV) assert.equal(Date.parse(e[2]), Date.parse(A.easternInstant(e[1], ...clock(e))), e.join(' '))
+  assert.ok(!EV.some(e => e[0] === 'fomc' && e[1] === '2027-10-27'), '2027년 10월 회의는 정책 결정이 없는 전략 회의(연준 2026-11-12 발표)')
+  // 서버 저장 꼴 → macroPayload → 화면: 예비 일정과 같은 일정을 받았으면 화면 결과도 같다
+  const toUtc = e => [e[0], e[1], A.easternInstant(e[1], ...clock(e)), ...(e[3] ? [e[3]] : [])]
+  const got = k => ({ list: EV.filter(e => e[0] === k).map(toUtc), fetchedAt: '2026-12-10T23:00:00.000Z', checkedAt: '2026-12-10T23:00:00.000Z' })
+  const P2 = J(A.macroPayload(A.mergeCache(null, fetched, '2026-11-18T00:00:00Z').cache, { v: 1, fomc: got('fomc'), cpi: got('cpi') }))
+  const at = Date.parse('2026-12-11T09:00:00+09:00')
+  const Ea = C.mtlEvents(P2, at), Eb = C.mtlEvents(null, at)
+  assert.deepEqual(J(Ea.list.map(e => [e.kind, e.day, e.at, e.name])), J(Eb.list.map(e => [e.kind, e.day, e.at, e.name])))
+  assert.deepEqual(J(Ea.src), { fomc: '2026-12-10T23:00:00.000Z', cpi: '2026-12-10T23:00:00.000Z' }); assert.deepEqual(J(Eb.src), { fomc: null, cpi: null })
+  // 받은 일정이 다르면(회의가 옮겨짐) 그것을 따른다 — 받은 기간의 예비 일정은 버리고, 받은 목록 앞뒤는 예비 일정으로 잇는다. 꼴이 틀린 줄은 버린다
+  const moved = { ...P2, events: { sources: { fomc: { fetchedAt: '2026-12-10T23:00:00.000Z', count: 3 } },
+    list: [['fomc', '2026-12-09', '2026-12-09T19:00:00.000Z'], ['fomc', '2027-02-03', '2027-02-03T19:00:00.000Z'], ['fomc', '2027-03-17', '2027-03-17T18:00:00.000Z'],
+      ['cpi', '2027-01-13', 'not a time', '2026-12'], ['bad', '2027-01-01', '2027-01-01T00:00:00Z'], ['cpi', '2027-01-13', '2027-01-13T13:30:00.000Z'], 'x'] } }
+  const R2 = C.mtlEventRows(moved), fomcDays = J(R2.rows.filter(r => r[0] === 'fomc').map(r => r[1]))
+  assert.ok(fomcDays.includes('2027-02-03') && !fomcDays.includes('2027-01-27'), '받은 기간은 받은 것만')
+  assert.ok(fomcDays.includes('2026-10-28') && fomcDays.includes('2027-04-28') && fomcDays.includes('2027-11-17'), '받은 목록 앞뒤는 예비 일정')
+  assert.deepEqual(J(R2.src), { fomc: '2026-12-10T23:00:00.000Z', cpi: null }, 'CPI 는 맞는 줄이 없어 예비 일정')
+  assert.deepEqual(J(R2.rows.filter(r => r[0] === 'cpi')), J(EV.filter(e => e[0] === 'cpi')))
+  assert.ok(R2.rows.every((r, k) => k === 0 || Date.parse(r[2]) >= Date.parse(R2.rows[k - 1][2])), '시각 순')
+  const dec20 = Date.parse('2026-12-20T09:00:00+09:00')
+  assert.equal(C.mtlEvents(moved, dec20).next.day, '2027-01-13'); assert.equal(C.mtlEvents(moved, dec20).list.find(e => e.kind === 'fomc' && e.at > dec20).day, '2027-02-03')
+  // 연준 결정일도 받은 일정에서 — 2/5 에 바뀐 목표범위는 2/3 회의 결정(예비 일정만 보면 적용일 전날)
+  assert.equal(C.mtlFedDecisionDay('2027-02-05', R2.rows), '2027-02-03'); assert.equal(C.mtlFedDecisionDay('2027-02-05'), '2027-02-04')
+  {
+    const days = weekdays('2027-01-15', '2027-02-05'), hist = days.map(day => ({ day, t10: 4.5, ...dayM(day, 'r') }))
+    const M3 = { ...moved, asOf: '2027-02-05', ...hist.at(-1), hist, series: { ...hist.at(-1).series }, fedTarget: { ...FED0, date: '2027-02-06', changedAt: '2027-02-05', dir: 1 }, cpi: { month: '2026-12' } }
+    const now3 = Date.parse('2027-02-06T09:00:00+09:00')
+    assert.equal(C.mtlTriggers(M3, null, '2027-02-01', cfg, now3).find(t => t.key === 'fed').day, '2027-02-03', '트리거도 받은 일정으로 결정일을 찾는다')
+  }
+  // 받은 일정이 새해까지 있으면 '일정이 끝나 간다' 알림이 없다
+  const longer = { events: { sources: { fomc: { fetchedAt: 'x', count: 1 } }, list: [['fomc', '2028-01-26', '2028-01-26T19:00:00.000Z']] } }
+  assert.equal(C.mtlEvents(longer, Date.parse('2027-11-01T09:00:00+09:00')).ends, null)
 }
 
 // ── 10년물 기준선 상태(두 관측 연속 위) ──

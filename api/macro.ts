@@ -282,7 +282,234 @@ export function cpiOf(S: Record<string, SeriesEntry>) {
   const prevMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
   return { month, date: e.date, index: e.value, yoy: yoy(month), prevYoy: yoy(prevMonth) };
 }
-export function macroPayload(cache: MacroCache | null) {
+// ── 경제 이벤트 일정(2026-12-10 사용자 '일정도 트래킹해서 넣으면 되잖아') ──
+// 매크로 비중 제안의 '이벤트 직후 검토'에 쓰는 연준 FOMC 결정일과 미국 CPI 발표일을 발표 기관 페이지에서 받는다.
+//  - FOMC: 연준 회의 일정표(해마다 '2027 FOMC Meetings' 아래 달 + 날짜 줄). 결정 발표는 둘째 날 14:00(뉴욕). 정책 결정이 없는
+//    회의(2027년 10월 같은 전략 회의)와 서면 의결·임시 회의·취소는 뺀다 — 임시 결정은 화면이 목표범위 변화로 따로 잡는다.
+//  - CPI: 미국 노동통계국 CPI 발표 일정 표(참고 달 | 발표일 | 발표 시각, 다음 해까지).
+//  - FRED 받기와 같은 예약 실행이 함께 부르고, 종류마다 마지막으로 받은 지 EVENTS_REFRESH_HOURS 안이면 건너뛴다(하루 한 번).
+//    못 받은 쪽은 마지막으로 받은 목록을 지키고 다음 실행이 다시 받는다. 한 번도 못 받았으면 화면이 내장 일정
+//    (pages/macro-tilt.js MTL_EVENTS)을 쓴다. 형식이 바뀌어 읽은 줄이 이상하면(checkEventRows) 저장하지 않는다.
+export const EVENTS_KEY = 'macro_events';
+export const FOMC_CAL_URL = 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm';
+export const CPI_CAL_URL = 'https://www.bls.gov/schedule/news_release/cpi.htm';
+const EVENTS_REFRESH_HOURS = 20, EVENTS_KEEP_DAYS = 120, EVENTS_TIMEOUT_MS = 20000;
+export type EventRow = [string, string, string] | [string, string, string, string];   // [종류, 미국 날짜, 발표 시각(UTC ISO), CPI 참고 달]
+// fetchedAt = 마지막으로 받은 시각(못 받았으면 그대로), checkedAt = 마지막으로 받아 본 시각, error = 마지막 시도의 실패 이유
+interface EventSource { list: EventRow[]; fetchedAt: string | null; checkedAt: string; error?: string }
+export interface EventStore { v: 1; fomc?: EventSource; cpi?: EventSource }
+const EVENT_KINDS = ['fomc', 'cpi'] as const;
+
+const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+function monthIndex(s: string): number {
+  const t = String(s || '').toLowerCase().replace(/\.$/, '');
+  if (t.length < 3) return -1;
+  return MONTH_NAMES.findIndex(m => m === t || m.slice(0, 3) === t || (t === 'sept' && m === 'september'));
+}
+const ENTITIES: Record<string, string> = { amp: '&', nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", ndash: '–', mdash: '—' };
+function decodeEntities(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, k) => {
+    const key = String(k).toLowerCase();
+    if (ENTITIES[key] != null) return ENTITIES[key];
+    if (key[0] !== '#') return m;
+    const n = key[1] === 'x' ? parseInt(key.slice(2), 16) : parseInt(key.slice(1), 10);
+    return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
+  });
+}
+// HTML → 보이는 글자 줄(블록 요소마다 한 줄). 꼴(클래스 이름)이 아니라 보이는 순서로 읽어 페이지 꾸밈이 바뀌어도 버틴다.
+export function htmlLines(html: string): string[] {
+  return decodeEntities(String(html || '')
+    .replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(div|p|h[1-6]|li|ul|ol|tr|td|th|table|tbody|thead|section|article|header|footer|nav|main|aside)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' '))
+    .split('\n').map(l => l.replace(/[\s ]+/g, ' ').trim()).filter(Boolean);
+}
+// 뉴욕 시각 → UTC ISO. 서머타임 = 3월 둘째 일요일 ~ 11월 첫째 일요일(발표 시각 08:30·14:00 은 바뀌는 새벽 2시와 겹치지 않는다).
+export function easternInstant(day: string, hh: number, mm: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const sunday = (month: number, n: number) => 1 + ((7 - new Date(Date.UTC(y, month, 1)).getUTCDay()) % 7) + (n - 1) * 7;
+  const t = Date.UTC(y, m - 1, d), dst = t >= Date.UTC(y, 2, sunday(2, 2)) && t < Date.UTC(y, 10, sunday(10, 1));
+  return new Date(Date.UTC(y, m - 1, d, hh + (dst ? 4 : 5), mm)).toISOString();
+}
+function realDay(y: number, m: number, d: number): string | null {
+  const t = Date.UTC(y, m, d), x = new Date(t);
+  return x.getUTCFullYear() === y && x.getUTCMonth() === m && x.getUTCDate() === d ? isoDay(t) : null;
+}
+const FOMC_YEAR = /^(\d{4}) FOMC Meetings\b/i;
+const FOMC_MONTH = /^([A-Za-z]{3,9})\.?(?:\s*\/\s*([A-Za-z]{3,9})\.?)?$/;
+const FOMC_DATES = /^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s*\*?\s*(?:\(([^)]*)\))?\s*\*?$/;
+// 정책 결정이 없는 회의 표시. 1월 회의 줄의 'Statement on Longer-Run Goals and Monetary Policy Strategy' 링크에 걸리지 않게 'strategy meeting' 으로만.
+const FOMC_NO_DECISION = /strategy meeting|notation vote|unscheduled|conference call|cancel/i;
+// 지난 회의 줄 뒤에 붙는 자료 링크(성명·의사록·기자회견) — 여기서 메모 읽기를 멈춘다.
+const FOMC_LINKS = /statement|minutes|press conference|implementation note|projection|materials|\bpdf\b|\bhtml\b/i;
+function fomcMonth(line: string): [number, number] | null {
+  const m = FOMC_MONTH.exec(line); if (!m) return null;
+  const a = monthIndex(m[1]), b = m[2] ? monthIndex(m[2]) : a;
+  return a >= 0 && b >= 0 ? [a, b] : null;
+}
+export function parseFomcCalendar(html: string): EventRow[] {
+  const lines = htmlLines(html), out = new Map<string, EventRow>();
+  let year: number | null = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const yh = FOMC_YEAR.exec(lines[i]);
+    if (yh) { year = Number(yh[1]); continue; }
+    if (year == null) continue;
+    let months = fomcMonth(lines[i]), datePart = '', next = i + 1;
+    if (months) { datePart = lines[i + 1] || ''; next = i + 2; }
+    else {
+      const both = /^([A-Za-z]{3,9}\.?(?:\s*\/\s*[A-Za-z]{3,9}\.?)?)\s+(\d.*)$/.exec(lines[i]);
+      if (!both || !(months = fomcMonth(both[1]))) continue;
+      datePart = both[2];
+    }
+    const d = FOMC_DATES.exec(datePart); if (!d) continue;
+    const notes = [d[3] || ''];
+    for (let j = next; j < lines.length && j < next + 4; j += 1) {
+      const L = lines[j];
+      if (FOMC_YEAR.test(L) || fomcMonth(L) || /^[A-Za-z]{3,9}\.?(?:\s*\/\s*[A-Za-z]{3,9}\.?)?\s+\d/.test(L) || FOMC_LINKS.test(L)) break;
+      notes.push(L);
+    }
+    if (notes.some(n => FOMC_NO_DECISION.test(n))) continue;
+    const [m1, m2] = months, start = Number(d[1]), end = Number(d[2] || d[1]);
+    let endMonth = m2, endYear = year;
+    if (m2 < m1) endYear += 1;                          // 'Dec/Jan' 처럼 해를 넘는 회의
+    if (m1 === m2 && end < start) endMonth += 1;        // 달 하나에 '30-1' 이면 다음 달
+    if (endMonth > 11) { endMonth -= 12; endYear += 1; }
+    const day = realDay(endYear, endMonth, end); if (!day) continue;
+    out.set(day, ['fomc', day, easternInstant(day, 14, 0)]);
+  }
+  return [...out.values()].sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+}
+export function parseCpiSchedule(html: string): EventRow[] {
+  const out = new Map<string, EventRow>();
+  for (const row of String(html || '').match(/<tr\b[\s\S]*?<\/tr>/gi) || []) {
+    const cells = (row.match(/<t[hd]\b[^>]*>[\s\S]*?<\/t[hd]>/gi) || []).map(c => decodeEntities(c.replace(/<[^>]+>/g, ' ')).replace(/[\s ]+/g, ' ').trim());
+    if (cells.length < 3) continue;
+    const ref = /^([A-Za-z]{3,9})\.?\s+(\d{4})\b/.exec(cells[0]);
+    const rel = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),\s*(\d{4})\b/.exec(cells[1]);
+    const tm = /^(\d{1,2}):(\d{2})\s*([AaPp])\.?\s*[Mm]\b/.exec(cells[2]);
+    if (!ref || !rel || !tm) continue;
+    const rm = monthIndex(ref[1]), lm = monthIndex(rel[1]);
+    if (rm < 0 || lm < 0) continue;
+    const day = realDay(Number(rel[3]), lm, Number(rel[2])); if (!day) continue;
+    const hh = Number(tm[1]) % 12 + (/p/i.test(tm[3]) ? 12 : 0);
+    const month = `${ref[2]}-${String(rm + 1).padStart(2, '0')}`;
+    out.set(month, ['cpi', day, easternInstant(day, hh, Number(tm[2])), month]);
+  }
+  return [...out.values()].sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+}
+// 읽은 목록이 말이 되나 — 형식이 바뀌어 엉뚱한 줄을 읽었으면 저장하지 않는다(마지막 정상 목록을 지킨다).
+export function checkEventRows(kind: string, rows: EventRow[], now: number): EventRow[] {
+  const from = isoDay(now - EVENTS_KEEP_DAYS * 86400000), to = isoDay(now + 3 * 366 * 86400000);
+  const keep = rows.filter(r => r[1] >= from && r[1] <= to);
+  const ahead = keep.filter(r => Date.parse(r[2]) > now).length;
+  // 다음 해 일정이 아직 안 올라온 철(CPI 는 가을)에도 받게 — 앞으로 남은 줄 2개 + 지난 것 포함 4개면 된다(엉뚱한 페이지는 0개)
+  if (ahead < 2 || keep.length < 4) throw new Error(`${kind}_too_few`);
+  for (let k = 1; k < keep.length; k += 1) {
+    const gap = (Date.parse(keep[k][1]) - Date.parse(keep[k - 1][1])) / 86400000;
+    if (gap < (kind === 'fomc' ? 21 : 7)) throw new Error(`${kind}_too_close`);   // CPI 는 셧다운 뒤 몰아서 낼 때도 일주일은 띄웠다
+  }
+  if (kind === 'cpi') for (const r of keep) {
+    const [ry, rm] = String(r[3]).split('-').map(Number), [y, m] = r[1].split('-').map(Number), lag = (y - ry) * 12 + (m - rm);
+    if (lag < 1 || lag > 3) throw new Error('cpi_bad_month');
+  }
+  return keep;
+}
+async function fetchPage(url: string, fetchImpl: typeof fetch): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), EVENTS_TIMEOUT_MS);
+  try {
+    const r = await fetchImpl(url, { headers: { 'User-Agent': 'asset-dashboard/1.0', Accept: 'text/html', 'Accept-Language': 'en-US' }, signal: controller.signal });
+    if (!r.ok) throw new Error(`http_${r.status}`);
+    return await r.text();
+  } catch (e: any) {
+    throw controller.signal.aborted ? new Error('timeout') : e;
+  } finally { clearTimeout(timer); }
+}
+const EVENT_SOURCES: Record<string, { url: string; parse: (html: string) => EventRow[] }> = {
+  fomc: { url: FOMC_CAL_URL, parse: parseFomcCalendar },
+  cpi: { url: CPI_CAL_URL, parse: parseCpiSchedule },
+};
+// 한 종류를 받아 읽고 검사한다(저장 안 함) — 받은 크기·읽은 줄·검사 결과를 그대로 돌려준다.
+// 손으로 돌리는 확인(scripts/macro_fred_refresh.mjs --events-check)이 이것을 찍어 사이트 형식이 바뀌었는지 본다.
+export async function probeEventSource(kind: string, now: number, fetchImpl: typeof fetch = fetch) {
+  const src = EVENT_SOURCES[kind];
+  const out: { kind: string; url: string; bytes: number; parsed: EventRow[]; kept: EventRow[] | null; error: string | null } = { kind, url: src.url, bytes: 0, parsed: [], kept: null, error: null };
+  try {
+    const html = await fetchPage(src.url, fetchImpl);
+    out.bytes = html.length;
+    out.parsed = src.parse(html);
+    out.kept = checkEventRows(kind, out.parsed, now);
+  } catch (e: any) { out.error = errorText(e); }
+  return out;
+}
+export async function fetchEventSources(now: number, fetchImpl: typeof fetch = fetch, kinds: readonly string[] = EVENT_KINDS): Promise<Record<string, EventRow[] | Error>> {
+  const got: Record<string, EventRow[] | Error> = {};
+  await Promise.all(kinds.map(async k => {
+    const p = await probeEventSource(k, now, fetchImpl);
+    got[k] = p.error || !p.kept ? new Error(p.error || 'missing') : p.kept;
+  }));
+  return got;
+}
+// 저장된 일정과 새로 받은 일정을 합친다 — 받은 종류는 새 목록으로, 못 받은 종류는 예전 목록 + 오류, 이번에 안 받은 종류는 그대로.
+export function mergeEvents(prev: EventStore | null, got: Record<string, EventRow[] | Error>, nowIso: string) {
+  const out: EventStore = { v: 1 };
+  const report: Record<string, { status: 'updated' | 'unchanged' | 'failed' | 'fresh'; count: number; last: string | null; error?: string }> = {};
+  const tail = (l: EventRow[] | undefined) => l && l.length ? l[l.length - 1][1] : null;
+  let ok = 0, failed = 0;
+  for (const k of EVENT_KINDS) {
+    const old = prev && prev[k], g = got[k];
+    if (!(k in got)) {
+      if (old) out[k] = old;
+      report[k] = { status: 'fresh', count: old ? old.list.length : 0, last: tail(old && old.list) };
+      continue;
+    }
+    if (!Array.isArray(g)) {   // 실패(Error) — instanceof 는 배치가 vm 으로 불러올 때 영역이 달라 쓰지 않는다
+      const error = g && g.message ? String(g.message) : 'missing';
+      failed += 1;
+      out[k] = old ? { ...old, error, checkedAt: nowIso } : { list: [], fetchedAt: null, checkedAt: nowIso, error };
+      report[k] = { status: 'failed', count: old ? old.list.length : 0, last: tail(old && old.list), error };
+      continue;
+    }
+    ok += 1;
+    const same = !!old && JSON.stringify(old.list) === JSON.stringify(g);
+    out[k] = { list: g, fetchedAt: nowIso, checkedAt: nowIso };
+    report[k] = { status: same ? 'unchanged' : 'updated', count: g.length, last: tail(g) };
+  }
+  return { store: out, report, ok, failed };
+}
+export async function readEvents(fetchImpl: typeof fetch = fetch): Promise<EventStore | null> {
+  const raw = await kvCommand(['GET', EVENTS_KEY], fetchImpl);
+  if (typeof raw !== 'string' || !raw) return null;
+  try { const e = JSON.parse(raw); return e && e.v === 1 ? e : null; } catch { return null; }
+}
+// 종류마다 하루 한 번 — 마지막으로 받은 지 EVENTS_REFRESH_HOURS 안이면 건너뛴다(force 는 손으로 돌릴 때).
+// 실패한 종류는 다음 실행이 다시 받는다(Vercel·GitHub 예약 실행 중 한쪽만 막혀도 다른 쪽이 채운다).
+export async function refreshEventCalendar(opts: { now?: number; force?: boolean; fetchImpl?: typeof fetch } = {}) {
+  const now = opts.now ?? Date.now(), f = opts.fetchImpl || fetch;
+  const prev = await readEvents(f);
+  const fresh = (k: string) => { const s = prev && prev[k as 'fomc' | 'cpi']; return !!(s && s.fetchedAt && s.list.length && now - Date.parse(s.fetchedAt) < EVENTS_REFRESH_HOURS * 3600000); };
+  const due = EVENT_KINDS.filter(k => opts.force || !fresh(k));
+  if (!due.length) return { ok: true, skipped: 'fresh' };
+  const merged = mergeEvents(prev, await fetchEventSources(now, f, due), new Date(now).toISOString());
+  await kvCommand(['SET', EVENTS_KEY, JSON.stringify(merged.store)], f);
+  console.log('[Macro events refresh]', EVENT_KINDS.map(k => { const x = merged.report[k]; return `${k}=${x.status}(${x.count}${x.last ? `~${x.last}` : ''}${x.error ? ` ${x.error}` : ''})`; }).join(' '));
+  return { ok: merged.failed === 0, report: merged.report };
+}
+// 화면에 줄 일정 — 받은 종류만(못 받은 종류는 화면이 내장 일정을 쓴다), 발표 시각 순.
+export function eventsPayload(store: EventStore | null) {
+  if (!store) return null;
+  const list: EventRow[] = [], sources: Record<string, { fetchedAt: string | null; count: number }> = {};
+  for (const k of EVENT_KINDS) {
+    const s = store[k]; if (!s || !Array.isArray(s.list) || !s.list.length) continue;
+    list.push(...s.list); sources[k] = { fetchedAt: s.fetchedAt, count: s.list.length };
+  }
+  if (!list.length) return null;
+  list.sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
+  return { sources, list };
+}
+export function macroPayload(cache: MacroCache | null, events: EventStore | null = null) {
   const S = cache && cache.series || {};
   const pub = (id: string) => {
     const e = S[id]; if (!e || !DATE_RE.test(e.date) || !Number.isFinite(e.value)) return null;
@@ -303,6 +530,7 @@ export function macroPayload(cache: MacroCache | null) {
     fedTarget: fedTargetOf(S),
     cpi: cpiOf(S),
     hist: signalHistory(S),
+    events: eventsPayload(events),   // 경제 이벤트 일정(연준·노동통계국에서 받은 것, 없으면 null → 화면 내장 일정)
   };
 }
 
@@ -321,12 +549,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Method not allowed' }); }
 
   if (isCronRequest(req)) {
-    try { return res.status(200).json(await refreshFredCache()); }
-    catch (e: any) { console.error('[Macro FRED refresh]', e && e.message || e); return res.status(502).json({ ok: false, error: 'refresh_failed' }); }
+    // 이벤트 일정은 FRED 와 함께(따로 실패해도 FRED 결과는 그대로 돌려준다).
+    const events = refreshEventCalendar().catch((e: any) => { console.error('[Macro events refresh]', errorText(e)); return { ok: false }; });
+    try { const r = await refreshFredCache(); return res.status(200).json({ ...r, events: await events }); }
+    catch (e: any) { console.error('[Macro FRED refresh]', e && e.message || e); await events; return res.status(502).json({ ok: false, error: 'refresh_failed' }); }
   }
 
   const auth = authenticateRequest(req);
   if (!auth.ok) return sendAuthFailure(res, auth);
-  try { return res.status(200).json(macroPayload(await readCache())); }
+  try {
+    const [cache, events] = await Promise.all([readCache(), readEvents().catch(() => null)]);
+    return res.status(200).json(macroPayload(cache, events));
+  }
   catch (e: any) { console.error('[Macro cache read]', e && e.message || e); return res.status(502).json({ success: false, error: 'cache_unavailable' }); }
 }

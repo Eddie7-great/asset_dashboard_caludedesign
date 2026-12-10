@@ -32,7 +32,7 @@
 
 ### Backend — `api/` 의 Vercel 서버리스 함수(자세히 `docs/rules/backend.md`)
 
-각 파일은 독립 핸들러이고 서로 HTTP 로만 부른다. 밑줄 파일(`_types.ts`·`_fmp.ts`·`_sec.ts`·`_nasdaq.ts`)은 함수가 아니다. `dashboard.py`(시세·배당·벤치마크·ETF, yfinance·pykrx) · `price.ts`(시세·배당·일봉·재무·실적·차트 이벤트) · `get-stock.ts`(검색) · `stock-price.js`(국내 시세, 네이버) · `macro.ts`(FRED 14지표, 브라우저는 KV 만 읽음) · `kv.ts`(KV 프록시 + CAS, 409/428) · `auth.ts`(세션 쿠키, fail-closed). 배치(GitHub Actions)는 `docs/rules/batches.md` — ETF 구성종목·종목 찾기 목록(미국·국내 대형주 300)·순자산/결산 기록.
+각 파일은 독립 핸들러이고 서로 HTTP 로만 부른다. 밑줄 파일(`_types.ts`·`_fmp.ts`·`_sec.ts`·`_nasdaq.ts`)은 함수가 아니다. `dashboard.py`(시세·배당·벤치마크·ETF, yfinance·pykrx) · `price.ts`(시세·배당·일봉·재무·실적·차트 이벤트) · `get-stock.ts`(검색) · `stock-price.js`(국내 시세, 네이버) · `macro.ts`(FRED 14지표 + 경제 이벤트 일정, 브라우저는 KV 만 읽음) · `kv.ts`(KV 프록시 + CAS, 409/428) · `auth.ts`(세션 쿠키, fail-closed). 배치(GitHub Actions)는 `docs/rules/batches.md` — ETF 구성종목·종목 찾기 목록(미국·국내 대형주 300)·순자산/결산 기록.
 
 ## 어디를 고칠 때 무엇을 읽나
 
