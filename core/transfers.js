@@ -489,21 +489,15 @@ function _fixedCostOwnerMatches(at) {
   return cfInScope(at && at.owner);
 }
 
-function _fixedCostIncomeForMonth(y,m) {
-  const materializedIds=new Set();
-  let income=0;
-  cfData.forEach(item=>{
-    const d=new Date(item.date);
-    if(d.getFullYear()!==y||d.getMonth()+1!==m||item.type!=='수입') return;
-    if(!cfRowCounts(item)) return;
-    income+=Number(item.amt)||0;
-    if(item.atId) materializedIds.add(item.atId);
-  });
-  autoTransferData.forEach(at=>{
-    if(at.type!=='수입'||materializedIds.has(at.id)||!_fixedCostOwnerMatches(at)||!_autoTransferActiveInMonth(at,y,m)) return;
-    income+=_autoTransferMonthlyEquivalent(at,y,m);
-  });
-  return income;
+// 수입 대비 고정비율의 수입 — 다 끝난 지난달 수입 합계(cfMonthTotals 한 곳, 소유주 탭 범위 그대로).
+// 이번 달 수입은 월급날 전에는 월급이 빠져 비율이 부풀었다(2026-12-10 소연 '월급은 포함 안 되어있는 것 같은데').
+// 지난달 기록이 없을 때만 이번 달에 적힌 수입을 쓴다.
+function _fixedCostIncomeBase(y,m) {
+  const p=new Date(y,m-2,1), py=p.getFullYear(), pm=p.getMonth()+1;
+  const prev=cfMonthTotals(py,pm).tIn;
+  if(prev>0) return {income:prev,label:`지난달(${pm}월) 수입`};
+  const cur=cfMonthTotals(y,m).tIn;
+  return {income:cur>0?cur:0,label:'이번 달 수입'};
 }
 
 // 합산된(included) 고정비를 카테고리로 접어 비중을 낸다. 이미 표에서 도는
@@ -636,14 +630,14 @@ function renderFixedCostView() {
   const dcaGroup=_fixedCostDcaGroup(_cfOwner);
   const monthly=fixedMonthly+dcaGroup.total;
   const annual=monthly*12;
-  const income=_fixedCostIncomeForMonth(y,m);
+  const incomeBase=_fixedCostIncomeBase(y,m), income=incomeBase.income;
   const ratio=income>0?monthly/income*100:null;
   const nextList=included.map(at=>({at,date:_nextFixedCostDate(at,now)})).filter(x=>x.date).sort((a,b)=>a.date-b.date);
   const next=nextList[0];
   const monthlyEl=document.getElementById('cf-fixed-monthly');if(monthlyEl)monthlyEl.textContent=`₩${Math.round(monthly).toLocaleString()}`;
   const annualEl=document.getElementById('cf-fixed-annual');if(annualEl)annualEl.textContent=`₩${Math.round(annual).toLocaleString()}`;
   const ratioEl=document.getElementById('cf-fixed-ratio');if(ratioEl)ratioEl.textContent=ratio==null?'-':`${ratio.toFixed(1)}%`;
-  const ratioNote=document.getElementById('cf-fixed-ratio-note');if(ratioNote)ratioNote.textContent=income>0?`이번 달 수입 ₩${Math.round(income).toLocaleString()} 기준`:'이번 달 수입 내역이 없습니다';
+  const ratioNote=document.getElementById('cf-fixed-ratio-note');if(ratioNote)ratioNote.textContent=income>0?`${incomeBase.label} ₩${Math.round(income).toLocaleString()} 기준`:'지난달·이번 달 수입 내역이 없습니다';
   const nextEl=document.getElementById('cf-fixed-next');if(nextEl)nextEl.textContent=next?`₩${Math.round(_effectiveAutoTransferAmt(next.at,next.date.getFullYear(),next.date.getMonth()+1)).toLocaleString()}`:'-';
   const nextNote=document.getElementById('cf-fixed-next-note');if(nextNote)nextNote.textContent=next?`${next.date.getMonth()+1}월 ${next.date.getDate()}일 · ${next.at.owner||'미지정'} · ${next.at.desc}`:'예정된 결제가 없습니다';
   const monthNote=document.getElementById('cf-fixed-monthly-note');if(monthNote)monthNote.textContent=`${cfScopeLabel()} · ${included.length+dcaGroup.rows.length}개 항목`;
