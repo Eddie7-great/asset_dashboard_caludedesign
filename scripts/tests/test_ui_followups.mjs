@@ -376,14 +376,8 @@ for (const [source,name] of [
 assert.equal(divGrowthContext.cbDivGrowthInfo({tkr:'READY'}).status,'ready','완결연도 2개 이상이면 배당성장률 산출')
 assert.equal(divGrowthContext.cbDivGrowthInfo({tkr:'SHORT'}).status,'insufficient','원본 이력은 있으나 완결연도가 짧으면 이력 부족으로 구분')
 assert.equal(divGrowthContext.cbDivGrowthInfo({tkr:'MISSING'}).status,'missing','원본 배당 이력 조회 실패를 별도 구분')
-assert.match(cobaltSource, /cb-fam-card-track">\$\{famTrack\(f\)\}/, '구성원별 소유주 카드 막대 = 그 소유주의 자산군 구성(옆 카드와 합침, 2026-12-08)')
-assert.doesNotMatch(cobaltSource, /cb-family-mix-card|cb-family-mix-track/, '옆 \'소유주별 자산군 구성\' 카드를 다시 두지 않는다(카드 막대와 중복)')
 // 구성원 카드: 인라인 5열 그리드는 CSS 미디어쿼리로 덮을 수 없어 좁은 화면에서 금액이 잘렸다.
-assert.match(cobaltSource, /<div class="cb-fam-card-grid">/, '구성원 카드 그리드를 클래스로 노출')
 assert.doesNotMatch(cobaltSource, /style="display:grid;grid-template-columns:repeat\(\d,1fr\)/, '반응형이 필요한 다중 컬럼 그리드를 인라인 스타일로 두지 않는다')
-assert.match(styleSource, /\.cb-fam-card-grid\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/, '넓은 화면은 구성원 5장 한 줄')
-assert.match(styleSource, /@media \(max-width: 1279px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/, '1280px 아래는 3열(다섯 장이면 ₩8천만대 금액이 잘렸다, 2026-12-09)')
-assert.match(styleSource, /@media \(max-width: 720px\)\{\s*\.cb-fam-card-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/, '좁은 화면에서는 2열로 내려 금액 잘림 방지')
 // 홈 자산 배분·섹터 종목 창(2026-11-23)은 2026-12-02 재설계에서 자산군별 장부가 대신한다 — 창·상태·Esc 처리를 남기지 않는다.
 assert.doesNotMatch(cobaltSource + scriptSource, /cb-dash-pop|_cdashAllocOpen|_cdashSecOpen|cbDashPopClose/, '홈 종목 창은 없앴다')
 // 모바일에서 화면 밖으로 밀려 잘리던 레이아웃 — 인라인 폭 제약을 클래스로 빼 미디어쿼리가 닿게 한다.
@@ -417,7 +411,6 @@ assert.match(workspaceSource, /@media\(max-width:1599px\)\{\s*\.cb-div-row \.cb-
   const cells = (divTable.match(/\n          <(?:span|div)[ >]/g) || []).length
   assert.equal(cells, 9, '행의 칸 수와 격자 칸 수가 같음(펼친 줄은 한 줄 전체)')
 }
-assert.match(cobaltSource, /cb-family-table-toolbar[\s\S]*전체 투자자산[\s\S]*cb-family-head/, '가족 투자자산 표 제목·검색줄과 칼럼 헤더에 연속 고정 클래스 적용')
 assert.match(cobaltSource, /cb-div-table-toolbar[\s\S]*어느 종목에서 받나[\s\S]*cb-div-head/, '배당 내역 제목과 칼럼 헤더에 연속 고정 클래스 적용(2026-12-06 시안3 제목)')
 assert.match(styleSource, /\.cb-family-table-toolbar,\.cb-div-table-toolbar\{position:sticky;top:0[\s\S]*\.cb-family-table-panel \.cb-family-head,[\s\S]*top:43px/, '표 제목줄 아래 칼럼 헤더가 겹치지 않게 고정')
 assert.match(styleSource, /\.cb-family-detail-grid,\.cb-dca-detail-grid\{[^}]*align-items:stretch\}/, '표와 보조 위젯 2열은 바닥선을 맞춘다')
@@ -865,7 +858,7 @@ assert.doesNotMatch(workspaceSource, /\.cb-tax-hist-row>:nth-child\(5\)\{text-al
   vm.runInContext('var _calDay=null,_acctOpen=new Set();cbResetViewState();', ctx)
   assert.deepEqual(order(), ['a', 'b', 'c', 'd'], '다른 화면으로 옮기면(cbResetViewState) 기본 순서')
   // 대상 표: 구성원 비교·배당·적립식·계좌별 보기·ETF 구성종목·보유 목록. 홈은 2026-12-02 부터 정렬 표 대신 자산군 장부(평가액 큰 순 고정).
-  for (const t of ['fam', 'div', 'dca']) assert.match(cobaltSource, new RegExp(`cbSortRows\\('${t}',`), `${t} 표는 렌더 때 정렬한다`)
+  for (const t of ['div', 'dca']) assert.match(cobaltSource, new RegExp(`cbSortRows\\('${t}',`), `${t} 표는 렌더 때 정렬한다`)
   assert.doesNotMatch(cobaltSource, /cbSortRows\('home',/, '홈 장부는 머리글 정렬이 없다(자산군·종목 모두 평가액 큰 순)')
   const pages = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
   const etf = fs.readFileSync(new URL('../../etf-explorer.js', import.meta.url), 'utf8')

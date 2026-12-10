@@ -89,7 +89,7 @@ const ctx = vm.createContext({
   _holdingsBrokerFilter: '전체', _holdingsTab: '주식', _holdingsQ: '', _holdingsStaleOnly: false, _BROKER_ACC_SEP: '\u0001',
   isMobileLayout: () => false, cbAssetMobile: undefined,
   holdingsEsc: s => String(s == null ? '' : s).replace(/"/g, '&quot;'),
-  getHoldingsBrokerCellHtml: () => '', getHoldingsAssetCellHtml: () => '', getDcaMergedCellHtml: () => '',
+  getHoldingsAcctTdsHtml: () => '<td></td><td></td>', holdingsDefaultOrder: () => 0, getHoldingsAssetCellHtml: () => '', getDcaMergedCellHtml: () => '',
   portfolioSortHeader: () => '<th></th>', holdingsWeightHtml: () => '', holdingsRowMatches: () => true,
   holdingsDayHtml: () => '', holdingsMixHtml: () => '', holdingsGainBarHtml: () => '',
   // 지표 한 줄(2026-12-06 시안3) — 칸 이름과 값만 꺼내 본다
@@ -114,8 +114,8 @@ ctx.window._netWorthHistory = []
 
 // 보유 목록 표의 행마다 평가액(정렬 값 = 화면 평가액 칸과 같은 값)
 vm.runInContext("renderPortfolio('전체')", ctx)
-const tableRows = [...captured.matchAll(/<tr data-sort-owner="(\d+)" data-sort-acct="([^"]*)" data-sort-name="([^"]*)"[^>]*?data-sort-valkrw="([^"]*)"/g)]
-  .map(m => ({ owner: ctx.OWNERS[Number(m[1])], acct: m[2], name: m[3], val: Number(m[4]) }))
+const tableRows = [...captured.matchAll(/<tr data-sort-owner="(\d+)" data-sort-broker="([^"]*)" data-sort-acc="([^"]*)" data-sort-name="([^"]*)"[^>]*?data-sort-valkrw="([^"]*)"/g)]
+  .map(m => ({ owner: ctx.OWNERS[Number(m[1])], acct: [m[2], m[3]].join(' ').trim(), name: m[4], val: Number(m[5]) }))
 assert.equal(tableRows.length, ASSETS.length, '보유 목록 표에 모든 행')
 
 const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a} ≠ ${b}`)

@@ -42,7 +42,7 @@ const group = m => groups.find(g => g.menu === m);
 const labels = m => vm.runInContext(`navSideItems(APP_NAV.find(g=>g.menu==='${m}')).map(i=>i.label)`, ctx);
 
 // ── 하위 항목: 세부 메뉴 + 보기 전환을 풀어 쓴 목록, 하나뿐인 메뉴는 펼치지 않는다 ──
-assert.deepEqual([...labels('holdings')], ['종목별', '계좌별', '구성원별', '적립식'], '자산 관리 = 보기 넷(머리줄 보기 전환 줄과 같은 순서)');
+assert.deepEqual([...labels('holdings')], ['보유 종목', '계좌별', '적립식'], '자산 관리 = 보기 셋(구성원별은 2026-12-10 없앰, 머리줄 보기 전환 줄과 같은 순서)');
 assert.deepEqual([...labels('perf2')], ['성과', '리스크', '비중 지도', 'ETF 속 종목', '차트 공부', '종목 찾기'], "투자 분석의 '구성'은 비중 지도·ETF 속 종목으로 풀어 쓴다");
 assert.deepEqual([...labels('plan2')], ['목표', '리밸런싱']);
 assert.deepEqual([...labels('cashflow')], ['월별 현금흐름', '고정비 관리', '일정'], '현금 흐름 = 머리줄 탭 셋(월별·고정비는 같은 화면의 구역)');

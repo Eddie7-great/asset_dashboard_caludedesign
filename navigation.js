@@ -12,17 +12,18 @@ const APP_NAV = [
 // 페이지 통폐합(2026-11-19): 세부 메뉴에 따로 없는 화면이 속한 세부 메뉴. 화면 id·#view= 주소는 그대로라 옛 링크도 열린다.
 // 적립식 매수(dca2)는 2026-11-23 투자 계획에서 보유 목록의 넷째 보기로 옮겼다(사용자 결정) — 조회 화면과 수정하는 곳(보유 목록 적립식 칸)을 한 메뉴에 둔다.
 // 종목 찾기(2026-11-26 사용자 결정): 한 화면 안 탭(추세추종·가치투자·둘 다·매크로). 종목 상세(추세추종·가치투자)는 표에서 티커를 눌러 들어가는 화면이라 세부 메뉴에 따로 두지 않는다.
-const NAV_HOST = {trend2:'screen2', value2:'screen2', macro2:'screen2', acct2:'holdings', fam2:'holdings', dca2:'holdings', etf2:'bubble', reporty:'report2', cal2:'cashflow'};
+const NAV_HOST = {trend2:'screen2', value2:'screen2', macro2:'screen2', acct2:'holdings', dca2:'holdings', etf2:'bubble', reporty:'report2', cal2:'cashflow'};
 // 한 세부 메뉴 안의 보기 전환(같은 보유·같은 결산을 묶음만 바꿔 본다) — 머리줄 아래 오른쪽 밑줄형 줄(#view-mode-bar).
 // 현금 흐름의 월별·고정비·일정은 머리줄의 #cf-header-tabs 가 맡는다.
 const NAV_MODES = {
-  holdings:[['holdings','종목별'],['acct2','계좌별'],['fam2','구성원별'],['dca2','적립식']],
+  holdings:[['holdings','보유 종목'],['acct2','계좌별'],['dca2','적립식']],
   bubble:[['bubble','비중 지도'],['etf2','ETF 속 종목']],
   report2:[['report2','월간'],['reporty','연간']],
 };
 let _navModeLast={}, _navKeepOwner=false, _navAssetQ='';
 // 투자 시뮬레이터(sim2)는 리밸런싱·목표로 합쳤다(2026-12-05 사용자 결정) — 예전 주소는 리밸런싱으로
-function navResolve(id){ return id==='snap'||id==='dashboard'||id==='balance2'?'cdash':id==='sim2'?'rebal2':id; }
+// 구성원별(fam2)은 보유 종목과 겹쳐 2026-12-10 없앴다(소연 '종목별이 남는 게 맞다') — 예전 주소는 보유 종목으로
+function navResolve(id){ return id==='snap'||id==='dashboard'||id==='balance2'?'cdash':id==='sim2'?'rebal2':id==='fam2'?'holdings':id; }
 function navHost(id){ id=navResolve(id); return NAV_HOST[id]||id; }
 function navGroup(id){ const host=navHost(id); return APP_NAV.find(g=>g.views.some(v=>v[0]===host)); }
 // 세부 메뉴를 누르면 그 메뉴에서 마지막으로 본 보기로 간다(메모리에만, 처음엔 첫 보기).
@@ -32,7 +33,6 @@ function navOwner(id){
   if(id==='holdings')return currentOwner||'전체';
   if(id==='bubble')return _bubbleOwner||currentOwner||'전체';
   if(id==='cashflow')return _cfOwner;
-  if(id==='fam2')return _famKey==='all'?'전체':_famKey;
   if(id==='cdash')return _cdashOwner;
   if(id==='plan2'||id==='rebal2')return _finPlanOwner;
   if(id==='dca2')return _cbDcaOwner;
@@ -53,7 +53,6 @@ function navPrepare(id){
     if(id==='holdings'||id==='bubble'){currentOwner=owner;_navKeepOwner=true;}
     if(id==='bubble')_bubbleOwner=owner;
     if(id==='cashflow'){_cfOwner=CF_OWNERS.includes(owner)?owner:'전체';_navKeepOwner=true;} // 현금 흐름은 부부(본인·아내)만 다룬다
-    if(id==='fam2')_famKey=owner==='전체'?'all':owner;
     if(id==='etf2')_etfOwner=owner;
     if(id==='plan2'||id==='rebal2')_finPlanOwner=owner;
     if(id==='dca2')_cbDcaOwner=owner;
@@ -64,11 +63,9 @@ function navPrepare(id){
     if(id==='divm')_cbDivOwner=owner;
     if(id==='risk2')_cbRiskOwner=owner;
     if(id==='chart2')_chsOwner=owner;
-    // 보유 목록 ↔ 구성원별은 같은 보유를 보는 두 보기라 검색어도 잇는다(계좌별을 거쳐 가도 마지막 검색어를 지킨다).
+    // 보유 목록 검색어는 계좌별·적립식을 거쳐 돌아와도 지킨다.
     if(previous==='holdings')_navAssetQ=_holdingsQ;
-    if(previous==='fam2')_navAssetQ=_famQ;
     if(from.menu==='holdings'&&id==='holdings')_holdingsQ=_navAssetQ;
-    if(from.menu==='holdings'&&id==='fam2')_famQ=_navAssetQ;
   }
 }
 function navSync(id){
@@ -216,7 +213,7 @@ function navSideGo(e,view,section){
 // ↑↓ 고르기 · Enter 열기 · Esc 닫기 — 초점은 입력칸에 두고 고른 줄은 aria-activedescendant 로 알린다(줄은 진짜 button, tabindex -1).
 // 창은 설명 상자 톤의 불투명 판(흐림 없음)이고 나타나는 움직임은 없다. 금액은 '금액 가리기'를 따른다(본문 감시가 그대로 가린다).
 // 찾는 데이터는 화면이 쓰는 것 그대로(cbAllRows·autoTransferData·goalData·적립식 일정) — 따로 계산하지 않는다.
-const NAV_FIND_WORDS={cdash:'대시보드 요약',holdings:'보유 목록 종목',acct2:'계좌 증권사',fam2:'가족 구성원 소유주',dca2:'적립 매수 자동',perf2:'수익률 비교',risk2:'낙폭 변동성 위험',bubble:'비중 트리맵',etf2:'ETF 룩스루 구성',chart2:'차트 이동평균 봉',screen2:'추세추종 가치투자 매크로',divm:'배당금 일정',plan2:'목표 은퇴',rebal2:'리밸런싱 배분 시뮬레이터',cashflow:'수입 지출 가계부',cal2:'일정 달력',tax2:'세금 실현손익 절세',gift2:'증여',report2:'결산 월간',reporty:'결산 연간',data2:'데이터 출처 시세 상태'};
+const NAV_FIND_WORDS={cdash:'대시보드 요약',holdings:'보유 목록 종목 구성원 소유주',acct2:'계좌 증권사',dca2:'적립 매수 자동',perf2:'수익률 비교',risk2:'낙폭 변동성 위험',bubble:'비중 트리맵',etf2:'ETF 룩스루 구성',chart2:'차트 이동평균 봉',screen2:'추세추종 가치투자 매크로',divm:'배당금 일정',plan2:'목표 은퇴',rebal2:'리밸런싱 배분 시뮬레이터',cashflow:'수입 지출 가계부',cal2:'일정 달력',tax2:'세금 실현손익 절세',gift2:'증여',report2:'결산 월간',reporty:'결산 연간',data2:'데이터 출처 시세 상태'};
 const NAV_FIND_MAX={screen:6,hold:6,acct:4,rec:5,act:6};
 const NAV_RECENT_MAX=6;
 const NAV_FIND_ICO={
@@ -510,7 +507,7 @@ const MOB_MORE=[
   {key:'report',view:'report2',label:'결산',sub:'한 달을 장으로 넘겨 봅니다'},
   {key:'cal',view:'cal2',label:'일정',sub:'이번 달 배당·자동이체·적립 매수'},
 ];
-const MOB_PC_ONLY=['계좌별·구성원별·적립식','비중 지도·ETF 속 종목','차트 공부','종목 찾기','리밸런싱','세금·증여','고정비','데이터 상태 자세히'];
+const MOB_PC_ONLY=['계좌별·적립식','비중 지도·ETF 속 종목','차트 공부','종목 찾기','리밸런싱','세금·증여','고정비','데이터 상태 자세히'];
 let _mobPerfPart='perf';
 function mobTabOf(id){ return MOB_TABS.includes(id)?id:'more2'; }
 function mobMoreItem(id){ return MOB_MORE.find(m=>m.view===id&&(!m.part||m.part===_mobPerfPart))||null; }

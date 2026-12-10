@@ -44,7 +44,9 @@ for (const name of [
   'escHtml',
   'holdingsEsc',
   'updateOverflowTooltip',
-  'getHoldingsBrokerCellHtml',
+  'getHoldingsAcctTdsHtml',
+  'holdingsCountryRank',
+  'holdingsDefaultOrder',
   'getHoldingsAssetCellHtml',
 ]) {
   vm.runInContext(extractFunction(scriptSource, name), dcaContext)
@@ -67,26 +69,42 @@ assert.match(dcaContext.getDcaMergedCellHtml(weeklyDca), /<span class="dca-cycle
 assert.equal((dcaContext.getDcaMergedCellHtml({ dca: false }).match(/—/g) || []).length, 1, '적립식이 아니면 대시 하나만 표시')
 assert.doesNotMatch(scriptSource, /DCA 주기<\/th>|회당 금액<\/th>|dca-cycle-cell|dca-amount-cell/, '보유 목록에 옛 두 칸(DCA 주기·회당 금액)을 남기지 않음')
 assert.equal((scriptSource.match(/portfolioSortHeader\(grpName,'dca','적립식','dca-head'\)/g) || []).length, 2, '주식·금 표 머리글은 적립식 한 칸(2026-11-18 부터 정렬 머리글)')
-assert.match(scriptSource, /const colspan=grpName==='현금' \? \(showOwner\?6:5\) : \(showOwner\?11:10\);/, '칸 하나를 줄였으므로 빈 행도 11칸(소유주 포함)을 덮음')
+assert.match(scriptSource, /const colspan=grpName==='현금' \? \(showOwner\?7:6\) : \(showOwner\?12:11\);/, '증권사·계좌 두 칸이라 빈 행도 12칸(소유주 포함)을 덮음')
 {
   const widths = scriptSource.match(/const widths=showOwner\s*\?(\[[^\]]*\])\s*:(\[[^\]]*\]);/)
   assert.ok(widths, 'colgroup 폭 배열을 찾을 수 없음')
   const withOwner = JSON.parse(widths[1].replace(/'/g, '"')).map(parseFloat)
   const noOwner = JSON.parse(widths[2].replace(/'/g, '"')).map(parseFloat)
-  assert.equal(withOwner.length, 10, '소유주 칸 제외 10칸')
-  assert.equal(noOwner.length, 10, '소유주 칸 없는 표도 10칸')
-  assert.equal(Math.round((withOwner.reduce((a, b) => a + b, 0) + 6.5) * 10) / 10, 100, '소유주 칸(6.5%)을 더하면 100%')
+  assert.equal(withOwner.length, 11, '소유주 칸 제외 11칸(증권사·계좌 따로)')
+  assert.equal(noOwner.length, 11, '소유주 칸 없는 표도 11칸')
+  assert.equal(Math.round((withOwner.reduce((a, b) => a + b, 0) + 5.5) * 10) / 10, 100, '소유주 칸(5.5%)을 더하면 100%')
   assert.equal(Math.round(noOwner.reduce((a, b) => a + b, 0) * 10) / 10, 100, '소유주 칸 없는 표도 100%')
-  assert.ok(withOwner[1] >= 19, '합친 폭을 종목 칸에 준다(종목명이 잘리지 않게)')
+  assert.ok(withOwner[2] >= 16, '종목 칸이 가장 넓다(종목명이 잘리지 않게)')
 }
-// 두 줄 칸: 증권사/계좌, 종목/티커
+// 증권사 | 계좌 두 칸, 한 줄씩(2026-12-10 소연)
 {
-  const broker = dcaContext.getHoldingsBrokerCellHtml({ broker: '미래에셋증권', acc: '연금저축' })
-  assert.match(broker, /holdings-broker-cell/, '증권사 칸은 두 줄 격자')
-  assert.match(broker, /<span class="holdings-account cb-acct-name" data-overflow-watch><i class="fin-tree-kind pen" aria-hidden="true"><\/i>연금저축<\/span>/, '아랫줄 계좌에는 / 구분자 없이 세제 유형 색 네모(연금)')
-  assert.match(dcaContext.getHoldingsBrokerCellHtml({ broker: 'A', acc: '중개형 ISA' }), /fin-tree-kind isa/, 'ISA 계좌 색')
-  assert.match(dcaContext.getHoldingsBrokerCellHtml({ broker: 'A', acc: '일반' }), /fin-tree-kind gen/, '일반 계좌 색')
-  assert.match(broker, /data-overflow-tip="미래에셋증권 \/ 연금저축"/, '말풍선은 증권사 / 계좌 한 줄')
+  const tds = dcaContext.getHoldingsAcctTdsHtml({ broker: '미래에셋증권', acc: '연금저축' })
+  assert.match(tds, /^<td class="text-left holdings-tooltip-cell holdings-broker-td"><span class="broker-txt cb-tip-block" data-overflow-tip="미래에셋증권" data-overflow-watch>미래에셋증권<\/span><\/td><td class="text-left holdings-tooltip-cell holdings-acc-td">/, '증권사 칸 하나')
+  assert.match(tds, /<span class="holdings-account cb-tip-block" data-overflow-tip="연금저축" data-overflow-watch><i class="fin-tree-kind pen" aria-hidden="true"><\/i>연금저축<\/span><\/td>$/, '계좌 칸 하나 — 세제 유형 색 네모(연금)')
+  assert.match(dcaContext.getHoldingsAcctTdsHtml({ broker: 'A', acc: '중개형 ISA' }), /fin-tree-kind isa/, 'ISA 계좌 색')
+  assert.match(dcaContext.getHoldingsAcctTdsHtml({ broker: 'A', acc: '일반' }), /fin-tree-kind gen/, '일반 계좌 색')
+  assert.match(workspaceSource, /#view-holdings \.pt-table td\.holdings-broker-td>span,#view-holdings \.pt-table td\.holdings-acc-td>span\{display:block;[^}]*white-space:nowrap/, '두 칸 모두 한 줄')
+  // 기본 정렬: 소유주 → 증권사 → 계좌 → 국가(한국·미국·일본) → 이름
+  dcaContext.OWNERS = ['본인', '아내', '자녀1', '아버지']
+  const curMeta0 = dcaContext.curMeta
+  dcaContext.curMeta = c => ({ flag: { KRW: 'KR', USD: 'US', JPY: 'JP' }[c] || '' })
+  vm.runInContext("var HOLDINGS_COUNTRY_ORDER=['KR','US','JP'];", dcaContext)
+  const rows = [
+    { owner: '아내', broker: '키움', acc: '일반', cur: 'KRW', name: '가' },
+    { owner: '본인', broker: '토스', acc: '일반', cur: 'USD', name: 'Apple' },
+    { owner: '본인', broker: '토스', acc: '일반', cur: 'KRW', name: '하이닉스' },
+    { owner: '본인', broker: '삼성', acc: 'ISA', cur: 'KRW', name: '나' },
+    { owner: '본인', broker: '토스', acc: '일반', cur: 'USD', name: 'AMD' },
+    { owner: '본인', broker: '토스', acc: '일반', cur: 'JPY', name: '도요타' },
+  ]
+  assert.deepEqual(rows.sort(dcaContext.holdingsDefaultOrder).map(r => r.name), ['나', '하이닉스', 'AMD', 'Apple', '도요타', '가'])
+  assert.match(scriptSource, /grpItems\.sort\(holdingsDefaultOrder\);/, '표는 이 순서로 그린다')
+  dcaContext.curMeta = curMeta0
 }
 assert.match(workspaceSource, /#view-holdings \.holdings-inline-cell\.holdings-asset-cell\{display:grid;/, '종목 칸은 이름·티커 두 줄 격자')
 // 평가액 칸 비중: 숫자는 합계 대비, 막대 길이는 가장 큰 평가액 대비
@@ -109,8 +127,8 @@ const assetCell = dcaContext.getHoldingsAssetCellHtml('Vanguard S&P 500 ETF', 'V
 assert.doesNotMatch(assetCell, /<br>/, '자산 내역 종목명과 티커를 한 줄로 표시')
 assert.match(assetCell, /data-overflow-tip="Vanguard S&amp;P 500 ETF · VOO"/, '잘린 종목 셀용 전체 문구 보관')
 assert.doesNotMatch(assetCell, /\sdata-tip=/, '잘리지 않은 종목에는 툴팁을 미리 생성하지 않음')
-const brokerCell = dcaContext.getHoldingsBrokerCellHtml({ broker: '토스증권', acc: 'ISA' })
-assert.match(brokerCell, /data-overflow-tip="토스증권 \/ ISA"/, '잘린 증권사·계좌 셀용 전체 문구 보관')
+const brokerCell = dcaContext.getHoldingsAcctTdsHtml({ broker: '토스증권', acc: 'ISA' })
+assert.match(brokerCell, /data-overflow-tip="토스증권"/, '잘린 증권사 셀용 전체 문구 보관')
 assert.doesNotMatch(brokerCell, /\sdata-tip=/, '잘리지 않은 증권사·계좌에는 툴팁을 미리 생성하지 않음')
 
 function overflowFixture(scrollWidth, clientWidth) {

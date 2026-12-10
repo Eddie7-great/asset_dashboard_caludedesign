@@ -69,7 +69,6 @@ for (const parts of Object.values(SOURCE_PARTS)) {
 // 옮긴 화면 렌더러가 실제로 그 조각에 있고 cobalt.js 에는 남지 않았다(중복 정의 방지).
 const moved = {
   'pages/performance.js': ['cbRenderPerf'],
-  'pages/family.js': ['cbRenderFam'],
   'pages/risk.js': ['cbRenderRisk'],
   'pages/dividend.js': ['cbRenderDiv'],
   'pages/gift.js': ['cbRenderGift', 'cbGiftPrior', 'cbGiftLedgerHtml'],

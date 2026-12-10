@@ -77,6 +77,5 @@ assert.match(readSource('core/holdings.js'), /cbCountryMain\(x\)/, '보유 표 �
 const pages = readSource('workspace-pages.js');
 assert.match(pages, /function reportBuildEntry\(items, balanceSheet, goals, dateStr, etfDoc\)/, '결산도 실제 투자 국가(배치 country_split 과 대조는 test_net_worth_snapshot.py)');
 assert.match(pages, /clsBasis:'country'/); assert.match(pages, /const cls=\(redone\|\|entry\.cls\|\|\{\}\)\[key\]/, '지난 기록도 다시 나눈 값으로 그린다'); assert.match(pages, /주식은 \$\{basis\} 기준/, '캡션이 기준을 밝힌다');
-assert.match(readSource('pages/family.js'), /const famMix = src=>{\n\s*const cr=cbCountryRows\(src\)/, '구성원별 카드 막대(자산군 구성)도 같은 기준');
 assert.match(readSource('pages/performance.js'), /function cbPerfAttribution\(rows\)\{[\s\S]{0,160}cbCountryRows\(rows\)/, '손익 기여도 같은 기준');
 console.log('PASS: 실제 투자 국가로 비중 나누기');

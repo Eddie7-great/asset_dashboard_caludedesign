@@ -47,7 +47,7 @@ assert.match(indexSource, /script\.js\?v=\d+[\s\S]*finance\.js\?v=\d+[\s\S]*coba
 assert.match(indexSource, /class="side-seg-btn active" id="theme-seg-default"[^>]*>라이트<[\s\S]*class="side-seg-btn" id="theme-seg-dark"[^>]*>다크</, '첫 렌더의 테마 선택 상태를 라이트(기본)으로 표시 (라이트·다크 순)')
 assert.doesNotMatch(indexSource, /theme-seg-light/, '예전 라이트(사이드바만 밝은 판)는 없앴다 — 지금 라이트가 기본')
 assert.match(scriptSource, /if \(!THEMES\.includes\(mode\)\) mode = 'default'[\s\S]*const _m0=_savedTheme\(\)[\s\S]*setTheme\(_savedTheme\(\)\)/, '저장값이 없거나 잘못된 경우 기본 테마를 쓰고, 로드 직후와 초기화 때 같은 함수로 복원')
-assert.match(cobaltSource, /fam2:'구성원별 보유'[\s\S]*plan2:'목표·리밸런싱'[\s\S]*data2:'데이터 상태'/, '신규 화면 라우팅 제목 등록')
+assert.match(cobaltSource, /perf2:'성과 비교'[\s\S]*plan2:'목표·리밸런싱'[\s\S]*data2:'데이터 상태'/, '신규 화면 라우팅 제목 등록')
 assert.doesNotMatch(cobaltSource, /balance2:/, '도달 불가였던 재무상태표 라우팅 제거 — 옛 링크는 navResolve 가 홈으로 보낸다')
 assert.doesNotMatch(cobaltSource, /finDashboardFocus\(ownerF\)/, '홈에서 이번 달 할 일 제거')
 assert.match(scriptSource, /balanceSheet:window\._balanceSheet/, '재무상태표를 확장 KV에 저장')

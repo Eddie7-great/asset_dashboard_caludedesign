@@ -17,8 +17,6 @@
 const _dispCur = 'KRW';
 let _cobaltActive = null;
 let _cdashOwner = '전체';      // 홈 소유주 필터 ('전체' 또는 소유주명) — 머리줄 소유주 버튼이 바꾼다
-let _cdashDailyOpen = false; // 홈 '앞으로 2주'의 합친 매일 적립 줄을 펼쳤는지 — 다른 화면으로 가면 접힌다(cbResetViewState)
-let _famKey = 'all', _famQ = '';
 let _cbDivHistRequested = false;
 let _cbDivVerifyPromise = null;
 let _cbDivOwner = '전체';      // 배당 관리 소유주 필터
@@ -57,8 +55,8 @@ const CB_SEC_PALETTE = {
   dark: ['#e0a44a','#d8d6d0','#b07d33','#a8a59e','#f3dcae','#7a7872','#c99545','#eeede9','#8e6a2c','#bdb9b0','#e8c88a','#5d5c58']
 };
 
-const CB_VIEWS  = { etf2:cbRenderEtfExplorer, cdash:cbRenderDash, perf2:cbRenderPerf, fam2:cbRenderFam, risk2:cbRenderRisk, divm:cbRenderDiv, plan2:cbRenderPlan, rebal2:cbRenderPlan, sim2:cbRenderSimulator, gift2:cbRenderGift, tax2:cbRenderTax, dca2:cbRenderDca, data2:cbRenderDataStatus, acct2:cbRenderAccounts, cal2:cbRenderCalendar, report2:cbRenderReport, reporty:cbRenderReportYear, chart2:cbRenderChart, trend2:cbRenderTrend, value2:cbRenderValue, macro2:cbRenderMacro, screen2:cbRenderScreen, more2:cbRenderMore };
-const CB_TITLES = { etf2:'ETF 탐색', cdash:'대시보드', perf2:'성과 비교', fam2:'구성원별 보유', risk2:'리스크 진단', divm:'배당 관리', plan2:'목표·리밸런싱', gift2:'가족 증여', tax2:'양도소득세', dca2:'적립식 매수 계획', data2:'데이터 상태', acct2:'계좌별 보기', cal2:'일정', report2:'월간 결산', reporty:'연간 결산', chart2:'차트 공부', trend2:'추세추종', value2:'가치투자', macro2:'매크로', screen2:'종목 찾기', more2:'더보기' };
+const CB_VIEWS  = { etf2:cbRenderEtfExplorer, cdash:cbRenderDash, perf2:cbRenderPerf, risk2:cbRenderRisk, divm:cbRenderDiv, plan2:cbRenderPlan, rebal2:cbRenderPlan, sim2:cbRenderSimulator, gift2:cbRenderGift, tax2:cbRenderTax, dca2:cbRenderDca, data2:cbRenderDataStatus, acct2:cbRenderAccounts, cal2:cbRenderCalendar, report2:cbRenderReport, reporty:cbRenderReportYear, chart2:cbRenderChart, trend2:cbRenderTrend, value2:cbRenderValue, macro2:cbRenderMacro, screen2:cbRenderScreen, more2:cbRenderMore };
+const CB_TITLES = { etf2:'ETF 탐색', cdash:'대시보드', perf2:'성과 비교', risk2:'리스크 진단', divm:'배당 관리', plan2:'목표·리밸런싱', gift2:'가족 증여', tax2:'양도소득세', dca2:'적립식 매수 계획', data2:'데이터 상태', acct2:'계좌별 보기', cal2:'일정', report2:'월간 결산', reporty:'연간 결산', chart2:'차트 공부', trend2:'추세추종', value2:'가치투자', macro2:'매크로', screen2:'종목 찾기', more2:'더보기' };
 // cobalt.js 가 렌더하지 않는 기존 화면의 소제목 — 헤더가 페이지마다 비었다 채웠다 하지 않도록 함께 관리한다.
 // 머리줄 설명은 숫자를 읽는 데 필요한 '기준'만 적는다 — '~를 관리합니다'·사용 안내 문장 금지(2026-12-06 'AI 티' 점검 시안 3)
 const CB_LEGACY_SUB = {
@@ -360,8 +358,6 @@ function cbFlagSvg(r, h){
 function cbFlagCell(r, slot, h){
   return `<span style="width:${slot||30}px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">${cbFlagSvg(r, h||16)}</span>`;
 }
-// 표의 '계좌' 칸 — 윗줄 증권사, 아랫줄 세제 유형 색 네모 + 계좌명. 보유 목록과 같은 구현(getHoldingsBrokerCellHtml)을 쓴다.
-function cbAccountCell(i){ return getHoldingsBrokerCellHtml(i||{}); }
 function cbAccountLabel(i){
   const broker = String((i&&i.broker)||'').trim();
   const account = String((i&&i.acc)||'').trim();
@@ -1234,24 +1230,42 @@ function cbHomeSoonStripHtml(soon){
     +`<div class="cb-home-soon-key" aria-hidden="true">${inA.some(v=>v>0)?'<span><i class="is-in"></i>배당 들어옴</span>':''}${outA.some(v=>v>0)?'<span><i class="is-out"></i>적립 매수</span>':''}<span>점 넓이 = 금액</span></div>`;
 }
 const HOME_SOON_MAX=6;
-function cbDashDailyToggle(){
-  _cdashDailyOpen=!_cdashDailyOpen;
-  const li=document.querySelector('#cb-cdash .cb-home-soon-daily'); if(!li) return;
-  li.classList.toggle('is-open',_cdashDailyOpen); li.querySelector('button')?.setAttribute('aria-expanded',String(_cdashDailyOpen));
+// 한 종류(적립 매수·배당)가 이만큼을 넘으면 한 줄로 묶는다(2026-12-10 소연 '카테고리별 5개가 넘어가면 묶자'). 매일 적립은 둘부터 묶는다(사용자 결정 2026-12-03).
+const HOME_SOON_GROUP=5;
+let _cdashSoonOpen = {}; // 홈 '앞으로 2주'의 묶은 줄 펼침 — 종류(daily·dca·div)마다, 다른 화면으로 가면 접힌다(cbResetViewState)
+function cbDashSoonToggle(kind){
+  _cdashSoonOpen[kind]=!_cdashSoonOpen[kind];
+  const li=document.querySelector(`#cb-cdash .cb-home-soon-group[data-g="${kind}"]`); if(!li) return;
+  li.classList.toggle('is-open',!!_cdashSoonOpen[kind]); li.querySelector('button')?.setAttribute('aria-expanded',String(!!_cdashSoonOpen[kind]));
 }
 function cbHomeSoonHtml(soon, ownerF){
-  const WD='일월화수목금토';
+  const WD='일월화수목금토', md=d=>`${d.getMonth()+1}/${d.getDate()}`;
   const row=(when,sub,e)=>`<li class="cb-home-soon-row"><span class="cb-home-soon-when">${when}</span><span class="cb-home-soon-what"><b>${cbEsc(e.title)}</b><small>${sub}</small></span><em class="cb-num${e.kind==='div'?' is-in':''}">${e.kind==='div'?'+':''}${shortWon(e.amount)}</em></li>`;
   const dRow=g=>row('매일',`${cbEsc(g.owner)} 적립 · 2주 ${g.count}회 · 회당 ${shortWon(g.per)}`,g);
-  // 매일 적립이 둘 이상이면 한 줄로 합친다(사용자 결정 2026-12-03) — 누르면 펼치고, 마우스를 올리면 같은 내역을 설명 상자로.
+  // 묶은 줄 — 누르면 펼치고, 접힌 채 마우스를 올리면 같은 내역을 설명 상자로.
+  const group=(kind,when,title,sub,total,subs)=>`<li class="cb-home-soon-group${_cdashSoonOpen[kind]?' is-open':''}" data-g="${kind}"><button type="button" class="cb-home-soon-row" aria-expanded="${!!_cdashSoonOpen[kind]}" onclick="cbDashSoonToggle('${kind}')"><span class="cb-home-soon-when">${when}</span><span class="cb-home-soon-what"><b>${title}<i class="cb-home-soon-caret" aria-hidden="true">▾</i></b><small>${sub}</small></span><em class="cb-num${kind==='div'?' is-in':''}">${kind==='div'?'+':''}${shortWon(total)}</em></button>`
+    +`<ul class="cb-home-soon-subs">${subs.join('')}</ul></li>`;
+  const subRow=(title,sub,amount)=>`<li class="cb-home-soon-sub"><span><b title="${cbEsc(title)}">${cbEsc(title)}</b><small>${sub}</small></span><em class="cb-num">${shortWon(amount)}</em></li>`;
+  const owners=list=>[...new Set(list.map(x=>x.owner))].sort((a,b)=>cbOwnerRank(a)-cbOwnerRank(b)).map(cbEsc).join('·');
+  // 매일 적립이 둘 이상이면 한 줄로 합친다(사용자 결정 2026-12-03).
   const dTot=soon.daily.reduce((s,g)=>s+g.amount,0), dDay=soon.daily.reduce((s,g)=>s+g.per,0);
-  const dSub=g=>`<li class="cb-home-soon-sub"><span><b title="${cbEsc(g.title)}">${cbEsc(g.title)}</b><small>${cbEsc(g.owner)} · ${g.count}회 · 회당 ${shortWon(g.per)}</small></span><em class="cb-num">${shortWon(g.amount)}</em></li>`;
-  const daily=soon.daily.length<2?soon.daily.map(dRow):[`<li class="cb-home-soon-daily${_cdashDailyOpen?' is-open':''}"><button type="button" class="cb-home-soon-row" aria-expanded="${_cdashDailyOpen}" onclick="cbDashDailyToggle()"><span class="cb-home-soon-when">매일</span><span class="cb-home-soon-what"><b>매일 적립 ${soon.daily.length}종목<i class="cb-home-soon-caret" aria-hidden="true">▾</i></b><small>하루 약 ${shortWon(dDay)} · 2주 합계</small></span><em class="cb-num">${shortWon(dTot)}</em></button>`
-    +`<ul class="cb-home-soon-subs">${soon.daily.slice().sort((a,b)=>b.amount-a.amount).map(dSub).join('')}</ul></li>`];
-  // 날짜와 요일은 한 줄(2026-12-09 소연 '날짜 요일 줄바꿈 없도록') — '12/10 목'
-  const evs=soon.events.slice(0,HOME_SOON_MAX).map(e=>row(`${e.date.getMonth()+1}/${e.date.getDate()} <small>${WD[e.date.getDay()]}</small>`,
-    `${cbEsc(e.owner)} ${e.kind==='div'?'배당 받음'+(e.est?' (추정)':''):'적립 매수'}`,e));
-  const more=soon.events.length-HOME_SOON_MAX;
+  const daily=soon.daily.length<2?soon.daily.map(dRow):[group('daily','매일',`매일 적립 ${soon.daily.length}종목`,`하루 약 ${shortWon(dDay)} · 2주 합계`,dTot,
+    soon.daily.slice().sort((a,b)=>b.amount-a.amount).map(g=>subRow(g.title,`${cbEsc(g.owner)} · ${g.count}회 · 회당 ${shortWon(g.per)}`,g.amount)))];
+  // 날짜와 요일은 한 줄(2026-12-09 소연 '날짜 요일 줄바꿈 없도록') — '12/10 목'. 묶은 줄은 그 종류의 첫 날짜 자리에 선다.
+  const KIND={dca:'적립 매수',div:'배당 받음'}, byKind={dca:[],div:[]};
+  soon.events.forEach(e=>byKind[e.kind]?.push(e));
+  const items=[];
+  soon.events.forEach(e=>{
+    const same=byKind[e.kind]||[e];
+    if(same.length<=HOME_SOON_GROUP){ items.push(row(`${md(e.date)} <small>${WD[e.date.getDay()]}</small>`,`${cbEsc(e.owner)} ${e.kind==='div'?'배당 받음'+(e.est?' (추정)':''):'적립 매수'}`,e)); return; }
+    if(same[0]!==e) return;
+    const last=same[same.length-1].date, est=e.kind==='div'&&same.some(x=>x.est);
+    items.push(group(e.kind,`${md(e.date)} <small>${WD[e.date.getDay()]}</small>`,`${KIND[e.kind]} ${same.length}건`,
+      `${owners(same)} · ${md(e.date)}~${md(last)}${est?' · 추정 포함':''}`,same.reduce((s,x)=>s+x.amount,0),
+      same.map(x=>subRow(x.title,`${md(x.date)} ${WD[x.date.getDay()]} · ${cbEsc(x.owner)}${x.est?' · 추정':''}`,x.amount))));
+  });
+  const evs=items.slice(0,HOME_SOON_MAX);
+  const more=items.length-evs.length;
   return `<section class="cb-panel cb-home-card cb-home-soon" data-k="soon"><div class="cb-home-card-head"><b>앞으로 2주</b>
       <button type="button" class="cb-home-link" onclick="cbGoCalendar(_cdashOwner)">일정 보기 ›</button></div>
     ${cbHomeSoonStripHtml(soon)}
@@ -1397,10 +1411,10 @@ function cbProWhen(date){ const [y,m,d]=String(date).split('-'); return `${y}년
 
 // ───────── 홈(2026-12-06 사용자 결정 — 프로 대시보드 시안. 예전 '가족 장부 한 장'·가족 띠를 대신한다) ─────────
 // 머리줄 소유주 → 지표 6칸(투자자산·오늘 손익·평가손익·올해 수익률·12개월 배당·리스크) → 투자자산 추이 | 자산 배분 vs 목표
-// → 보유 상위 8 | 확인할 것 · 앞으로 2주. 숫자는 모두 예전 홈·다른 화면과 같은 식이다(새 계산 없음).
+// → 보유 상위 5 | 확인할 것 · 앞으로 2주. 숫자는 모두 예전 홈·다른 화면과 같은 식이다(새 계산 없음).
 let _cdashTf='1Y';
 const CB_DASH_TF=[['1M',31],['3M',92],['6M',183],['1Y',366],['전체',0]];
-const HOME_TOP_N=8;
+const HOME_TOP_N=5; // 2026-12-10 소연 '상위 8개 → 5개'
 // 올해 수익률(넣은 돈을 뺀 시간가중) — 성과 화면 '진짜 내 수익률'과 같은 reportTwrSeries 를 1월~이번 달로만. 같은 달들의 S&P 500 도.
 function cbHomeYtd(ownerF, todayKey){
   if(typeof reportTwrSeries!=='function'||typeof reportTimeline!=='function') return null;
@@ -1457,7 +1471,7 @@ function cbDashAllocHtml(ta){
         +`<td class="cb-num">${r.currentPct.toFixed(1)}%</td><td><span class="pro-chip${bad?' is-warn':''}">${dr}</span><span class="sr-only">${bad?' 허용 범위 밖':''} 목표 ${r.targetPct}%</span></td></tr>`; }).join('')
     +`</tbody></table>${ta.note?`<p class="pro-note">${ta.note}</p>`:''}<p class="pro-note">세로선 = 목표 · 허용 ±${th}%p · 범위 밖 ${out}개 <button type="button" class="pro-link" onclick="switchView('rebal2')">리밸런싱 ›</button></p>`;
 }
-// 보유 상위 8 — 같은 사람의 같은 종목은 계좌를 합친 한 줄(cbMergeRows). 현금은 뺀다. '오늘' = 시세 연동 주식·코인의 전일 대비(시세 미조회면 —).
+// 보유 상위 5 — 같은 사람의 같은 종목은 계좌를 합친 한 줄(cbMergeRows). 현금은 뺀다. '오늘' = 시세 연동 주식·코인의 전일 대비(시세 미조회면 —).
 function cbDashTopHtml(merged, nw, ownerF){
   const list=merged.filter(r=>r.i.grp!=='현금').sort((a,b)=>b.val-a.val), top=list.slice(0,HOME_TOP_N);
   if(!top.length) return cbEmptyHtml('보유 종목이 없습니다','종목을 등록하면 큰 순서로 보여 드립니다.',[CB_EMPTY_ADD],{compact:true});
@@ -1782,7 +1796,7 @@ function cbResetViewState(){
   if (typeof _finTsellOpen!=='undefined') _finTsellOpen.clear();   // 리밸런싱 '세금이 적은 순서' 펼친 자산군
   if (typeof _etfExpOwner!=='undefined') _etfExpOwner=null;   // ETF 속 종목 — 소유주 비중 창
   if (typeof _chsPrac!=='undefined') _chsPrac=null;   // 차트 연습 — 다른 화면에 가면 끝낸다(점수는 저장하지 않는다)
-  _cdashDailyOpen=false;     // 홈 '앞으로 2주' 매일 적립 펼침
+  _cdashSoonOpen={};        // 홈 '앞으로 2주' 묶은 줄 펼침
   if (typeof _cbPerfMoreOpen!=='undefined') _cbPerfMoreOpen=false;   // 성과 기간별 표 펼침
   if (typeof _cbDivShowAll!=='undefined') _cbDivShowAll=false;   // 배당 표 '전체 N종목 보기'
   _cbTableSort={};
