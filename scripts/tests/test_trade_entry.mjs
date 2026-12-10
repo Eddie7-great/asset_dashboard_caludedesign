@@ -29,6 +29,7 @@ const ctx = {
   assetTaxRulesFor: year => ({ id: `rules-${year}` }),
 }
 vm.createContext(ctx)
+vm.runInContext(extractFunction(scriptSource, 'divUsListed'), ctx)
 vm.runInContext(extractFunction(scriptSource, 'getAccountDivTaxInfo'), ctx)
 vm.runInContext(extractFunction(scriptSource, 'tradeApplyPlan'), ctx)
 const plan = (item, t) => ctx.tradeApplyPlan(item, { today: '2026-11-17', date: '2026-11-17', ...t })
@@ -78,6 +79,24 @@ assert.equal(all.remove, true, '전량 매도는 행 삭제 대상')
 assert.equal(all.pl, null, '가상화폐 매도는 주식 양도세 화면에 넣지 않는다')
 assert.equal(plan(gold, { side: 'sell', qty: 7.5 }).pl, null, '금 매도도 실현손익 기록을 만들지 않는다')
 assert.equal(plan(gold, { side: 'sell', qty: 7.5 }).next.qty, 30)
+
+// ── 가상화폐 매수(2026-12-10): 원화 단가로 받고 평단도 원화로(avgKRW) — 예전 '평균단가와 같은 단위'는 원화인지 달러인지 알 수 없었다 ──
+{
+  const dataSource = fs.readFileSync(new URL('../../core/data.js', import.meta.url), 'utf8')
+  vm.runInContext(dataSource.match(/const CRYPTO_KRW_AVG_THRESHOLD = [^;]+;/)[0] + '\n' + extractFunction(dataSource, 'assetCryptoAvgKRW'), ctx)
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≠ ${b}`)
+  const b = plan(btc, { side: 'buy', qty: 0.09, price: 130000000 })
+  assert.equal(b.next.avgKRW, true, '매수하면 원화 평단 표식')
+  near(b.next.avgP, (0.21 * 98000000 + 0.09 * 130000000) / 0.3)
+  const usdAvg = { ...btc, avgP: 52000 }   // 예전 달러 평단
+  near(plan(usdAvg, { side: 'buy', qty: 0.1, price: 130000000, usd: 1380 }).next.avgP, (0.21 * 52000 * 1380 + 0.1 * 130000000) / 0.31)
+  assert.equal(plan(usdAvg, { side: 'buy', qty: 0.1, price: 130000000 }).ok, false, '환율을 모르면 달러 평단을 원화와 섞지 않는다')
+  const eth = { ...btc, tkr: 'ETH', avgP: 4500000, avgKRW: true }   // 1,000만 원 아래 원화 평단
+  near(plan(eth, { side: 'buy', qty: 0.21, price: 5500000 }).next.avgP, 5000000)
+  assert.equal(plan(eth, { side: 'sell', qty: 0.1 }).next.avgP, 4500000, '팔면 평단 그대로(단위도 그대로)')
+}
+assert.match(scriptSource, /'단가 \(원\)'/, '매수 창: 가상화폐·금 단가는 원화')
+assert.match(scriptSource, /if\(plan\.next\.avgKRW===true\) pfolioData\[idx\]\.avgKRW=true;/)
 
 // ── 화면 연결 ───────────────────────────────────────────────────
 assert.match(scriptSource, /class="holdings-inline-name holdings-trade-link"[^`]*role="button" tabindex="0"[^`]*onclick="openTradeModal\(\$\{tradeIdx\}\)"/, '종목명이 매수·매도 입력을 연다')
@@ -157,3 +176,23 @@ assert.match(scriptSource, /e\.target\.id==='trade-modal'&&_tradeDownOutside\)cl
   assert.match(wsSrc, /\.cb-tax-hold-btn\{[^}]*color:var\(--mut\)/, '새 버튼에 글자색')
   assert.match(cobaltSource, /tradeApplyPlan\(item,\{side:'sell',qty,date:finLocalDateKey\(new Date\(\)\),today:finLocalDateKey\(new Date\(\)\),skipPl:true\}\)/, '보유 반영은 매도 창과 같은 계산(새 실현손익 줄 없음)')
 }
+
+// ── 불러오기 정규화(fixAssetCurrencies)가 매수 평균 환율·원화 평단 표식을 지우지 않는다(2026-12-10) ──
+// 예전엔 avgFx 가 여기서 빠져 불러올 때마다 사라지고, 다음 저장 때 원격에서도 지워졌다.
+{
+  const nctx = vm.createContext({ OWNERS: ['본인', '아내', '자녀1', '아버지'], CASH_CURRENCIES: ['KRW', 'USD', 'JPY', 'AUD'], KNOWN_US_TICKERS: new Set(), _KR_CODE_RE: /^\d{6}$/, normTkr: t => t })
+  // 매개변수 기본값에 { } 가 있는 함수도 있어 본문은 매개변수 목록이 닫힌 뒤의 { 부터 센다
+  const body = n => { const s0 = scriptSource.indexOf(`function ${n}(`); let d = 0; for (let j = scriptSource.indexOf('{', scriptSource.indexOf(')', s0)); j < scriptSource.length; j++) { if (scriptSource[j] === '{') d++; else if (scriptSource[j] === '}' && --d === 0) return scriptSource.slice(s0, j + 1) } }
+  for (const n of ['_boundedStoredText', '_safeStoredNumber', '_isStoredDateKey', '_normalizeStoredOwner', 'fixAssetCurrencies']) vm.runInContext(body(n), nctx)
+  const [aapl, sol, krw, eth] = JSON.parse(JSON.stringify(nctx.fixAssetCurrencies([
+    { grp: '주식', owner: '본인', tkr: 'AAPL', cur: 'USD', qty: 10, avgP: 100, curP: 120, avgFx: 1300 },
+    { grp: '가상화폐', owner: '본인', tkr: 'SOL', cur: 'USD', qty: 3, avgP: 180000, curP: 150, avgKRW: true },
+    { grp: '주식', owner: '본인', tkr: '005930', cur: 'KRW', qty: 1, avgP: 1, curP: 1, avgFx: 1300, avgKRW: true },
+    { grp: '가상화폐', owner: '본인', tkr: 'ETH', cur: 'USD', qty: 1, avgP: 3000, curP: 3000, avgKRW: 'yes' },
+  ])))
+  assert.equal(aapl.avgFx, 1300, '외화 주식의 매수 평균 환율은 남는다')
+  assert.equal(sol.avgKRW, true, '가상화폐 원화 평단 표식은 남는다')
+  assert.ok(!('avgFx' in krw) && !('avgKRW' in krw), '원화 주식에는 두 필드 모두 싣지 않는다')
+  assert.ok(!('avgKRW' in eth), 'true 가 아닌 값은 버린다')
+}
+console.log('test_trade_entry: 정규화 OK')

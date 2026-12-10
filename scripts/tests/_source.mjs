@@ -57,9 +57,25 @@ export function assetValueSource() {
   return [
     pick(/const CRYPTO_KRW_AVG_THRESHOLD = [^;]+;/, 'CRYPTO_KRW_AVG_THRESHOLD'),
     pick(/function curRate\(cur\)\{[\s\S]*?\n\}/, 'curRate'),
+    braceBlock(src, 'assetCryptoAvgKRW'),
     pick(/function assetAvgNative\(i\)\{[\s\S]*?\n\}/, 'assetAvgNative'),
     pick(/function assetValueKRW\(i\)\{[^\n]*\}/, 'assetValueKRW'),
     pick(/function assetCostKRW\(i\)\{[^\n]*\}/, 'assetCostKRW'),
     pick(/function assetGainKRW\(i\)\{[^\n]*\}/, 'assetGainKRW'),
+    // 넣은 돈(2026-12-10) — 두 시점 보유의 차이(holdingRowFlow 등). assetHoldingRow 는 cbCls·cbStrip 을 부른다.
+    pick(/const NW_HOLDINGS_KEEP = [^;]+;/, 'NW_HOLDINGS_KEEP'),
+    ...['assetCostRate', 'assetHoldingRow', 'holdingRowsByKey', 'holdingRowRate', 'holdingRowSplit', 'holdingRowFlow', 'holdingsFlowKRW']
+      .map(n => braceBlock(src, n)),
   ].join('\n')
+}
+// 함수 하나를 괄호 짝으로 잘라 낸다(한 줄 함수와 여러 줄 함수 모두).
+function braceBlock(src, name) {
+  const s = src.indexOf(`function ${name}(`)
+  if (s < 0) throw new Error(`${name} 을(를) 찾지 못함`)
+  let d = 0
+  for (let j = src.indexOf('{', src.indexOf(')', s)); j < src.length; j++) {
+    if (src[j] === '{') d++
+    else if (src[j] === '}' && --d === 0) return src.slice(s, j + 1)
+  }
+  throw new Error(`${name} 의 끝을 찾지 못함`)
 }

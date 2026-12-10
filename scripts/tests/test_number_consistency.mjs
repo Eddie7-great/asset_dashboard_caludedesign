@@ -185,7 +185,7 @@ assert.match(cobalt, /function cbRerender\(\)\{[\s\S]{0,600}?window\._kvLoadStat
                  { grp: '주식', owner: '아내', acc: '연금저축', tkr: 'VOO', cur: 'USD', qty: 3, curP: 600 }],
   })
   vm.runInContext(assetValueSource(), dctx)
-  for (const n of ['getAccountDivTaxInfo', 'allocateDividendTax', '_defaultMonthsForCycle', 'divPayMonthsOf', 'divPerPaymentDps', 'syncDivHistory'])
+  for (const n of ['divUsListed', 'getAccountDivTaxInfo', 'allocateDividendTax', '_defaultMonthsForCycle', 'divPayMonthsOf', 'divPerPaymentDps', 'syncDivHistory'])
     vm.runInContext(extractFunction(script, n), dctx)
   for (const n of ['cbStrip', 'cbRate', 'cbDivOf', 'cbDivIncomeKRW', 'cbDefaultDivMonths', 'cbAddDivMonthDetail', 'cbDivMonthlyForYear'])
     vm.runInContext(extractFunction(cobalt, n), dctx)

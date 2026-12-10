@@ -39,6 +39,7 @@ for (const name of [
   'getDcaAmountText',
   'getDcaAmountCellHtml',
   'getDcaMergedCellHtml',
+  'divUsListed',
   'getAccountDivTaxInfo',
   'holdingsWeightHtml',
   'escHtml',

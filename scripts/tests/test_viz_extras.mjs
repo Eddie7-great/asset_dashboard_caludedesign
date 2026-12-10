@@ -31,11 +31,21 @@ assert.match(src, /reportHoldingDiff\(prev\.entry\.holdings,cur\.entry\.holdings
 {
   const sd = readSource('script.js')
   const fs2 = name => { const s0 = sd.indexOf(`function ${name}(`); assert.ok(s0 >= 0, name); let d = 0, i = sd.indexOf('{', sd.indexOf(')', s0)); for (let j = i; j < sd.length; j++) { if (sd[j] === '{') d++; else if (sd[j] === '}' && --d === 0) return sd.slice(s0, j + 1) } }
-  const c2 = vm.createContext({ OWNERS: ['본인', '아내', '자녀1', '아버지'] })
-  for (const f of ['_safeStoredNumber', '_isStoredDateKey', '_normalizeOwnerAmountMap', '_normalizeNetWorthRows']) vm.runInContext(fs2(f), c2)
+  const c2 = vm.createContext({ OWNERS: ['본인', '아내', '자녀1', '아버지'], NW_HOLDINGS_KEEP: 3 })
+  for (const f of ['_safeStoredNumber', '_isStoredDateKey', '_boundedStoredText', '_normalizeOwnerAmountMap', '_normalizeHoldingRows', '_normalizeNetWorthRows']) vm.runInContext(fs2(f), c2)
   const [row] = plain(c2._normalizeNetWorthRows([{ date: '2026-12-05', schemaV: 2, total: 100, portfolio: 100, cost: 80, costByOwner: { 본인: 80 } }]))
   assert.equal(row.cost, 80)
   assert.deepEqual(row.costByOwner, { 본인: 80, 아내: 0, 자녀1: 0, 아버지: 0 })
   assert.match(sd, /cost: Math\.round\(sumCost\(getFilteredAssets\('전체'\)\)\), costByOwner \}/, '앱 기록이 매입원가를 남긴다')
+  // 넣은 돈(2026-12-10) — flow·flowByOwner(음수 가능)·flowFrom·종목 수량(마지막 3건만)을 지우지 않는다
+  const H = [{ o: '본인', b: '', a: '', t: 'A', g: 'us', q: 1, c: 1380, v: 1500, x: 1380, u: false }]
+  const rows = plain(c2._normalizeNetWorthRows(['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09'].map((date, k) => (
+    { date, total: 100, flow: -5 * k, flowByOwner: { 본인: -5 * k }, flowFrom: k ? `2026-12-0${5 + k}` : 'bad', holdings: H })))
+  )
+  assert.deepEqual(rows.map(r => r.flow), [undefined, -5, -10, -15], '견준 날짜가 없는 넣은 돈은 버린다')
+  assert.deepEqual(rows[3].flowByOwner, { 본인: -15, 아내: 0, 자녀1: 0, 아버지: 0 })
+  assert.deepEqual(rows.map(r => !!r.holdings), [false, true, true, true], '종목 수량은 마지막 3건에만')
+  assert.deepEqual(rows[3].holdings, H)
+  assert.match(sd, /entry\.flow = Math\.round\(holdingsFlowKRW\(prev\.holdings, rows, null\)\);/, '앱 기록이 넣은 돈을 남긴다')
 }
 console.log('test_viz_extras: OK')

@@ -175,6 +175,17 @@ function etfIdentity(holding){
   if(jp) name=(typeof stockShortName==='function'&&stockShortName(ticker))||etfJpCleanName(name)||ticker;
   return {ticker,name:name||ticker,kr,jp,showTicker:!kr&&!!name&&name!==ticker};
 }
+// 수집·시도 시각(ISO 원문) → 이 기기 시각 'YYYY-MM-DD HH:MM' — 예전엔 '2026-12-03T07:12:45.123Z' 원문 그대로였다(2026-12-10).
+// 날짜만 적힌 값은 그대로(UTC 자정으로 읽어 09:00 이 붙지 않게). toISOString 은 쓰지 않는다(KST 하루 밀림).
+function etfLocalTime(v){
+  const t=String(v||''); if(/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  const d=new Date(t); if(!t||!Number.isFinite(d.getTime())) return t;
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+// 글 속에서 종목을 부르는 이름 — 표의 주값과 같게(국내·일본 = 회사명, 미국 = 티커). 예전엔 제목만 'APPLE INC' 처럼 공시 이름이라
+// 같은 화면에서 AAPL·Apple·APPLE INC 가 섞여 보였다(2026-12-10).
+function etfIdentityLabel(identity){ return identity.kr||identity.jp?identity.name:(identity.ticker||identity.name); }
 function etfJpCleanName(raw){
   const s=String(raw||'').replace(/\s*\(.*$/,'').replace(/,?\s*(?:&\s*)?(?:HOLDINGS,?\s*INC\.?|CORPORATION|CORP\.?|CO\.,\s*LTD\.?|LTD\.?|INC\.?)\s*$/i,'').trim();
   return /[a-z]/.test(s)?s:s.toLowerCase().replace(/(^|[\s&-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
@@ -225,7 +236,7 @@ function etfExposureParts(o, identity){
   const approximate=o.uncertain.length>0,scale=Math.max(100,o.totalPct||0),unknownIndirect=approximate&&!o.routes.length;
   const indirectLabel=unknownIndirect?'미확인':etfPct(o.indirectPct),totalLabel=unknownIndirect&&o.exposure===0?'미확인':etfPct(o.totalPct);
   const summary=`<div class="etf-exposure-head"><b>${cbOwnerTag(o.owner)}</b><span>전체 포트 ${o.valid?cbDisp(o.total):'—'}</span></div>
-        <div class="etf-exposure-total"><strong>${totalLabel}</strong><span>전체 포트에서 ${cbEsc(identity.name)} 비중${approximate?' · 확인 자료 기준':''}</span></div>
+        <div class="etf-exposure-total"><strong>${totalLabel}</strong><span>전체 포트에서 ${cbEsc(etfIdentityLabel(identity))} 비중${approximate?' · 확인 자료 기준':''}</span></div>
         <div class="etf-exposure-bar" role="img" aria-label="${cbEsc(o.owner)} 전체 포트 대비 직접 ${etfPct(o.directPct)}, ETF 간접 ${indirectLabel}${approximate?', 불완전한 ETF 자료 포함':''}"><i class="etf-direct" style="width:${o.valid?o.directPct/scale*100:0}%"></i><i class="etf-indirect" style="width:${o.valid?o.indirectPct/scale*100:0}%"></i></div>
         <div class="etf-exposure-legend"><span><i class="etf-direct"></i>직접 <b>${etfPct(o.directPct)}</b></span><span><i class="etf-indirect"></i>ETF 간접 <b>${indirectLabel}</b></span>${o.valid&&o.totalPct<=100?`<span class="etf-other">${approximate?'그 외·미확인':'나머지'} ${etfPct(100-o.totalPct)}</span>`:''}</div>
         ${o.valid&&o.totalPct>100?'<p class="etf-caption">명목 노출이 전체 포트 100%를 초과합니다. 막대는 총 노출에 맞춰 표시합니다.</p>':''}
@@ -244,14 +255,14 @@ function etfExpPopHtml(ticker,holding){
   const parts=etfExposureParts(pop,identity);
   return `<div class="modal-overlay active etf-exp-pop-overlay" id="etf-exp-pop">
       <div class="modal-content etf-exp-pop" role="dialog" aria-modal="true" aria-labelledby="etf-exp-pop-title">
-        <div class="etf-exp-pop-head"><b id="etf-exp-pop-title">${cbEsc(identity.name)} · ${cbEsc(pop.owner)}의 포트폴리오 비중</b><button type="button" class="modal-close etf-exp-pop-close" onclick="etfExpClose()" aria-label="닫기">×</button></div>
+        <div class="etf-exp-pop-head"><b id="etf-exp-pop-title">${cbEsc(etfIdentityLabel(identity))} · ${cbEsc(pop.owner)}의 포트폴리오 비중</b><button type="button" class="modal-close etf-exp-pop-close" onclick="etfExpClose()" aria-label="닫기">×</button></div>
         <div class="etf-exp-pop-body">${parts.summary}<div class="etf-exp-pop-sub">금액·ETF별 계산</div>${parts.details}</div>
         <div class="etf-exp-pop-foot">간접 비중 = ETF 평가액 × 그 ETF 안의 공시 비중 ÷ 전체 포트 평가액 · 바깥을 누르거나 Esc 로 닫기</div>
       </div></div>`;
 }
 function etfExposureHtml(ticker,holding){
   const identity=etfIdentity(holding||{t:ticker}),owners=etfExposure(ticker);
-  return `<div class="etf-section-title"><b>${cbEsc(identity.name||'종목 선택')} · 소유주별 포트폴리오 비중</b><span>전체 포트폴리오와 종목 내 보유 비율 · 카드를 누르면 계산 내역</span></div>
+  return `<div class="etf-section-title"><b>${cbEsc(etfIdentityLabel(identity)||'종목 선택')} · 소유주별 포트폴리오 비중</b><span>전체 포트폴리오와 종목 내 보유 비율 · 카드를 누르면 계산 내역</span></div>
     <div class="etf-exposure-grid">${owners.map(o=>{
       const parts=etfExposureParts(o,identity);
       return `<button type="button" class="etf-owner-exposure" data-exposure-owner="${cbEsc(o.owner)}" aria-haspopup="dialog" onclick="etfExpOpen(this.dataset.exposureOwner)">${parts.summary}
@@ -326,7 +337,7 @@ function cbRenderEtfExplorer(){
     ${etfOverlapHtml(m)}</div>
     <section class="cb-panel etf-network" id="etf-network"></section><div id="etf-exp-pop-host"></div>
     ${etfInspectionHtml(m.funds)}
-    <details class="cb-panel etf-method"><summary>출처·갱신 주기·변경 이력 기준</summary><p>출처 ${cbEsc(m.entry?.source||'미조회')}${link?` · <a href="${link}" target="_blank" rel="noopener noreferrer">운용사 원문 ↗</a>`:''} · 마지막 수집 ${cbEsc(m.entry?.fetchedAt||'기록 없음')} · 마지막 시도 ${cbEsc(m.entry?.lastAttempt||'기록 없음')}</p><p>한국·미국 장 마감 후 평일 두 차례 수집을 시도합니다(KST 18:30, 다음 날 07:30). 페이지를 열 때마다 원본을 다시 조회합니다(점검 ETF 는 행의 재조회 버튼으로 개별 조회). 국내는 FunETF, 해외는 지원 운용사와 대체 출처를 확인합니다. 실패하거나 기준일이 이전이면 마지막 정상 자료를 유지합니다. 화면 조회 이력은 현재 세션에, 정기 수집 이력은 서버에 보관합니다. 액티브 ETF는 2평일, 그 외는 5평일을 넘으면 지연으로 표시합니다(거래소 휴일 미반영). 기준일이 없으면 최신 여부를 확정하지 않습니다.</p><p>최근 30개 출처·기준일별 관찰 기록을 보관합니다. 같은 기준일의 수정 공시는 교체하며 과거 이력을 소급 생성하지 않습니다. 같은 출처의 전체 목록끼리만 편입·편출을 판정합니다. 비중 변화에는 가격 움직임도 포함되므로 실제 매매량·매매 시점을 뜻하지 않습니다. 파생·레버리지 ETF의 주식 목록은 전체 경제적 노출과 다를 수 있습니다.</p></details>`;
+    <details class="cb-panel etf-method"><summary>출처·갱신 주기·변경 이력 기준</summary><p>출처 ${cbEsc(m.entry?.source||'미조회')}${link?` · <a href="${link}" target="_blank" rel="noopener noreferrer">운용사 원문 ↗</a>`:''} · 마지막 수집 ${cbEsc(m.entry?.fetchedAt?etfLocalTime(m.entry.fetchedAt):'기록 없음')} · 마지막 시도 ${cbEsc(m.entry?.lastAttempt?etfLocalTime(m.entry.lastAttempt):'기록 없음')}</p><p>한국·미국 장 마감 후 평일 두 차례 수집을 시도합니다(KST 18:30, 다음 날 07:30). 페이지를 열 때마다 원본을 다시 조회합니다(점검 ETF 는 행의 재조회 버튼으로 개별 조회). 국내는 FunETF, 해외는 지원 운용사와 대체 출처를 확인합니다. 실패하거나 기준일이 이전이면 마지막 정상 자료를 유지합니다. 화면 조회 이력은 현재 세션에, 정기 수집 이력은 서버에 보관합니다. 액티브 ETF는 2평일, 그 외는 5평일을 넘으면 지연으로 표시합니다(거래소 휴일 미반영). 기준일이 없으면 최신 여부를 확정하지 않습니다.</p><p>최근 30개 출처·기준일별 관찰 기록을 보관합니다. 같은 기준일의 수정 공시는 교체하며 과거 이력을 소급 생성하지 않습니다. 같은 출처의 전체 목록끼리만 편입·편출을 판정합니다. 비중 변화에는 가격 움직임도 포함되므로 실제 매매량·매매 시점을 뜻하지 않습니다. 파생·레버리지 ETF의 주식 목록은 전체 경제적 노출과 다를 수 있습니다.</p></details>`;
   etfRefreshResults();
   if(focus){const el=document.getElementById(focus);el?.focus({preventScroll:true});if(typeof selection==='number'&&el?.type==='search')el.setSelectionRange(selection,selection);}
 }

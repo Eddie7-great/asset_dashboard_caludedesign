@@ -78,8 +78,8 @@ function cbCls(i){
 // ── 실제 투자 국가(2026-12-08 Eddie 결정) ──
 // 비중을 보여 주는 곳(자산 관리 '어디에 담겨 있나'·홈 자산 배분·리밸런싱·목표의 자산군 연결·시뮬레이터)은
 // 상장된 곳(cbCls)이 아니라 ETF 가 실제로 담은 회사의 나라로 나눈다. 원화로 산 S&P500 ETF 는 미국 주식.
-// 국기(거래 통화)·세금(finSellKind — 국내 상장 해외 ETF 는 세법상 국내 상품)·결산 기록(reportBuildEntry ↔ build_month_entry)·
-// 스트레스 테스트는 cbCls 그대로다.
+// 결산 기록(reportBuildEntry ↔ build_month_entry)과 리스크 스트레스 테스트(cbStressRun, 2026-12-10)도 실제 투자 국가다.
+// 국기(거래 통화)·세금(finSellKind — 국내 상장 해외 ETF 는 세법상 국내 상품)은 cbCls(상장된 곳) 그대로다.
 // 순서: ① 구성 자료가 있으면 담은 종목 비율대로(티커 모양 6자리=한국, 4자리=일본, 영문=미국 — 미국 상장 ADR 은 미국)
 //       ② 채권·현금·못 정한 몫과 자료 없는 ETF 는 이름(미국·S&P·나스닥 / 일본·닛케이·TOPIX) ③ 그래도 모르면 상장된 곳.
 const CB_CTY_US = /미국|S&P|나스닥|NASDAQ|다우존스|필라델피아/i;
@@ -196,9 +196,9 @@ function cbDivIncomeKRW(i){
 // ISA 공제는 소유주·연도 단위라서 종목별로 나눠 계산할 수 없다 —
 // 소유주별 ISA 배당 총액에서 공제를 먼저 뺀 뒤 세금을 종목에 배당수입 비례로 나눈다.
 const CB_FIN_INCOME_THRESHOLD = _taxRuleValue('dividend.comprehensiveIncomeThresholdKrw',20_000_000);
-function cbDivTaxInfo(acc){
+function cbDivTaxInfo(acc, usListed){
   return (typeof getAccountDivTaxInfo==='function')
-    ? getAccountDivTaxInfo(acc)
+    ? getAccountDivTaxInfo(acc, usListed)
     : { type:'일반', normalRate:_taxRuleValue('dividend.generalWithholdingCombinedRate',0.154), exempt:0, label:'일반계좌' };
 }
 // entries: [{owner, acc, gross, ref}] → script.js의 단일 세금 엔진을 사용한다.
@@ -1431,7 +1431,9 @@ function cbHomeYtd(ownerF, todayKey){
 }
 // 투자자산 추이 그래프 — 매일 기록(cbInvestTrend)을 면 그래프로. 들어갈 때 선이 왼쪽부터 그려지고, 마우스를 올리면 십자선.
 function cbDashTrendSvg(pts){
-  const W=820, H=236, pt=12, pb=26, pr=14;
+  // 휴대폰(≤768px)은 그림 폭을 화면 폭에 맞춰 그린다 — 820 폭 그림을 340px 남짓으로 줄이면 눈금 글자가 5px 쯤으로 작아졌다(2026-12-10).
+  const narrow=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width:768px)').matches;
+  const W=narrow?Math.max(300,Math.min(728,(Number(window.innerWidth)||390)-40)):820, H=narrow?200:236, pt=12, pb=26, pr=14;
   const vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs);
   const span=(mx-mn)||Math.max(Math.abs(mx)*0.02,10000);
   const step=cbNiceStep(span*1.25/4);
@@ -1439,7 +1441,7 @@ function cbDashTrendSvg(pts){
   const ticks=cbAxisTicks(lo,hi,step), pl=cbAmtAxisPad(ticks,CB_LINE_PAD.l);
   const X=k=>pl+(pts.length>1?k/(pts.length-1):0)*(W-pl-pr), Y=v=>pt+(hi-v)/((hi-lo)||1)*(H-pt-pb);
   const line=pts.map((p,k)=>(k?'L':'M')+X(k).toFixed(1)+','+Y(p.v).toFixed(1)).join('');
-  const xt=cbPerfTickIdx(pts.length,6).map(k=>`<text x="${X(k).toFixed(1)}" y="${H-6}" text-anchor="${k===0?'start':k===pts.length-1?'end':'middle'}" class="pro-ax">${cbProMd(pts[k].date)}</text>`).join('');
+  const xt=cbPerfTickIdx(pts.length,narrow?4:6).map(k=>`<text x="${X(k).toFixed(1)}" y="${H-6}" text-anchor="${k===0?'start':k===pts.length-1?'end':'middle'}" class="pro-ax">${cbProMd(pts[k].date)}</text>`).join('');
   const last=pts[pts.length-1], first=pts[0];
   window._cbProCharts.home={W,H,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
     pts:pts.map((p,k)=>({x:X(k),y:Y(p.v)})),
@@ -1504,6 +1506,9 @@ function cbRenderDash(){
   // 평가손익 % 의 분모는 보유 목록 숫자 카드와 같은 '매입금액(현금·취득가 미상 제외)'이다.
   const costReal = rows.reduce((s,r)=>s+(r.i.grp==='현금'||r.i.costUnknown?0:r.cost),0), costTot = costReal || 1;
   const divAnnual = rows.reduce((s,r)=>s+cbDivIncomeKRW(r.i),0);
+  // 배당 '수익률' 분모 = 현금을 뺀 투자자산(배당 화면 cbDivKpis '지금 가격 대비'와 같은 값 — 예전 홈은 현금까지 넣어 더 낮게 보였다, 2026-12-10).
+  // 이름표는 짧게 '수익률' — '지금 가격 대비'는 1366~1599px 여섯 칸 폭에서 두 줄이 되어 지표 줄 전체가 높아진다.
+  const divBase = rows.filter(r=>r.i.grp!=='현금').reduce((s,r)=>s+r.val,0);
   // 로딩 화면이 시세까지만 기다리므로 배당 조회가 끝나기 전에 홈이 보일 수 있다 — 그동안은 '확인 중'이라고 밝힌다.
   const divPending = cbSnapDivCoverage(rows).status==='pending';
   const risk = cbRisk(ownerF);
@@ -1544,9 +1549,9 @@ function cbRenderDash(){
       viz:ytd?cbVizLine(ytd.line,{ref:ytd.spLine,zero:true,area:false}):'',
       left:ytd?`S&amp;P <b class="cb-num">${ytd.sp!=null?cbPct(ytd.sp):'—'}</b>`:'월말 기록 2달부터',
       right:ytd?`${Number(ytd.from.slice(5))}월부터`:''},
-    {key:'div',label:'12개월 배당',tip:'지금 보유를 1년 들고 있으면 받을 세전 배당 추정입니다(배당 화면과 같은 값). 막대 = 달마다 받을 배당.',value:divPending?'확인 중…':cbDisp(divAnnual),countUp:!divPending,go:"switchView('divm')",
+    {key:'div',label:'12개월 배당',tip:'지금 보유를 1년 들고 있으면 받을 세전 배당 추정입니다(배당 화면과 같은 값). 수익률 = 배당 ÷ 현금 뺀 투자자산(배당 화면 \'지금 가격 대비\'). 막대 = 달마다 받을 배당.',value:divPending?'확인 중…':cbDisp(divAnnual),countUp:!divPending,go:"switchView('divm')",
       viz:divCal?cbVizCols(divCal.monthAmt,{color:'var(--div-bar)',hi:[new Date().getMonth()]}):'',
-      left:divPending?'':`월 ${shortWon(divAnnual/12)}`,right:!divPending&&nw>0?`수익률 ${(divAnnual/nw*100).toFixed(2)}%`:''},
+      left:divPending?'':`월 ${shortWon(divAnnual/12)}`,right:!divPending&&divBase>0?`수익률 ${(divAnnual/divBase*100).toFixed(2)}%`:''},
     {key:'risk',label:'리스크 점수',tip:'기본 100점에서 경고 −20 · 주의 −10을 뺀 점수입니다(리스크 화면과 같은 값). 눈금은 50·75점(주의·안정 경계).',value:String(risk.score),unit:'/ 100',countUp:true,from:100,go:"switchView('risk2')",
       tone:risk.provisional?'color:var(--lab)':`color:${risk.color||'var(--tx)'}`,
       viz:cbVizMeter(risk.score,100,{color:risk.provisional?'var(--t3)':(risk.color||'var(--acc)'),marks:[50,75]}),
@@ -1596,7 +1601,7 @@ function cbDashOwner(o){
 }
 // Mobile summaries keep the important values visible; details expand in place.
 function cbMobileHoldings(rows,query='',onSearch='cbAssetSearch'){
-  return '<section class="cb-mobile-holdings cb-panel"><h3>보유 자산 내역 <small>'+rows.length+'종목</small></h3><label class="sr-only" for="cb-mobile-search">보유 종목 검색</label><input id="cb-mobile-search" type="search" placeholder="티커·종목명 검색…" value="'+cbEsc(query)+'" oninput="'+onSearch+'(this.value)"><div class="cb-mobile-holdings-labels"><span>종목</span><span>평가금액 · 수익률</span></div>'+rows.map(r=>{
+  return '<section class="cb-mobile-holdings cb-panel"><h3>보유 자산 내역 <small>'+rows.length+'종목</small></h3><label class="sr-only" for="cb-mobile-search">보유 종목 검색</label><input id="cb-mobile-search" type="search" placeholder="티커·종목명 검색…" value="'+cbEsc(query)+'" oninput="'+onSearch+'(this.value)"><div class="cb-mobile-holdings-labels"><span>종목</span><span>평가액 · 수익률</span></div>'+rows.map(r=>{
     const qty=r.i.grp==='현금'?'예수금':Number(r.qty||0).toLocaleString('ko-KR',{maximumFractionDigits:6})+(r.i.grp==='가상화폐'?'개':r.i.unit||'주');
     return `<details class="cb-mobile-holding"><summary><span class="cb-mobile-asset"><b>${cbEsc(r.title)}</b><small>${cbEsc(r.i.owner)} · ${cbEsc(r.subTitle||r.cl.label)}</small></span><span class="cb-mobile-value"><b>${cbDisp(r.val)}</b><small style="${cbGainStyle(r.gainPct,r.gainPct==null)}">${r.gainPct==null?'—':cbPct(r.gainPct)} <span aria-hidden="true">⌄</span></small></span></summary><dl><div><dt>보유수량</dt><dd>${cbEsc(qty)}</dd></div><div><dt>평균단가</dt><dd>${r.i.grp==='현금'?'—':r.i.costUnknown?'취득가 미상':cbFmtNative(r.avgNative,r.i.cur)}</dd></div><div><dt>현재가</dt><dd>${r.i.grp==='현금'?'—':cbFmtNative(r.i.curP,r.i.cur)}</dd></div><div><dt>평가손익</dt><dd style="${cbGainStyle(r.gain,r.i.costUnknown||r.i.grp==='현금')}">${r.i.grp==='현금'?'—':r.i.costUnknown?'산정 제외':cbSignDisp(r.gain)}</dd></div></dl></details>`;
   }).join('')+(rows.length?'':'<p class="fin-empty">검색 결과가 없습니다.</p>')+'</section>';

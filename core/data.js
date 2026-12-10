@@ -45,16 +45,69 @@ function curRate(cur){
 // 예전 보유 목록·비중 지도는 금을 '수량 × 단위 배수 × (1g 시세 || curP)'로 따로 셌다 — curP 는 이미 단위당 원화라
 //   금 시세를 못 받은 날엔 '돈' 단위 금이 3.75배(kg 은 1000배)로 부풀었다. 가상화폐·금·현금은 원화 단가를 먼저
 //   반올림한 뒤 수량을 곱해 수량이 많은 코인은 수천 원씩 다른 화면과 어긋났다. 반올림은 표시할 때만 한다.
-// 가상화폐(cur=USD)는 현재가는 USD, 평단가는 원화(1,000만 이상) 또는 USD(1,000만 미만)로 저장된다 — 종목 통화로 맞춘다.
+// 가상화폐(cur=USD)는 현재가는 USD, 평단가는 원화 또는 USD 로 저장된다 — 종목 통화로 맞춘다.
+// 원화: avgKRW:true(2026-12-10 부터 입력 창·표 고치기·매수 창이 원화로 받아 이 표식을 단다) 또는 1,000만 이상(예전 기록).
+// 표식 없는 1,000만 미만은 예전처럼 달러다 — 예전엔 원화 300만 원을 적어도 300만 달러로 읽혔다.
 const CRYPTO_KRW_AVG_THRESHOLD = 10000000;
+function assetCryptoAvgKRW(i){
+  return !!(i && i.grp==='가상화폐' && String(i.cur||'').toUpperCase()==='USD' && (i.avgKRW===true || (Number(i.avgP)||0)>=CRYPTO_KRW_AVG_THRESHOLD));
+}
 function assetAvgNative(i){
   const avg = Number(i && i.avgP) || 0;
-  if (i && i.grp==='가상화폐' && String(i.cur||'').toUpperCase()==='USD' && avg>=CRYPTO_KRW_AVG_THRESHOLD) return avg / curRate('USD');
+  if (assetCryptoAvgKRW(i)) return avg / curRate('USD');
   return avg;
 }
 function assetValueKRW(i){ return (Number(i && i.qty)||0) * (Number(i && i.curP)||0) * curRate(i && i.cur); }
 function assetCostKRW(i){ return !i || i.costUnknown ? 0 : (Number(i.qty)||0) * assetAvgNative(i) * curRate(i.cur); }
 function assetGainKRW(i){ return !i || i.grp==='현금' || i.costUnknown ? 0 : assetValueKRW(i) - assetCostKRW(i); }
+// ── 넣은 돈 — 두 시점 보유의 차이(2026-12-10 고침, 단일 출처) ──
+// 월말 결산(reportHoldingDiff)과 성과의 매일 기록(updateNetWorthSnapshot ↔ 배치 build_entry 의 holdings_flow_krw)이 이것만 쓴다.
+// 줄(소유주·증권사·계좌·티커)마다 수량이 바뀐 만큼만 돈이 오간 것으로 본다. 예전엔 매입원가의 차이를 그대로 넣은 돈으로 세어
+// 팔면 판 이익만큼 '값이 내린 몫'이 되고(원가만 빠지는데 판 돈은 현금에 다 들어온다), 환율이 오르면 달러 원가가 커진 만큼 '넣은 돈'이 됐다.
+//  - 수량 그대로 → 0. 환율이 움직이거나 평균단가를 고쳐도 돈이 오간 것이 아니다.
+//  - 수량이 늘면(산 것·입금) → 늘어난 매입원가. 앞 시점 원가는 지금 원가 환율(x)로 고쳐 뺀다(x 가 없는 지난 기록은 그대로).
+//  - 수량이 줄면(판 것) → 줄어든 수량 × 한 단위 값(두 시점 평균, 한쪽만 있으면 그쪽) — 판 돈의 추정이다. 현금은 원가 = 값이라 늘 때와 같은 식.
+//  - 원가가 그대로인데 수량만 바뀌면 분할·병합 → 0. 취득가 미상(u) 줄은 늘 때도 한 단위 값으로 센다.
+// 줄 모양 {o,b,a,t,g,q,c(원가 원화),v(평가액 원화),x(원가 환율),u(취득가 미상)} — 월말 보관 holdings 와 같다.
+// 원가 환율: 매입원가를 원화로 바꾼 환율. 가상화폐 원화 평단(assetCryptoAvgKRW)은 원가가 이미 원화라 1.
+function assetCostRate(i){ return assetCryptoAvgKRW(i) ? 1 : curRate(i && i.cur); }
+function assetHoldingRow(i){
+  return {o:i.owner||'본인',b:String(i.broker||''),a:String(i.acc||''),t:String(i.tkr||''),g:cbCls(i),q:Number(i.qty)||0,
+    c:Math.round(assetCostKRW(i)),v:Math.round(assetValueKRW(i)),x:assetCostRate(i),u:!!i.costUnknown};
+}
+// 같은 줄이 둘 이상이면 더해서 한 줄로 본다(티커는 거래소 접미사를 떼고 맞춘다 — 앱은 005930 을 005930.KS 로 고쳐 쓴다).
+function holdingRowsByKey(list, ownerF){
+  const out=new Map();
+  (Array.isArray(list)?list:[]).forEach(h=>{
+    if(!h||(ownerF&&h.o!==ownerF)) return;
+    const k=[h.o,h.b,h.a,cbStrip(h.t)].join('\u001f'), s=out.get(k);
+    if(!s){ out.set(k,Object.assign({},h,{q:Number(h.q)||0,c:Number(h.c)||0,v:Number(h.v)||0})); return; }
+    s.q+=Number(h.q)||0; s.c+=Number(h.c)||0; s.v+=Number(h.v)||0; s.u=!!(s.u||h.u);
+  });
+  return out;
+}
+function holdingRowRate(p, c){ return p&&c&&p.x>0&&c.x>0?c.x/p.x:1; }
+function holdingRowSplit(p, c){
+  if(!p||!c||p.u||c.u||p.g==='cash') return false;
+  const pc=Number(p.c)||0, r=holdingRowRate(p,c);
+  return pc>0&&Math.abs((Number(c.c)||0)-pc*r)<=Math.max(1,pc*r*0.005);
+}
+function holdingRowFlow(p, c){
+  const pq=p?Number(p.q)||0:0, cq=c?Number(c.q)||0:0;
+  if(Math.abs(cq-pq)<=1e-9*Math.max(1,Math.abs(pq),Math.abs(cq))||holdingRowSplit(p,c)) return 0;
+  const cash=(p||c).g==='cash', unknown=!!((p&&p.u)||(c&&c.u));
+  if((cq>pq||cash)&&!unknown) return (c?Number(c.c)||0:0)-(p?(Number(p.c)||0)*holdingRowRate(p,c):0);
+  const unit=h=>h&&Number(h.q)>0?(Number(h.v)||0)/Number(h.q):null, pu=unit(p), cu=unit(c);
+  return (cq-pq)*(pu!=null&&cu!=null?(pu+cu)/2:cu!=null?cu:pu!=null?pu:0);
+}
+// 매일 기록에서 종목 수량(holdings)을 남기는 마지막 기록 수 — 넣은 돈을 셀 앞 기록만 있으면 된다(배치 NW_HOLDINGS_KEEP 와 같은 값).
+const NW_HOLDINGS_KEEP = 3;
+function holdingsFlowKRW(prevRows, curRows, ownerF){
+  const prev=holdingRowsByKey(prevRows,ownerF), cur=holdingRowsByKey(curRows,ownerF);
+  let flow=0;
+  new Set([...prev.keys(),...cur.keys()]).forEach(k=>{ flow+=holdingRowFlow(prev.get(k),cur.get(k)); });
+  return flow;
+}
 // 짧은 금액 표기 — 한 벌(2026-11-25). 배당 막대 위 금액·현금 흐름 구성 목록이 같은 모양을 쓴다.
 // 1억 이상 '1억 2,500만', 100만 이상 '1,234만', 1만 이상 '26.5만'(소수 한 자리), 그 밖 '8,000원'.
 // 예전엔 배당 화면(cbDivShortWon)과 현금 흐름(cfShortWon)이 따로 있어 같은 26.5만 원이 '26.5만'·'27만'으로 달리 보였다.

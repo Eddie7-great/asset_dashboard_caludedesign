@@ -162,6 +162,7 @@
       dividend: {
         generalWithholdingNationalRate: 0.14,
         generalWithholdingCombinedRate: 0.154,
+        usTreatyWithholdingRate: 0.15,
         comprehensiveIncomeThresholdKrw: 20_000_000,
         highDividendSeparateTaxActive: year >= 2026 && year <= 2029,
         highDividendSeparateTaxModeled: false,
@@ -236,12 +237,13 @@
         ],
         assumptions: [
           '국내 일반 배당은 소득세 14%와 개인지방소득세를 합친 15.4% 원천징수로 단순 계산합니다.',
+          '미국 상장 종목의 일반계좌 배당은 미국에서 뗀 15%(한미 조세조약 제한세율, W-8BEN 제출 가정)로 끝나는 것으로 계산합니다. 국내 세율 14%보다 높아 국내에서 더 떼지 않기 때문이며, 금융소득이 2천만원을 넘으면 종합과세로 더 낼 수 있습니다.',
           'ISA는 계좌 유지기간 전체 손익을 알 수 없어, 일반형 200만원을 소유주별 연간 예상 배당에 적용한 현금흐름 참고치로만 계산합니다.',
           '금융소득 종합과세 근접도는 앱에 등록된 일반계좌 배당만 합산합니다.',
         ],
         exclusions: [
           '예·적금 이자, 채권 이자, 앱 밖의 배당과 다른 금융소득은 포함하지 않습니다.',
-          '해외 배당의 현지 원천징수, 외국납부세액공제, 금융상품별 배당소득 계산 차이는 반영하지 않습니다.',
+          '미국 외 해외 배당의 현지 원천징수, 종합과세 때의 외국납부세액공제, 금융상품별 배당소득 계산 차이는 반영하지 않습니다.',
           '실제 ISA 비과세 한도는 매년이 아니라 계좌 유지기간 전체의 최종 순소득에 적용되며 금융회사가 만기·해지 시 정산합니다.',
           'ISA 서민·농어민형 400만원 자격과 계좌 내 전체 이자·배당·매매손익은 자동 판정하지 않습니다.',
           year >= 2026
@@ -302,7 +304,7 @@
         assumptions: [
           '증여재산공제 사용액은 배우자·직계존속·직계비속·기타 친족 등 관계별로 각 증여일 전 10년 내 공제받은 금액을 확인해 입력합니다.',
           '증여세 과세가액 합산은 동일 증여자 기준이며, 증여자가 직계존속이면 그 배우자를 포함하고 종전 증여 과세가액 합계가 1천만원 이상인 경우를 전제로 합니다.',
-          '자녀 정기증여 현재가치는 법령의 연도별 정기금 평가를 월말 동일액 납입으로 근사해 연 3%를 월이율로 나눠 계산합니다.',
+          '자녀 정기증여 현재가치는 법령의 연도별 정기금 평가대로 해마다 받을 금액(월 × 12)을 (1 + 연 3%)^경과연수로 나눠 더하고, 첫해 금액은 할인하지 않는 보수적인 해석을 씁니다.',
           '미래 계획 기간에도 현재 규칙이 유지된다는 가정으로 규모만 비교합니다.',
         ],
         exclusions: [
@@ -453,7 +455,7 @@
     }
     if (scope === 'dividend') {
       return [
-        `일반계좌 원천징수 ${formatPct(values.dividend.generalWithholdingCombinedRate)}`,
+        `일반계좌 원천징수 ${formatPct(values.dividend.generalWithholdingCombinedRate)} · 미국 상장 ${formatPct(values.dividend.usTreatyWithholdingRate)}`,
         `금융소득 종합과세 기준 ${formatKrw(values.dividend.comprehensiveIncomeThresholdKrw)}`,
         `ISA 유지기간 정산: 일반형 ${formatKrw(values.isa.generalExemptionKrw)} 비과세 · 초과 ${formatPct(values.isa.separateTaxCombinedRate)} · 화면은 연간 현금흐름 근사`,
         values.dividend.highDividendSeparateTaxActive

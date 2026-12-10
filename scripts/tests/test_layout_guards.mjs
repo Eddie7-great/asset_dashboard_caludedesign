@@ -167,10 +167,11 @@ const RENDER_FILES = ['cobalt.js', 'finance.js', 'script.js']
 {
   const css = read('workspace-ui.css')
   const phone = css.slice(css.indexOf('/* ===== 휴대폰 핵심만'))
-  const i = phone.indexOf('#view-holdings .pro-kpis.holdings-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}')
-  assert.ok(i > 0, '휴대폰 보유 지표 두 칸 규칙이 없다')
+  // 계좌별(acct2)도 같은 지표 줄이라 같은 규칙(2026-12-10 — 세 칸 120px 에 금액이 겹쳤다)
+  const i = phone.indexOf('#view-holdings .pro-kpis.holdings-kpis,#view-acct2 .pro-kpis.holdings-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}')
+  assert.ok(i > 0, '휴대폰 보유·계좌별 지표 두 칸 규칙이 없다')
   assert.ok(i < phone.indexOf('\n}'), '휴대폰(≤768px) 블록 안에 있어야 한다')
-  assert.ok(phone.includes('#view-holdings .pro-kpis.holdings-kpis>.pro-kpi[data-k="day"]{border-left:1px solid var(--bd)}'), '두 칸 사이 세로선')
+  assert.ok(phone.includes('#view-holdings .pro-kpis.holdings-kpis>.pro-kpi[data-k="day"],#view-acct2 .pro-kpis.holdings-kpis>.pro-kpi[data-k="day"]{border-left:1px solid var(--bd)}'), '두 칸 사이 세로선')
 }
 
 console.log('PASS: 레이아웃 폭 제약·CDN 가드·키보드 활성화 정적 검사')

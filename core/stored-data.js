@@ -255,13 +255,11 @@ function _normalizeReportArchive(raw){
     if(!e||typeof e!=='object'||!_isStoredDateKey(e.date)||String(e.date).slice(0,7)!==ym)return;
     const total=num(e.total); if(total===null)return;
     const row={ym,date:String(e.date),schemaV:1,total,byOwner:numMap(e.byOwner),cls:{},pl:{},goals:[]};
+    // 자산군 기준(2026-12-08 실제 투자 국가) — 빼면 지난 결산이 상장된 곳 기준으로 읽혀 지금 ETF 구성으로 다시 나뉘고, 앱이 저장할 때 지워진다.
+    if(e.clsBasis==='country')row.clsBasis='country';
     if(e.cls&&typeof e.cls==='object')Object.keys(e.cls).slice(0,8).forEach(k=>{row.cls[_boundedStoredText(k,24)]=numMap(e.cls[k]);});
     if(e.pl&&typeof e.pl==='object')Object.keys(e.pl).slice(0,8).forEach(k=>{const c=num(e.pl[k]?.cost),g=num(e.pl[k]?.gain);if(c!==null&&g!==null)row.pl[_boundedStoredText(k,24)]={cost:c,gain:g};});
-    if(Array.isArray(e.holdings))row.holdings=e.holdings.slice(0,400).map(h=>{
-      if(!h||typeof h!=='object')return null;
-      const q=num(h.q),c=num(h.c),v=num(h.v); if(q===null||c===null||v===null)return null;
-      return {o:_boundedStoredText(h.o,24),b:_boundedStoredText(h.b,60),a:_boundedStoredText(h.a,60),t:_boundedStoredText(h.t,40),n:_boundedStoredText(h.n,120),g:_boundedStoredText(h.g,12),q,c,v,u:h.u===true};
-    }).filter(Boolean);
+    if(Array.isArray(e.holdings))row.holdings=_normalizeHoldingRows(e.holdings).map(h=>Object.assign({n:''},h));
     if(Array.isArray(e.goals))row.goals=e.goals.slice(0,50).map(g=>{
       if(!g||typeof g!=='object')return null;
       const now=num(g.now),target=num(g.target); if(now===null||target===null)return null;
@@ -273,7 +271,7 @@ function _normalizeReportArchive(raw){
 }
 function _normalizeNetWorthRows(rows){
   if(!Array.isArray(rows))return [];
-  return rows.slice(-1000).map(item=>{
+  const out=rows.slice(-1000).map(item=>{
     if(!item||typeof item!=='object'||!_isStoredDateKey(item.date))return null;
     const total=Number(item.total);
     if(!Number.isFinite(total))return null;
@@ -292,6 +290,31 @@ function _normalizeNetWorthRows(rows){
     // 매입원가(2026-12-06) — 이틀의 차이 = 그날 넣거나 뺀 돈. 빠뜨리면 다음 저장 때 배치가 남긴 값까지 지워진다.
     if(owns('cost'))row.cost=_safeStoredNumber(item.cost,{min:0,max:1_000_000_000_000_000});
     if(owns('costByOwner'))row.costByOwner=_normalizeOwnerAmountMap(item.costByOwner);
+    // 넣은 돈(2026-12-10) — 앞 기록(flowFrom)과 견준 그날 넣거나 뺀 돈. 뺀 날은 음수다. holdings 는 마지막 몇 건에만 있다.
+    if(owns('flow')&&Number.isFinite(Number(item.flow))&&_isStoredDateKey(item.flowFrom)){
+      row.flow=_safeStoredNumber(item.flow,{min:-1_000_000_000_000_000,max:1_000_000_000_000_000});
+      row.flowFrom=String(item.flowFrom);
+      if(owns('flowByOwner'))row.flowByOwner=_normalizeOwnerAmountMap(item.flowByOwner);
+    }
+    if(Array.isArray(item.holdings))row.holdings=_normalizeHoldingRows(item.holdings);
+    return row;
+  }).filter(Boolean);
+  const keep=new Set(out.map(r=>r.date).sort().slice(-NW_HOLDINGS_KEEP));
+  out.forEach(r=>{ if(r.holdings&&!keep.has(r.date)) delete r.holdings; });
+  return out;
+}
+// 보유 줄(월말 보관·매일 기록의 holdings) — {o,b,a,t,n,g,q,c,v,x,u}. 숫자가 아닌 수량·원가·값은 그 줄째로 뺀다.
+// x(원가 환율, 2026-12-10)는 있으면 싣는다 — 빼면 앱이 저장할 때 배치가 남긴 값이 지워진다.
+function _normalizeHoldingRows(list){
+  const num=v=>v!==null&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
+  return list.slice(0,400).map(h=>{
+    if(!h||typeof h!=='object')return null;
+    const q=num(h.q),c=num(h.c),v=num(h.v); if(q===null||c===null||v===null)return null;
+    const row={o:_boundedStoredText(h.o,24),b:_boundedStoredText(h.b,60),a:_boundedStoredText(h.a,60),t:_boundedStoredText(h.t,40)};
+    if(h.n!=null)row.n=_boundedStoredText(h.n,120);
+    row.g=_boundedStoredText(h.g,12); row.q=q; row.c=c; row.v=v;
+    const x=num(h.x); if(x!==null&&x>0)row.x=x;
+    row.u=h.u===true;
     return row;
   }).filter(Boolean);
 }

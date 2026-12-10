@@ -74,7 +74,7 @@ function cbDivMonthlyForYear(list, year, netBasis=false){
     lots.forEach(lot=>{
       const qty=Number(lot.qty)||0;
       const gross=events.reduce((sum,ev)=>sum+(Number(ev.amount)||0)*qty*rate,0);
-      if(gross>0) taxEntries.push({owner:lot.owner||x.i.owner,acc:lot.acc,gross,ref:{item:x,events,qty,rate}});
+      if(gross>0) taxEntries.push({owner:lot.owner||x.i.owner,acc:lot.acc,us:divUsListed(x.i),gross,ref:{item:x,events,qty,rate}});
     });
   });
   const allocated=cbDivTaxAllocate(taxEntries).list;
@@ -326,7 +326,7 @@ function cbRenderDiv(){
   // 소유주별 금융소득 게이지는 소유주 필터와 무관하게 가구 전체를 보여준다.
   const divKeyOf = r => r.i.owner + '::' + cbStrip(r.i.tkr);
   const alloc = cbDivTaxAllocate(allRows.map(r=>({
-    owner:r.i.owner, acc:r.i.acc, gross:cbDivIncomeKRW(r.i), key:divKeyOf(r)
+    owner:r.i.owner, acc:r.i.acc, us:divUsListed(r.i), gross:cbDivIncomeKRW(r.i), key:divKeyOf(r)
   })));
   const netByKey = new Map();
   alloc.list.forEach(e=>{
@@ -352,7 +352,7 @@ function cbRenderDiv(){
     const g = growth.value;
     const rate = cbRate(m.i.cur);
     const avgNative = (m.qty>0 && rate>0) ? m.cost/(m.qty*rate) : cbAvgNative(m.i);
-    const accountInfos=Array.from(m.accts.size?m.accts:new Set([m.i.acc])).map(acc=>cbDivTaxInfo(acc));
+    const accountInfos=Array.from(m.accts.size?m.accts:new Set([m.i.acc])).map(acc=>cbDivTaxInfo(acc, divUsListed(m.i)));
     const taxTip=Array.from(new Set(accountInfos.map(info=>info.label))).join(' · ');
     const taxZeroLabel=Array.from(new Set(accountInfos.map(info=>info.type==='연금'?'과세이연':info.type==='ISA'?'공제 적용':'비과세'))).join('·');
     // incomeKRW 는 현재 표시 기준을 따른다 — 캘린더·TOP3·집중도가 모두 이 값을 쓴다.
@@ -449,7 +449,7 @@ function cbRenderDiv(){
       <!-- 칸 폭은 .cb-div-head/.cb-div-row 격자(workspace-ui.css)가 정한다 — 한 칸만 flex:1 이고 나머지가 고정 폭이면
            표가 1110px 를 넘어 오른쪽 세 칸(배당성장·주기·배당락)이 화면 밖으로 밀렸다. 머리글 '종목'은 국기 칸부터 두 칸을 덮는다. -->
       <div class="cb-thead cb-div-head">
-        <span>${cbSortBtn('div','owner','소유주','text')}</span><span class="cb-div-c-name">${cbSortBtn('div','name','종목','text')}</span><span class="r">${cbSortBtn('div','income',`연간 수입 · ${basisLabel}`)}</span><span class="r cb-mobile-secondary">${cbSortBtn('div','tax',`<span data-tip="${cbEsc(divTaxTip)}">배당세</span>`)}</span><span class="r">${cbSortBtn('div','share','<span data-tip="현재 선택된 소유주의 연간 예상 배당 수입에서 해당 종목이 차지하는 비중">배당 비중</span>')}</span><span class="r cb-mobile-secondary">${cbSortBtn('div','yoc','<span data-tip="Yield on Cost(YoC) — 내 평단가 대비 연간 배당금 비율">내 매입가 대비</span>')}</span><span class="r cb-mobile-secondary">${cbSortBtn('div','yld','<span data-tip="지금 주가 대비 연간 배당금 비율 — 오늘 산다면 받는 배당률. 내 매입가 대비보다 낮으면 그동안 주가가 올랐다는 뜻입니다.">시가수익률</span>')}</span><span class="r cb-mobile-secondary">${cbSortBtn('div','cycle','주기','text')}</span>
+        <span>${cbSortBtn('div','owner','소유주','text')}</span><span class="cb-div-c-name">${cbSortBtn('div','name','종목','text')}</span><span class="r">${cbSortBtn('div','income',`연간 수입 · ${basisLabel}`)}</span><span class="r cb-mobile-secondary">${cbSortBtn('div','tax',`<span data-tip="${cbEsc(divTaxTip)}">배당세</span>`)}</span><span class="r">${cbSortBtn('div','share','<span data-tip="현재 선택된 소유주의 연간 예상 배당 수입에서 해당 종목이 차지하는 비중">배당 비중</span>')}</span><span class="r cb-mobile-secondary">${cbSortBtn('div','yoc','<span data-tip="Yield on Cost(YoC) — 내 평단가 대비 연간 배당금 비율">내 매입가 대비</span>')}</span><span class="r cb-mobile-secondary">${cbSortBtn('div','yld','<span data-tip="지금 주가 대비 연간 배당금 비율(세전 — 세전·세후 선택과 상관없음). 내 매입가 대비보다 낮으면 그동안 주가가 올랐다는 뜻입니다.">시가수익률</span>')}</span><span class="r cb-mobile-secondary">${cbSortBtn('div','cycle','주기','text')}</span>
       </div>
       ${cbDivFold(cbSortRows('div',visibleList,{
         owner:x=>cbOwnerRank(x.i.owner), name:x=>x.title||'', income:x=>x.incomeKRW, share:x=>x.incomeKRW, tax:x=>x.taxKRW,

@@ -78,6 +78,17 @@ assert.doesNotMatch(src, /cbHomeLedgerGroups|cbHomeBandHtml|cbTrendChartHtml|cbH
   assert.ok(Math.abs(d[1].r - (-0.05)) < 1e-12)
   const own = plain(ctx.cbDailyTwr(h, '본인'))
   assert.ok(Math.abs(own[0].r - 0.1) < 1e-12 && own[0].flow === 0, '소유주 몫은 costByOwner 로')
+  // 넣은 돈(2026-12-10) — 기록의 flow(앞 기록과 종목 수량을 견준 값)가 바로 앞 기록 것이면 원가 차이 대신 쓴다
+  const f = [
+    { date: '2026-12-10', schemaV: 2, portfolio: 1000, cost: 900 },
+    // 판 날: 원가는 200 줄었지만(판 이익 섞임) 판 돈은 현금으로 들어와 넣은 돈 0 · 값이 2% 오름
+    { date: '2026-12-11', schemaV: 2, portfolio: 1020, cost: 700, flow: 0, flowByOwner: { 본인: 0 }, flowFrom: '2026-12-10' },
+    // 견준 기록이 바로 앞이 아니면(그 사이 기록이 끼었으면) 원가 차이로
+    { date: '2026-12-12', schemaV: 2, portfolio: 1070, cost: 750, flow: 999, flowFrom: '2026-12-10' },
+  ]
+  const fd = plain(ctx.cbDailyTwr(f, null))
+  assert.deepEqual(fd.map(x => x.flow), [0, 50], '판 날의 넣은 돈은 flow(0), 견준 날짜가 다르면 원가 차이')
+  assert.ok(Math.abs(fd[0].r - 0.02) < 1e-12, '판 이익이 \'값이 내린 몫\'으로 새지 않는다(예전 식이면 −16.6%)')
   const st = ctx.cbPerfChainStats([0.1, -0.05, 0.02], 3)
   assert.ok(Math.abs(st.cum - (1.1 * 0.95 * 1.02 - 1)) < 1e-12)
   assert.ok(Math.abs(st.mdd - (-0.05)) < 1e-12, '최대 낙폭은 사슬의 고점 대비')

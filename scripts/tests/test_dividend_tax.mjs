@@ -34,6 +34,7 @@ function extractFunction(source, name) {
 const context = { console, Date, _taxRuleValue: (_path, fallback) => fallback }
 vm.createContext(context)
 // 세율 규칙은 실제 script.js 구현을 그대로 가져와 중복 정의를 만들지 않는다
+vm.runInContext(extractFunction(scriptSource, 'divUsListed'), context)
 vm.runInContext(extractFunction(scriptSource, 'getAccountDivTaxInfo'), context)
 vm.runInContext(extractFunction(scriptSource, 'allocateDividendTax'), context)
 vm.runInContext('const CB_FIN_INCOME_THRESHOLD=20000000;', context)
@@ -49,6 +50,21 @@ const byKey = Object.fromEntries(single.list.map(e => [e.key, e]))
 assert.equal(Math.round(byKey.a.tax), 1_540_000, '일반계좌는 15.4% 원천징수')
 assert.equal(byKey.b.tax, 0, '연금저축은 배당 시점 과세이연이라 세금 0')
 assert.equal(Math.round(byKey.a.net), 8_460_000, '일반계좌 세후 배당')
+
+// ── 미국 상장 종목(달러) 일반계좌 배당은 미국에서 뗀 15% 로 끝난다(2026-12-10) — ISA·연금 구분은 그대로 ──
+{
+  const us = context.cbDivTaxAllocate([
+    { owner: '본인', acc: '일반', us: true, gross: 1_000_000, key: 'u' },
+    { owner: '본인', acc: '일반', gross: 1_000_000, key: 'k' },
+    { owner: '본인', acc: '연금저축', us: true, gross: 1_000_000, key: 'p' },
+  ])
+  const t = Object.fromEntries(us.list.map(e => [e.key, Math.round(e.tax)]))
+  assert.deepEqual(t, { u: 150_000, k: 154_000, p: 0 }, '미국 상장 15% · 국내 15.4% · 연금 과세이연')
+  assert.equal(context.cbDivTaxInfo('일반', true).label, '일반·미국, 15.0%')
+  assert.equal(context.divUsListed({ grp: '주식', cur: 'USD' }), true)
+  assert.equal(context.divUsListed({ grp: '주식', cur: 'KRW', name: 'TIGER 미국S&P500' }), false, '원화로 산 미국 ETF 는 국내 상품(15.4%)')
+  assert.equal(context.divUsListed({ grp: '가상화폐', cur: 'USD' }), false)
+}
 
 // ── ISA 공제는 소유주 단위 ─────────────────────────────
 // 같은 소유주의 ISA 배당 300만 → 200만 공제 후 100만에 9.9% = 99,000원
@@ -163,6 +179,7 @@ const cashContext = {
   alert: () => {},
 }
 vm.createContext(cashContext)
+vm.runInContext(extractFunction(scriptSource, 'divUsListed'), cashContext)
 vm.runInContext(extractFunction(scriptSource, 'getAccountDivTaxInfo'), cashContext)
 vm.runInContext(extractFunction(scriptSource, 'allocateDividendTax'), cashContext)
 vm.runInContext(extractFunction(scriptSource, '_normDivKey'), cashContext)

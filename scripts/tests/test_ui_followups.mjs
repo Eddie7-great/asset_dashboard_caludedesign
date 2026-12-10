@@ -489,13 +489,13 @@ assert.match(workspaceSource, /#cf-monthly-section \.cf-chart-column\{grid-colum
   const rows = [{ tIn: 5_000_000, kept: 4_000_000 }, { tIn: 5_000_000, kept: 1_000_000 }, { tIn: 0, kept: -100 }]
   const html = summaryContext.cfMonthKpisHtml(5_000_000, 3_000_000, { 식비: 1_000_000, '저축/투자': 2_000_000 }, rows, { 급여: 5_000_000 })
   assert.match(html, /\[남은 돈\|\+₩2,000,000\|/, '남은 돈은 통장에 남은 돈(순현금흐름)')
-  assert.match(html, /\[이번 달 저축률\|80\.0%\|/, "저축률은 '저축/투자' 200만을 소비에서 되돌려 계산")
+  assert.match(html, /\[9월 저축률\|80\.0%\|/, "저축률은 '저축/투자' 200만을 소비에서 되돌려 계산 — 이름은 고른 달(예전 '이번 달'은 다른 달을 골라도 그대로였다)")
   assert.match(html, /\[6개월 저축률\|50\.0%\|/, '6개월 저축률 = 수입 있는 달의 남긴 돈 합 ÷ 수입 합')
   assert.match(html, /\[가장 큰 지출\|100만\|식비\|\]/, '가장 큰 지출은 저축/투자를 뺀 소비 카테고리')
   assert.match(html, /\[9월 들어온 돈\|₩5,000,000\|급여 500만/, '선택한 달·수입 구성')
   assert.match(summaryContext.cfMonthExtraHtml(), /자동이체 2건<\/b>이 고정비로 분류되지 않았습니다/, '미분류 자동이체 안내는 남긴다(내용 있을 때만 보이는 카드)')
   const noIncome = summaryContext.cfMonthKpisHtml(0, 120000, { 식비: 120000 }, [], {})
-  assert.match(noIncome, /\[이번 달 저축률\|—\|/, '수입이 없으면 저축률을 내지 않는다')
+  assert.match(noIncome, /\[\d+월 저축률\|—\|/, '수입이 없으면 저축률을 내지 않는다')
 }
 // 현금 흐름 지표 줄 금액 글자 크기는 여섯 칸 같다 — 넓은 칸(들어온 돈)도 폭마다 보통 칸(.pro-kpi-v>b)과 같은 토큰.
 // 2026-12-08 소연 '폰트 크기를 맞추란 소리' — 1600px 아래(휴대폰 포함)에서 보통 칸은 --fs-sub 로 주는데 넓은 칸만 --fs-title 로 남아 2px 컸다.

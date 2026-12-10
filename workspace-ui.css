@@ -294,6 +294,8 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
 .pro-wbar{position:relative;min-width:60px;height:var(--bar-h);border-radius:999px;background:var(--inner-bg)}
 .pro-wbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
 .pro-wbar>b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--tx);opacity:.75}
+/* 홈 자산 배분 '차이' 머리글은 칩 안 글자와 같은 선(칩 좌우 여백 7px) — 예전엔 칩 바깥 끝에 맞아 7px 어긋났다(2026-12-10) */
+.pro-alloc th:last-child{padding-right:7px}
 .pro-chip{display:inline-block;padding:1px 7px;border-radius:var(--r-sm);font-size:var(--fs-cap);font-weight:800;color:var(--lab);font-variant-numeric:tabular-nums}
 .pro-chip.is-warn{color:var(--warn-tx);background:color-mix(in srgb,var(--warn) 14%,transparent)}
 /* 홈 */
@@ -786,7 +788,9 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cal-net-warn{margin-left:6px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-tx);font-size:var(--fs-cap);font-weight:700;white-space:nowrap}
 .cal-kind{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap}
 .cal-kind>i,.cal-chip>i{width:8px;height:8px;border-radius:var(--r-sm);flex-shrink:0;background:var(--cal-c)}
-.cal-kind.div,.cal-chip.div{--cal-c:var(--acc2)}.cal-kind.dca,.cal-chip.dca{--cal-c:var(--acc)}
+/* 배당 점은 적립식(--acc)과 다른 색 — 라이트는 --acc2 가 --acc 와 거의 같은 초록이라 옅은 초록(--acc3), 다크는 --acc2(밝은 회색) 그대로(2026-12-10) */
+.cal-kind.div,.cal-chip.div{--cal-c:var(--acc3)}.cal-kind.dca,.cal-chip.dca{--cal-c:var(--acc)}
+[data-theme="dark"] .cal-kind.div,[data-theme="dark"] .cal-chip.div{--cal-c:var(--acc2)}
 .cal-kind.out,.cal-chip.out{--cal-c:var(--warn)}.cal-kind.in,.cal-chip.in{--cal-c:var(--purple)}
 .cal-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:12px;align-items:stretch}
 .cal-grid-panel,.cal-list-panel{padding:16px 18px;min-width:0}
@@ -1380,7 +1384,9 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .fin-ice{border:1px solid var(--bd);border-radius:var(--r-md);overflow:hidden;margin:4px 0 0}
 .fin-ice>div{display:flex}
 .fin-ice-seg{box-sizing:border-box;min-width:0;height:34px;display:flex;align-items:center;padding:0;border:0;box-shadow:inset -2px 0 0 var(--panelSolid),inset 0 -2px 0 var(--panelSolid);white-space:nowrap;overflow:hidden;font-size:var(--fs-cap);color:var(--tx)}
-.fin-ice-seg>span{display:block;min-width:0;padding:0 6px;white-space:normal;line-height:1.15;word-break:keep-all}
+/* 칸 글자는 한 줄 — 다 들어가지 않으면 finIceFit 이 숨긴다(.is-unfit, 말풍선으로 읽음). 여러 줄로 쪼개져 위아래가 잘리지 않게(2026-12-10) */
+.fin-ice-seg>span{display:block;min-width:0;padding:0 6px;white-space:nowrap;overflow:hidden;line-height:1.15}
+.fin-ice-seg>span.is-unfit{visibility:hidden}
 .fin-ice-seg[data-tip]{border-bottom:0}
 .fin-ice-seg.l1{font-weight:700;}
 .fin-ice-seg.l2{background:var(--inner);color:var(--mut)}
@@ -1395,6 +1401,8 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .fin-tree-row{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-height:38px;border-bottom:1px solid var(--bd);font-size:var(--fs-body)}
 .fin-tree-row>span:nth-child(2),.fin-tree-row>span:nth-child(4){text-align:right}
 .fin-tree-row.head{min-height:32px;font-size:var(--fs-cap);color:var(--dim)}
+/* 머리글 첫 칸은 소유주 줄의 색 점과 같은 선에서 시작(lv0 이름 칸 padding-left 10px) — 예전엔 점보다 10px 왼쪽(2026-12-10) */
+.fin-tree-row.head>span:first-child{padding-left:10px}
 .fin-tree-row.head small{font-size:var(--fs-cap);color:var(--dim);margin-left:6px}
 .fin-tree-row.lv0{background:var(--inner);font-weight:700}
 .fin-tree-row.lv1{color:var(--mut)}
@@ -2396,6 +2404,8 @@ body{font-variant-numeric:tabular-nums}
 .chs-recent{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 0;min-width:0;margin-left:24px;flex-wrap:nowrap;overflow:hidden;font-size:var(--fs-cap);color:var(--lab)}
 .chs-recent>.trd-chip{flex:0 1 auto;min-width:56px}
 .chs-recent>span{margin-right:2px;flex:none}
+/* 좁은 폭(휴대폰·좁은 창)은 '최근'을 연습 줄 아래 제 줄로 — 한 줄에 끼우면 '최근' 글자와 종목 이름이 잘렸다(2026-12-10) */
+@media(max-width:768px){.chs-recent{flex:1 1 100%;margin-left:0;justify-content:flex-start;flex-wrap:wrap;overflow:visible}.chs-recent>.trd-chip{min-width:0}}
 .chs-search .trd-chip{height:var(--btn-h)}
 .chs-search .trd-chip.is-on{border-color:var(--acc);color:var(--acc-tx)}
 .chs-search .chs-err{flex-basis:100%;margin:0}
@@ -3059,11 +3069,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   #view-cdash .pro-kpi[data-k="div"],#view-cdash .pro-kpi[data-k="risk"],#view-cdash [data-k="top"]{display:none!important}
   #view-cdash [data-k="checks"]{order:-1}
   /* 보유 — 평가액·평가손익 두 카드 + 자산군 탭 + 카드 목록 */
-  #view-holdings .pro-kpi[data-k="cost"],#view-holdings .pro-kpi[data-k="stale"],#view-holdings .holdings-mix{display:none!important}
-  #view-holdings .pro-kpi[data-k="nw"]{grid-column:1/-1}
+  /* 계좌별(acct2)도 같은 지표 줄(renderPortfolio kpisOnly)이라 같은 모양 — 예전엔 세 칸(120px)에 금액이 겹쳤다(2026-12-10) */
+  #view-holdings .pro-kpi[data-k="cost"],#view-holdings .pro-kpi[data-k="stale"],#view-holdings .holdings-mix,#view-acct2 .pro-kpi[data-k="cost"],#view-acct2 .pro-kpi[data-k="stale"]{display:none!important}
+  #view-holdings .pro-kpi[data-k="nw"],#view-acct2 .pro-kpi[data-k="nw"]{grid-column:1/-1}
   /* 두 칸(번 돈 | 오늘 변동) — 1100px 아래 보유 세 칸 규칙이 .is-wrap 두 칸을 이겨 빈 셋째 칸이 남고 번 돈 금액이 옆 칸으로 넘쳤다(2026-12-09) */
-  #view-holdings .pro-kpis.holdings-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #view-holdings .pro-kpis.holdings-kpis>.pro-kpi[data-k="day"]{border-left:1px solid var(--bd)}
+  #view-holdings .pro-kpis.holdings-kpis,#view-acct2 .pro-kpis.holdings-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-holdings .pro-kpis.holdings-kpis>.pro-kpi[data-k="day"],#view-acct2 .pro-kpis.holdings-kpis>.pro-kpi[data-k="day"]{border-left:1px solid var(--bd)}
   /* 배당 — 지표 여섯 칸 + 12달 목록(받는 사람·종목 표는 PC) */
   #view-divm .cb-div-owners,#view-divm .cb-div-history-panel,#view-divm .tax-rule-disclosure,#view-divm .cb-divm-cal,#view-divm .cb-divm-legend{display:none!important}
   body[data-mview="divm"] #cb-head-widgets .cb-div-basis,body[data-mview="divm"] #cb-head-widgets .cb-div-year{display:none!important}

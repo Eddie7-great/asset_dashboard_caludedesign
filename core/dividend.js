@@ -9,7 +9,11 @@
 // ISA 200만원 공제는 연 배당 합계 기준으로 처리하기 위해 syncDivHistory에서
 // 별도 누적 처리합니다. 여기서는 계좌별 기본 정보만 노출.
 // =============================================
-function getAccountDivTaxInfo(acc) {
+// 미국 상장 종목(달러로 사고파는 주식·ETF) — 일반계좌 배당은 미국에서 뗀 15%(한미 조세조약 제한세율)로 끝난다(2026-12-10).
+// 국내 원천징수 14% 보다 높아 국내에서 더 떼지 않는다(외국납부세액). 금융소득 2천만 원 이하·W-8BEN(국내 증권사가 대신 제출) 가정 —
+// 2천만 원을 넘으면 종합과세로 더 낼 수 있다(금융소득 종합과세 게이지가 따로 알린다). ISA·연금 구분은 그대로.
+function divUsListed(i){ return !!i&&i.grp!=='가상화폐'&&i.grp!=='금'&&i.grp!=='현금'&&String(i.cur||'').toUpperCase()==='USD'; }
+function getAccountDivTaxInfo(acc, usListed) {
   const a = String(acc||'일반');
   if (a.includes('ISA')) {
     const rate=_taxRuleValue('isa.separateTaxCombinedRate',0.099);
@@ -18,6 +22,10 @@ function getAccountDivTaxInfo(acc) {
   }
   if (a.includes('연금') || a.includes('IRP')) {
     return { type:'연금', normalRate:0, exempt:Infinity, label:'연금, 과세이연' };
+  }
+  if (usListed) {
+    const us=_taxRuleValue('dividend.usTreatyWithholdingRate',0.15);
+    return { type:'일반', normalRate:us, exempt:0, us:true, label:`일반·미국, ${(us*100).toFixed(1)}%` };
   }
   const rate=_taxRuleValue('dividend.generalWithholdingCombinedRate',0.154);
   return { type:'일반', normalRate:rate, exempt:0, label:`일반, ${(rate*100).toFixed(1)}%` };
@@ -30,7 +38,7 @@ function allocateDividendTax(entries, comprehensiveThreshold=_taxRuleValue('divi
     ...e,
     owner:e.owner||'미지정',
     gross:Number(e.gross)||0,
-    info:getAccountDivTaxInfo(e.acc),
+    info:getAccountDivTaxInfo(e.acc, !!e.us),
     tax:0,
     net:Number(e.gross)||0
   }));
@@ -122,6 +130,7 @@ function syncDivHistory() {
     taxEntries.push({
       owner:item.owner,
       acc:item.acc,
+      us:divUsListed(item),
       gross:payout*months.length,
       ref:{itemIndex,payout,months}
     });

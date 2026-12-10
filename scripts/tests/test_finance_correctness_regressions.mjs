@@ -92,6 +92,11 @@ vm.createContext(giftContext)
 for (const name of ['cbGiftCfg', 'cbGiftPrior', 'cbGiftDeductionReview']) {
   vm.runInContext(extractFunction(cobaltSource, name), giftContext)
 }
+// 자녀 정기증여 현재가치 = 법령의 연도별 정기금 평가(해마다 월 × 12 를 1.03^경과연수로 나눔, 첫해 할인 안 함 — 보수적 해석, 2026-12-10)
+vm.runInContext(extractFunction(cobaltSource, 'cbGiftPvFactor'), giftContext)
+assert.equal(Math.round(200_000 * giftContext.cbGiftPvFactor(120, 3)), 21_086_661, '월 20만 × 10년 = 2,109만(예전 월 근사 2,071만)')
+assert.equal(giftContext.cbGiftPvFactor(24, 0), 24, '할인율 0 이면 개월 수 그대로')
+assert.ok(Math.abs(giftContext.cbGiftPvFactor(18, 3) - (12 + 6 / 1.03)) < 1e-9, '해의 일부는 그 해 개월만큼')
 const noCheck = giftContext.cbGiftDeductionReview({ asOf:'2026-08-26', amount:0, amountKnown:true }, 12_000_000, 20_000_000)
 assert.equal(noCheck.ready, true, '확인 체크 없이 합계(0원 포함)를 알면 바로 판정')
 assert.equal(noCheck.remaining, 8_000_000, '0원 + 계획 1200만원 → 2000만원 한도에서 800만원 남음')

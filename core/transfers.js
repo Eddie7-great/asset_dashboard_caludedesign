@@ -170,7 +170,8 @@ function applyAutoTransfers() {
     else if (at.cycle === 'weekly' || at.cycle === 'daily') shouldApply = true;
     if (shouldApply) {
       const dateStr = monthlyCycle?scheduledKey:_cfLocalDateKey(today);
-      const effAmt = _effectiveAutoTransferAmt(at, today.getFullYear(), today.getMonth()+1);
+      // 매주·매일은 한 달에 한 줄로 굳히므로 그달 횟수만큼(예정 행 _cfAutoTransferMonthAmount 와 같은 값) — 예전엔 한 번 치만 남아 그달 합계가 모자랐다
+      const effAmt = _effectiveAutoTransferAmt(at, today.getFullYear(), today.getMonth()+1) * (monthlyCycle?1:_autoTransferTimesInMonth(at, today.getFullYear(), today.getMonth()+1));
       cfData.push({date:dateStr, type:at.type, cat:at.cat, desc:'[자동] '+at.desc, amt:effAmt, owner:at.owner||'미지정', isAuto:true, atId:at.id, scheduleMonth:ym, cycleLabel:_getCycleLabel(at)});
       at.lastApplied = ym;
       changed = true;
@@ -181,7 +182,7 @@ function applyAutoTransfers() {
 
 function _getCycleLabel(at) {
   let s = CYCLE_LABEL[at.cycle]||at.cycle||'자동';
-  if (at.cycle==='weekly') s += ' '+DOW_LABELS[at.dayOfWeek||1]+'요일';
+  if (at.cycle==='weekly') s += ' '+DOW_LABELS[_autoTransferDow(at)]+'요일';
   if (at.cycle==='monthly') s += ' '+at.dayOfMonth+'일';
   return s;
 }
@@ -272,12 +273,9 @@ function editAutoTransferMonth(atId, y, m) {
   if (choice) { editAutoTransferFromMonth(atId, y, m); return; }
   // 단일월 예외 수정: 해당 월 행을 실체화 후 편집 폼 오픈
   const daysInMonth = new Date(y, m, 0).getDate();
-  let times=0;
   const monthlyCycle=['monthly','month-end','month-start'].includes(at.cycle);
   const monthlyOccurrences=monthlyCycle?_autoTransferMonthlyOccurrences(at,y,m):[];
-  if(monthlyCycle)times=monthlyOccurrences.length;
-  else if(at.cycle==='weekly')times=Math.floor(daysInMonth/7);
-  else if(at.cycle==='daily')times=daysInMonth;
+  const times=_autoTransferTimesInMonth(at,y,m);
   const effAmt = _effectiveAutoTransferAmt(at, y, m);
   const total = effAmt * times;
   let day = 1;
@@ -393,7 +391,7 @@ function renderAutoTransfers() {
   const _now = new Date();
   tbody.innerHTML = autoTransferData.map(at => {
     let cycleStr = CYCLE_LABEL[at.cycle]||at.cycle;
-    if (at.cycle==='weekly') cycleStr += ' '+DOW_LABELS[at.dayOfWeek||1]+'요일';
+    if (at.cycle==='weekly') cycleStr += ' '+DOW_LABELS[_autoTransferDow(at)]+'요일';
     if (at.cycle==='monthly') cycleStr += ' '+at.dayOfMonth+'일';
     return `<tr>
       <td class="text-left">${at.type==='수입'?'<span style="color:var(--up)">수입</span>':'<span style="color:var(--dn)">지출</span>'}</td>
@@ -447,7 +445,7 @@ function _autoTransferMonthlyEquivalent(at, y, m) {
 }
 
 function _fixedCostCycleText(at) {
-  if (at.cycle === 'weekly') return `매주 ${DOW_LABELS[Number(at.dayOfWeek)||0]}요일`;
+  if (at.cycle === 'weekly') return `매주 ${DOW_LABELS[_autoTransferDow(at)]}요일`;
   if (at.cycle === 'month-start') return '매월초';
   if (at.cycle === 'month-end') return '매월말';
   if (at.cycle === 'daily') return '매일';
@@ -456,6 +454,19 @@ function _fixedCostCycleText(at) {
   return `매월 ${Math.max(1,Math.min(31,Number(at.dayOfMonth)||1))}일`;
 }
 
+// 매주 자동이체의 요일(0 = 일요일). 저장값 정규화(_normalizeAutoTransfers)의 기본값 1(월요일)과 같다 —
+// 예전 'at.dayOfWeek||1' 은 일요일(0)을 월요일로 읽었다(2026-12-10).
+function _autoTransferDow(at){ const d=Number(at&&at.dayOfWeek); return Number.isInteger(d)&&d>=0&&d<=6?d:1; }
+// 한 달에 몇 번 나가나 — 매월은 _autoTransferMonthlyOccurrences, 매주는 그달에 그 요일이 실제로 몇 번 있나(4~5번),
+// 매일은 그달 날 수. 예전에는 매주를 늘 4번(⌊날 수 ÷ 7⌋)으로 셌다(2026-12-10 점검). 분기·매년은 0(화면에서 만들 수 없는 옛 값).
+function _autoTransferTimesInMonth(at, y, m){
+  if (!at) return 0;
+  if (['monthly','month-end','month-start'].includes(at.cycle)) return _autoTransferMonthlyOccurrences(at,y,m).length;
+  const days=new Date(y,m,0).getDate();
+  if (at.cycle==='daily') return days;
+  if (at.cycle==='weekly') { const first=(_autoTransferDow(at)-new Date(y,m-1,1).getDay()+7)%7; return Math.floor((days-1-first)/7)+1; }
+  return 0;
+}
 function _autoTransferOccursOn(at, date) {
   const y=date.getFullYear(),m=date.getMonth()+1,day=date.getDate();
   if (['monthly','month-end','month-start'].includes(at.cycle)) {
@@ -464,7 +475,7 @@ function _autoTransferOccursOn(at, date) {
   }
   if (!_autoTransferActiveInMonth(at,y,m)) return false;
   if (at.cycle === 'daily') return true;
-  if (at.cycle === 'weekly') return date.getDay() === (Number(at.dayOfWeek)||0);
+  if (at.cycle === 'weekly') return date.getDay() === _autoTransferDow(at);
   if (at.cycle === 'yearly') {
     const startMonth=Number(String(at.startMonth||'').slice(5,7))||1;
     return m===startMonth && day===Math.min(Number(at.dayOfMonth)||1,new Date(y,m,0).getDate());
@@ -495,9 +506,10 @@ function _fixedCostOwnerMatches(at) {
 function _fixedCostIncomeBase(y,m) {
   const p=new Date(y,m-2,1), py=p.getFullYear(), pm=p.getMonth()+1;
   const prev=cfMonthTotals(py,pm).tIn;
-  if(prev>0) return {income:prev,label:`지난달(${pm}월) 수입`};
+  // 이름은 'N월 수입'(짧게) — 예전 '지난달(11월) 수입 ₩8,150,000 기준'은 1180~1280px 에서 금액 끝이 말줄임으로 잘렸다(2026-12-10)
+  if(prev>0) return {income:prev,label:`${pm}월 수입`};
   const cur=cfMonthTotals(y,m).tIn;
-  return {income:cur>0?cur:0,label:'이번 달 수입'};
+  return {income:cur>0?cur:0,label:`${m}월 수입`};
 }
 
 // 합산된(included) 고정비를 카테고리로 접어 비중을 낸다. 이미 표에서 도는
@@ -637,7 +649,7 @@ function renderFixedCostView() {
   const monthlyEl=document.getElementById('cf-fixed-monthly');if(monthlyEl)monthlyEl.textContent=`₩${Math.round(monthly).toLocaleString()}`;
   const annualEl=document.getElementById('cf-fixed-annual');if(annualEl)annualEl.textContent=`₩${Math.round(annual).toLocaleString()}`;
   const ratioEl=document.getElementById('cf-fixed-ratio');if(ratioEl)ratioEl.textContent=ratio==null?'-':`${ratio.toFixed(1)}%`;
-  const ratioNote=document.getElementById('cf-fixed-ratio-note');if(ratioNote)ratioNote.textContent=income>0?`${incomeBase.label} ₩${Math.round(income).toLocaleString()} 기준`:'지난달·이번 달 수입 내역이 없습니다';
+  const ratioNote=document.getElementById('cf-fixed-ratio-note');if(ratioNote)ratioNote.textContent=income>0?`${incomeBase.label} ₩${Math.round(income).toLocaleString()}`:'지난달·이번 달 수입 내역이 없습니다';
   const nextEl=document.getElementById('cf-fixed-next');if(nextEl)nextEl.textContent=next?`₩${Math.round(_effectiveAutoTransferAmt(next.at,next.date.getFullYear(),next.date.getMonth()+1)).toLocaleString()}`:'-';
   const nextNote=document.getElementById('cf-fixed-next-note');if(nextNote)nextNote.textContent=next?`${next.date.getMonth()+1}월 ${next.date.getDate()}일 · ${next.at.owner||'미지정'} · ${next.at.desc}`:'예정된 결제가 없습니다';
   const monthNote=document.getElementById('cf-fixed-monthly-note');if(monthNote)monthNote.textContent=`${cfScopeLabel()} · ${included.length+dcaGroup.rows.length}개 항목`;

@@ -28,6 +28,7 @@ function cbDcaPerOrderKRW(i){
   if (i.dcaMode==='qty') return (i.dcaQty||0)*(i.curP||0)*cbRate(i.cur);
   return (i.dcaAmt||0)*cbRate(i.dcaCur||'KRW');
 }
+// 화면의 예상 수량 자릿수: 코인 6 · 미국 주식 4(소수점 매수) · 국내 주식 1(예전 '4.2076주', 2026-12-10)
 function cbDcaExpectedQty(i){
   if (!i) return 0;
   if (i.dcaMode==='qty') return Number(i.dcaQty)||0;
@@ -159,7 +160,8 @@ function cbDcaNextLabel(dateKey){
   if (!dateKey) return '—';
   const d=cbDcaDateAt(dateKey);
   const D=['일','월','화','수','목','금','토'];
-  return `${d.getMonth()+1}.${String(d.getDate()).padStart(2,'0')} (${D[d.getDay()]})`;
+  // 날짜 모양은 홈 '앞으로 2주'·그래프 눈금과 같은 '월/일'(예전 '12.10 (목)', 2026-12-10)
+  return `${d.getMonth()+1}/${d.getDate()} (${D[d.getDay()]})`;
 }
 function cbDcaRuleLabel(i){
   const cycle=i.dcaCycle||'매월';
@@ -264,7 +266,7 @@ function cbRenderDca(){
           <span style="color:var(--mut);font-size:var(--fs-cap)">${cbEsc(cbDcaRuleLabel(x.i))}</span>
           <span style="color:${x.i.dca?'var(--acc-tx)':'var(--dim)'};font-weight:700;white-space:nowrap" aria-label="${x.i.dca&&x.schedule.nextDate?'다음 매수일 '+cbEsc(x.schedule.nextDate):'다음 매수일 없음'}">${x.i.dca?cbDcaNextLabel(x.schedule.nextDate):'—'}</span>
           <span class="cb-mobile-secondary cb-dca-timing-cell cb-tip-block" data-tip="예상 처리 시점입니다. 실제 주문·체결 여부는 ${cbEsc(x.i.broker||'증권사')} 앱에서 확인하세요."><b>${cbEsc(x.timing.label)}</b><small>${cbEsc(x.timing.note)}</small></span>
-          <span class="cb-mobile-secondary" style="color:var(--mut);font-size:var(--fs-cap)">${x.schedule.expectedQty>0?x.schedule.expectedQty.toLocaleString(undefined,{maximumFractionDigits:x.i.grp==='가상화폐'?6:4})+(x.i.grp==='가상화폐'?'개':'주'):'—'}</span>
+          <span class="cb-mobile-secondary" style="color:var(--mut);font-size:var(--fs-cap)">${x.schedule.expectedQty>0?x.schedule.expectedQty.toLocaleString(undefined,{maximumFractionDigits:x.i.grp==='가상화폐'?6:String(x.i.cur||'KRW')==='KRW'?1:4})+(x.i.grp==='가상화폐'?'개':'주'):'—'}</span>
           <span class="cb-mobile-secondary" style="color:var(--mut);font-size:var(--fs-cap);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cbEsc(x.i.broker||'—')}</span>
         </div>`;}).join('') || cbEmptyHtml('진행 중인 적립식 규칙이 없습니다','보유 목록의 적립식 칸을 누르면 주기와 금액을 정할 수 있습니다. 꺼 둔 규칙도 거기서 다시 켭니다.',[{label:'보유 목록에서 등록하기 ›',onclick:"switchView('holdings')"}],{compact:true})}
     </div>
