@@ -21,3 +21,4 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 - **QLD:** 날짜 있는 완전한 운용사 표의 현물 주식 NAV 비중만(스왑·MMF·자리표시자 제외), 잘린 표는 부분 출처로, 목표 레버리지로 추정하지 않는다. 예외: **단일 기초자산 레버리지 ETF**(`T-REX 2X Long BMNR`) — `cbSyntheticEtfHoldings` 가 그 종목을 배수로 푼다(단일 종목 운용사 + 지수 기호가 아닐 때만, 인버스는 안 풂).
 - 정기 수집은 평일 UTC 22:30 한 번, `fetchedAt`·`lastAttempt`·최상위 수집일만 바뀐 실행은 파일을 건드리지 않는다. `vercel.json` 은 그 파일만 바뀐 배포를 건너뛰므로 화면은 GitHub raw 주소를 먼저, 배포 사본을 폴백으로 읽는다(CSP `connect-src` 에 raw 호스트 유지).
 - `test_etf_explorer.mjs`·`test_etf_live.mjs`·`test_lookthrough_owner_scope.mjs`.
+- **글 속 종목 이름은 표의 주값과 같게(`etfIdentityLabel`, 2026-12-10)** — 국내·일본 = 회사명, 미국 = 티커(제목 'AAPL · 소유주별 포트폴리오 비중'). 예전 제목만 공시 이름(APPLE INC)이었다. 출처 줄 수집·시도 시각은 이 기기 시각 'YYYY-MM-DD HH:MM'(`etfLocalTime`, 날짜만 적힌 값은 그대로). 휴대폰 표 '변화' 칸은 60px(내용이 칸 여백까지 넘쳐 머리글과 8px 어긋났다).
