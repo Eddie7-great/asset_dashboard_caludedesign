@@ -937,17 +937,19 @@ function finTaxAwareSellHtml(reduce, rows, ownerF, empty){
   const blocks=reduce.map(x=>{
     const plan=finTaxAwareSellPlan((rows||[]).filter(r=>r.cls===x.key), x.amount, ctx);
     return `<details class="fin-tsell-block" data-tsell="${cbEsc(x.key)}"${_finTsellOpen.has(x.key)?' open':''} ontoggle="finTsellToggle(this)"><summary class="fin-tsell-title"><i style="background:${x.color}"></i><b>${cbEsc(x.label)}</b> ${cbDisp(x.amount)} 줄일 때 <em class="fin-tsell-count">${plan.rows.length}종목</em><span>예상 세금 <b class="${plan.tax>0?'is-tax':plan.tax<0?'is-save':''}">${plan.tax<0?'−'+cbDisp(-plan.tax)+' (줄어듦)':cbDisp(plan.tax)}</b>${plan.unknown?` · 판단 안 함 ${plan.unknown}종목`:''}</span><span class="fin-tsell-caret" aria-hidden="true"></span></summary>
-      <div class="fin-tsell-head" aria-hidden="true"><span></span><span>소유주</span><span>종목</span><span class="r">매도</span><span class="r">실현 손익</span><span class="r">예상 세금</span></div>
-      <ol class="fin-tsell-list">${plan.rows.map((r,k)=>`<li><span class="fin-tsell-n">${k+1}</span>${cbOwnerTag(r.i.owner)}<span class="fin-tsell-name" title="${cbEsc(r.i.name||r.i.tkr)}">${cbEsc(r.i.name||r.i.tkr)}<small>${cbEsc(r.i.acc||'일반')} · ${label[r.kind]}</small></span>
+      <div class="fin-tsell-head" aria-hidden="true"><span></span><span>소유주 · 종목</span><span class="r">매도</span><span class="r">실현 손익</span><span class="r">예상 세금</span></div>
+      <ol class="fin-tsell-list">${plan.rows.map((r,k)=>`<li><span class="fin-tsell-n">${k+1}</span><span class="fin-tsell-who">${cbOwnerTag(r.i.owner)}<span class="fin-tsell-name" title="${cbEsc(r.i.name||r.i.tkr)}">${cbEsc(r.i.name||r.i.tkr)}<small>${cbEsc(r.i.acc||'일반')} · ${label[r.kind]}</small></span></span>
         <span class="cb-num">${cbDisp(r.sell)}</span>
         <span class="cb-num fin-tsell-gain" style="${cbGainStyle(r.realized)}">${r.realized>0?'+':r.realized<0?'−':''}${cbDisp(Math.abs(r.realized))}</span>
         <span class="cb-num fin-tsell-tax">${r.kind==='unknown'?'—':r.tax>0?`<b class="is-tax">${cbDisp(r.tax)}</b>`:r.tax<0?`<b class="is-save">−${cbDisp(-r.tax)}</b><small>올해 이익과 상계</small>`:r.used>0?`0 <small${r.dep?' class="is-warn" data-tip="부양가족은 해외 실현이익이 소득 기준을 넘으면 본인 연말정산에서 부양가족 공제를 못 받을 수 있습니다(위 해외 기본공제 카드와 같은 기준)."':''}>공제 ${cbDisp(r.used)} 사용${r.dep?' · 부양가족 기준 넘음':''}</small>`:'0'}</span></li>`).join('')}</ol>
       ${plan.left>=1?`<p class="fin-tsell-left">팔 수 있는 종목을 다 써도 ${cbDisp(plan.left)} 모자랍니다.</p>`:''}</details>`;
   }).join('');
-  // 세금 화면 '팔 때 세금' 카드의 한 칸(cbTaxSellCardHtml, 2026-12-10 사용자 결정 '손실상계후보랑 … 합치도록해') — 판·안내문은 카드가 하나로 둔다.
-  // 줄일 자산군이 없으면 머리 한 줄에 까닭만.
-  return `<section class="fin-tsell cb-tax-sell-sec" aria-label="줄일 때 세금이 적은 순서"><div class="cb-tax-sell-head"><span class="cb-tax-sell-name"><span data-tip="매크로 비중 제안에서 과다인 자산군을 제안만큼 줄일 때 그해 세금이 적은 종목부터 고른 참고 순서입니다. 세율·공제와 올해 실현한 해외 손익은 이 화면 기준입니다.">줄일 때 세금이 적은 순서</span></span>${blocks?'<small>매크로 제안에서 과다인 자산군 · 매도 금액 · 실현될 손익 · 예상 세금(해외 양도세)</small>':`<p class="fin-tsell-empty">${cbEsc(empty||'줄일 자산군이 없습니다.')}</p>`}<button type="button" class="pro-link" onclick="switchView('rebal2')">리밸런싱 ›</button></div>
-    ${blocks}</section>`;
+  // 세금 화면 '손실 상계 후보' 옆 카드(cbTaxSellRowHtml — 2026-12-10 사용자 결정: 한 장으로 합쳤다가 같은 날 '쪼개봐 같은 줄에서').
+  // 칸이 반쪽이라 소유주는 종목 칸 앞에 붙인다. 줄일 자산군이 없으면 머리 아래 까닭 한 줄만, 안내문은 묶음이 있을 때만.
+  return `<div class="cb-panel fin-tsell cb-tax-sell${blocks?'':' is-empty'}"><div class="cb-tax-sell-head"><span class="cb-panel-title"><span data-tip="매크로 비중 제안에서 과다인 자산군을 제안만큼 줄일 때 그해 세금이 적은 종목부터 고른 참고 순서입니다. 세율·공제와 올해 실현한 해외 손익은 이 화면 기준입니다.">줄일 때 세금이 적은 순서</span> <span class="cb-tax-sell-scope">· ${ownerF?cbEsc(ownerF):'가구 전체'}</span></span><button type="button" class="pro-link" onclick="switchView('rebal2')">리밸런싱 ›</button></div>
+    ${blocks?`<p class="cb-tax-sell-sub">매크로 제안에서 과다인 자산군 · 매도 금액 · 실현될 손익 · 예상 세금(해외 양도세)</p>
+    ${blocks}
+    <small class="fin-disclaimer">지금 평가액 기준 참고값입니다. ISA·연금은 만기·인출 때 정산되는 세금이 따로 있고, 국내 상장 해외 ETF·가상화폐·금은 규칙값이 없어 세금을 계산하지 않았습니다. 거래비용·증권거래세는 빠져 있습니다.</small>`:`<p class="fin-tsell-empty">${cbEsc(empty||'줄일 자산군이 없습니다.')}</p>`}</div>`;
 }
 function cbRenderPlan(){
   finEnsureState();const rebalance=document.getElementById('view-rebal2')?.classList.contains('active');
