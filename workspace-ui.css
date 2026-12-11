@@ -667,6 +667,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .holdings-group .pt-table-wrap{padding:0 14px 14px}
 /* 시세 미조회 행 — 색만이 아니라 현재가 칸의 '미조회' 표식이 글자로도 알린다 */
 #view-holdings .pt-table tbody tr:has(.price-stale-tag){background:color-mix(in srgb,var(--warn) 9%,transparent)}
+.price-stale-tag{display:block;width:fit-content;margin:2px 0 0 auto;padding:0 4px;border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:var(--r-sm);background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-tx);font-size:var(--fs-cap);font-weight:700;line-height:1.5}
 @media(max-width:768px){.holdings-kpi b{font-size:var(--fs-title)}}
 /* 수정 창 — 넓은 화면에서는 가운데 팝업 대신 오른쪽 패널로 붙여 표를 보면서 고친다.
    같은 #add-modal DOM·같은 저장 함수를 쓰고 모양만 바꾼다. 좁은 화면은 기존 팝업 그대로다. */
@@ -1871,9 +1872,13 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .acct-tree-head .cb-btn{font-size:var(--fs-cap)}
 @media(max-width:768px){
   .fin-tree.is-acct .fin-tree-row>span:nth-child(n+3){display:none}
-  /* 이름 칸이 넘치면 티커가 금액에 붙는다 — 두 칸 사이를 띄우고 이름은 칸 안에서 말줄임 */
+  /* 이름 칸이 넘치면 티커가 금액에 붙는다 — 두 칸 사이를 띄운다. 이름·표식(증여계좌·시세 미조회)이 길면 잘지 않고 아랫줄로(2026-12-11, 390px 에서 '시세 미조회'가 잘렸다) */
   .fin-tree.is-acct .fin-tree-row{column-gap:10px}
-  .fin-tree.is-acct .fin-tree-name{overflow:hidden}
+  .fin-tree.is-acct .fin-tree-name{flex-wrap:wrap;row-gap:4px;white-space:normal;height:auto;padding-top:6px;padding-bottom:6px}
+  .fin-tree.is-acct .fin-tree-name>*{white-space:nowrap}
+  /* 휴대폰은 표식을 짧게('미조회 1')·간격 5px — 대부분 한 줄에 들어가고, 그래도 넘치면 위 줄바꿈 */
+  .fin-tree.is-acct .acct-stale-w{display:none}
+  .fin-tree-name>.acct-kind-chip,.fin-tree-name>.acct-stale-chip,.fin-tree.is-acct .fin-tree-caret{margin-left:5px}
 }
 /* 계좌 칸(보유 목록·구성원 비교 공용) — 윗줄 증권사, 아랫줄 세제 유형 색 네모 + 계좌명 */
 .cb-acct-cell{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;max-width:100%}
