@@ -561,7 +561,7 @@ function cbEtfDoc(){
 
 let _cbEtfPromise=null;
 const CB_ETF_SNAPSHOT_URLS = [
-  'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_caludedesign/main/data/etf_holdings.json',
+  'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_claudedesign/main/data/etf_holdings.json',
   'data/etf_holdings.json'
 ];
 function cbEnsureEtfHoldings(force=false){

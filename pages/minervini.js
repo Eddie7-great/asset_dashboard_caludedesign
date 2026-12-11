@@ -905,7 +905,7 @@ const SCR_CAPS = [['all','전체',0,Infinity],['mega','초대형 · $2,000억 �
 const SCR_TABS = [['trend','추세추종 신호'],['value','가치투자 후보'],['both','둘 다 해당'],['macro','매크로 · 시장']];
 // 매일 배치가 커밋하는 파일은 배포를 거치지 않으므로(vercel.json ignoreCommand) GitHub raw 주소를 먼저, 배포 사본을 다음으로 읽는다(ETF 구성종목과 같은 방식).
 const SCR_URLS = [
-  'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_caludedesign/main/data/screener.json',
+  'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_claudedesign/main/data/screener.json',
   'data/screener.json',
 ];
 const SCR_KR_URLS = SCR_URLS.map(u=>u.replace('screener.json','screener-kr.json'));

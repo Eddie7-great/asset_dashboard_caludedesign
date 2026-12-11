@@ -1120,7 +1120,7 @@ function chsMyTableHtml(trades, daily, name, held){
 // 지표는 가린 날까지의 봉으로만 다시 계산한다 — 오른쪽 봉을 보는 고점·저점·신호가 미래를 엿보지 않게.
 const CHS_PRAC = {show:120, after:20, flat:3, minCut:200};
 const CHS_PAT_URLS = [
-  'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_caludedesign/main/data/patterns.json',
+  'https://raw.githubusercontent.com/Eddie7-great/asset_dashboard_claudedesign/main/data/patterns.json',
   'data/patterns.json',
 ];
 let _chsPrac = null, _chsPatDoc;

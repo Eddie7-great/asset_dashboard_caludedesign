@@ -179,7 +179,7 @@ async function fetchOfficial(rawUrl) {
         // Accept 계열을 안 보내면 거절하는 국내 공공 사이트가 있다. 신원(user-agent)은
         // 그대로 밝힌다 — 브라우저인 척하지 않는다.
         headers: {
-          'user-agent': 'asset-dashboard-tax-rule-watch/1.0 (+https://github.com/Eddie7-great/asset_dashboard_caludedesign)',
+          'user-agent': 'asset-dashboard-tax-rule-watch/1.0 (+https://github.com/Eddie7-great/asset_dashboard_claudedesign)',
           accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'accept-language': 'ko-KR,ko;q=0.9,en;q=0.8',
         },

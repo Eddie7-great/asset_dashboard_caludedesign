@@ -270,7 +270,7 @@ try {
     'ETF snapshot-only commits must not create another serverless deployment',
   )
   const cobaltSource = readSource('cobalt.js')
-  assert.match(cobaltSource, /raw\.githubusercontent\.com\/Eddie7-great\/asset_dashboard_caludedesign\/main\/data\/etf_holdings\.json/)
+  assert.match(cobaltSource, /raw\.githubusercontent\.com\/Eddie7-great\/asset_dashboard_claudedesign\/main\/data\/etf_holdings\.json/)
   assert.match(cobaltSource, /CB_ETF_SNAPSHOT_URLS[\s\S]*data\/etf_holdings\.json/,
     'The deployed snapshot remains the offline fallback when GitHub is unavailable')
 
