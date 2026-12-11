@@ -331,18 +331,23 @@ function mtlTriggers(M, fxBars, cut, cfg, now){
   out.push({key:'fed', on:onFed, dir:ft && ft.dir<0 ? -1 : 1, day:dd,
     label: onFed ? `연준 ${ft.dir>0?'인상':'인하'}` : '연준 금리 결정', off: ft ? '이번 주 연준 금리 변화 없음' : '연준 목표범위 자료 없음', undo:'다음 정기 검토(월요일) 뒤 빠집니다'});
   out.push({key:'cpi', on:false, label:'CPI 서프라이즈', off:'예상치 자료가 없어 끔'});
-  // 한국은행: 이번 검토 기간에 기준금리가 바뀌었나(ECOS 일 자료에서 값이 바뀐 날 = 금융통화위원회 결정일, 인상 +, 인하 −)
-  const kb = mtlKrRate(M, now), onBok = !!(kb && !kb.stale && kb.dir && kb.changedAt && kb.changedAt>cut);
+  // 한국은행: 이번 검토 기간에 기준금리 변화가 보였나(ECOS 일 자료에서 값이 바뀐 날 = 금융통화위원회 결정일, 인상 +, 인하 −).
+  // 기간은 '결정이 보인 날'(shown)로 잰다 — 일 자료가 2~3일 늦게 들어와 결정일로만 재면 결정 주가 지난 뒤라 늘 꺼진다(2026-12-11 확인)
+  const kb = mtlKrRate(M, now), onBok = !!(kb && !kb.stale && kb.dir && kb.shown && kb.shown>cut);
   out.push({key:'bok', on:onBok, dir:kb && kb.dir<0 ? -1 : 1, day:kb && kb.dir ? kb.changedAt : null,
     label: onBok ? `한국은행 ${kb.dir>0?'인상':'인하'}` : '한국은행 금리 결정',
     off: !kb ? '한국은행 기준금리 자료 없음' : kb.stale ? '한국은행 자료가 오래돼 판단 보류' : '이번 주 한국은행 금리 변화 없음', undo:'다음 정기 검토(월요일) 뒤 빠집니다'});
   return out;
 }
-// 한국은행 기준금리(서버 krRate, ECOS) — 자료 날짜가 MTL_BOK_STALE_DAYS 넘게 지났으면 stale(판단 보류·칸 흐리게). 없거나 꼴이 틀리면 null
+// 한국은행 기준금리(서버 krRate, ECOS) — 자료 날짜가 MTL_BOK_STALE_DAYS 넘게 지났으면 stale(판단 보류·칸 흐리게). 없거나 꼴이 틀리면 null.
+// shown = 결정이 보인 날: 결정일과 서버가 그 변화를 처음 본 날(seenAt, 한국 날짜) 중 늦은 날
 function mtlKrRate(M, now){
   const kb = M && M.krRate;
   if (!kb || !Number.isFinite(Number(kb.now)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(kb.date))) return null;
-  return {...kb, now:Number(kb.now), stale:(now - Date.parse(kb.date+'T00:00:00Z'))/86400000 > MTL_BOK_STALE_DAYS};
+  const changed = /^\d{4}-\d{2}-\d{2}$/.test(String(kb.changedAt)) ? kb.changedAt : null;
+  const seen = changed && kb.seenAt && Number.isFinite(Date.parse(kb.seenAt)) ? mtlDayKey(Date.parse(kb.seenAt)) : null;
+  return {...kb, now:Number(kb.now), changedAt:changed, shown: seen && seen>changed ? seen : changed,
+    stale:(now - Date.parse(kb.date+'T00:00:00Z'))/86400000 > MTL_BOK_STALE_DAYS};
 }
 // 한 달 자료(YYYY-MM)가 지금(한국 날짜)보다 몇 달 앞인가 — 한국 CPI 는 다음 달 초에 나오니 보통 1~2
 function mtlMonthsBehind(month, now){
@@ -364,7 +369,7 @@ function mtlRegime(M, fxBars, now, cfg){
   const E = mtlEvents(M, now);
   E.passed.forEach(e=>ev.push({day:e.day, name:e.name}));
   if (M && M.fedTarget && M.fedTarget.changedAt) ev.push({day:mtlFedDecisionDay(M.fedTarget.changedAt, E.rows), name:'연준 금리 결정'});
-  const kb = mtlKrRate(M, now); if (kb && !kb.stale && kb.dir && kb.changedAt) ev.push({day:kb.changedAt, name:'한국은행 금리 결정'});
+  const kb = mtlKrRate(M, now); if (kb && !kb.stale && kb.dir && kb.shown) ev.push({day:kb.shown, name:'한국은행 금리 결정'});
   (fxBars||[]).forEach(b=>{ if (Number.isFinite(b.chg) && Math.abs(b.chg)>=cfg.fxDayPct) ev.push({day:b.day, name:'원/달러 급변'}); });
   mtlT10State(hist.map(h=>({day:h.day, v:Number(h.t10)})), cfg.t10Line).flips.forEach(f=>ev.push({day:f.day, name:f.on?'10년물 기준선 위로':'10년물 기준선 아래로'}));
   let review = regular, by = null;

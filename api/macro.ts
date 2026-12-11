@@ -525,7 +525,9 @@ export const BOK_SERIES: Record<string, { stat: string; item: string; cycle: 'D'
   KRCPI: { stat: '901Y009', item: '0', cycle: 'M', name: '총지수', min: 50, max: 300, rows: 13 },
 };
 const BOK_REFRESH_HOURS = 20, BOK_TIMEOUT_MS = 20000, BOK_DAILY_BACK = 400, BOK_MONTHLY_BACK = 30;
-interface BokEntry { id: string; date: string | null; value: number; obs: Obs[]; fetchedAt: string | null; checkedAt: string; error?: string }
+// seenAt(일 자료만) = 마지막으로 값이 바뀐 날을 이 서버가 처음 본 때. ECOS 일 자료는 2~3일 늦게 들어와(2026-12-11 실제 확인 —
+// 금요일 아침에 화요일까지) 결정 주가 지난 뒤에야 보일 수 있어, 화면이 '결정이 보인 날'로 트리거 기간을 잰다. 처음 받을 때는 바뀐 날 그대로.
+interface BokEntry { id: string; date: string | null; value: number; obs: Obs[]; fetchedAt: string | null; checkedAt: string; error?: string; seenAt?: string | null }
 export interface BokStore { v: 1; series: Record<string, BokEntry> }
 const kstDayOf = (t: number) => isoDay(t + 9 * 3600000);
 export const hideKey = (text: string, key: string) => key ? String(text).split(key).join('***').split(encodeURIComponent(key)).join('***') : String(text);
@@ -602,7 +604,13 @@ export function mergeBok(prev: BokStore | null, got: Record<string, Obs[] | Erro
     const last = g[g.length - 1];
     if (old && old.date && last[0] < old.date) { out.series[id] = { ...old, fetchedAt: nowIso, checkedAt: nowIso, error: undefined }; report[id] = { status: 'unchanged', date: old.date, value: old.value }; continue; }
     const same = !!old && JSON.stringify(old.obs) === JSON.stringify(g);
-    out.series[id] = { id, date: last[0], value: last[1], obs: g, fetchedAt: nowIso, checkedAt: nowIso };
+    const entry: BokEntry = { id, date: last[0], value: last[1], obs: g, fetchedAt: nowIso, checkedAt: nowIso };
+    if (BOK_SERIES[id].cycle === 'D') {
+      // 새로 보인 변화면 지금, 같은 변화면 처음 본 때 그대로, 처음 받는 것(저장본 없음·빈 항목)은 바뀐 날(한국 0시) — 지난 결정을 새 결정으로 보지 않는다
+      const c = lastChangeDay(g), had = !!(old && Array.isArray(old.obs) && old.obs.length), oc = had ? lastChangeDay(old!.obs) : null;
+      entry.seenAt = !c ? null : had && c !== oc ? nowIso : had && old!.seenAt ? old!.seenAt : `${c}T00:00:00+09:00`;
+    }
+    out.series[id] = entry;
     report[id] = { status: same ? 'unchanged' : 'updated', date: last[0], value: last[1] };
   }
   return { store: out, report, ok, failed };
@@ -647,14 +655,19 @@ export async function probeBok(id: string, now: number, fetchImpl: typeof fetch 
   }
   return out;
 }
-// 화면에 줄 값 — 기준금리(지금·날짜·마지막으로 바뀐 날·그 앞 값·방향)와 한국 CPI(미국 CPI 와 같은 꼴). 못 받았으면 null(지어내지 않는다).
+// 값이 마지막으로 바뀐 날(없으면 null)
+function lastChangeDay(obs: Obs[]): string | null {
+  for (let i = obs.length - 1; i > 0; i -= 1) if (obs[i][1] !== obs[i - 1][1]) return obs[i][0];
+  return null;
+}
+// 화면에 줄 값 — 기준금리(지금·날짜·마지막으로 바뀐 날·그 앞 값·방향·그 변화를 처음 본 때)와 한국 CPI(미국 CPI 와 같은 꼴). 못 받았으면 null(지어내지 않는다).
 export function krRateOf(store: BokStore | null) {
   const e = store && store.series && store.series.KRBASE;
   if (!e || !e.date || !Number.isFinite(e.value) || !Array.isArray(e.obs) || !e.obs.length) return null;
-  let changedAt: string | null = null, prev: number | null = null;
-  for (let i = e.obs.length - 1; i > 0; i -= 1) if (e.obs[i][1] !== e.obs[i - 1][1]) { changedAt = e.obs[i][0]; prev = e.obs[i - 1][1]; break; }
+  const changedAt = lastChangeDay(e.obs), at = changedAt ? e.obs.findIndex(o => o[0] === changedAt) : -1;
+  const prev = at > 0 ? e.obs[at - 1][1] : null;
   const dir = prev == null ? 0 : e.value > prev ? 1 : e.value < prev ? -1 : 0;
-  return { now: e.value, date: e.date, changedAt, prev, dir, fetchedAt: e.fetchedAt, source: '한국은행 ECOS · 722Y001' };
+  return { now: e.value, date: e.date, changedAt, prev, dir, seenAt: changedAt ? e.seenAt || null : null, fetchedAt: e.fetchedAt, source: '한국은행 ECOS · 722Y001' };
 }
 export function krCpiOf(store: BokStore | null) {
   const c = store && store.series ? cpiOf(store.series, 'KRCPI') : null;

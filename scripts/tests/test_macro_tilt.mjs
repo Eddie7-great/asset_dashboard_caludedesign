@@ -233,6 +233,12 @@ assert.deepEqual(J(C.mtlWeek(WED)), { monday: '2026-11-16', cut: '2026-11-13', n
   assert.deepEqual(J([bok({ ...M, krRate: KB }).label, bok({ ...M, krRate: KB }).day, bok({ ...M, krRate: KB }).undo]), ['한국은행 인하', '2026-11-16', '다음 정기 검토(월요일) 뒤 빠집니다'])
   assert.deepEqual(on({ ...M, krRate: { ...KB, now: 2.75, dir: 1 } }), [['bok', 1]]); assert.equal(bok({ ...M, krRate: { ...KB, now: 2.75, dir: 1 } }).label, '한국은행 인상')
   assert.deepEqual(on({ ...M, krRate: { ...KB, changedAt: '2026-11-12' } }), [], '지난 검토 전의 결정은 이미 반영')
+  assert.deepEqual(on({ ...M, krRate: { ...KB, changedAt: '2026-11-12', seenAt: '2026-11-12T00:00:00+09:00' } }), [], '처음 받을 때 본 지난 결정도 이미 반영')
+  // ECOS 일 자료는 2~3일 늦게 들어온다(2026-12-11 확인) — 지난 주 목요일 결정이 이번 주 월요일에 보였으면 이번 검토 기간의 결정으로 켠다(날짜는 결정일)
+  const late = { ...KB, changedAt: '2026-11-12', seenAt: '2026-11-16T00:30:00.000Z' }   // 한국 11/16 09:30 에 처음 봄
+  assert.deepEqual(on({ ...M, krRate: late }), [['bok', -1]]); assert.equal(bok({ ...M, krRate: late }).day, '2026-11-12')
+  assert.deepEqual(J([C.mtlRegime({ ...M, krRate: late }, null, WED, cfg).review, C.mtlRegime({ ...M, krRate: late }, null, WED, cfg).by.name]), ['2026-11-16', '한국은행 금리 결정'], '검토도 결정이 보인 날 자료로')
+  assert.deepEqual(on({ ...M, krRate: { ...late, seenAt: 'x' } }), [], '처음 본 때가 꼴이 틀리면 결정일로만')
   assert.equal(bok({ ...M, krRate: { ...KB, changedAt: null, prev: null, dir: 0 } }).off, '이번 주 한국은행 금리 변화 없음')
   assert.deepEqual(on({ ...M, krRate: { ...KB, date: '2026-11-05' } }), [], '오래된 자료로는 판단하지 않는다')
   assert.equal(bok({ ...M, krRate: { ...KB, date: '2026-11-05' } }).off, '한국은행 자료가 오래돼 판단 보류')

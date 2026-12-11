@@ -417,7 +417,8 @@ ${CPI_ROWS.map(([ref, rel], k) => cpiTr(ref, rel, ref === 'November 2026' ? '08:
   assert.deepEqual(J(ecosCalls.map(c => [c.svc, c.key, c.stat, c.cycle, c.a, c.b, c.item]).sort()), [['StatisticSearch', KEY, '722Y001', 'D', '20251017', '20261121', '0101000'], ['StatisticSearch', KEY, '901Y009', 'M', '202405', '202611', '0']])
   let bs = JSON.parse(kv.get(M.BOK_KEY))
   assert.equal(bs.series.KRBASE.obs.length, 400); assert.equal(bs.series.KRCPI.obs.length, 30)
-  assert.deepEqual(J(MB.krRateOf(bs)), { now: 2.25, date: '2026-11-20', changedAt: '2026-11-19', prev: 2.5, dir: -1, fetchedAt: new Date(T).toISOString(), source: '한국은행 ECOS · 722Y001' })
+  assert.deepEqual(J(MB.krRateOf(bs)), { now: 2.25, date: '2026-11-20', changedAt: '2026-11-19', prev: 2.5, dir: -1, seenAt: '2026-11-19T00:00:00+09:00', fetchedAt: new Date(T).toISOString(), source: '한국은행 ECOS · 722Y001' })
+  assert.equal(bs.series.KRCPI.seenAt, undefined, '월 자료에는 처음 본 때를 두지 않는다')
   const kc = J(MB.krCpiOf(bs))
   assert.equal(kc.month, '2026-10'); assert.equal(kc.yoy, +((115.8 / 113.4 - 1) * 100).toFixed(2)); assert.equal(kc.prevYoy, +((115.6 / 113.2 - 1) * 100).toFixed(2)); assert.equal(kc.source, '한국은행 ECOS · 901Y009')
   assert.ok(!kv.get(M.BOK_KEY).includes(KEY), '저장본에 키 없음')
@@ -467,6 +468,22 @@ ${CPI_ROWS.map(([ref, rel], k) => cpiTr(ref, rel, ref === 'November 2026' ? '08:
   ecosFail.clear(); ecosCalls = []
   br = await MB.refreshBokCache({ now: T + 60000, fetchImpl: fakeFetch, key: KEY })
   assert.equal(br.ok, true); assert.equal(ecosCalls.length, 2, '빈 항목은 20시간 안이어도 다시 받는다')
+  // 결정을 처음 본 때(seenAt) — ECOS 일 자료는 2~3일 늦게 들어와(2026-12-11 실제 확인) 화면이 '결정이 보인 날'로 트리거 기간을 잰다.
+  // 처음 받을 때는 바뀐 날(지난 결정을 새 결정으로 보지 않는다), 같은 변화는 처음 본 때 그대로, 새 변화가 보이면 그때.
+  const rate = (from, to, f) => dayList(from, to).map(d => [d, f(d)])
+  const s1 = MB.mergeBok(null, { KRBASE: rate('2026-10-01', '2026-11-20', d => d >= '2026-11-19' ? 2.25 : 2.5) }, '2026-11-21T00:00:00.000Z').store
+  assert.equal(s1.series.KRBASE.seenAt, '2026-11-19T00:00:00+09:00')
+  const s2 = MB.mergeBok(s1, { KRBASE: rate('2026-10-02', '2026-11-21', d => d >= '2026-11-19' ? 2.25 : 2.5) }, '2026-11-22T00:00:00.000Z').store
+  assert.equal(s2.series.KRBASE.seenAt, '2026-11-19T00:00:00+09:00', '같은 변화(기간만 밀림)는 그대로')
+  const up = rate('2026-10-05', '2026-11-26', d => d >= '2026-11-26' ? 2.5 : d >= '2026-11-19' ? 2.25 : 2.5)
+  const s3 = MB.mergeBok(s2, { KRBASE: up }, '2026-11-30T00:30:00.000Z').store
+  assert.equal(s3.series.KRBASE.seenAt, '2026-11-30T00:30:00.000Z', '새 변화(11/26 인상)가 보인 때')
+  assert.deepEqual(J([MB.krRateOf(s3).changedAt, MB.krRateOf(s3).dir, MB.krRateOf(s3).prev, MB.krRateOf(s3).seenAt]), ['2026-11-26', 1, 2.25, '2026-11-30T00:30:00.000Z'])
+  assert.equal(MB.mergeBok(s3, { KRBASE: [['2026-11-01', 9]] }, 'x').store.series.KRBASE.seenAt, '2026-11-30T00:30:00.000Z', '더 오래된 응답은 그대로')
+  const empty = { v: 1, series: { KRBASE: { ...s3.series.KRBASE, obs: [], date: null, seenAt: null } } }
+  assert.equal(MB.mergeBok(empty, { KRBASE: up }, '2026-12-01T00:00:00.000Z').store.series.KRBASE.seenAt, '2026-11-26T00:00:00+09:00', '빈 항목 뒤 처음 받는 것도 바뀐 날')
+  assert.equal(MB.mergeBok(null, { KRBASE: rate('2026-10-01', '2026-11-20', () => 2.5) }, 'x').store.series.KRBASE.seenAt, null, '변화가 없으면 없음')
+  assert.equal(MB.krRateOf(MB.mergeBok(null, { KRBASE: rate('2026-10-01', '2026-11-20', () => 2.5) }, 'x').store).seenAt, null)
 }
 
 // ── HTTP: 세션 GET 은 KV 만 읽고, 예약 실행만 FRED 를 부른다 ──
