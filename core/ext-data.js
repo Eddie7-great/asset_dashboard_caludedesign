@@ -113,7 +113,7 @@ function _carryLivePriceFields(rows,liveRows){
   const live=new Map((liveRows||[]).map(i=>[_splitRowKey(i),i]));
   (rows||[]).forEach(row=>{
     const cur=live.get(_splitRowKey(row));
-    if(cur)['curP','prevP','dayP','_priceStale'].forEach(k=>{ if(k in cur) row[k]=cur[k]; });
+    if(cur)['curP','prevP','dayP','_priceStale','_priceLive'].forEach(k=>{ if(k in cur) row[k]=cur[k]; });
   });
   return rows;
 }

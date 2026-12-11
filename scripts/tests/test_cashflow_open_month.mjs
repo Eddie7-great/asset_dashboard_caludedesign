@@ -109,7 +109,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(run('cfOpenMonth(new Date(2027,0,3))'
 const uiShell = fs.readFileSync(new URL('../../core/ui-shell.js', import.meta.url), 'utf8')
 assert.match(uiShell, /if \(viewId==='cashflow'\) \{[\s\S]{0,200}cfOpenMonthReset\(\)/, 'switchView 가 현금 흐름에 들어올 때 고르기를 켠다')
 assert.match(extractFunction('renderCashFlow'), /^function renderCashFlow\(\) \{\n  cfSpouseSyncAndSave\(\);\n  cfApplyOpenMonth\(\);/, '그리기 첫머리에서 달을 고른다')
-assert.match(extractFunction('cfFlowCardHtml'), /<span class="cf-flow-title"><b class="cf-flow-name"[^>]*>\$\{m\}월 돈이 어디서 와서 어디로 갔나<\/b>\$\{nav\}\$\{cfEarlyBadgeHtml\(y,m,mobile\)\}<\/span>\$\{btns\}/, '제목·달 이동 옆에만(휴대폰은 짧은 버튼) — 2026-12-06 월 요약 카드를 없애 휴대폰도 생키 머리에')
+assert.match(extractFunction('cfFlowCardHtml'), /<span class="cf-flow-title"><b class="cf-flow-name"[^>]*>\$\{m\}월 \$\{d\.single\?_cfEsc\(d\.owner\)\+' ':''\}돈이 어디서 와서 어디로 갔나<\/b>\$\{nav\}\$\{cfEarlyBadgeHtml\(y,m,mobile\)\}<\/span>\$\{btns\}/, '제목·달 이동 옆에만(휴대폰은 짧은 버튼) — 2026-12-06 월 요약 카드를 없애 휴대폰도 생키 머리에')
 assert.match(css, /\.cf-flow-early\{[^}]*white-space:nowrap/)
 assert.doesNotMatch(source, /mk-note|12월 보기 ›<\/a>/, '첫 시안의 띠(안내 줄)는 넣지 않는다')
 console.log('test_cashflow_open_month: ok')

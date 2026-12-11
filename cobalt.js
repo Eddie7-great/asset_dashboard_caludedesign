@@ -60,12 +60,18 @@ const CB_TITLES = { etf2:'ETF 탐색', cdash:'대시보드', perf2:'성과 비�
 // cobalt.js 가 렌더하지 않는 기존 화면의 소제목 — 헤더가 페이지마다 비었다 채웠다 하지 않도록 함께 관리한다.
 // 머리줄 설명은 숫자를 읽는 데 필요한 '기준'만 적는다 — '~를 관리합니다'·사용 안내 문장 금지(2026-12-06 'AI 티' 점검 시안 3)
 const CB_LEGACY_SUB = {
-  holdings: '전일 종가 기준 · 원화 환산',
+  get holdings(){ return cbPriceBasis('원화 환산'); },
   cashflow: '부부 맞벌이 합산 · 원화',
   bubble:   '칸을 누르면 ETF 속 종목',
 };
 
 // ───────────────────────── 헬퍼 ─────────────────────────
+// 머리줄 시세 기준 — 국내 종목을 장중 지금 가격으로 받았으면 그렇게 적는다(사용자 결정 2026-12-11), 아니면 전일 종가.
+const CB_PRICE_TIP='국내 종목은 평일 9시~15시 40분에 지금 가격, 그 밖에는 마지막 종가입니다. 해외 종목은 마지막으로 끝난 거래일의 종가입니다.';
+function cbPriceBasis(tail){
+  const live=(typeof pfolioData!=='undefined'&&Array.isArray(pfolioData)?pfolioData:[]).some(i=>i&&i._priceLive&&!i._priceStale);
+  return `${live?'국내 장중 지금 가격 · 해외 전일 종가':'전일 종가 기준'} · ${tail||'원화'}`;
+}
 function cbStrip(t){ return String(t||'').toUpperCase().replace(/\.(KS|KQ|T)$/,'').replace(/^BRK[\/.-]?B$/,'BRK.B'); }
 function cbCls(i){
   if (i.grp === '가상화폐') return 'crypto';
@@ -314,16 +320,7 @@ function cbAllRows(){ return (pfolioData||[]).filter(i=>(i.qty||0)>0).map((i,idx
 // 상장 국가 국기(또는 자산군 아이콘) — 내역의 티커 박스를 대체한다.
 // 주식은 상장 시장(KR/US/JP) 국기, 그 외 자산군은 자산군 색 아이콘.
 function cbFlagMarket(cls){ return cls==='kr' ? 'KR' : cls==='jp' ? 'JP' : cls==='us' ? 'US' : null; }
-function cbGoldBarSvg(h){
-  h = h || 16;
-  const w = Math.round(h*1.5);
-  return `<svg width="${w}" height="${h}" viewBox="0 0 36 24" aria-hidden="true" style="display:inline-block;vertical-align:-2px">
-    <polygon points="5,9 14,3.5 30,6 21,11.5" fill="#ffe18a"/>
-    <polygon points="5,9 21,11.5 21,19 5,16.2" fill="#d9a520"/>
-    <polygon points="21,11.5 30,6 30,13.2 21,19" fill="#a96f0b"/>
-    <path d="M9 8.2 15 5.1 25 6.7 20 9.8Z" fill="#fff2b5" opacity=".72"/>
-  </svg>`;
-}
+function cbGoldBarSvg(h){ return _assetIconSvg('GOLD', h || 16); }
 // 배당 관리 페이지에 들어올 때마다 현재 보유 티커와 오늘/7일 캐시의 검증 목록을 대조한다.
 // 캐시가 보유 종목을 모두 포함하면 네트워크를 쓰지 않고, 신규 종목·구형 캐시일 때만 다시 조회한다.
 function cbVerifyDividendDataOnOpen(){
@@ -349,7 +346,8 @@ function cbFlagSvg(r, h){
   if (mkt && typeof _mktFlagSvg==='function') return _mktFlagSvg(mkt, h);
   if (r.cls==='gold') return cbGoldBarSvg(h);
   // 현금 배지는 보유 통화의 기호를 쓴다 — 예전에는 통화와 무관하게 항상 ₩ 이었다.
-  const icon = { crypto:{c:CB_CLS.crypto.color,t:'₿'},
+  if (r.cls==='crypto') return _assetIconSvg('BTC', h);   // 보유 목록과 같은 아이콘 한 벌(core/startup.js)
+  const icon = {
     cash:{c:CB_CLS.cash.color, t:(typeof curSymbol==='function'?curSymbol(r.i&&r.i.cur):'₩')} }[r.cls]
     || { c:(r.cl&&r.cl.color)||'#8a97b0', t:'•' };
   const w = Math.round(h*1.5);
@@ -1571,7 +1569,7 @@ function cbRenderDash(){
     ?cbDivMonthlyForYear(rows.filter(r=>cbDivOf(r.i)).map(r=>({i:r.i,d:cbDivOf(r.i),incomeKRW:cbDivIncomeKRW(r.i),tkr:r.i.tkr,title:r.title,cls:r.cls})),String(new Date().getFullYear()),false):null;
   const todayKey=finLocalDateKey(new Date());
   const totalTip='주식·가상화폐·금·현금 평가액 합계입니다. 부동산·기타 자산과 부채는 포함하지 않습니다.';
-  cbSetHead(`${ownerF?cbEsc(ownerF)+' 투자자산':'가족 투자자산'} · <span data-tip="${totalTip}">전일 종가 기준 · 원화</span>`, cbOwnerBtns(_cdashOwner,'cbDashOwner'));
+  cbSetHead(`${ownerF?cbEsc(ownerF)+' 투자자산':'가족 투자자산'} · <span data-tip="${totalTip} ${CB_PRICE_TIP}">${cbPriceBasis()}</span>`, cbOwnerBtns(_cdashOwner,'cbDashOwner'));
   const checks=cbDashChecks(ownerF, mergedRows);
   const hist=window._netWorthHistory;
   const t30=cbInvestTrend(hist, ownerF, new Date(), 30);
@@ -1753,6 +1751,9 @@ function cbRerender(){
       else if(_cobaltActive==='rebal2'&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.mtl-cls')){}
       else CB_VIEWS[_cobaltActive]();
     }catch(e){ console.error('[cobalt render]', e); }
+  } else if (document.getElementById('view-holdings')?.classList.contains('active')){
+    // 보유 종목(레거시 화면) 머리줄의 시세 기준도 새 시세에 맞춘다 — 장이 열리고 닫히면 글이 바뀐다
+    const s=document.getElementById('main-title-sub'); if(s){ s.innerHTML=CB_LEGACY_SUB.holdings; s.title=s.textContent||''; }
   }
   cbSyncFeedStatus();
   if (_cbNoteOpen) cbNotePlace();   // 다시 그린 화면의 같은 '읽는 법' 단추에 창을 다시 붙인다(없어졌으면 닫는다)
@@ -1976,7 +1977,7 @@ liveRefresh = async function(...args){
   try{ r=await _cbOrigLiveRefresh(...args); }
   catch(e){ r={ok:false,error:e?.message||'시세 조회 실패'}; }
   const stale=Number(r?.stale??(pfolioData||[]).filter(i=>i&&i._priceStale).length);
-  if(typeof finMarkFresh==='function') finMarkFresh('prices','시장 시세','국내 네이버 직전 종가 · 해외 Yahoo · 코인 업비트',r?.ok===true,r?.ok?(r.detail||'등록 자산 최신 상태'):(r?.error||(stale?`${stale}개 최신 확인 필요`:'조회 실패')));
+  if(typeof finMarkFresh==='function') finMarkFresh('prices','시장 시세','국내 네이버(장중 지금 가격) · 해외 Yahoo 직전 종가 · 코인 업비트',r?.ok===true,r?.ok?(r.detail||'등록 자산 최신 상태'):(r?.error||(stale?`${stale}개 최신 확인 필요`:'조회 실패')));
   return r;
 };
 const _cbOrigRefreshPyData = refreshPyData;

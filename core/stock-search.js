@@ -1032,9 +1032,9 @@ function getHoldingsAssetCellHtml(name,ticker,item,tradeIdx){
         ? `<span class="holdings-asset-flag">${_mktFlagSvg(market,15)}</span>`
         : `<span class="holdings-asset-flag holdings-cur-badge" aria-label="${holdingsEsc(String(item.cur||''))}">${holdingsEsc(curSymbol(item.cur))}</span>`;
     } else if (item.grp==='금') {
-      flag = '<span class="holdings-asset-flag" aria-label="금"><svg width="23" height="15" viewBox="0 0 36 24" aria-hidden="true"><polygon points="5,9 14,3.5 30,6 21,11.5" fill="#ffe18a"/><polygon points="5,9 21,11.5 21,19 5,16.2" fill="#d9a520"/><polygon points="21,11.5 30,6 30,13.2 21,19" fill="#a96f0b"/></svg></span>';
+      flag = `<span class="holdings-asset-flag" aria-label="금">${_assetIconSvg('GOLD',15)}</span>`;
     } else if (item.grp==='가상화폐') {
-      flag = '<span class="holdings-asset-flag holdings-crypto-flag" aria-label="가상화폐">₿</span>';
+      flag = `<span class="holdings-asset-flag" aria-label="가상화폐">${_assetIconSvg('BTC',15)}</span>`;
     }
   }
   // 윗줄 이름, 아랫줄 티커(국기는 두 줄에 걸쳐 가운데) — CSS .holdings-asset-cell 격자

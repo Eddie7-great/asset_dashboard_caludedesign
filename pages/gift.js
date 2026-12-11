@@ -274,7 +274,7 @@ function cbGiftLedgerHtml(scope){
   const rows=cbGiftRecords().filter(r=>kinds.includes(r.kind));
   const from=cbGiftWindowStart(today), inWindow=r=>r.date>=from&&r.date<=today; // 기준일은 늘 오늘(cbGiftPrior 와 같다)
   return `<div class="cb-panel cb-gift-ledger">
-      <div class="cb-panel-title"><span data-tip="실제로 한 증여를 건별로 적으면 오늘까지 최근 10년 합계를 대신 더해 위 표의 남은 공제를 계산합니다.">증여 기록장</span> <span style="color:var(--dim)">· 10년 합계를 자동으로 더합니다</span>${cbNoteBtn('gift-ledger-note',`<p>합계는 기록한 금액을 오늘 기준 최근 10년으로 단순히 더한 값입니다. 증여일마다의 10년 기간을 각각 판정하지 않으며, 증여 당시 재산 평가액·증여세·신고 기한은 계산하지 않습니다. 자녀 공제 한도는 조부모님 등 다른 직계존속이 준 것과 함께 쓰니, 그런 증여도 '자녀 증여'로 적어 주세요.</p>`)}</div>
+      <div class="cb-panel-title"><span data-tip="실제로 한 증여를 건별로 적으면 오늘까지 최근 10년 합계를 대신 더해 위 표의 남은 공제를 계산합니다.">증여 기록장</span> <span style="color:var(--dim)">· 10년 합계를 자동으로 더합니다</span>${cbNoteBtn('gift-ledger-note',`<p>합계는 적어 둔 증여 가운데 오늘부터 거슬러 10년 안의 금액을 단순히 더한 값입니다.</p><p>증여한 날마다 10년 기간을 따로 판정하지는 않습니다. 증여 당시 재산 평가액, 증여세, 신고 기한도 계산하지 않습니다.</p><p>자녀 공제 한도는 조부모님처럼 다른 직계존속이 준 증여와 함께 씁니다. 그런 증여도 '자녀 증여'로 적어 주세요.</p>`)}</div>
       <div class="cb-gift-ledger-form" role="group" aria-label="증여 기록 추가">
         <label>증여일<input type="date" id="cb-gift-rec-date" class="cb-input cb-num" max="${today}" value="${today}"></label>
         <label>구분<select id="cb-gift-rec-kind" class="cb-input">${kinds.map(k=>`<option value="${k}">${LABEL[k]}</option>`).join('')}</select></label>
@@ -507,7 +507,7 @@ function cbGiftSummaryRowHtml(r){
 function cbGiftSummaryHtml(rows){
   if(!rows.length) return '';
   return `<div class="cb-panel cb-gift-summary">
-      <div class="cb-panel-title">증여 한눈에 <span class="cb-gift-sum-desc">· 받는 사람마다 최근 10년 공제를 얼마나 썼는지</span>${cbNoteBtn('gift-sum-note','<p>공제는 증여일마다 직전 10년 누계로 판단합니다. 이 표는 기록장(또는 직접 적은 합계)을 오늘 기준으로 단순히 더한 참고값이며 신고가 필요 없다는 판정이 아닙니다.</p>')}</div>
+      <div class="cb-panel-title">증여 한눈에 <span class="cb-gift-sum-desc">· 받는 사람마다 최근 10년 공제를 얼마나 썼는지</span>${cbNoteBtn('gift-sum-note','<p>증여 공제는 증여한 날마다 그 전 10년 동안 받은 합계로 판단합니다.</p><p>이 표는 기록장(또는 직접 적은 합계)을 오늘 기준으로 단순히 더한 참고값입니다. 신고가 필요 없다는 판정이 아닙니다.</p>')}</div>
       <div class="cb-gift-sum-head" aria-hidden="true"><span>받는 사람</span><span>공제 한도 대비 <em><span><i class="is-used"></i>최근 10년 증여</span> <span><i class="is-plan"></i>앞으로 10년 계획</span> <span><i class="is-limit"></i>한도</span></em></span><span>최근 10년 증여</span><span>남은 공제</span><span>앞으로 10년 계획</span></div>
       ${rows.map(cbGiftSummaryRowHtml).join('')}
     </div>`;

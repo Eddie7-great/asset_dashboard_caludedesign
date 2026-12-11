@@ -205,9 +205,16 @@ const flagContext = {
   },
 }
 vm.createContext(flagContext)
+vm.runInContext(extractFunction(scriptSource, '_assetIconSvg'), flagContext)
 for (const name of ['cbFlagMarket', 'cbGoldBarSvg', 'cbFlagSvg']) {
   vm.runInContext(extractFunction(cobaltSource, name), flagContext)
 }
+// 비트코인·금 아이콘은 모든 화면이 한 벌(2026-12-11 Eddie '비트코인 이모지 통일') — 보유 목록도 같은 함수를 부른다.
+assert.equal(flagContext.cbFlagSvg({ cls: 'crypto' }, 15), flagContext._assetIconSvg('BTC', 15), '홈·배당 등의 비트코인 = 공통 아이콘')
+assert.match(flagContext._assetIconSvg('BTC', 15), /fill="#f7931a"/, '비트코인은 테마와 상관없이 같은 주황 동전')
+assert.match(scriptSource, /aria-label="가상화폐">\$\{_assetIconSvg\('BTC',15\)\}/, '보유 목록 비트코인 = 공통 아이콘')
+assert.match(scriptSource, /aria-label="금">\$\{_assetIconSvg\('GOLD',15\)\}/, '보유 목록 금 = 공통 아이콘')
+assert.doesNotMatch(scriptSource + cobaltSource, /holdings-crypto-flag|t:'₿'/, '예전 두 가지 비트코인 배지는 남기지 않는다')
 assert.match(flagContext.cbFlagSvg({ cls: 'gold' }, 16), /<polygon/, '금 아이콘을 입체 금괴 SVG로 표시')
 assert.doesNotMatch(flagContext.cbFlagSvg({ cls: 'gold' }, 16), /🪙|>Au</, '금 아이콘에 동전 이모지나 Au를 노출하지 않음')
 

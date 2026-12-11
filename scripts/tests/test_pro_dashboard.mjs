@@ -114,7 +114,8 @@ assert.doesNotMatch(src, /cbHomeLedgerGroups|cbHomeBandHtml|cbTrendChartHtml|cbH
   assert.equal(ctx.cbPerfAttribution([r('cash', 0, 10)]), null)
 }
 assert.match(src, /el\.innerHTML = kpis\+main\+months\+attr\+flow\+cbMonthStepsHtml\(\)\+cbFxEffectCardHtml\(\)/, '성과: 지표 → 누적 수익률 → 월별 표 | 손익 기여 → 넣은 돈 | 계단 → 환율 효과')
-assert.match(src, /const mode=_cbPerfMode\|\|\(real\.mode==='daily'\?'real':'hold'\);/, '일별 기록이 충분하면 실제 기록이 기본, 그 전엔 지금 보유 가정')
+assert.match(src, /const mode=_cbPerfMode\|\|\(real\.mode!=='none'&&real\.pts&&real\.pts\.length>1\?'real':'hold'\);/, '실제 기록 선을 그릴 수 있으면(월말이어도) 실제 기록이 기본 — 위 카드와 같은 값(2026-12-11)')
+assert.match(src, /cbSetHead\(`실제 기록 · 넣은 돈을 뺀 시간가중 · <span/, '머리줄은 카드 기준만(그래프 보기와 무관)')
 assert.doesNotMatch(src, /function cbGrassDays|function cbTwrCardHtml|function cbPerfHeroSay/, '잔디·진짜 내 수익률 카드·결승선 문장은 지표 줄·월별 표로 옮겼다')
 
 // ── 효과(들어갈 때만) ──

@@ -379,7 +379,6 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     #view-holdings .holdings-inline-cell .holdings-account{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #view-holdings .holdings-inline-ticker{flex-shrink:0}
     #view-holdings .holdings-asset-flag{width:23px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;align-self:center}
-    #view-holdings .holdings-crypto-flag{height:15px;border-radius:var(--r-sm);background:#f2a33c22;color:#d97706;font-size:var(--fs-micro);font-weight:800}
     /* '종목' 머리글은 국기 칸부터 시작한다(홈 보유 표와 같은 선) — 예전 39px 들여쓰기는 이름 칸에 맞춘 것이었다 */
     #view-holdings .pt-table-fixed td.holdings-tooltip-cell{overflow:visible}
     /* 소유주 — .cb-owner-tag 와 같은 이름 글자(테두리 상자 없음, 2026-12-09 사용자 결정 '소유주 박스 만들지 말자') */

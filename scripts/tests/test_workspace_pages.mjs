@@ -236,6 +236,6 @@ assert.match(cobalt, /function cbResetViewState\(\)\{[\s\S]*?_calOpen\.clear\(\)
 // 문구: 추정·예정임을 밝힌다, 세금 기한은 지어내지 않는다
 assert.match(src, /세전 추정 · 확정 지급액 아님/);
 assert.match(src, /실제 체결 아님/);
-assert.match(src, /세금 신고 기한은 세금 규칙 자료에 등록돼 있지 않아 표시하지 않습니다/);
-assert.match(src, /ISA 납입 한도·만기일과 연금 납입 한도는 가입일·납입액 기록이 없어 표시하지 않습니다/);
+assert.match(src, /세금 신고 기한은 세금 규칙 자료에 없어서 표시하지 않습니다/);
+assert.match(src, /ISA와 연금의 납입 한도, 만기일은 보여 주지 않습니다. 가입일과 납입 기록이 없기 때문입니다/);
 console.log('PASS 계좌별 보기·통합 일정');

@@ -206,6 +206,22 @@ window._targetAlloc = window._targetAlloc || null;  // {groups, region, threshol
 // 매크로 비중 제안(pages/macro-tilt.js) — {base, cls, cfg}. 기준 비중은 처음 볼 때 자동으로 찍는다.
 window._macroTilt = window._macroTilt || null;
 
+// 자산군 아이콘(금괴·비트코인) — 국기와 같은 36×24 칸. 보유 목록·홈·배당·적립식 등 모든 화면이 이 한 벌을 쓴다
+// (2026-12-11 Eddie '비트코인 이모지 통일' — 예전엔 보유 목록은 주황 ₿ 글자 배지, 다른 화면은 자산군 색(회색) 배지였다).
+// 국기처럼 실물 색을 쓰는 그림이라 테마와 상관없이 같은 색이다. ₿ 는 글꼴마다 없을 수 있어 B + 위아래 두 줄기로 그린다.
+function _assetIconSvg(kind, px) {
+  const h = px || 16, w = Math.round(h * 1.5);
+  const open = `<svg width="${w}" height="${h}" viewBox="0 0 36 24" aria-hidden="true" style="display:inline-block;vertical-align:-2px">`;
+  if (kind === 'BTC') {
+    return `${open}<circle cx="18" cy="12" r="11" fill="#f7931a"/><g transform="rotate(14 18 12)" fill="#fff">`
+      + `<rect x="15.4" y="4.2" width="1.6" height="3"/><rect x="18.6" y="4.2" width="1.6" height="3"/>`
+      + `<rect x="15.4" y="16.8" width="1.6" height="3"/><rect x="18.6" y="16.8" width="1.6" height="3"/>`
+      + `<text x="18" y="17.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="14.5" font-weight="700">B</text></g></svg>`;
+  }
+  // GOLD — 입체 금괴
+  return `${open}<polygon points="5,9 14,3.5 30,6 21,11.5" fill="#ffe18a"/><polygon points="5,9 21,11.5 21,19 5,16.2" fill="#d9a520"/>`
+    + `<polygon points="21,11.5 30,6 30,13.2 21,19" fill="#a96f0b"/><path d="M9 8.2 15 5.1 25 6.7 20 9.8Z" fill="#fff2b5" opacity=".72"/></svg>`;
+}
 // 국기 인라인 SVG — 이모지 폰트 미지원 환경에서도 태극기(건곤감리)·일장기·성조기를 정확히 렌더
 function _mktFlagSvg(market, px) {
   // 태극기는 작은 높이에서 네 괘가 뭉개지기 쉬워 최소 16px을 확보한다.

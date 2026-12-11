@@ -200,7 +200,7 @@ async function manualRefresh(source='all') {
         // 새로고침과는 별개 작업이라 성공 판정(results)에는 넣지 않는다.
         checkSplitAdjustments(true);
       }
-      else markAssetBlocked('prices','시장 시세','국내 네이버 직전 종가 · 해외 Yahoo · 코인 업비트');
+      else markAssetBlocked('prices','시장 시세','국내 네이버(장중 지금 가격) · 해외 Yahoo 직전 종가 · 코인 업비트');
     }
     if(wants('dividends')){
       if(assetsReady) results.dividends=await fetchDivData(true);
@@ -238,7 +238,7 @@ async function manualRefresh(source='all') {
 // 로그인 직후에는 initDashboard 가 이미 시세·환율·배당·벤치마크를 한 번 받는다. 문제는 탭을 켜 둔 채
 // 다른 일을 하다 돌아왔을 때였다 — 예전에는 주기 갱신이 없어(위 '30초' 제목은 옛 흔적) 버튼을 눌러야 했다.
 // 이제는 화면이 보이는 동안 마지막 시세 확인이 AUTO_REFRESH_MIN_MS 보다 오래됐으면 스스로 다시 받는다.
-//   · 시세는 '직전 종가' 기준(국내 15:40 규칙·해외 완료된 봉)이라 몇 초마다 부를 이유가 없다 → 10분 간격.
+//   · 해외는 직전 종가(완료된 봉), 국내는 장중 지금 가격(2026-12-11)이다. 몇 초마다 부를 일은 아니라 10분 간격.
 //   · 날짜가 바뀌었으면 배당·벤치마크(1년치 일봉이라 무겁다)도 함께 — 같은 날 안에서는 시세·환율만.
 //   · 탭이 안 보이면(다른 탭·최소화) 부르지 않는다 → 켜 둔 탭이 밤새 API 를 부르지 않는다.
 //   · 입력 중이거나 창(모달)이 열려 있으면 미룬다 — 화면을 다시 그리면 치던 칸의 포커스가 사라진다.

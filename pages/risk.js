@@ -168,7 +168,7 @@ function cbRiskReceiptHtml(r, dist){
   const sum=ded.reduce((s,c)=>s+c.lvl*10,0);
   // 2026-12-06 시안3: 큰 점수는 지표 줄 첫 칸으로 옮기고(한 번만), 이 판은 감점 계산 + 판정 분포만.
   return `<section class="cb-panel pro-p pro-c4 cb-risk-receipt" aria-label="리스크 점수 계산">
-    ${cbProHead('점수는 이렇게',`<span>기본 100점에서 감점</span>${cbNoteBtn('risk-note',`<p>규칙 ${r.cards.length}개만 점수에 들어갑니다(경고 −20 · 주의 −10). 아래 참고 진단은 점수에 넣지 않습니다.</p><p>0~100점 척도이며 점수가 높을수록 안정적입니다. 손실 확률 예측이 아니라 규칙 기반 자동 점검입니다.</p>`)}`)}
+    ${cbProHead('점수는 이렇게',`<span>기본 100점에서 감점</span>${cbNoteBtn('risk-note',`<p>100점에서 시작해 규칙 ${r.cards.length}개로 깎습니다. 경고 하나에 20점, 주의 하나에 10점입니다.</p><p>점수가 높을수록 안정적입니다. 손실 확률을 예측한 값이 아니라 정해 둔 규칙으로 자동 점검한 결과입니다.</p><p>아래 참고 진단은 점수에 넣지 않습니다.</p>`)}`)}
     <div class="cb-risk-lines">
       <div class="cb-risk-ln"><span>기본 점수</span><b class="cb-num">100</b></div>
       ${ded.map(c=>`<div class="cb-risk-ln is-minus"><span${c.msg?` data-tip="${cbEsc(String(c.msg).replace(/<[^>]*>/g,''))}"`:''}>${cbEsc(c.title)} <small>${c.lvl===2?'경고':'주의'}</small></span><b class="cb-num">−${c.lvl*10}</b></div>`).join('')}
@@ -315,7 +315,7 @@ function cbCorrCellStyle(v){
 }
 function cbVolCorrCardHtml(ownerF){
   const list=(typeof chsHoldings==='function'?chsHoldings(ownerF):[]).slice(0,CB_CORR_TOP);
-  const head=cbProHead('종목마다 얼마나 흔들렸나',`<span>지난 1년 · 주식·ETF 상위 ${CB_CORR_TOP}종목</span>${cbNoteBtn('vc-note','<p>각 종목의 거래 통화 기준(환율 효과 제외)입니다. 한국·미국은 장 시간이 달라 주 단위로 맞댑니다.</p>')}`,"리스크 점수의 '추정 연 변동성'은 자산군 평균값입니다. 이 카드는 실제 일봉으로 지난 1년 동안 얼마나 오르내렸는지, 종목끼리 얼마나 함께 움직였는지를 잽니다.");
+  const head=cbProHead('종목마다 얼마나 흔들렸나',`<span>지난 1년 · 주식·ETF 상위 ${CB_CORR_TOP}종목</span>${cbNoteBtn('vc-note','<p>종목마다 거래되는 통화로 잽니다. 환율 움직임은 빠져 있습니다.</p><p>한국과 미국은 장 시간이 달라서 주 단위로 맞대어 봅니다.</p>')}`,"리스크 점수의 '추정 연 변동성'은 자산군 평균값입니다. 이 카드는 실제 일봉으로 지난 1년 동안 얼마나 오르내렸는지, 종목끼리 얼마나 함께 움직였는지를 잽니다.");
   if(list.length<2) return `<div class="cb-panel pro-p pro-c12 cb-vc-card" id="cb-volcorr">${head}<p class="cb-dd-empty">주식·ETF가 두 종목 이상일 때 그립니다.</p></div>`;
   cbCorrEnsure(list.map(r=>r.tkr));
   const ready=list.filter(r=>_chsCache[r.tkr]);

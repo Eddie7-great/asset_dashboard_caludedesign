@@ -15,7 +15,7 @@
 // =====================================================================
 
 const MTL_KEYS = ['cash','kr','us','ai','bond','fx','etc'];
-const MTL_LABEL = {cash:'현금·MMF', kr:'한국 주식', us:'미국 주식', ai:'AI·반도체', bond:'채권', fx:'외화', etc:'미분류'};
+const MTL_LABEL = {cash:'현금·MMF', kr:'한국 주식', us:'미국 주식', ai:'AI·반도체', bond:'채권', fx:'외화', etc:'금·코인 등'};
 const MTL_TIP = {
   cash:'원화 예수금·MMF·초단기채 ETF 처럼 현금처럼 쓰는 자산',
   kr:'국내 주식·ETF(AI·반도체 제외)',
@@ -23,7 +23,7 @@ const MTL_TIP = {
   ai:'AI 테마 ETF·반도체 종목처럼 한 주제에 몰린 자산',
   bond:'국채·회사채 ETF 처럼 금리에 민감한 자산',
   fx:'달러·엔 같은 외화 예수금 — 원/달러에 바로 노출',
-  etc:'가상화폐·금·일본 주식처럼 위 어디에도 넣기 애매한 자산 — 기울이지 않습니다',
+  etc:'가상화폐, 금, 그리고 일본처럼 미국·한국 밖 나라 주식(ETF 속 몫 포함)입니다. 매크로 신호로 비중을 바꾸지 않습니다.',
 };
 // 자산군 색 — 테마마다 한 벌인 CB_CLS·CB_SEC_PALETTE(cobalt.js)에서 고른다(hex 를 따로 적지 않는다, docs/rules/domain.md).
 // 겹치는 셋(현금·한국·미국)은 CB_CLS 그대로, 나머지는 섹터 팔레트의 [라이트, 다크] 자리. 이름이 늘 같이 적혀 색은 보조다.
@@ -75,7 +75,7 @@ function mtlCfg(over){
   cfg.trig = Object.fromEntries(Object.keys(D.trig).map(k=>[k, tbl(o.trig&&o.trig[k], D.trig[k])]));
   return cfg;
 }
-// 표마다 합계 0 · 미분류는 0 — 어기면 임의로 맞추지 않고 제안 없이 설정 오류(스펙 7.3·7.4)
+// 표마다 합계 0 · 금·코인 등(etc)은 0 — 어기면 임의로 맞추지 않고 제안 없이 설정 오류(스펙 7.3·7.4)
 function mtlCfgCheck(cfg){
   const errors = [];
   const sum = t => MTL_KEYS.reduce((s,k)=>s+(Number(t[k])||0),0);
@@ -83,7 +83,7 @@ function mtlCfgCheck(cfg){
   [['g',cfg.regime.g],['r',cfg.regime.r],...Object.entries(cfg.trig)].forEach(([k,t])=>{
     const s = Math.round(sum(t)*1000)/1000;
     if (s!==0) errors.push(`${name[k]||k} 기울기 합계 ${s>0?'+':''}${s}%p`);
-    if (Number(t.etc)) errors.push(`${name[k]||k} — 미분류는 기울이지 않습니다`);
+    if (Number(t.etc)) errors.push(`${name[k]||k} — 금·코인 등은 기울이지 않습니다`);
   });
   if (!(cfg.refScore>0)) errors.push('기준 점수는 0보다 커야 합니다');
   return {ok:!errors.length, errors};
@@ -583,7 +583,7 @@ function mtlHeadHtml(a){
 }
 function mtlTableHtml(a){
   const has = a.sug && a.sug.ok;
-  const head = `<div class="mtl-tr mtl-th" aria-hidden="true"><span>자산군</span><span class="r">기준</span><span class="r">현재</span><span class="r">제안</span><span class="r">기울기</span><span>판단</span><span class="r">새 돈 배분</span><span>근거 · 생각이 바뀌는 조건</span></div>`;
+  const head = `<div class="mtl-tr mtl-th" aria-hidden="true"><span>자산군</span><span class="r">기준</span><span class="r">현재</span><span class="r">제안</span><span class="r">기울기</span><span>판단</span><span class="r">넣을 돈</span><span>근거 · 생각이 바뀌는 조건</span></div>`;
   const row = r => {
     const j = r.judge ? MTL_JUDGE[r.judge] : null;
     const amt = j && r.judge!=='keep' && Number.isFinite(r.diffKrw) ? `<small title="제안보다 ${cbDisp(Math.abs(r.diffKrw))} ${r.diffKrw>0?'많음':'적음'}">${cbDisp(Math.abs(r.diffKrw))}</small>` : '';
@@ -635,7 +635,7 @@ function mtlCardHtml(ownerF){
     reg.events.waiting.length ? `<b class="is-wait">${cbEsc(reg.events.waiting.map(e=>e.name).join('·'))} 반영 대기</b>` : '',
   ].filter(Boolean).join(' · ');
   // 늘 같은 안내 글은 제목 옆 '읽는 법' 뒤로(사용자 결정 2026-12-10 A안) — 자료 못 받음·기준 없음 같은 상태 글은 카드에 그대로
-  const note = cbNoteBtn('mtl', `<p>투자 권유가 아닙니다. 최종 판단은 본인이 합니다. 제안은 매주 월요일(지난주 마지막 거래일 자료)과 경제 이벤트·시장 트리거 직후에만 다시 계산하고, 현재와 ${a.cfg?a.cfg.minMove:mtlCfg().minMove}%p 넘게 다를 때만 '과다·부족'으로 표시합니다. 판정은 매크로 화면 신호등(공격 = 유리 · 조심 = 중립 · 방어 = 불리)을 그대로 씁니다. 새 돈 배분은 팔지 않고 위에 적은 새 돈을 제안보다 모자란 자산군에 나눈 결과입니다(가격·환율 고정 · 저장하지 않음).</p>`);
+  const note = cbNoteBtn('mtl', `<p>투자 권유가 아닙니다. 최종 판단은 본인이 합니다.</p><p>제안은 매주 월요일에 지난주 마지막 거래일 자료로 다시 계산합니다. 경제 이벤트나 시장 트리거가 생기면 그 직후에도 다시 계산합니다.</p><p>지금 비중이 제안과 ${a.cfg?a.cfg.minMove:mtlCfg().minMove}%p 넘게 다를 때만 '과다' 또는 '부족'으로 표시합니다.</p><p>판정은 매크로 화면 신호등을 그대로 씁니다. 공격이면 유리, 조심이면 중립, 방어면 불리입니다.</p><p>'넣을 돈' 칸은 아무것도 팔지 않고, 위 줄에 적은 앞으로 넣을 돈을 제안보다 모자란 자산군에 나눈 결과입니다. 지금 가격과 환율로 계산하며 저장하지 않습니다.</p><p>'금·코인 등'은 가상화폐, 금, 그리고 일본처럼 미국·한국 밖 나라 주식입니다. 매크로 신호로 비중을 바꾸지 않습니다.</p>`);
   const head = `<div class="fin-section-head"><span>매크로 비중 제안 <span style="color:var(--dim);font-weight:500">· ${scope}</span>${note}</span><small>${right}</small></div>`;
   if (a.M===undefined) return `<div class="cb-panel fin-section mtl">${head}${cbEmptyHtml('매크로 자료를 불러오는 중…','매크로 화면과 같은 FRED 지표로 국면을 판정합니다.',[])}</div>`;
   const ro = typeof isMobileLayout==='function' && isMobileLayout();

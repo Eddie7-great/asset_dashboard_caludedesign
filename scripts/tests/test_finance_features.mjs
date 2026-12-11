@@ -283,7 +283,7 @@ assert.doesNotMatch(elements['cb-rebal2'].innerHTML, /목표 비중과 리밸런
   assert.match(ts, /줄일 때 세금이 적은 순서[\s\S]*AI·반도체<\/b> ₩4,000,000 줄일 때 <em class="fin-tsell-count">2종목<\/em>/)
   assert.match(ts, /fin-tsell-name" title="삼성전자">삼성전자<small>ISA · ISA·연금 안 — 지금 세금 없음[\s\S]*엔비디아/, 'ISA 안 매도가 먼저')
   assert.match(ts, /switchView\('rebal2'\)/, '리밸런싱으로 가는 링크')
-  assert.match(ts, /^<div class="cb-panel fin-tsell cb-tax-sell"><div class="cb-tax-sell-head">[\s\S]*· 가구 전체<\/span><button class="cb-note-btn">읽는 법<\/button><template class="cb-note-body"><p>지금 평가액 기준 참고값입니다\. ISA·연금은/, '세금 화면 손실 상계 후보 옆 카드 한 장, 안내문은 묶음이 있을 때 제목 옆 읽는 법 뒤(2026-12-10 A안)')
+  assert.match(ts, /^<div class="cb-panel fin-tsell cb-tax-sell"><div class="cb-tax-sell-head">[\s\S]*· 가구 전체<\/span><button class="cb-note-btn">읽는 법<\/button><template class="cb-note-body"><p>지금 평가액으로 계산한 참고값입니다\.<\/p><p>ISA와 연금은/, '세금 화면 손실 상계 후보 옆 카드 한 장, 안내문은 묶음이 있을 때 제목 옆 읽는 법 뒤(2026-12-10 A안)')
   assert.match(ts, /<span class="fin-tsell-who"><span class="cb-owner-tag">본인<\/span><span class="fin-tsell-name"/, '반쪽 카드라 소유주는 종목 칸 앞')
   assert.match(ts, /<div class="fin-tsell-head" aria-hidden="true"><span><\/span><span>소유주 · 종목<\/span><span class="r">매도<\/span>/)
   const none = context.finTaxAwareSellHtml([], tsRows, '본인', '매크로 비중 제안에서 지금 줄일 쪽(과다)인 자산군이 없습니다.')
