@@ -198,7 +198,10 @@ async function cfXferDelete(ym){
 // ── 이 달 돈의 흐름 — 생키 다이어그램(2026-11-26 사용자 결정) ──
 // 예전 '우리 집 돈의 흐름' 두 칸 카드를 대신해 가로 전체를 쓴다. 왼쪽 들어온 돈(급여·배당) → 두 통장 → 오른쪽 나간 돈·남은 돈.
 // 값은 cfPersonMonth(기록 + 자동이체 예정)와 같은 줄들을 카테고리로 나눈 것뿐이고 새 계산이 없다. 아내 지출은 기록이 없어
-// '월급 − 보낸 돈'(cfSpouseEstimate)으로 추정한 한 덩어리다. 소유주 탭과 상관없이 늘 부부 둘을 그린다(흐름 자체가 두 사람 사이다).
+// '월급 − 보낸 돈'(cfSpouseEstimate)으로 추정한 한 덩어리다. 부부 합계 탭은 두 사람을, 본인·아내 탭은 그 사람 통장 하나만 그린다
+// (2026-12-11 Eddie '소유주 탭 누르면 다이어그램 반영도 되어야' — 예전엔 탭과 상관없이 늘 부부 둘이었다). 한 사람 그림은 그 탭의
+// 지표 줄과 같은 범위다: 본인 = 본인 수입 − 본인 지출(아내가 보낸 돈은 아내 탭의 남은 돈이라 넣지 않는다), 아내 = 아내 수입 →
+// 아내 지출(추정)·적은 지출·본인에게 보낸 돈·통장에 남은 돈(보낸 돈 + 남은 돈 = 아내 탭 남은 돈).
 // 휴대폰은 좁아 띠를 읽을 수 없으므로 같은 값을 목록으로 보인다(cfSankeyListHtml).
 // 남은 돈 — 지출 카테고리 색(cfColors)과 겹치지 않는 진한 회색(테마마다, 2026-12-10 '라이트·다크'). SVG 속성에 들어가 hex 로 둔다
 const CF_FLOW_REST_COLOR={light:'#46524b',dark:'#c8c5be'};
@@ -247,12 +250,14 @@ function _cfIncomeLabel(owner, ym){
   const cats=Object.entries(_cfPersonByCat(owner,ym,'수입')).filter(([k,v])=>k!=='배당금'&&v>0).map(([k])=>k);
   return `${owner} ${cats.length&&cats.every(k=>k==='급여')?'급여':'수입'}`;
 }
-function cfSankeyData(ym){
+function cfSankeyData(ym, owner){
+  const who=owner||(typeof _cfOwner!=='undefined'?_cfOwner:'전체');
   const savingCats=(typeof FIN_SAVING_CATS!=='undefined')?FIN_SAVING_CATS:['저축/투자'];
   const me=cfPersonMonth(CF_XFER_TO,ym), wf=cfPersonMonth(CF_XFER_FROM,ym);
   const N={}, L=[];
   const node=(id,col,v,label,color,extra)=>{ if(v>0) N[id]=Object.assign({id,col,v,label,color},extra||{}); };
   const link=(s,t,v)=>{ if(v>0&&N[s]&&N[t]) L.push({s,t,v}); };
+  if(who===CF_XFER_TO||who===CF_XFER_FROM) return _cfSankeyOne(who,ym,{me,wf,N,L,node,link,savingCats});
   const wIn=wf.income+wf.dividend, mIn=me.income+me.dividend+me.xferIn;
   const wLeft=wIn-wf.expense-wf.xferOut-wf.est, meLeft=mIn-me.expense;
   // 들어온 돈보다 나간 돈이 많으면 그만큼을 '모아 둔 돈에서' 꺼낸 것으로 그린다(통장 양쪽 굵기를 맞춘다)
@@ -282,7 +287,36 @@ function cfSankeyData(ym){
   }
   node('wRest',3,Math.max(0,wLeft),`${CF_XFER_FROM} 남은 돈`,cfRestColor()); link('aWife','wRest',Math.max(0,wLeft));
   node('rest',3,Math.max(0,meLeft),'남은 돈',cfRestColor(),{bold:true}); link('aMe','rest',Math.max(0,meLeft));
-  return {N,L,tot,me,wf,meLeft,wLeft,ym};
+  return {N,L,tot,me,wf,meLeft,wLeft,ym,owner:'전체',single:false};
+}
+// 한 사람 탭의 생키 — 들어온 돈(급여·배당) → 그 사람 통장 → 나간 돈·남은 돈. 값은 cfPersonMonth·_cfPersonByCat 그대로(새 계산 없음).
+function _cfSankeyOne(who, ym, ctx){
+  const {me,wf,N,L,node,link,savingCats}=ctx;
+  const p=who===CF_XFER_FROM?wf:me, wife=who===CF_XFER_FROM;
+  const inc=p.income+p.dividend, sent=wife?p.xferOut:0, est=wife?p.est:0;
+  const left=inc-p.expense-est-sent, draw=Math.max(0,-left);
+  node('sPay',0,p.income,_cfIncomeLabel(who,ym),ownerColors[who]);
+  node('sDiv',0,p.dividend,'배당금',cfColors['배당금']);
+  node('sDraw',0,draw,'모아 둔 돈에서','var(--dn)');
+  node('acc',1,inc+draw,`${who} 통장`,ownerColors[who]);
+  link('sPay','acc',p.income); link('sDiv','acc',p.dividend); link('sDraw','acc',draw);
+  node('eWest',3,est,CF_XFER_EST_CAT,cfColors[CF_XFER_EST_CAT],{est:true}); link('acc','eWest',est);
+  const tot=Math.max(1,inc);
+  const cats=Object.entries(_cfPersonByCat(who,ym,'지출')).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  let small=cats.filter(([k,v])=>v/tot<CF_FLOW_SMALL_SHARE&&!savingCats.includes(k));
+  if(small.length<2) small=[];
+  cats.filter(x=>!small.includes(x)).forEach(([k,v])=>{
+    node('m:'+k,3,v,k,cfColors[k]||cfColors['기타'],{hatch:savingCats.includes(k),items:cfSankeyItems(who,ym,[k])}); link('acc','m:'+k,v);
+  });
+  if(small.length){
+    const v=small.reduce((t,[,x])=>t+x,0);
+    node('mSmall',3,v,`그 밖 ${small.length}개`,cfColors['기타'],{items:small.map(([k,x])=>({name:k,amt:x}))}); link('acc','mSmall',v);
+  }
+  // 아내가 본인에게 보낸 돈은 아내 몫의 남은 돈이다(아내 탭 남은 돈 = 보낸 돈 + 통장에 남은 돈) — 같은 색, 이름으로 가른다
+  node('wRest',3,sent,`${CF_XFER_TO}에게 보낸 돈`,cfRestColor(),{bold:true}); link('acc','wRest',sent);
+  node('rest',3,Math.max(0,left),wife?'통장에 남은 돈':'남은 돈',cfRestColor(),{bold:!wife}); link('acc','rest',Math.max(0,left));
+  // meLeft·wLeft 는 부부 그림과 같은 뜻(두 통장에 남은 돈) — 한 사람 그림의 '남은 돈'은 left(본인은 받은 송금을 뺀 값)
+  return {N,L,tot,me,wf,left,meLeft:me.income+me.dividend+me.xferIn-me.expense,wLeft:wf.income+wf.dividend-wf.expense-wf.xferOut-wf.est,ym,owner:who,single:true};
 }
 // 세로로 늘어선 이름표가 겹치지 않게 민다 — items:[{cy,hh}] (가운데 y·높이), 위에서부터 밀고 바닥을 넘으면 위로 올린다
 function _cfSpreadLabels(items, top, bottom){
@@ -308,7 +342,8 @@ function cfSankeySvg(d, W, H){
   const rank=id=>id==='rest'?4:id==='wRest'?3:id==='mSmall'?2:(id==='eWest'||id.startsWith('w:'))?0:1;
   cols[3].sort((a,b)=>rank(a)-rank(b)||N[b].v-N[a].v);
   const nw=12, padT=8, padB=8, lab=W>=1000?170:150, padL=W>=1000?110:96;
-  const span=W-padL-lab-nw, X=[padL, padL+span*0.33, padL+span*0.62, W-lab-nw];
+  // 한 사람 그림은 통장이 하나라 가운데에 둔다(부부 그림은 아내 통장 → 본인 통장 두 칸)
+  const span=W-padL-lab-nw, X=[padL, padL+span*(d.single?0.46:0.33), padL+span*0.62, W-lab-nw];
   const gap=[16,0,0,6], avail=H-padT-padB;
   const sums=cols.map(c=>c.reduce((s,id)=>s+N[id].v,0));
   const k=Math.min(...cols.map((c,i)=>c.length?(avail-gap[i]*(c.length-1))/sums[i]:Infinity));
@@ -357,7 +392,7 @@ function cfSankeyListHtml(d){
     +`<span class="cf-sk-track"><i class="${n.hatch?'is-saving':''}" style="width:${Math.min(100,n.v/d.tot*100).toFixed(1)}%;background:${n.color}"></i></span>`
     +`<b>${cfShortWon(n.v)}</b></div>`;
   const list=(col,title)=>{ const r=ids.filter(id=>d.N[id].col===col); return r.length?`<div class="cf-sk-list-head">${title}</div>`+r.map(id=>row(d.N[id])).join(''):''; };
-  const xfer=d.me.xferIn>0?`<div class="cf-sk-list-xfer">${CF_XFER_FROM} → ${CF_XFER_TO} 송금 <b>${cfShortWon(d.me.xferIn)}</b></div>`:'';
+  const xfer=!d.single&&d.me.xferIn>0?`<div class="cf-sk-list-xfer">${CF_XFER_FROM} → ${CF_XFER_TO} 송금 <b>${cfShortWon(d.me.xferIn)}</b></div>`:'';
   return `<div class="cf-sk-list">${list(0,'들어온 돈')}${xfer}${list(3,'나간 돈 · 남은 돈')}</div>`;
 }
 // 생키 설명 상자 — 오른쪽 카테고리 막대·띠에 마우스를 올리면 그 안 항목별 금액(막대 = 그 카테고리 대비)
@@ -430,19 +465,24 @@ function cfFlowCardHtml(y, m, W){
   const mobile=isMobileLayout();
   const btns=mobile?'':`<div class="cf-flow-actions"><button type="button" class="cf-entry-open" onclick="cfEntryOpen('in')">＋ 수입</button><button type="button" class="cf-entry-open" onclick="cfEntryOpen('out')">－ 지출</button><button type="button" class="cf-entry-open cf-import-open" onclick="cfImportOpen('bank')">거래내역 올리기</button></div>`;
   // 2026-12-06 시안3: 질문형 짧은 제목 + 설명은 말풍선. 달 이동 ◀ ▶ 는 예전 월 요약 카드에서 이 머리로 옮겼다(휴대폰도 여기서 넘긴다).
-  const flowTip=`띠 굵기 = 금액이고, 오른쪽 띠에 마우스를 올리면 항목별 금액이 보입니다. ${CF_XFER_FROM} 지출은 월급 − 보낸 돈으로 추정합니다. 2.5% 미만 항목은 '그 밖'으로 묶습니다. 송금은 통장만 옮긴 돈이라 부부 합계에서 뺍니다.`;
+  // 말풍선은 지금 탭의 그림에 맞춘다 — 본인 탭엔 아내 추정이 없고, 아내 탭엔 송금이 '보낸 돈'으로 나온다
+  const flowTip=d.single&&d.owner===CF_XFER_TO
+    ? `띠 굵기 = 금액이고, 오른쪽 띠에 마우스를 올리면 항목별 금액이 보입니다. 2.5% 미만 항목은 '그 밖'으로 묶습니다. ${CF_XFER_FROM}가 보낸 돈은 ${CF_XFER_FROM} 탭의 남은 돈이라 여기엔 넣지 않습니다.`
+    : d.single
+    ? `띠 굵기 = 금액이고, 오른쪽 띠에 마우스를 올리면 항목별 금액이 보입니다. ${CF_XFER_FROM} 지출은 월급 − 보낸 돈으로 추정합니다. ${CF_XFER_TO}에게 보낸 돈과 통장에 남은 돈을 더하면 ${CF_XFER_FROM}의 남은 돈입니다.`
+    : `띠 굵기 = 금액이고, 오른쪽 띠에 마우스를 올리면 항목별 금액이 보입니다. ${CF_XFER_FROM} 지출은 월급 − 보낸 돈으로 추정합니다. 2.5% 미만 항목은 '그 밖'으로 묶습니다. 송금은 통장만 옮긴 돈이라 부부 합계에서 뺍니다.`;
   const nav=`<span class="tf-btns cf-month-nav"><button type="button" class="tf-btn nav-arrow-btn" onclick="prevCfMonth()" title="이전 달" aria-label="이전 달">◀</button><button type="button" class="tf-btn nav-arrow-btn" onclick="nextCfMonth()" title="다음 달" aria-label="다음 달">▶</button></span>`;
-  const head=`<div class="cf-flow-head"><span class="cf-flow-title"><b class="cf-flow-name" data-tip="${_cfEsc(flowTip)}">${m}월 돈이 어디서 와서 어디로 갔나</b>${nav}${cfEarlyBadgeHtml(y,m,mobile)}</span>${btns}</div>`;
+  const head=`<div class="cf-flow-head"><span class="cf-flow-title"><b class="cf-flow-name" data-tip="${_cfEsc(flowTip)}">${m}월 ${d.single?_cfEsc(d.owner)+' ':''}돈이 어디서 와서 어디로 갔나</b>${nav}${cfEarlyBadgeHtml(y,m,mobile)}</span>${btns}</div>`;
   if(!Object.keys(d.N).length) return head+(typeof cbEmptyHtml==='function'
     ? cbEmptyHtml(`${m}월 기록이 없습니다`,'월급·생활비처럼 들어오고 나간 돈을 적으면 이 달 돈이 어디로 갔는지 그려집니다.',mobile?[]:[{label:'거래내역 올리기',onclick:"cfImportOpen('bank')"},{label:'＋ 수입',onclick:"cfEntryOpen('in')"},{label:'－ 지출',onclick:"cfEntryOpen('out')"}],{compact:true})
     : '<div class="fin-empty">이 달 기록이 없습니다.</div>');
   const n3=Object.values(d.N).filter(n=>n.col===3).length;
   const H=Math.max(300, Math.min(480, 26*n3+60));
   const body=mobile?cfSankeyListHtml(d):`<div class="cf-sankey">${cfSankeySvg(d, Math.max(640, Math.round(W||1150)), H)}</div>`;
-  const missing=d.wf.income>0&&!(d.me.xferIn>0)
+  const missing=d.owner!==CF_XFER_TO&&d.wf.income>0&&!(d.me.xferIn>0)
     ? `<p class="cf-flow-warn">${m}월 송금이 아직 없어 ${CF_XFER_FROM} 월급 전체가 남은 돈으로 잡힙니다 — ＋ 수입 › ${CF_XFER_FROM} 월급·송금에서 적으세요.</p>`:'';
   // 설명은 제목 말풍선(flowTip). 휴대폰은 말풍선을 누르기 어려워 한 줄을 남긴다.
-  const note=mobile?`<p class="cf-flow-note">${CF_XFER_FROM} 지출은 기록이 없어 월급 − 보낸 돈으로 추정합니다. 송금은 통장만 옮긴 돈이라 부부 합계에서 빼고 셉니다.</p>`:'';
+  const note=!mobile||d.owner===CF_XFER_TO?'':`<p class="cf-flow-note">${CF_XFER_FROM} 지출은 기록이 없어 월급 − 보낸 돈으로 추정합니다.${d.single?'':' 송금은 통장만 옮긴 돈이라 부부 합계에서 빼고 셉니다.'}</p>`;
   return head+body+missing+note;
 }
 // 생키는 카드의 실제 폭으로 그린다(좌표계 폭 = 표시 폭 → 글자가 줄거나 커지지 않는다). 폭이 바뀌면 다시 그린다.
@@ -1258,7 +1298,7 @@ function cfShortWon(v){ return shortWon(v); }
 // 부부 합계 남은 돈 = 본인 몫(본인 수입 − 본인 지출) + 아내 몫(본인에게 보낸 돈 + 아내 통장에 남은 돈) — 본인·아내 탭의 남은 돈과 같다.
 function cfLeftSplitText(net){
   if(typeof cfSankeyData!=='function'||_cfOwner!=='전체') return '';
-  const d=cfSankeyData(`${cfYear}-${String(cfMonth).padStart(2,'0')}`);
+  const d=cfSankeyData(`${cfYear}-${String(cfMonth).padStart(2,'0')}`,'전체');
   if(!d) return '';
   const me=d.meLeft-d.me.xferIn, wife=d.wLeft+d.wf.xferOut;
   if(!(wife>0)||Math.abs(me+wife-net)>1) return '';

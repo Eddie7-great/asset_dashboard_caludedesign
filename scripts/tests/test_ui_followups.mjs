@@ -880,7 +880,8 @@ assert.doesNotMatch(workspaceSource, /\.cb-tax-hist-row>:nth-child\(5\)\{text-al
   assert.deepEqual(l1, [60, 40], '소유주 칸 폭 = 평가액 % (flex 몫이 아니라 직접 지정)')
   assert.ok(Math.abs(l2[0] + l2[1] - l1[0]) < 1e-6 && Math.abs(l3[0] + l3[1] + l3[2] - l1[0]) < 1e-6, '본인의 증권사·계좌 칸 합 = 본인 칸 폭 — 경계가 같은 자리')
   assert.match(workspaceSource, /\.fin-ice-seg\{box-sizing:border-box;min-width:0;height:34px;display:flex;align-items:center;padding:0;border:0;box-shadow:/, '칸에 padding·테두리를 두지 않는다(층마다 고정 여백이 몫을 깎아 경계가 어긋났다)')
-  assert.match(workspaceSource, /\.cal-toolbar\{display:flex;align-items:center;justify-content:flex-end;/, '일정의 연월·이번 달 버튼은 오른쪽 정렬')
+  // 2026-12-11 Eddie '월과 카드를 한 줄에' — 예전 오른쪽 정렬 한 줄 대신 달 칸 + 요약 카드 네 장이 한 줄
+  assert.match(workspaceSource, /\.cal-top\{display:grid;grid-template-columns:auto minmax\(0,1fr\);/, '일정의 달 고르기와 요약 카드는 한 줄')
   assert.match(workspaceSource, /\.sim-view-tabs(?:,\.view-mode-bar)?\{gap:4px;justify-content:flex-end;/, '투자 시뮬레이터 세 탭은 오른쪽 정렬')
 }
 
@@ -897,7 +898,7 @@ assert.doesNotMatch(workspaceSource, /\.cb-tax-hist-row>:nth-child\(5\)\{text-al
   assert.doesNotMatch(firm, /data-count-up|잠정 점수/, '큰 점수는 계산서에 두 번 쓰지 않는다')
   assert.match(prov, /<p class="cb-risk-note">ETF 구성 자료를 다 받기 전이라 잠정 점수입니다/, '잠정 점수라고 화면에 그대로 밝힌다(상태 글은 읽는 법 뒤로 숨기지 않는다)')
   assert.doesNotMatch(firm, /cb-risk-note/, '늘 같은 설명은 읽는 법 뒤로(사용자 결정 2026-12-10 A안)')
-  assert.match(firm, /<template>[^]*규칙 1개만 점수에 들어갑니다/)
+  assert.match(firm, /<template>[^]*100점에서 시작해 규칙 1개로 깎습니다/)
   assert.match(cobaltSource, /col=r\.provisional\?'var\(--lab\)':r\.color;[\s\S]*\{label:'리스크 점수'[^}]*countUp:true, from:100, tone:`color:\$\{col\}`/, '확정 점수는 판정 색, 잠정 점수는 회색(지표 칸)')
   assert.equal(ctx.cbUpDn(0), 'color:var(--lab)', '0 은 회색')
   assert.equal(ctx.cbUpDn(1), 'color:var(--up)')

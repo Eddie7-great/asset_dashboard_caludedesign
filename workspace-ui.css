@@ -760,9 +760,12 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .acct-kind-chip,.acct-stale-chip{font-style:normal;font-size:var(--fs-micro);padding:1px 7px;border-radius:999px;background:var(--seg-bg);color:var(--mut)}
 .acct-stale-chip{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn-tx)}
 
-.cal-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:12px}
-.cal-title{font-size:var(--fs-card);min-width:104px;text-align:center}
-.cal-sum-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+/* 달 고르기 칸 + 요약 카드 네 장 한 줄(2026-12-11) — 달 칸은 내용 폭, 카드는 남은 폭을 나눈다 */
+.cal-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;margin-bottom:12px}
+.cal-toolbar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 14px;box-sizing:border-box}
+.cal-month-nav{display:flex;align-items:center;gap:6px}
+.cal-title{font-size:var(--fs-card);min-width:104px;text-align:center;white-space:nowrap}
+.cal-sum-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .cal-sum-card>b{overflow-wrap:anywhere}
 .cal-net-warn{margin-left:6px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-tx);font-size:var(--fs-cap);font-weight:700;white-space:nowrap}
 .cal-kind{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap}
@@ -809,7 +812,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cal-list-title{min-width:0;overflow-wrap:anywhere}
 .cal-list-title>small{margin-left:6px;color:var(--lab)}
 .cal-list-title>small.cal-daily-per{display:block;margin:2px 0 0;white-space:nowrap}
-@media(max-width:1100px){.cal-layout{grid-template-columns:minmax(0,1fr)}.acct-kind-grid,.cal-sum-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cal-list{contain:none;max-height:520px}}
+@media(max-width:1100px){.cal-layout{grid-template-columns:minmax(0,1fr)}.acct-kind-grid,.cal-sum-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cal-top{grid-template-columns:minmax(0,1fr)}.cal-toolbar{flex-direction:row;justify-content:space-between;padding:8px 12px}.cal-list{contain:none;max-height:520px}}
 @media(max-width:768px){
   .acct-kind-grid,.cal-sum-grid{gap:8px}
   .cal-cell{min-height:46px;padding:4px;align-items:center}

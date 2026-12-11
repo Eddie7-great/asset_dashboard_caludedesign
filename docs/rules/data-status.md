@@ -16,7 +16,8 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 - 인증 필요한 API 는 `authFetch`.
 - **내보내기(CSV)는 데이터 상태 하단 `finExportPanelHtml`** — `finExportSets` 여섯 묶음(보유 종목·현금 흐름·실현손익·투자자산 일별·증여 기록장·양도세 확인표), 메모리에서 바로 파일(서버 안 감). 값은 `cbRow`·`finSnapshotInvestment`, 미상·없음은 빈칸. `finCsvCell` 은 `= + - @` 로 시작하는 **글자** 칸에 작은따옴표, 파일 앞 BOM. **금액 가리기 중에는 내보내지 않는다.** `test_export_csv.mjs`.
 - **양도세 확인표 `finTaxFilingRows`** — 신고서가 아니라 대조용. 일반 계좌 해외 기록만, 연도(최근 먼저) × 소유주(`OWNERS` 순): '해외 매도' 줄 → 합계 · 기본공제 · 과세표준 · 예상 세액, **합계는 `cbTaxSummary(그해 기록, null, [], 'YYYY-12')` 그대로**. 부양가족은 '부양가족 소득금액 확인' 줄. 버튼 건수 = 매도 줄 수. 세금 함수 없으면 빈 표.
-- 데이터 상태는 시세 미조회 종목을 나열하고 재시도·티커/통화 확인·증권사 대조를 안내한다. 요청 성공을 실시간 거래소 자료로 해석하지 않는다. 안내는 짧게. **출처 이름은 시세 단일 기준과 맞춘다**(시세 '국내 네이버 직전 종가 · 해외 Yahoo · 코인 업비트', 배당 'KRX · Yahoo · 네이버 증권', 환율·금 '네이버(하나은행 고시) · KRX 금시장') — `finDataStatusRows` 는 출처를 코드의 `defaults` 에서 가져온다.
+- 데이터 상태는 시세 미조회 종목을 나열하고 재시도·티커/통화 확인·증권사 대조를 안내한다. 요청 성공을 실시간 거래소 자료로 해석하지 않는다. 안내는 짧게. **출처 이름은 시세 단일 기준과 맞춘다**(시세 '국내 네이버(장중 지금 가격) · 해외 Yahoo 직전 종가 · 코인 업비트', 배당 'KRX · Yahoo · 네이버 증권', 환율·금 '네이버(하나은행 고시) · KRX 금시장') — `finDataStatusRows` 는 출처를 코드의 `defaults` 에서 가져온다.
 - **상승·하락 색을 빨강·파랑으로 바꾸는 옵션은 없다** — `--up`/`--dn` 이 상태색이기도 하다. 하려면 토큰부터 나눈다.
 - 휴대폰 다듬기는 workspace-ui.css '휴대폰 화면 다듬기' 블록(공통 블록 앞). `test_mobile_polish.mjs`.
 - `test_price_fallbacks.mjs`·`test_data_loading_state.mjs`·`test_xss_contracts.mjs`·`test_ticker_chunking.mjs`.
+- **국내 시세 시간 규칙(사용자 결정 2026-12-11)** — `api/stock-price.js` 는 장중(평일 KST 09:00~15:40, `marketOpenNow`)이고 네이버 일별 시세에 오늘 줄이 있으면 오늘 줄의 지금 가격을 `price`, 전 거래일 종가를 `prevClose` 로 주고 `live:true`(`pickLivePrice`). 그 밖(09:00 전·15:40 뒤·주말·휴장)은 직전 종가 `pickLastClose` — 배치 `naver_last_close` 와 같은 결과여야 하므로 `pickLastClose` 는 장중 값을 쓰지 않는다. 화면은 `i._priceLive` 로 머리줄을 '국내 장중 지금 가격 · 해외 전일 종가'(`cbPriceBasis`)로 바꾼다. 해외(Yahoo)는 장중 값을 쓰지 않는다(완료된 봉). 매일 기록의 오늘 값은 앱이 장중 값으로 미리 써도 16:40 배치가 종가로 덮는다.

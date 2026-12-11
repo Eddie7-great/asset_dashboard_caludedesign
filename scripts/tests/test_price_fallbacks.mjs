@@ -30,8 +30,9 @@ process.env.SESSION_SECRET = 'test-session-secret-that-is-long-enough'
 try {
   const cookie = authHelper.sessionCookie(authHelper.createSessionValue().value).split(';')[0]
 
-  // ── 1) stock-price 응답 모양 + '직전 종가' 규칙 ─────────────
-  // 시각을 고정한다: 2026-11-23(월) KST 10:00 = 장중, 16:00 = 마감 뒤.
+  // ── 1) stock-price 응답 모양 + 시간 규칙 ─────────────
+  // 시각을 고정한다: 2026-11-23(월) KST 08:30 = 장 열기 전, 10:00 = 장중, 16:00 = 마감 뒤.
+  // 장중(평일 09:00~15:40)에는 지금 가격(live), 그 밖에는 직전 종가(사용자 결정 2026-12-11). 배치용 pickLastClose 는 그대로.
   const fixedDate = iso => { const t = Date.parse(iso); return class extends Date { constructor(...a) { super(...(a.length ? a : [t])) } static now() { return t } } }
   const naverHtml = '<div class="wrap_company"><h2><a>테스트</a></h2></div><p class="no_today"><span class="blind">71,200</span></p><table class="no_info"><tr><td><span class="blind">70,000</span></td></tr></table>'
   const dailyRows = [
@@ -58,26 +59,43 @@ try {
   let res = recorder()
   await stockPrice({ method: 'GET', headers: { cookie }, query: { tickers: '0117V0' } }, res)
   assert.equal(res.statusCode, 200)
-  assert.equal(res.body.result['0117V0'].price, 71200, '장중에는 오늘 줄을 건너뛰고 전 거래일 종가가 직전 종가다')
-  assert.equal(res.body.result['0117V0'].prevClose, 70000)
-  assert.equal(res.body.result['0117V0'].asOf, '2026-11-20')
+  assert.equal(res.body.result['0117V0'].price, 72000, '장중에는 오늘 줄의 지금 가격')
+  assert.equal(res.body.result['0117V0'].prevClose, 71200, '견주는 값은 전 거래일 종가 — 오늘 손익 = 오늘 움직임')
+  assert.equal(res.body.result['0117V0'].asOf, '2026-11-23')
+  assert.equal(res.body.result['0117V0'].live, true)
+  assert.deepEqual({ ...stockPrice.pickLastClose(dailyRows) }, { price: 71200, prevClose: 70000, change: 1200, asOf: '2026-11-20' }, '배치와 같은 직전 종가 규칙은 장중에도 그대로')
   res = recorder()
   await stockPrice({ method: 'GET', headers: { cookie }, query: { ticker: '005930' } }, res)
-  assert.equal(res.body.price, 71200, 'ticker= 단일 조회는 평탄한 응답 유지')
+  assert.equal(res.body.price, 72000, 'ticker= 단일 조회는 평탄한 응답 유지')
   assert.equal(res.body.result, undefined)
+  assert.equal(stockPrice.pickLivePrice(dailyRows.slice(1)).price, 71200, '장중이어도 오늘 줄이 없으면(휴장·체결 전) 직전 종가')
+  assert.equal(stockPrice.pickLivePrice(dailyRows.slice(1)).live, undefined)
+  stockPrice = loadStockPrice('2026-11-22T23:30:00Z')        // KST 08:30 장 열기 전
+  res = recorder()
+  await stockPrice({ method: 'GET', headers: { cookie }, query: { tickers: '005930' } }, res)
+  assert.equal(res.body.result['005930'].price, 71200, '09:00 전에는 오늘 줄이 있어도 직전 종가')
+  assert.equal(res.body.result['005930'].prevClose, 70000)
+  assert.equal(res.body.result['005930'].live, false)
   stockPrice = loadStockPrice('2026-11-23T07:00:00Z')        // KST 16:00 마감 뒤
   res = recorder()
   await stockPrice({ method: 'GET', headers: { cookie }, query: { tickers: '005930' } }, res)
   assert.equal(res.body.result['005930'].price, 72000, '15:40 뒤에는 오늘 종가')
   assert.equal(res.body.result['005930'].prevClose, 71200)
+  assert.equal(res.body.result['005930'].live, false, '마감 뒤 값은 장중 표시가 아니다')
   stockPrice = loadStockPrice('2026-11-22T01:00:00Z')        // 일요일: 금요일 종가
   assert.deepEqual({ ...stockPrice.pickLastClose(dailyRows.slice(1)) }, { price: 71200, prevClose: 70000, change: 1200, asOf: '2026-11-20' })
-  // JSON 이 실패하면 종목 페이지로: 장중에는 전일 종가, 마감 뒤에는 현재가
+  // JSON 이 실패하면 종목 페이지로: 장중에는 현재가(live)와 전일 종가, 장 열기 전에는 전일 종가만, 마감 뒤에는 현재가
   stockPrice = loadStockPrice('2026-11-23T01:00:00Z', { jsonOk: false })
   res = recorder()
   await stockPrice({ method: 'GET', headers: { cookie }, query: { tickers: '005930' } }, res)
+  assert.equal(res.body.result['005930'].price, 71200)
+  assert.equal(res.body.result['005930'].prevClose, 70000)
+  assert.equal(res.body.result['005930'].live, true)
+  stockPrice = loadStockPrice('2026-11-22T23:30:00Z', { jsonOk: false })
+  res = recorder()
+  await stockPrice({ method: 'GET', headers: { cookie }, query: { tickers: '005930' } }, res)
   assert.equal(res.body.result['005930'].price, 70000)
-  assert.equal(res.body.result['005930'].prevClose, null, '장중 폴백은 그 전 종가를 모른다')
+  assert.equal(res.body.result['005930'].prevClose, null, '장 열기 전 폴백은 그 전 종가를 모른다')
   stockPrice = loadStockPrice('2026-11-23T07:00:00Z', { jsonOk: false })
   res = recorder()
   await stockPrice({ method: 'GET', headers: { cookie }, query: { tickers: '005930' } }, res)

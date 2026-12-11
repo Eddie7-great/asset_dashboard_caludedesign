@@ -41,7 +41,7 @@ function cbPerfMoreToggle(d){ _cbPerfMoreOpen=!!d.open; const s=d.querySelector(
 // '실제 기록' 수익률은 넣은 돈을 뺀 시간가중이다. 넣은 돈(flow, 그 전 기록은 매입원가 차이)을 아는 날이 CB_PERF_DAILY_MIN 일을 넘으면 일별로,
 // 그 전에는 월말 기록(reportTwrSeries, 수정 디츠)으로 잰다. 변동성·샤프는 일별 기록이 CB_PERF_VOL_MIN 일 쌓여야 낸다(그 전엔 회색 '—').
 const CB_PERF_DAILY_MIN=20, CB_PERF_VOL_MIN=60, CB_PERF_RF=0.03;
-let _cbPerfMode=null;   // 'real' | 'hold' | null(자동 — 일별 기록이 충분하면 실제 기록)
+let _cbPerfMode=null;   // 'real' | 'hold' | null(자동 — 실제 기록 선을 그릴 수 있으면 실제 기록, 2026-12-11)
 // 일별 넣은 돈 뺀 수익률 — 그날 넣거나 뺀 돈은 기록의 flow(앞 기록과 종목 수량을 견준 값, holdingsFlowKRW, 2026-12-10 부터)를 쓴다.
 // flow 가 없거나 바로 앞 기록과 견준 값이 아니면(flowFrom 이 다르면) 이틀의 매입원가 차이로 대신한다(2026-12-06~09 기록) — 그것도 없으면 그 날은 건너뛴다.
 // 그날 수익률 = (오늘 − 어제 − 넣은 돈) ÷ (어제 + 넣은 돈의 절반) — 월말 수익률(reportTwrSeries)과 같은 수정 디츠 식이다.
@@ -284,7 +284,9 @@ function cbRenderPerf(){
   // 프로 틀(2026-12-06): 머리줄 소유주 버튼 하나가 화면 전체를 거른다 — 실제 기록·계단·손익 기여는 그 사람 몫, '지금 보유 가정' 그래프는 그 사람 선을 진하게.
   const ownerF=_cbTwrOwner==='전체'?null:_cbTwrOwner, todayKey=finLocalDateKey(new Date());
   const real=cbPerfReal(ownerF,todayKey), st=real.st||null, last=real.pts?real.pts[real.pts.length-1]:null;
-  const mode=_cbPerfMode||(real.mode==='daily'?'real':'hold');
+  // 기본 그래프 = 위 숫자 카드와 같은 '실제 기록'(2026-12-11 Eddie '카드와 차트가 연동 안 되나') — 예전엔 일별 기록이 20일 쌓이기 전까지
+  // '지금 보유 가정'(1년 백캐스트)이 기본이라 카드(실제 기록)와 차트가 다른 계산·다른 기간을 보였다. 선을 못 그리면(점 1개 이하) 가정 보기.
+  const mode=_cbPerfMode||(real.mode!=='none'&&real.pts&&real.pts.length>1?'real':'hold');
   // 한 사람(또는 가구)만 그리는 그래프라 사람끼리 나누지 않는다 — 누구를 골라도 강조색 한 줄(2026-12-09 A안: 사람 색은 회색 단계라 주인공 선이 흐려진다)
   const who=ownerF||'가구', color='var(--acc)';
   const has=real.mode!=='none', grey='color:var(--lab)';
@@ -364,7 +366,7 @@ function cbRenderPerf(){
     +`<p class="pro-note">${real.mode==='daily'?`매일 기록끼리 종목 수량이 바뀐 만큼(산 값·판 값)을 그날 넣은 돈으로 보고 뺐습니다 · ${real.n}일`:`월말 기록끼리 · 넣은 날을 몰라 달 중간에 넣었다고 봅니다(수정 디츠) · 넣은 돈을 아는 매일 기록이 ${CB_PERF_DAILY_MIN}일 쌓이면 일별로 바뀝니다(지금 ${real.costDays||0}일)`}</p>`
     :`<p class="pro-empty">월말 종목 기록이 두 달 이상 쌓이면 보입니다 — 2026년 10월부터 매일 자동 기록이 남기고 있습니다. 그동안은 '지금 보유 가정'을 보세요.</p>`;
   const main=`<section class="cb-panel pro-p pro-c12" data-k="main">${cbProHead(mode==='real'?'누적 수익률 · 넣은 돈 뺀 값':'지금 보유 종목을 그대로 들고 있었다면',
-      `${mode==='real'?legend:tfSeg}${modeSeg}`, mode==='real'?'실제로 가졌던 종목·금액의 기록입니다. 넣은 돈은 빼고 잽니다.':'지금 보유 종목을 그 기간 내내 들고 있었다고 가정한 수익률(백캐스트)입니다. 실제 매매·입금은 반영하지 않습니다.')}
+      `${mode==='real'?legend:tfSeg}${modeSeg}`, mode==='real'?'실제로 가졌던 종목·금액의 기록입니다. 넣은 돈은 빼고 잽니다. 위 숫자 카드와 같은 값입니다.':'지금 보유 종목을 그 기간 내내 들고 있었다고 가정한 수익률(백캐스트)입니다. 실제 매매·입금은 반영하지 않습니다. 위 숫자 카드는 실제 기록이라 이 그래프와 다릅니다.')}
     ${mode==='real'?realBody:holdBody}</section>`;
   const mrows=cbPerfMonthTable(ownerF,todayKey);
   const months=`<section class="cb-panel pro-p pro-c8" data-k="months">${cbProHead('월별 수익률','넣은 돈 뺀 값 · 진할수록 크게 움직인 달','달마다 \'값 변동 ÷ (월초 + 넣은 돈의 절반)\'입니다. 연간은 그해 달들을 이어 곱했습니다. 기록 없는 달은 비워 둡니다.')}${cbPerfMonthTableHtml(mrows)}</section>`;
@@ -372,7 +374,8 @@ function cbRenderPerf(){
   const attr=`<section class="cb-panel pro-p pro-c4" data-k="attr">${cbProHead('손익 기여','자산군별 · 매입 이후','어느 자산군이 전체 평가손익을 몇 %p 만들었는지입니다. 막대 길이는 가장 큰 자산군 기준.')}${cbPerfAttributionHtml(cbPerfAttribution(prow))}</section>`;
   const flowSeries=typeof reportFlowSeries==='function'?reportFlowSeries(reportTimeline(ownerF,todayKey),ownerF,reportLastYms(todayKey,6)):[];
   const flow=`<section class="cb-panel pro-p pro-c8" data-k="flow">${cbProHead('넣은 돈과 값 변동','최근 6개월 · 월말 기록','달마다 투자자산 변화를 \'새로 넣은 돈(산 값·판 값)\'과 \'값이 오르내린 몫\'으로 나눴습니다. 수익률이 아닙니다.')}${reportFlowChartHtml(flowSeries,{compact:true})}</section>`;
-  cbSetHead(`${mode==='real'?'실제 기록 · 넣은 돈을 뺀 시간가중':'지금 보유 가정 · 기간 첫날을 0%로'} · <span data-tip="S&P 500(^GSPC)·KOSPI(^KS11) 실지수와 견줍니다. 전일 확정 종가 기준입니다.">전일 종가 기준</span>`, cbOwnerBtns(_cbTwrOwner,'cbTwrOwner'));
+  // 머리줄은 숫자 카드의 기준만 적는다(카드는 늘 실제 기록) — 그래프 보기를 바꿔도 카드 기준은 그대로다
+  cbSetHead(`실제 기록 · 넣은 돈을 뺀 시간가중 · <span data-tip="S&P 500(^GSPC)·KOSPI(^KS11) 실지수와 견줍니다. 전일 확정 종가 기준입니다.">전일 종가 기준</span>`, cbOwnerBtns(_cbTwrOwner,'cbTwrOwner'));
   el.classList.add('pro','pro-perf');
   el.innerHTML = kpis+main+months+attr+flow+cbMonthStepsHtml()+cbFxEffectCardHtml()+(typeof finInvestTrendCard==='function'?finInvestTrendCard():'');
   cbScrollChartsToLatest(el);
@@ -400,7 +403,7 @@ function cbFxEffectCardHtml(){
   const max=Math.max(1,...known.map(r=>Math.abs(r.gain)+Math.abs(r.fx)));
   const seg=(v,cls)=>v?`<i class="${cls}${v<0?' is-neg':''}" style="width:${(Math.abs(v)/max*100).toFixed(1)}%"></i>`:'';
   return `<div class="cb-panel cb-fx-card">
-    <div class="cb-fx-head"><div class="cb-panel-title"><span data-tip="보유 목록 평가손익은 매입금액도 오늘 환율로 바꿔 환율 몫이 빠져 있습니다. 매수 평균 환율을 적은 종목만 그 몫을 따로 셉니다.">환율 효과</span> <small>· 외화 주식 · 원화로 본 손익 = 평가손익 + 환율 효과</small>${cbNoteBtn('fx-note','<p>엔화는 100엔당 원. 매수·매도 입력 창으로 더 산 몫은 입력한 날 환율로 평균냅니다. 세금 계산(해외주식 양도세)은 거래일 환율 기준이라 이 숫자와 다를 수 있습니다.</p>')}</div></div>
+    <div class="cb-fx-head"><div class="cb-panel-title"><span data-tip="보유 목록 평가손익은 매입금액도 오늘 환율로 바꿔 환율 몫이 빠져 있습니다. 매수 평균 환율을 적은 종목만 그 몫을 따로 셉니다.">환율 효과</span> <small>· 외화 주식 · 원화로 본 손익 = 평가손익 + 환율 효과</small>${cbNoteBtn('fx-note','<p>엔화는 100엔당 원으로 적습니다.</p><p>매수·매도 창으로 더 산 몫은 입력한 날의 환율로 평균을 냅니다.</p><p>해외주식 양도세는 거래한 날의 환율로 계산합니다. 그래서 이 숫자와 다를 수 있습니다.</p>')}</div></div>
     ${known.length?`<div class="cb-fx-sum">
       <div><small>평가손익 <em>보유 목록과 같은 값</em></small><b style="${cbGainStyle(g)}">${sgn(g)}</b></div>
       <span class="cb-fx-op">+</span>

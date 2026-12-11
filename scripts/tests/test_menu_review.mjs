@@ -276,7 +276,7 @@ console.log('test_menu_review: OK')
   // 같은 줄 두 장: [손실 상계 후보 | 줄일 때 세금이 적은 순서(finTaxAwareSellHtml 카드)], 손실 상계 후보 안내문은 후보가 있을 때만
   const sellCard = '<div class="cb-panel fin-tsell cb-tax-sell"><details class="fin-tsell-block"></details></div>'
   const row = ctx.cbTaxSellRowHtml([{ owner: '본인', i: { name: '애플', tkr: 'AAPL' }, lossAbs: 500000, save: 110000 }], sellCard, '가구 전체')
-  assert.match(row, /^<div class="cb-tax-sell-row"><div class="cb-panel cb-tax-harvest">[\s\S]*>손실 상계 후보<\/span> <span class="cb-tax-sell-scope">· 가구 전체<\/span><button class="cb-note-btn">읽는 법<\/button><template class="cb-note-body"><p>지금 평가손실 기준입니다\.[\s\S]*class="cb-tax-hv-row"[\s\S]*−₩500,000[\s\S]*₩110,000[\s\S]*<\/div><div class="cb-panel fin-tsell cb-tax-sell">/, '손실 상계 후보가 먼저, 줄일 때 카드가 같은 줄 둘째')
+  assert.match(row, /^<div class="cb-tax-sell-row"><div class="cb-panel cb-tax-harvest">[\s\S]*>손실 상계 후보<\/span> <span class="cb-tax-sell-scope">· 가구 전체<\/span><button class="cb-note-btn">읽는 법<\/button><template class="cb-note-body"><p>지금 평가손실로 계산했습니다\.<\/p>[\s\S]*class="cb-tax-hv-row"[\s\S]*−₩500,000[\s\S]*₩110,000[\s\S]*<\/div><div class="cb-panel fin-tsell cb-tax-sell">/, '손실 상계 후보가 먼저, 줄일 때 카드가 같은 줄 둘째')
   assert.equal((row.match(/class="cb-panel[ "]/g) || []).length, 2, '카드 두 장')
   assert.doesNotMatch(row, /팔 때 세금/, "합친 '팔 때 세금' 제목은 없다")
   const empty = ctx.cbTaxHarvestCardHtml([], '본인')

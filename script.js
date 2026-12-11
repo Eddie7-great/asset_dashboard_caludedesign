@@ -499,11 +499,12 @@ async function liveRefreshDomesticEtfs(prefetch) {
     const t6 = String(i.tkr || '').replace(/\.(KS|KQ)$/i, '').toUpperCase();
     const q = result[t6];
     if (q && q.success && q.price > 0) {
-      // 서버가 이미 '직전 종가'(장이 끝난 마지막 거래일 종가)를 price 로 준다 — 장중에는 전 거래일,
-      // 15:40 뒤에는 오늘 종가. prevClose 는 그 전 거래일 종가다. 배치(net_worth_snapshot.py)와 같은 규칙.
-      // 예전엔 prevClose 를 curP 로 써서 장 마감 뒤에도 하루 묵은 종가가 남았다.
+      // 서버가 price 를 고른다 — 장중(평일 09:00~15:40)에는 지금 가격(live:true, 사용자 결정 2026-12-11),
+      // 그 밖에는 직전 종가(15:40 뒤에는 오늘 종가). prevClose 는 그 전 거래일 종가라 dayP 가 '오늘 손익'이 된다.
+      // 매일 기록은 배치(net_worth_snapshot.py)가 16:40 에 종가로 다시 쓴다.
       i.curP = q.price;
       i._priceStale = false;
+      i._priceLive = q.live === true;
       i.prevP = q.prevClose || null;
       i.dayP = q.prevClose ? q.price - q.prevClose : null;
       updatedTickers.add(t6);
@@ -539,7 +540,7 @@ async function refreshMarketPrices(){
   const domesticCoversAll=marketItems.length>0&&!hasForeign&&marketItems.every(i=>KR_CODE_RE.test(String(i.tkr||'').replace(/\.(KS|KQ)$/i,'').toUpperCase()));
   const ok=stale===0&&(primaryResponded||(domesticCoversAll&&domestic?.ok===true));
   const result={ok,stale,primary,domestic,detail:ok?'등록 자산 최신 상태':(stale?`${stale}개 최신 확인 필요`:(primary?.error||'시세 조회 실패'))};
-  if(typeof finMarkFresh==='function') finMarkFresh('prices','시장 시세','국내 네이버 직전 종가 · 해외 Yahoo · 코인 업비트',ok,result.detail);
+  if(typeof finMarkFresh==='function') finMarkFresh('prices','시장 시세','국내 네이버(장중 지금 가격) · 해외 Yahoo 직전 종가 · 코인 업비트',ok,result.detail);
   if(typeof _stampRefreshButton==='function') _stampRefreshButton();
   return result;
 }

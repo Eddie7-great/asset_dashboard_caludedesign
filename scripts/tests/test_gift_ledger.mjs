@@ -106,7 +106,7 @@ assert.match(yearsSrc, /cbEsc\(r\.memo\|\|'—'\)/, '메모는 이스케이프')
   assert.match(out, /01-25 ~ 03-25<\/span><span>자녀 증여<\/span><b class="cb-num">₩300,000<\/b>[\s\S]*?· 3회/, '묶은 줄은 기간·합계·횟수');
   assert.match(out, /&lt;b>/, '손으로 적은 메모 이스케이프');
 }
-assert.match(html, /증여일마다의 10년 기간을 각각 판정하지 않으며/);
+assert.match(html, /증여한 날마다 10년 기간을 따로 판정하지는 않습니다/);
 assert.match(ws, /@media\(max-width:768px\)\{\.cb-gift-ledger-form,\.cb-gift-ledger-row>:last-child\{display:none\}/);
 assert.match(script, /targetAlloc:window\._targetAlloc\|\|null,balanceSheet:window\._balanceSheet\|\|null,giftActual:window\._giftActual\|\|null/, '저장 실패 되돌리기가 기록장을 포함');
 assert.match(cobalt, /\$\{cbGiftLedgerHtml\(giftScope\)\}/, '소유주 탭의 당사자 범위를 따른다');
@@ -130,6 +130,13 @@ assert.match(cobalt, /\$\{cbGiftLedgerHtml\(giftScope\)\}/, '소유주 탭의 �
   assert.equal(ctx.window._giftActual.records.length, 0, '자동 기록은 저장하지 않는다(연결을 끊으면 사라진다)');
   vm.runInContext("autoTransferData[0].giftFrom='2025-11';", ctx);
   assert.equal(plain(ctx.cbGiftTransferRecords('2026-01-10'))[0].date, '2025-11-05', '앱 등록 달(startMonth 2026-01)보다 앞선 시작 월을 고르면 그때부터 센다 — 실제 이체가 먼저 시작됐을 수 있다')
+  // 2026-12-11 Eddie '12월 25일은 아직 안 왔는데 시간이 지나면 저절로 반영되나' — 기록을 저장하지 않고 열 때마다 오늘까지 다시 세므로
+  // 이체일 전날에는 없고, 그날이 되면 저절로 들어간다.
+  vm.runInContext("var _atSaved=autoTransferData; autoTransferData=[{id:11,type:'지출',desc:'자녀 계좌',amt:100000,dayOfMonth:25,startMonth:'2026-12',giftKind:'child',giftFrom:'2026-12'}];", ctx);
+  assert.equal(ctx.cbGiftTransferRecords('2026-12-24').length, 0, '이체일 전에는 세지 않는다');
+  assert.deepEqual(plain(ctx.cbGiftTransferRecords('2026-12-25')).map(r => r.date), ['2026-12-25'], '이체일이 되면 저절로 센다');
+  assert.deepEqual(plain(ctx.cbGiftTransferRecords('2027-02-01')).map(r => r.date), ['2026-12-25', '2027-01-25'], '달마다 이어서 센다');
+  vm.runInContext('autoTransferData=_atSaved;', ctx);
   assert.match(cobalt, /aria-label="증여 시작 연도"[\s\S]*aria-label="증여 시작 월"/, '시작 월은 연도·월 선택 목록(월 달력 입력은 직접 입력·과거 이동이 어렵다)')
   assert.doesNotMatch(cobalt, /cb-gift-link-from">부터<input type="month"/)
   assert.match(script, /giftKind:item\.giftKind==='child'\|\|item\.giftKind==='spouse'\?item\.giftKind:''/, '자동이체 저장값이 증여 연결을 지킨다');

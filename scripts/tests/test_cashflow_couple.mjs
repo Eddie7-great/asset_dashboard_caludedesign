@@ -50,7 +50,7 @@ vm.runInContext(extractFunction('cfRestColor'), ctx)
 vm.runInContext('var _cfSkSeq = 0;', ctx)
 for (const n of ['cfInScope', 'cfScopeLabel', 'cfIsXferMove', 'cfRowCounts', '_cfRowYm', 'shortWon', 'cfShortWon',
   '_autoTransferDow', '_autoTransferTimesInMonth', '_cfAutoTransferMonthAmount', '_cfAutoTransferMonthTotals', 'cfPersonMonth', 'cfSpouseEstimate', 'cfSpouseSync',
-  '_cfPersonByCat', 'cfSankeyItems', 'cfSkTipHtml', '_cfIncomeLabel', 'cfSankeyData', '_cfSpreadLabels', 'cfSankeySvg', 'cfSankeyListHtml',
+  '_cfPersonByCat', 'cfSankeyItems', 'cfSkTipHtml', '_cfIncomeLabel', 'cfSankeyData', '_cfSankeyOne', '_cfSpreadLabels', 'cfSankeySvg', 'cfSankeyListHtml',
   'cfMonthTotals', 'cfSavingRate', 'cfLeftSplitText', 'cfStackRows', 'cfStackHtml', 'cfWifePaySources', '_cfMaterializeAutoTransfer', 'cfWifeSave'])
   vm.runInContext(extractFunction(n), ctx)
 
@@ -140,6 +140,32 @@ const flowOf = ym => {
   assert.match(svg, /class="cf-sk-xfer"[^>]*>송금 150만</, '송금 띠에 금액')
   assert.match(svg, /<title>아내 통장 → 본인 통장 ₩1,500,000<\/title>/, '띠에 마우스를 올리면 정확한 금액')
   assert.match(ctx.cfSankeyListHtml(d), /들어온 돈[\s\S]*아내 → 본인 송금 <b>150만<\/b>[\s\S]*나간 돈 · 남은 돈/, '휴대폰 목록')
+}
+// 소유주 탭(2026-12-11 Eddie '소유주 탭 누르면 다이어그램 반영도 되어야') — 한 사람 탭은 그 사람 통장 하나만,
+// 남은 돈은 그 탭 지표 줄과 같은 범위(본인 = 받은 송금 제외, 아내 = 보낸 돈 + 통장에 남은 돈)
+{
+  const one = o => {
+    const d = ctx.cfSankeyData('2026-11', o)
+    const inOf = id => d.L.filter(l => l.t === id).reduce((a, l) => a + l.v, 0)
+    const outOf = id => d.L.filter(l => l.s === id).reduce((a, l) => a + l.v, 0)
+    assert.equal(d.single, true, `${o} 탭은 한 사람 그림`)
+    assert.deepEqual(Object.keys(d.N).filter(id => d.N[id].col === 1 || d.N[id].col === 2), ['acc'], `${o} 탭은 통장 하나`)
+    assert.equal(inOf('acc'), d.N.acc.v, `${o} 통장 = 들어온 띠 합`)
+    assert.equal(outOf('acc'), d.N.acc.v, `${o} 통장 = 나간 띠 합`)
+    assert.doesNotMatch(ctx.cfSankeySvg(d, 1150, 360), /NaN|undefined|Infinity|cf-sk-xfer/, `${o} 그림 좌표가 숫자, 송금 띠 없음`)
+    return d
+  }
+  const me = one('본인'), wf = one('아내')
+  assert.equal(me.N.acc.label, '본인 통장')
+  assert.equal(me.N.rest.v, 4_500_000 - 3_000_000, '본인 탭 남은 돈 = 본인 수입 − 본인 지출(지표 줄과 같다)')
+  assert.ok(!me.N.eWest && !me.N.wRest && !me.N.sDiv, '본인 탭엔 아내 추정·보낸 돈·아내 배당이 없다')
+  assert.equal(wf.N.acc.label, '아내 통장')
+  assert.equal(wf.N.eWest.v, 1_600_000, '아내 지출(추정)')
+  assert.equal(wf.N.wRest.label, '본인에게 보낸 돈'); assert.equal(wf.N.wRest.v, 1_500_000)
+  assert.equal(wf.N.rest.label, '통장에 남은 돈'); assert.equal(wf.N.rest.v, 10_000)
+  assert.equal(wf.N.wRest.v + wf.N.rest.v, 1_500_000 + 10_000, '보낸 돈 + 통장에 남은 돈 = 아내 탭 남은 돈')
+  assert.doesNotMatch(ctx.cfSankeyListHtml(me), /송금/, '휴대폰 목록에도 송금 줄 없음')
+  assert.equal(ctx.cfSankeyData('2026-11', '전체').single, false, '부부 합계는 예전 그림 그대로')
 }
 // 적자인 달 — 나간 돈이 더 많으면 '모아 둔 돈에서'가 차이를 메운다(12월은 아내 월급 320만이 아내 남은 돈)
 ctx.cfData.push({ date: '2026-12-03', type: '수입', cat: '급여', desc: '월급', amt: 1_000_000, owner: '본인' },

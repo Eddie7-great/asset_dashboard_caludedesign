@@ -179,7 +179,7 @@ function cbTaxDeductionNotes(rows, recorded, deduction, all){
 function cbTaxHarvestCardHtml(harvestRows, scope){
   const rows=harvestRows||[];
   return `<div class="cb-panel cb-tax-harvest${rows.length?'':' is-empty'}">
-        <div class="cb-tax-sell-head"><span class="cb-panel-title"><span data-tip="해외 일반계좌 종목 중 지금 평가손실인 것입니다. 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다. 합계는 위 '해외 기본공제' 카드에 있습니다.">손실 상계 후보</span> <span class="cb-tax-sell-scope">· ${cbEsc(scope)}</span>${rows.length?cbNoteBtn('tax-hv-note','<p>지금 평가손실 기준입니다. 실제 매도 전에 수수료·환율·세법 적용 여부를 확인하세요.</p>'):''}</span></div>
+        <div class="cb-tax-sell-head"><span class="cb-panel-title"><span data-tip="해외 일반계좌 종목 중 지금 평가손실인 것입니다. 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다. 합계는 위 '해외 기본공제' 카드에 있습니다.">손실 상계 후보</span> <span class="cb-tax-sell-scope">· ${cbEsc(scope)}</span>${rows.length?cbNoteBtn('tax-hv-note','<p>지금 평가손실로 계산했습니다.</p><p>실제로 팔기 전에 수수료, 환율, 세법 적용 여부를 확인하세요.</p>'):''}</span></div>
         ${rows.length?`<p class="cb-tax-sell-sub">해외 일반계좌 · 팔면 줄일 수 있는 세금(종목별 최대) · 같은 사람끼리만 상계</p>
         <div class="cb-tax-hv-head" aria-hidden="true"><span>소유주</span><span>종목</span><span class="r">평가손실</span><span class="r">줄일 세금</span></div>
         <div class="cb-tax-hv-list">${rows.map(x=>`<div class="cb-tax-hv-row">
@@ -653,7 +653,7 @@ function cbTaxSavingPanelHtml(year){
   const mobile=typeof isMobileLayout==='function'&&isMobileLayout();
   const money=v=>cbKrw(v);
   const status=mobile?'':`<span class="cb-tax-ts-status" id="cb-tax-ts-status" role="status" aria-live="polite">입력하면 자동으로 저장됩니다</span>`;
-  const head=`<div class="cb-tax-ts-head"><span class="cb-panel-title"><span data-tip="연금저축은 연 ${capP!=null?money(capP):'—'}까지, 연금저축과 퇴직연금(IRP 등)을 합쳐 연 ${capT!=null?money(capT):'—'}까지 세액공제 대상입니다. 그해 12월 31일까지 넣은 돈만 칩니다.">연말 절세 체크 · 연금계좌 세액공제</span>${capP!=null&&capT!=null?cbNoteBtn('tax-ts-note',`<p>막대의 세로선은 연금저축 한도(${money(capP)}), 끝은 합산 한도(${money(capT)})입니다. 세액공제율과 환급액은 소득에 따라 달라 계산하지 않습니다. ISA 는 납입액만 적어 둡니다.</p>`):''}</span><span class="cb-tax-ts-side">${status}${thisYear&&daysLeft>=0?`<b class="cb-tax-ts-dday">${daysLeft===0?'오늘 마감':`12월 31일까지 ${daysLeft}일`}</b>`:''}</span></div>`;
+  const head=`<div class="cb-tax-ts-head"><span class="cb-panel-title"><span data-tip="연금저축은 연 ${capP!=null?money(capP):'—'}까지, 연금저축과 퇴직연금(IRP 등)을 합쳐 연 ${capT!=null?money(capT):'—'}까지 세액공제 대상입니다. 그해 12월 31일까지 넣은 돈만 칩니다.">연말 절세 체크 · 연금계좌 세액공제</span>${capP!=null&&capT!=null?cbNoteBtn('tax-ts-note',`<p>막대 위 세로선은 연금저축 한도(${money(capP)})이고, 막대 끝은 합산 한도(${money(capT)})입니다.</p><p>세액공제율과 환급액은 소득에 따라 달라서 계산하지 않습니다.</p><p>ISA 는 넣은 금액만 적어 둡니다.</p>`):''}</span><span class="cb-tax-ts-side">${status}${thisYear&&daysLeft>=0?`<b class="cb-tax-ts-dday">${daysLeft===0?'오늘 마감':`12월 31일까지 ${daysLeft}일`}</b>`:''}</span></div>`;
   if(capP==null||capT==null) return `<div class="cb-panel cb-tax-ts">${head}<p class="cb-tax-ts-note">${cbEsc(year)}년은 검증된 한도 규칙이 없어 표시하지 않습니다.</p></div>`;
   // 머리줄 한 번 + 사람마다 한 줄(입력 칸 위 작은 이름표를 줄마다 되풀이하지 않는다). 휴대폰은 조회 전용이라 이름표를 값 옆에 둔다.
   const colHead=`<div class="cb-tax-ts-row cb-tax-ts-colhead" aria-hidden="true"><span>소유주</span><span>연금저축</span><span>퇴직연금(IRP)</span><span>ISA(참고)</span><span>세액공제 대상 · 막대 끝 = 합산 한도 ${money(capT)}</span></div>`;

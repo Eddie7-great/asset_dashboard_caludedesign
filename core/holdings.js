@@ -430,8 +430,10 @@ function editItem(owner,tkr,idx=-1) {
   // [2] broker/acc 먼저 세팅 후 openAddModal 호출
   const savedBroker=item.broker, savedAcc=item.acc;
   openAddModal(item.grp);
-  document.getElementById('edit-mode-owner').value=owner;
-  document.getElementById('edit-mode-tkr').value=tkr;
+  // 수정 표식은 찾은 줄의 소유주·티커로 단다 — 표의 ✎ 는 인덱스만 넘기므로(owner·tkr = '') 인자를 그대로 적으면
+  // 저장 때 수정 모드로 읽히지 않아 같은 종목이 한 줄 더 생겼다(2026-12-11 Eddie '수정이 오히려 추가되네').
+  document.getElementById('edit-mode-owner').value=item.owner||'';
+  document.getElementById('edit-mode-tkr').value=item.tkr||'';
   document.getElementById('edit-mode-idx').value=resolvedIdx;
   document.getElementById('modal-title').innerText='자산 정보 수정';
   // 소유주 복원
@@ -533,11 +535,21 @@ function holdingsUndoLabel(item){
   return `${name} ${Number(item.qty).toLocaleString('ko-KR',{maximumFractionDigits:8})}${item.unit||''}`;
 }
 
+// 수정 창이 고치는 줄 — 적어 둔 인덱스의 줄이 같은 소유주·티커면 그 줄, 아니면 소유주·티커로 찾은 첫 줄(없으면 -1).
+function holdingsEditIndex(idxRaw, owner, tkr){
+  if(String(idxRaw??'')==='') return -1;   // 추가 창
+  const i=parseInt(idxRaw,10), list=Array.isArray(pfolioData)?pfolioData:[];
+  if(Number.isInteger(i)&&list[i]&&list[i].tkr===tkr&&list[i].owner===owner) return i;
+  return list.findIndex(x=>x&&x.tkr===tkr&&x.owner===owner);
+}
 function submitAddModal() {
   if (isMobileLayout()) return; // 모바일은 조회 전용
 
   const ownerMode=document.getElementById('edit-mode-owner').value;
   const tkrMode=document.getElementById('edit-mode-tkr').value;
+  // 수정 중인 줄 — 편집 시작 때 적은 인덱스를 소유주·티커로 다시 확인하고, 어긋나면(그 사이 목록이 바뀜) 소유주·티커로 찾는다.
+  const editRaw=document.getElementById('edit-mode-idx').value, isEdit=editRaw!=='';
+  const editIdx=holdingsEditIndex(editRaw,ownerMode,tkrMode);
   const owner=document.getElementById('add-owner').value;
   const grp=document.getElementById('add-grp').value;
   const broker=document.getElementById('add-broker').value;
@@ -589,15 +601,15 @@ function submitAddModal() {
     const cashName=document.getElementById('add-cash-name');
     name=(cashName&&cashName.value.trim())||name||cur+' 예수금';
     // 수정 모드에서는 기존 tkr 유지
-    if(ownerMode&&tkrMode)tkr=tkrMode;
+    if(isEdit&&tkrMode)tkr=tkrMode;
   }
   if(grp==='금'){
-    tkr=(ownerMode&&tkrMode)?tkrMode:'GOLD_'+Date.now();
+    tkr=(isEdit&&tkrMode)?tkrMode:'GOLD_'+Date.now();
     const goldName=document.getElementById('add-gold-name');
     name=(goldName&&goldName.value.trim())||'금';
     savedMarket='GOLD';
   }
-  const editingItem=(ownerMode&&tkrMode)?pfolioData.find(i=>i.tkr===tkrMode&&i.owner===ownerMode):null;
+  const editingItem=editIdx>-1?pfolioData[editIdx]:null;
   const goldUnitFactor=unit==='돈'?3.75:(unit==='kg'?1000:1);
   // 현재가: 같은 종목·같은 화폐를 고치면 받아 둔 시세를 그대로 둔다(예전엔 평균단가로 덮여 새 시세가 올 때까지 손익이 0이었다).
   // 새 종목은 평균단가로 채운다 — 가상화폐 평단은 원화라 지금 환율로 달러로 바꾼다(현재가는 달러).
@@ -613,13 +625,9 @@ function submitAddModal() {
   // 매수 평균 환율(선택) — 외화 주식만. 비우면 저장하지 않는다(환율 효과에서 '미입력'으로 센다).
   const avgFxRaw=parseFloat((document.getElementById('add-avgfx')?.value||'').replace(/,/g,''))||0;
   if(grp==='주식'&&cur!=='KRW'&&avgFxRaw>0) newData.avgFx=avgFxRaw/avgFxUnitOf(cur);
-  if(ownerMode&&tkrMode){
-    // 수정 모드: 편집 시작 시 기록한 인덱스를 owner/tkr로 재검증 후 사용, 무효하면 폴백
-    const savedIdx=parseInt(document.getElementById('edit-mode-idx').value);
-    const idx=(Number.isInteger(savedIdx)&&pfolioData[savedIdx]&&pfolioData[savedIdx].tkr===tkrMode&&pfolioData[savedIdx].owner===ownerMode)
-      ?savedIdx
-      :pfolioData.findIndex(i=>i.tkr===tkrMode&&i.owner===ownerMode);
-    if(idx>-1)pfolioData[idx]=newData;
+  if(isEdit){
+    // 수정 모드: 그 줄을 바꾼다. 줄을 못 찾으면(그 사이 지워짐) 새로 더하지 않는다 — 더하면 같은 종목이 두 줄이 된다.
+    if(editIdx>-1)pfolioData[editIdx]=newData;
   }
   else pfolioData.push(newData);
   syncDivHistory();changeOwner(currentOwner, null);closeAddModal();saveAssetsToKV();

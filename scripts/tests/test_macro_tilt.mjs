@@ -55,7 +55,7 @@ assert.deepEqual(J(cfg.maxTilt), { cash: 6, kr: 4, us: 4, ai: 5, bond: 4, fx: 3,
 for (const t of [cfg.regime.g, cfg.regime.r, ...Object.values(cfg.trig)]) assert.ok(near(sum(t), 0), '기울기 표 합계 0(스펙 9-7)')
 assert.equal(C.mtlCfg({ minMove: 3 }).minMove, 3, '설정을 바꾸면 그대로 쓴다')
 assert.deepEqual(J(C.mtlCfgCheck(C.mtlCfg({ regime: { r: { cash: 4 } } })).errors), ['불리 국면 기울기 합계 +0.5%p'], '합계가 0 이 아니면 설정 오류(임의로 맞추지 않는다)')
-assert.deepEqual(J(C.mtlCfgCheck(C.mtlCfg({ trig: { fx: { fx: 0, etc: 1 } } })).errors), ['원/달러 트리거 — 미분류는 기울이지 않습니다'])
+assert.deepEqual(J(C.mtlCfgCheck(C.mtlCfg({ trig: { fx: { fx: 0, etc: 1 } } })).errors), ['원/달러 트리거 — 금·코인 등은 기울이지 않습니다'])
 assert.equal(C.mtlCfgCheck(C.mtlCfg({ refScore: 0 })).ok, false)
 
 // ── 비중 제안(스펙 7.5) ──
@@ -370,7 +370,7 @@ assert.deepEqual(J(C.mtlT10State([['a', 4.9], ['b', 5.1], ['c', 5.2], ['d', 4.9]
   assert.equal(cls({ grp: '주식', tkr: '360750.KS', name: 'TIGER 미국S&P500', c: 'us' }), 'us', '국내 상장 미국 ETF 는 미국 주식(실제 투자 국가)')
   assert.equal(cls({ grp: '주식', tkr: '069500.KS', name: 'KODEX 200', c: 'kr' }), 'kr')
   assert.deepEqual(cls({ grp: '주식', tkr: 'MIX', parts: { us: 0.6, kr: 0.4 } }), { us: 0.6, kr: 0.4 }, '섞인 ETF 는 몫대로 — 같은 금액을 두 번 세지 않는다')
-  assert.equal(cls({ grp: '주식', tkr: '7203.T', c: 'jp' }), 'etc', '미국·한국 밖 주식은 미분류')
+  assert.equal(cls({ grp: '주식', tkr: '7203.T', c: 'jp' }), 'etc', '미국·한국 밖 주식은 금·코인 등(etc)')
   // 고친 분류(티커마다 한 자산군)가 자동을 이긴다 — 현금은 통화로만
   C._macroTilt = { cls: { AAPL: 'ai', KRW: 'us' } }
   assert.deepEqual(J(C.mtlClsOf({ grp: '주식', tkr: 'aapl' })), { parts: { ai: 1 }, why: '직접 고침', fixed: true })
