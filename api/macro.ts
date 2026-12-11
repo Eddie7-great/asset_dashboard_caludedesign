@@ -525,6 +525,11 @@ export const BOK_SERIES: Record<string, { stat: string; item: string; cycle: 'D'
   KRCPI: { stat: '901Y009', item: '0', cycle: 'M', name: '총지수', min: 50, max: 300, rows: 13 },
 };
 const BOK_REFRESH_HOURS = 20, BOK_TIMEOUT_MS = 20000, BOK_DAILY_BACK = 400, BOK_MONTHLY_BACK = 30;
+// 연결 문제 — 연결 실패·5xx 는 BOK_RETRY_DELAY_MS 뒤 한 번 더 부르고(우리 시간 초과는 다시 부르지 않는다 — FRED 와 같음),
+// 연결 문제(시간 초과 포함)로만 실패했고 실패한 지표마다 BOK_SOFT_HOURS 안에 받은 값이 있으면 soft — 배치가 실행을 빨갛게 하지 않는다.
+// 2026-12-11 운영 첫 실행에서 한 러너가 두 통계 모두 10초 안에 연결하지 못했고(UND_ERR_CONNECT_TIMEOUT) 다른 러너는 바로 받았다.
+const BOK_RETRY_DELAY_MS = 5000, BOK_SOFT_HOURS = 72;
+const BOK_RETRY_RE = /^ecos_(fetch_failed|http_5\d\d)\b/, BOK_NET_RE = /^ecos_(fetch_failed|http_5\d\d|timeout)\b/;
 // seenAt(일 자료만) = 마지막으로 값이 바뀐 날을 이 서버가 처음 본 때. ECOS 일 자료는 2~3일 늦게 들어와(2026-12-11 실제 확인 —
 // 금요일 아침에 화요일까지) 결정 주가 지난 뒤에야 보일 수 있어, 화면이 '결정이 보인 날'로 트리거 기간을 잰다. 처음 받을 때는 바뀐 날 그대로.
 interface BokEntry { id: string; date: string | null; value: number; obs: Obs[]; fetchedAt: string | null; checkedAt: string; error?: string; seenAt?: string | null }
@@ -615,7 +620,7 @@ export function mergeBok(prev: BokStore | null, got: Record<string, Obs[] | Erro
   }
   return { store: out, report, ok, failed };
 }
-export async function refreshBokCache(opts: { now?: number; force?: boolean; fetchImpl?: typeof fetch; key?: string } = {}) {
+export async function refreshBokCache(opts: { now?: number; force?: boolean; fetchImpl?: typeof fetch; key?: string; retryDelayMs?: number } = {}) {
   const key = String(opts.key ?? process.env.ECOS_API_KEY ?? '').trim();
   if (!key) return { ok: true, skipped: 'no_key' };
   const now = opts.now ?? Date.now(), f = opts.fetchImpl || fetch;
@@ -624,14 +629,25 @@ export async function refreshBokCache(opts: { now?: number; force?: boolean; fet
   const due = Object.keys(BOK_SERIES).filter(id => opts.force || !fresh(id));
   if (!due.length) return { ok: true, skipped: 'fresh' };
   const got: Record<string, Obs[] | Error> = {};
-  await Promise.all(due.map(async id => {
+  const fetchAll = (ids: string[]) => Promise.all(ids.map(async id => {
     try { got[id] = parseEcos(await fetchEcosJson(ecosUrl(id, key, now), key, f), id); }
     catch (e: any) { got[id] = new Error(ecosErr(e, key)); }
   }));
+  await fetchAll(due);
+  const retried = due.filter(id => got[id] instanceof Error && BOK_RETRY_RE.test((got[id] as Error).message));
+  if (retried.length) { await new Promise(r => setTimeout(r, opts.retryDelayMs ?? BOK_RETRY_DELAY_MS)); await fetchAll(retried); }
   const merged = mergeBok(prev, got, new Date(now).toISOString());
   await kvCommand(['SET', BOK_KEY, JSON.stringify(merged.store)], f);
-  console.log('[Macro BOK refresh]', Object.keys(BOK_SERIES).map(id => { const x = merged.report[id]; return `${id}=${x.status}(${x.date || '—'}${x.error ? ` ${x.error}` : ''})`; }).join(' '));
-  return { ok: merged.failed === 0, report: merged.report };
+  // soft = 연결 문제로만 실패했고 실패한 지표마다 BOK_SOFT_HOURS 안에 받은 값이 있다(다음 실행이 다시 받는다). 인증키·응답 꼴 오류, 처음 받기 실패,
+  // 사흘 넘게 못 받은 것은 soft 가 아니다 — 배치가 실행을 빨갛게 해 드러낸다('경보는 진짜 신호만', docs/invariants.md).
+  const failedIds = Object.keys(merged.report).filter(id => merged.report[id].status === 'failed');
+  const soft = failedIds.length > 0 && failedIds.every(id => {
+    const e = prev && prev.series && prev.series[id];
+    return BOK_NET_RE.test(merged.report[id].error || '') && !!(e && e.fetchedAt && e.obs && e.obs.length && now - Date.parse(e.fetchedAt) < BOK_SOFT_HOURS * 3600000);
+  });
+  console.log('[Macro BOK refresh]', Object.keys(BOK_SERIES).map(id => { const x = merged.report[id]; return `${id}=${x.status}(${x.date || '—'}${x.error ? ` ${x.error}` : ''})`; }).join(' ')
+    + (retried.length ? ` retried=${retried.join(',')}` : '') + (soft ? ' soft' : ''));
+  return { ok: merged.failed === 0, report: merged.report, retried, soft };
 }
 // 손으로 돌리는 확인용 — 받은 줄 수·처음·끝과 화면에 줄 값(저장 안 함). 받기에 실패하면 같은 통계표의 항목 목록에서 이름이 맞는
 // 항목을 찾아 돌려준다(항목 코드가 바뀌었을 때 고치기 쉽게). 키·주소는 돌려주지 않는다.
