@@ -274,7 +274,7 @@ function cbGiftLedgerHtml(scope){
   const rows=cbGiftRecords().filter(r=>kinds.includes(r.kind));
   const from=cbGiftWindowStart(today), inWindow=r=>r.date>=from&&r.date<=today; // 기준일은 늘 오늘(cbGiftPrior 와 같다)
   return `<div class="cb-panel cb-gift-ledger">
-      <div class="cb-panel-title"><span data-tip="실제로 한 증여를 건별로 적으면 오늘까지 최근 10년 합계를 대신 더해 위 표의 남은 공제를 계산합니다.">증여 기록장</span> <span style="color:var(--dim)">· 10년 합계를 자동으로 더합니다</span></div>
+      <div class="cb-panel-title"><span data-tip="실제로 한 증여를 건별로 적으면 오늘까지 최근 10년 합계를 대신 더해 위 표의 남은 공제를 계산합니다.">증여 기록장</span> <span style="color:var(--dim)">· 10년 합계를 자동으로 더합니다</span>${cbNoteBtn('gift-ledger-note',`<p>합계는 기록한 금액을 오늘 기준 최근 10년으로 단순히 더한 값입니다. 증여일마다의 10년 기간을 각각 판정하지 않으며, 증여 당시 재산 평가액·증여세·신고 기한은 계산하지 않습니다. 자녀 공제 한도는 조부모님 등 다른 직계존속이 준 것과 함께 쓰니, 그런 증여도 '자녀 증여'로 적어 주세요.</p>`)}</div>
       <div class="cb-gift-ledger-form" role="group" aria-label="증여 기록 추가">
         <label>증여일<input type="date" id="cb-gift-rec-date" class="cb-input cb-num" max="${today}" value="${today}"></label>
         <label>구분<select id="cb-gift-rec-kind" class="cb-input">${kinds.map(k=>`<option value="${k}">${LABEL[k]}</option>`).join('')}</select></label>
@@ -287,7 +287,6 @@ function cbGiftLedgerHtml(scope){
       ${typeof finMobileNote==='function'?finMobileNote('증여 기록'):''}
       ${rows.length?cbGiftLedgerYearsHtml(rows,LABEL,inWindow,today)
         :'<div class="fin-empty">아직 기록이 없습니다. 지금까지 한 증여를 날짜와 금액으로 적어 두면 10년 합계를 자동으로 더합니다.</div>'}
-      <p class="cb-gift-ledger-foot">합계는 기록한 금액을 오늘 기준 최근 10년으로 단순히 더한 값입니다. 증여일마다의 10년 기간을 각각 판정하지 않으며, 증여 당시 재산 평가액·증여세·신고 기한은 계산하지 않습니다. 자녀 공제 한도는 조부모님 등 다른 직계존속이 준 것과 함께 쓰니, 그런 증여도 '자녀 증여'로 적어 주세요.</p>
     </div>`;
 }
 // 최근 10년 실제 증여 — 기준일은 늘 오늘이다(2026-12-08 소연 '확인 체크까지 해야 하나' → 확인 체크·기준일 칸을 없앴다).
@@ -508,10 +507,9 @@ function cbGiftSummaryRowHtml(r){
 function cbGiftSummaryHtml(rows){
   if(!rows.length) return '';
   return `<div class="cb-panel cb-gift-summary">
-      <div class="cb-panel-title">증여 한눈에 <span class="cb-gift-sum-desc">· 받는 사람마다 최근 10년 공제를 얼마나 썼는지</span></div>
+      <div class="cb-panel-title">증여 한눈에 <span class="cb-gift-sum-desc">· 받는 사람마다 최근 10년 공제를 얼마나 썼는지</span>${cbNoteBtn('gift-sum-note','<p>공제는 증여일마다 직전 10년 누계로 판단합니다. 이 표는 기록장(또는 직접 적은 합계)을 오늘 기준으로 단순히 더한 참고값이며 신고가 필요 없다는 판정이 아닙니다.</p>')}</div>
       <div class="cb-gift-sum-head" aria-hidden="true"><span>받는 사람</span><span>공제 한도 대비 <em><span><i class="is-used"></i>최근 10년 증여</span> <span><i class="is-plan"></i>앞으로 10년 계획</span> <span><i class="is-limit"></i>한도</span></em></span><span>최근 10년 증여</span><span>남은 공제</span><span>앞으로 10년 계획</span></div>
       ${rows.map(cbGiftSummaryRowHtml).join('')}
-      <p class="cb-gift-sum-foot">공제는 증여일마다 직전 10년 누계로 판단합니다. 이 표는 기록장(또는 직접 적은 합계)을 오늘 기준으로 단순히 더한 참고값이며 신고가 필요 없다는 판정이 아닙니다.</p>
     </div>`;
 }
 // 자세히 보기 탭 — 화면 안 임시 상태(다른 화면으로 옮길 때 cbResetViewState 가 지운다)

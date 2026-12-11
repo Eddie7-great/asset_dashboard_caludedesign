@@ -316,7 +316,7 @@ function renderPortfolio(owner, opts) {
   const sgn=v=>v>0?'+':v<0?'−':'';
   const tone=v=>v>0?'color:var(--up)':v<0?'color:var(--dn)':'color:var(--lab)';
   // 비율 자릿수는 홈(cbPct)과 같게 — 10% 이상은 소수 한 자리(예전엔 같은 수익률이 보유 +41.76%·홈 +41.8%, 2026-12-10)
-  const pctTxt=(a,b)=>{ if(!(b>0)) return '—'; const r=Math.abs(a/b); return `${sgn(a)}${(r*100).toFixed(r<0.1?2:1)}%`; };
+  const pctTxt=(a,b)=>{ if(!(b>0)) return '—'; const r=Math.abs(a/b); return `${sgn(a)}${(r*100).toFixed(r<0.01?2:1)}%`; };   // 1% 미만만 두 자리(cbPct 와 같은 규칙)
   const kpiCells=[
     {key:'nw', label:'지금 가치', value:money(sumOf('total')), wide:true, countUp:true, viz:t30?cbVizLine(t30.pts.map(p=>p.v)):'', left:`주식·코인·금·현금 ${items.length}종목`},
     {key:'cost', label:'산 돈', tip:'평균단가 × 수량의 합입니다. 현금과 산 값을 모르는 자산은 뺍니다. 막대 = 산 돈 | 번 돈.', value:money(investNonCash), viz:viz&&investNonCash>0?cbVizSeg(costParts):'', left:'현금·산 값 모르는 것 빼고'},

@@ -420,6 +420,10 @@ async function liveRefresh(opts) {
       detail:(stale?`${stale}개 최신 확인 필요`:'등록 자산 최신 상태')+partial};
   } catch(err){
     console.error('[EOD Price Fetch Error]',err);
+    // 요청이 통째로 실패해도 '못 받음'을 붙인다 — 안 붙이면 보유 화면이 '모두 오늘 가격'이라 하고 홈 '확인할 것'에서도 빠진다
+    // (2026-12-10 전면 검수). 국내 종목은 뒤따르는 네이버 시세(liveRefreshDomesticEtfs)가 받으면 다시 끈다.
+    pfolioData.forEach(i=>{ if(i&&(i.grp==='주식'||i.grp==='가상화폐'||i.grp==='금')) i._priceStale=true; });
+    if(render) try{ changeOwner(currentOwner, null); }catch(_){}
     return {ok:false,error:err?.message||'시세 조회 실패'};
   }
 }

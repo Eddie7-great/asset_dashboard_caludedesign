@@ -33,7 +33,7 @@ function makeCtx (extra = {}) {
     ...extra,
   })
   ctx.window = ctx
-  vm.runInContext([constLine(page, 'TRD_MACRO'), constLine(page, 'TRD_MACRO_X'), fnSrc(page, 'trdMacro'), fnSrc(fin, 'finLocalDateKey'), fnSrc(cobalt, 'cbStrip'), fnSrc(cobalt, 'cbEsc')].join('\n'), ctx)
+  vm.runInContext([constLine(page, 'TRD_MACRO'), constLine(page, 'TRD_MACRO_X'), fnSrc(page, 'trdMacro'), fnSrc(fin, 'finLocalDateKey'), fnSrc(cobalt, 'cbStrip'), fnSrc(cobalt, 'cbEsc'), fnSrc(cobalt, 'cbNoteBtn')].join('\n'), ctx)
   vm.runInContext(tiltSrc, ctx)
   return ctx
 }
@@ -441,7 +441,7 @@ const ROWS = [
   // 세금 화면으로 옮김(2026-12-10 사용자) — 손실 상계 후보 옆 같은 줄 카드(같은 날 '합치도록해' → '쪼개봐 같은 줄에서')
   assert.match(tax, /\$\{cbTaxSellRowHtml\(harvestRows, typeof mtlTaxSellHtml==='function'\?mtlTaxSellHtml\(_cbTaxOwner==='전체'\?null:_cbTaxOwner\):'', _cbTaxOwner==='전체'\?'가구 전체':_cbTaxOwner\)\}/)
   // 홈: 자산 배분·확인할 것이 매크로 제안 기준
-  assert.match(cobalt, /cbProHead\('자산 배분','매크로 제안 대비'[^)]*\)\}\$\{typeof mtlDashAllocHtml==='function'\?mtlDashAllocHtml\(ownerF\):''\}/)
+  assert.match(cobalt, /cbProHead\('매크로 자산군','제안 대비'[^)]*\)\}\$\{typeof mtlDashAllocHtml==='function'\?mtlDashAllocHtml\(ownerF\):''\}/)
   assert.match(cobalt, /mtlAnalysis\(ownerF\)\.flagged\.length[\s\S]{0,120}비중 점검 \$\{out\}개 자산군[\s\S]{0,40}switchView\('rebal2'\)/)
   assert.doesNotMatch(cobalt, /function cbDashAllocHtml|fin-target-inputs/)
   // 매크로 자료가 도착하면 이 세 화면도 다시 그린다
