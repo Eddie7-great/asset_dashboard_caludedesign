@@ -667,6 +667,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .holdings-group .pt-table-wrap{padding:0 14px 14px}
 /* 시세 미조회 행 — 색만이 아니라 현재가 칸의 '미조회' 표식이 글자로도 알린다 */
 #view-holdings .pt-table tbody tr:has(.price-stale-tag){background:color-mix(in srgb,var(--warn) 9%,transparent)}
+.price-stale-tag{display:block;width:fit-content;margin:2px 0 0 auto;padding:0 4px;border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:var(--r-sm);background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-tx);font-size:var(--fs-cap);font-weight:700;line-height:1.5}
 @media(max-width:768px){.holdings-kpi b{font-size:var(--fs-title)}}
 /* 수정 창 — 넓은 화면에서는 가운데 팝업 대신 오른쪽 패널로 붙여 표를 보면서 고친다.
    같은 #add-modal DOM·같은 저장 함수를 쓰고 모양만 바꾼다. 좁은 화면은 기존 팝업 그대로다. */
@@ -1030,7 +1031,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .rep-flow-sum>small{display:block;font-size:var(--fs-cap);color:var(--mut)}
 .rep-flow-sum>b{font-size:var(--fs-card);font-weight:800}
 .rep-flow-sum>em{display:block;font-style:normal;font-size:var(--fs-cap);color:var(--lab)}
-.rep-flow-sum.is-in>b{color:var(--flow-in)}.rep-flow-sum.is-gain>b{color:var(--flow-gain)}.rep-flow-sum.is-loss>b{color:var(--flow-loss)}
+.rep-flow-sum.is-in>b{color:var(--flow-add)}.rep-flow-sum.is-gain>b{color:var(--flow-gain)}.rep-flow-sum.is-loss>b{color:var(--flow-loss)}
 .rep-flow-chart{display:flex;gap:6px;height:180px;border-bottom:0}
 .rep-flow.is-compact .rep-flow-chart{height:120px}
 .rep-flow-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center}
@@ -1038,7 +1039,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .rep-flow-dn{height:var(--flow-dn);width:62%;max-width:56px;display:flex;flex-direction:column}
 .rep-flow-col.is-none .rep-flow-up{height:var(--flow-up)}
 .rep-flow-seg{display:block;flex:0 0 auto;width:100%}
-.rep-flow-seg.is-in{background:var(--flow-in)}.rep-flow-seg.is-out{background:color-mix(in srgb,var(--flow-loss) 55%,transparent)}
+.rep-flow-seg.is-in{background:var(--flow-add)}.rep-flow-seg.is-out{background:color-mix(in srgb,var(--flow-loss) 55%,transparent)}
 .rep-flow-seg.is-gain{background:var(--flow-gain)}.rep-flow-seg.is-loss{background:var(--flow-loss)}
 .rep-flow-seg.is-none{height:40%;background:repeating-linear-gradient(45deg,var(--bd2) 0 3px,transparent 3px 7px);border-radius:var(--r-sm) var(--r-sm) 0 0}
 .rep-flow-up>.rep-flow-seg:last-child{border-radius:var(--r-sm) var(--r-sm) 0 0}
@@ -1048,7 +1049,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .rep-flow-labels>span{flex:1 1 0;min-width:0;text-align:center;font-size:var(--fs-cap);color:var(--mut)}
 .rep-flow-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:var(--fs-cap);color:var(--mut)}
 .rep-flow-legend i{display:inline-block;width:10px;height:10px;border-radius:var(--r-sm);margin-right:5px;vertical-align:-1px}
-.rep-flow-legend i.is-in{background:var(--flow-in)}.rep-flow-legend i.is-gain{background:var(--flow-gain)}.rep-flow-legend i.is-loss{background:var(--flow-loss)}
+.rep-flow-legend i.is-in{background:var(--flow-add)}.rep-flow-legend i.is-gain{background:var(--flow-gain)}.rep-flow-legend i.is-loss{background:var(--flow-loss)}
 .rep-flow-legend i.is-none{background:repeating-linear-gradient(45deg,var(--bd2) 0 2px,transparent 2px 5px)}
 .fin-flow-block{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
 .fin-flow-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -1871,9 +1872,13 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .acct-tree-head .cb-btn{font-size:var(--fs-cap)}
 @media(max-width:768px){
   .fin-tree.is-acct .fin-tree-row>span:nth-child(n+3){display:none}
-  /* 이름 칸이 넘치면 티커가 금액에 붙는다 — 두 칸 사이를 띄우고 이름은 칸 안에서 말줄임 */
+  /* 이름 칸이 넘치면 티커가 금액에 붙는다 — 두 칸 사이를 띄운다. 이름·표식(증여계좌·시세 미조회)이 길면 잘지 않고 아랫줄로(2026-12-11, 390px 에서 '시세 미조회'가 잘렸다) */
   .fin-tree.is-acct .fin-tree-row{column-gap:10px}
-  .fin-tree.is-acct .fin-tree-name{overflow:hidden}
+  .fin-tree.is-acct .fin-tree-name{flex-wrap:wrap;row-gap:4px;white-space:normal;height:auto;padding-top:6px;padding-bottom:6px}
+  .fin-tree.is-acct .fin-tree-name>*{white-space:nowrap}
+  /* 휴대폰은 표식을 짧게('미조회 1')·간격 5px — 대부분 한 줄에 들어가고, 그래도 넘치면 위 줄바꿈 */
+  .fin-tree.is-acct .acct-stale-w{display:none}
+  .fin-tree-name>.acct-kind-chip,.fin-tree-name>.acct-stale-chip,.fin-tree.is-acct .fin-tree-caret{margin-left:5px}
 }
 /* 계좌 칸(보유 목록·구성원 비교 공용) — 윗줄 증권사, 아랫줄 세제 유형 색 네모 + 계좌명 */
 .cb-acct-cell{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;max-width:100%}
@@ -2159,11 +2164,11 @@ button,input,select,textarea{font-family:var(--font-ui)}
 
 /* 결산 표지 핵심 숫자(2026-11-23) */
 /* 결산 표지(2026-12-02 재설계, 사용자 결정) — 한 줄 문장 + 넣은 돈 | 값 변동 두 조각 막대 + 두 금액, 아래에 핵심 숫자 한 줄.
-   예전 네모 칸 4개는 1장 큰 숫자·3장 나눗셈 막대와 같은 숫자를 되풀이했다. 색: 넣은 돈 --flow-in, 오른 몫 --up, 내린 몫 --dn. */
+   예전 네모 칸 4개는 1장 큰 숫자·3장 나눗셈 막대와 같은 숫자를 되풀이했다. 색: 넣은 돈 --flow-add(회색), 오른 몫 --up, 내린 몫 --dn. */
 .rep-cover p.rep-cover-say{max-width:none;margin:clamp(18px,4vh,30px) 0 0;font-size:clamp(var(--fs-lead),2.6vw,var(--fs-big));font-weight:800;line-height:1.3;letter-spacing:-.01em;color:var(--tx);font-variant-numeric:tabular-nums}
 .rep-cover-split{display:flex;gap:3px;max-width:760px;height:18px;margin-top:20px;border-radius:999px;overflow:hidden}
 .rep-cover-split>i{display:block;min-width:4px}
-.rep-cover-split>.is-in,.rep-cover-legend i.is-in{background:var(--flow-in)}
+.rep-cover-split>.is-in,.rep-cover-legend i.is-in{background:var(--flow-add)}
 .rep-cover-split>.is-up,.rep-cover-legend i.is-up{background:var(--up)}
 .rep-cover-split>.is-dn,.rep-cover-legend i.is-dn{background:var(--dn)}
 .rep-cover-legend{display:flex;flex-wrap:wrap;gap:10px 32px;max-width:760px;margin-top:12px}

@@ -59,7 +59,7 @@
       --ma-20:#b8862e;--ma-60:#1f4d38;--ma-120:#7aa892;--ma-200:#8a948e;
       --acc-soft:rgba(45,106,79,.09);--acc-soft2:rgba(45,106,79,.18);
       --t1:#18211c;--t2:#46524b;--t3:#56625b;
-      --up:#2d6a4f;--div-bar:#3f7f62;--flow-in:#3f7f62;--dn:#a33a37;--warn:#a8661a;--warn-tx:#86500f;--gold:#a8761f;--purple:#5b6660;
+      --up:#2d6a4f;--div-bar:#3f7f62;--flow-in:#3f7f62;--flow-add:#4d5a53;--dn:#a33a37;--warn:#a8661a;--warn-tx:#86500f;--gold:#a8761f;--purple:#5b6660;
       --grid:rgba(20,40,30,.08);
       /* 말풍선·차트 설명 상자는 테마를 따른다(2026-11-25 사용자 요청 — 다크에서 어떤 건 흰 상자, 어떤 건 검은 상자였다).
          모든 설명 상자(.table-float-tip·차트 hover·Chart.js·Plotly)가 이 세 토큰만 쓴다. */
@@ -182,7 +182,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       --ma-20:#e0a44a;--ma-60:#eeede9;--ma-120:#8e8c86;--ma-200:#5d5c58;
       --acc-soft:rgba(224,164,74,.13);--acc-soft2:rgba(224,164,74,.26);
       --t1:#eeede9;--t2:#c8c5be;--t3:#b8b5ae;
-      --up:#7cc79a;--div-bar:#d8d6d0;--flow-in:#d8d6d0;--dn:#f08a7a;--warn:#ebb767;--warn-tx:var(--warn);--gold:#ebb767;--purple:#8e8c86;
+      --up:#7cc79a;--div-bar:#d8d6d0;--flow-in:#d8d6d0;--flow-add:#d8d6d0;--dn:#f08a7a;--warn:#ebb767;--warn-tx:var(--warn);--gold:#ebb767;--purple:#8e8c86;
       --grid:rgba(255,255,255,.08);
       --tipbg:var(--modal-bg);--tiptx:var(--t1);--tipbd:var(--border-dark);--tipshadow:0 12px 30px rgba(0,0,0,.42);
       --side-bg:var(--glass);--side-border:var(--glass-edge);--side-tx:#eeede9;--side-mut:#c8c5be;--side-dim:#b8b5ae;

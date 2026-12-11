@@ -138,7 +138,7 @@ function cbRenderAccounts(){
         gainCell(n.gain,n.cost,false),`<span class="cb-num">${n.dividend>0?cbDisp(n.dividend):'—'}</span>`,`<span class="cb-num">${n.holdings}</span>`];
     },
     accountAttrs:(a,idx)=>` role="button" tabindex="0" data-acct-idx="${idx}" aria-expanded="${_acctOpen.has(a.key)}" onclick="acctToggle(${idx})"`,
-    accountName:a=>`<b>${cbEsc(a.acc)}</b>${a.kind==='증여계좌'?'<em class="acct-kind-chip">증여계좌</em>':''}${a.stale?`<em class="acct-stale-chip">시세 미조회 ${a.stale}</em>`:''}<span class="fin-tree-caret" aria-hidden="true">${_acctOpen.has(a.key)?'▾':'▸'}</span>`,
+    accountName:a=>`<b>${cbEsc(a.acc)}</b>${a.kind==='증여계좌'?'<em class="acct-kind-chip">증여계좌</em>':''}${a.stale?`<em class="acct-stale-chip"><span class="acct-stale-w">시세 </span>미조회 ${a.stale}</em>`:''}<span class="fin-tree-caret" aria-hidden="true">${_acctOpen.has(a.key)?'▾':'▸'}</span>`,
     children:a=>_acctOpen.has(a.key)?cbSortRows('acct',a.rows,sortGet):[],
     holdingName:h=>`<span class="acct-asset" title="${cbEsc([h.title,h.subTitle].filter(Boolean).join(' · '))}">${cbFlagCell(h,24,14)}<b>${cbEsc(h.title)}</b>${h.subTitle?` <small>${cbEsc(h.subTitle)}</small>`:''}</span>`,
     legend:`<span class="fin-acct-note">증여계좌(이름에 '증여'가 있는 계좌·${ACCT_GIFT_OWNER} 의 일반 계좌)는 과세가 일반 계좌와 같아 일반 색입니다 · 계좌 줄을 누르면 보유 종목이 펼쳐집니다</span>`,
@@ -463,6 +463,7 @@ function reportFlowTotals(series){
   return {months:ok.length,flow:ok.reduce((t,m)=>t+m.flow,0),market:ok.reduce((t,m)=>t+m.market,0),change:ok.reduce((t,m)=>t+m.change,0)};
 }
 // 막대 하나 = 한 달. 0 선 위로 늘어난 몫(넣은 돈 → 오른 몫), 아래로 줄어든 몫(뺀 돈 → 내린 몫)을 쌓는다. 정확한 금액은 말풍선.
+// 달 이름은 6칸(성과)이면 '7월', 12칸(연간 결산)이면 숫자만 — 1장 달 눈금과 같고, 좁은 칸에서 '10월'이 두 줄로 꺾였다.
 function reportFlowChartHtml(series, opts){
   const o=opts||{}, list=series||[];
   const parts=m=>m.none?[]:[{k:'in',v:m.flow},{k:'mk',v:m.market}];
@@ -481,7 +482,7 @@ function reportFlowChartHtml(series, opts){
   const sums=tot.months?`<div class="rep-flow-sums">${box('기간 증감',cbSignDisp(tot.change),'',`나눌 수 있는 ${tot.months}개월`)}<span aria-hidden="true">=</span>${box('새로 넣은 돈',cbSignDisp(tot.flow),'is-in')}<span aria-hidden="true">+</span>${box('값이 오르내린 몫',cbSignDisp(tot.market),tot.market<0?'is-loss':'is-gain')}</div>`:'';
   return `<div class="rep-flow${o.compact?' is-compact':''}">${o.noSums?'':sums}
     <div class="rep-flow-chart" style="--flow-up:${(maxUp/span*100).toFixed(2)}%;--flow-dn:${(maxDn/span*100).toFixed(2)}%">${list.map(col).join('')}</div>
-    <div class="rep-flow-labels" aria-hidden="true">${list.map(m=>`<span>${Number(m.ym.slice(5))}월</span>`).join('')}</div>
+    <div class="rep-flow-labels" aria-hidden="true">${list.map(m=>`<span>${Number(m.ym.slice(5))}${list.length>6?'':'월'}</span>`).join('')}</div>
     <div class="rep-flow-legend"><span><i class="is-in"></i>새로 넣은 돈</span><span><i class="is-gain"></i>값이 오른 몫</span><span><i class="is-loss"></i>값이 내린 몫·뺀 돈</span><span><i class="is-none"></i>나눌 기록 없음</span></div>
   </div>`;
 }

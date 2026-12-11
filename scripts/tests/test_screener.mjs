@@ -134,7 +134,7 @@ if (fs.existsSync(outUrl)) {
 }
 // 화면은 raw 주소 → 배포 사본 순으로 읽고, 그 파일만 바뀐 커밋은 배포하지 않는다
 const page = fs.readFileSync(new URL('../../pages/minervini.js', import.meta.url), 'utf8')
-assert.match(page, /raw\.githubusercontent\.com\/Eddie7-great\/asset_dashboard_caludedesign\/main\/data\/screener\.json/)
+assert.match(page, /raw\.githubusercontent\.com\/Eddie7-great\/asset_dashboard_claudedesign\/main\/data\/screener\.json/)
 const vercel = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'))
 assert.ok(vercel.ignoreCommand.includes(':(exclude)data/screener.json'))
 
