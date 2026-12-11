@@ -63,6 +63,7 @@ const fakeFetch = async (url, init) => {
     assert.equal(init.headers['User-Agent'], 'asset-dashboard/1.0', '개인 정보 없는 일반 이름으로 받는다')
     const id = Object.keys(M.BOK_SERIES).find(k => M.BOK_SERIES[k].stat === stat), fail = ecosFail.get(id)
     if (fail === 'throw') throw Object.assign(new TypeError(`fetch failed ${u}`), { cause: { code: 'ECONNRESET' } })   // 주소(키 포함)가 오류 글에 들어가는 경우
+    if (fail === 'once') { ecosFail.delete(id); throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }) }   // 한 번만 연결 시간 초과(2026-12-11 운영 첫 실행)
     if (typeof fail === 'number') return { ok: false, status: fail, text: async () => 'down' }
     if (svc === 'StatisticItemList') {
       return { ok: true, status: 200, text: async () => JSON.stringify({ StatisticItemList: { list_total_count: 3, row: [
@@ -427,9 +428,12 @@ ${CPI_ROWS.map(([ref, rel], k) => cpiTr(ref, rel, ref === 'November 2026' ? '08:
   ecosCalls = []
   assert.deepEqual(J(await MB.refreshBokCache({ now: T + 3600000, fetchImpl: fakeFetch, key: KEY })), { ok: true, skipped: 'fresh' }); assert.equal(ecosCalls.length, 0)
   // 21시간 뒤 — 금리는 주소가 든 연결 오류(원문을 버린다), 물가는 서버 오류: 둘 다 마지막 정상 값을 지키고 오류만 적는다
-  ecosFail.set('KRBASE', 'throw'); ecosFail.set('KRCPI', 500)
-  br = await MB.refreshBokCache({ now: T + 21 * 3600000, fetchImpl: fakeFetch, key: KEY })
+  ecosFail.set('KRBASE', 'throw'); ecosFail.set('KRCPI', 500); ecosCalls = []
+  br = await MB.refreshBokCache({ now: T + 21 * 3600000, fetchImpl: fakeFetch, key: KEY, retryDelayMs: 0 })
   assert.equal(br.ok, false)
+  assert.equal(ecosCalls.length, 4, '연결 실패·5xx 는 한 번 더 부른다'); assert.deepEqual(J(br.retried), ['KRBASE', 'KRCPI'])
+  assert.equal(br.soft, true, '연결 문제뿐이고 사흘 안에 받은 값이 있으면 soft(배치가 빨갛게 하지 않는다)')
+  assert.equal(logs.at(-1), '[Macro BOK refresh] KRBASE=failed(2026-11-20 ecos_fetch_failed ECONNRESET) KRCPI=failed(2026-10-01 ecos_http_500) retried=KRBASE,KRCPI soft')
   assert.deepEqual(J(br.report), { KRBASE: { status: 'failed', date: '2026-11-20', error: 'ecos_fetch_failed ECONNRESET' }, KRCPI: { status: 'failed', date: '2026-10-01', error: 'ecos_http_500' } })
   bs = JSON.parse(kv.get(M.BOK_KEY))
   assert.equal(bs.series.KRBASE.obs.length, 400); assert.equal(bs.series.KRBASE.fetchedAt, new Date(T).toISOString()); assert.equal(MB.krRateOf(bs).now, 2.25, '실패해도 화면은 마지막 정상 값')
@@ -444,6 +448,24 @@ ${CPI_ROWS.map(([ref, rel], k) => cpiTr(ref, rel, ref === 'November 2026' ? '08:
   // 손으로 돌릴 때(force) — 20시간 안이어도 받는다
   ecosCalls = []
   br = await MB.refreshBokCache({ now: T + 22 * 3600000 + 60000, force: true, fetchImpl: fakeFetch, key: KEY }); assert.equal(ecosCalls.length, 2); assert.equal(br.ok, true)
+  assert.deepEqual(J([br.retried, br.soft]), [[], false])
+  // 한 번만 연결 시간 초과(2026-12-11 운영 첫 실행 — 한 러너가 두 통계 모두 10초 안에 연결하지 못했고 다른 러너는 바로 받았다) → 잠깐 뒤 다시 불러 받는다
+  const T2 = T + 43 * 3600000
+  ecosFail.set('KRBASE', 'once'); ecosFail.set('KRCPI', 'once'); ecosCalls = []
+  br = await MB.refreshBokCache({ now: T2, fetchImpl: fakeFetch, key: KEY, retryDelayMs: 0 })
+  assert.equal(br.ok, true); assert.equal(ecosCalls.length, 4); assert.deepEqual(J(br.retried), ['KRBASE', 'KRCPI']); assert.equal(br.soft, false)
+  assert.ok(Object.values(br.report).every(x => x.status !== 'failed')); assert.match(logs.at(-1), / retried=KRBASE,KRCPI$/)
+  // 인증키·응답 꼴 오류는 다시 부르지 않고, 사흘 안 값이 있어도 soft 가 아니다(빨갛게 드러낸다)
+  ecosFail.set('KRBASE', 'throw'); ecosFail.set('KRCPI', { RESULT: { CODE: 'INFO-100', MESSAGE: '인증키가 유효하지 않습니다.' } }); ecosCalls = []
+  br = await MB.refreshBokCache({ now: T2 + 21 * 3600000, fetchImpl: fakeFetch, key: KEY, retryDelayMs: 0 })
+  assert.deepEqual(J([ecosCalls.length, br.retried, br.soft]), [3, ['KRBASE'], false])
+  // 연결 문제여도 마지막으로 받은 지 사흘이 넘으면 soft 가 아니다(오래 못 받은 것은 드러낸다)
+  ecosFail.set('KRCPI', 'throw')
+  br = await MB.refreshBokCache({ now: T2 + 73 * 3600000, fetchImpl: fakeFetch, key: KEY, retryDelayMs: 0 })
+  assert.deepEqual(J([br.ok, br.soft]), [false, false])
+  br = await MB.refreshBokCache({ now: T2 + 71 * 3600000, fetchImpl: fakeFetch, key: KEY, retryDelayMs: 0 })
+  assert.deepEqual(J([br.ok, br.soft]), [false, true], '사흘 안이면 soft')
+  ecosFail.clear()
   // 키가 어디에도 남지 않았다 — 저장본·로그(주소도)
   assert.ok(!kv.get(M.BOK_KEY).includes(KEY)); assert.ok(logs.length >= 4 && logs.every(l => !l.includes(KEY) && !l.includes('ecos.bok.or.kr')), logs.join('\n'))
   // 화면에 주는 꼴 — macroPayload 에 krRate·krCpi, 한국은행 자료가 없으면 null(지어내지 않는다)
@@ -461,9 +483,15 @@ ${CPI_ROWS.map(([ref, rel], k) => cpiTr(ref, rel, ref === 'November 2026' ? '08:
   // 인증키가 틀리면(INFO-100) 저장본이 없는 첫 실행은 빈 항목 + 오류 — 화면은 '—', 다음 실행이 다시 받는다
   kv.delete(M.BOK_KEY)
   const bad = { RESULT: { CODE: 'INFO-100', MESSAGE: '인증키가 유효하지 않습니다. 인증키를 확인하십시오!' } }
-  ecosFail.set('KRBASE', bad); ecosFail.set('KRCPI', bad)
+  ecosFail.set('KRBASE', bad); ecosFail.set('KRCPI', bad); ecosCalls = []
   br = await MB.refreshBokCache({ now: T, fetchImpl: fakeFetch, key: KEY })
   assert.equal(br.ok, false); assert.deepEqual(J(Object.values(br.report).map(x => x.error)), ['ecos_INFO-100', 'ecos_INFO-100'])
+  assert.deepEqual(J([ecosCalls.length, br.retried, br.soft]), [2, [], false], '인증키 오류는 다시 부르지 않고 빨갛게')
+  ecosFail.set('KRBASE', 'throw'); ecosFail.set('KRCPI', 'throw')
+  br = await MB.refreshBokCache({ now: T, fetchImpl: fakeFetch, key: KEY, retryDelayMs: 0 })
+  assert.deepEqual(J([br.ok, br.soft]), [false, false], '받은 값이 없는 첫 실행의 연결 실패는 soft 가 아니다')
+  ecosFail.set('KRBASE', bad); ecosFail.set('KRCPI', bad)
+  br = await MB.refreshBokCache({ now: T, fetchImpl: fakeFetch, key: KEY })
   bs = JSON.parse(kv.get(M.BOK_KEY)); assert.deepEqual(J([MB.krRateOf(bs), MB.krCpiOf(bs)]), [null, null])
   ecosFail.clear(); ecosCalls = []
   br = await MB.refreshBokCache({ now: T + 60000, fetchImpl: fakeFetch, key: KEY })
@@ -589,6 +617,8 @@ assert.match(ctx.macSrcHtml({ ...P.series.DGS10, date: '2020-01-02' }), /오래�
   assert.match(batchSrc, /refreshFredCache\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)/, '예약 실행은 force 없이 — 건너뛰기 규칙을 그대로 따른다(손으로 돌릴 때만 고를 수 있다)')
   assert.match(batchSrc, /refreshEventCalendar\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)\.catch\(/, '경제 이벤트 일정도 같은 실행이 받고, 실패해도 FRED 받기를 막지 않는다')
   assert.match(batchSrc, /refreshBokCache\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)\.catch\(/, '한국은행 자료도 같은 실행이 받고, 실패해도 FRED 받기를 막지 않는다')
+  assert.match(batchSrc, /bokFailed === Object\.keys\(M\.BOK_SERIES\)\.length && !bk\.soft\) process\.exit\(1\)/, '한국은행 전부 실패는 빨갛게 — 연결 문제뿐이고 사흘 안 값이 있으면(soft) 아니다')
+  assert.match(batchSrc, /if \(bk\.soft\) console\.log\(`::warning /, 'soft 실패는 실행에 경고로 남긴다')
   assert.doesNotMatch(batchSrc, /federalreserve|bls\.gov|ecos\.bok/, '일정·한국은행 주소도 따로 적지 않는다')
   const check = batchSrc.slice(batchSrc.indexOf("'--check'"), batchSrc.indexOf('process.exit(bad'))
   assert.ok(check.includes('probeEventSource') && check.includes('probeBok') && !/refresh|kvCommand|SET/.test(check), '읽어 보기는 받아 읽기만 한다(KV 를 쓰지 않는다)')
