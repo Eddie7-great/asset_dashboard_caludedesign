@@ -51,6 +51,7 @@ const cpiRows = (() => { const out = []; let v = 300; for (let y = 2024, m = 10;
 let fredData = { DGS10: series(4.0, 0.0004), T10Y2Y: series(0.2, 0.001), BAMLH0A0HYM2: series(3.1, 0.0002), DTWEXBGS: series(118, 0.01), DGS2: series(3.9, 0.0002), DFF: series(3.88, 0), WALCL: series(6700000, -300), SP500: series(6000, 2), SAHMREALTIME: [['2026-09-01', 0.27], ['2026-10-01', 0.3]], VIXCLS: series(18, -0.001), IRLTLT01KRM156N: [['2026-09-01', 4.454], ['2026-10-01', 4.21]],
   DFEDTARU: daily7('2026-11-25', d => d >= '2026-10-30' ? 4.25 : 4.0), DFEDTARL: daily7('2026-11-25', d => d >= '2026-10-30' ? 4.0 : 3.75), CPIAUCNS: cpiRows }
 const kv = new Map(); let sets = 0, fredCalls = [], fredFail = new Set(), fredFlaky = new Map(), runSetFail = false
+let fedPage = '', blsPage = '', evCalls = []   // 경제 이벤트 일정 페이지(아래 '경제 이벤트 일정' 절에서 채운다)
 const fakeFetch = async (url, init) => {
   const u = String(url)
   if (u.startsWith('https://kv.test')) {
@@ -66,6 +67,13 @@ const fakeFetch = async (url, init) => {
     const flaky = fredFlaky.get(q.get('id'))
     if (flaky) { fredFlaky.set(q.get('id'), flaky - 1); throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }) }
     return { ok: true, status: 200, text: async () => mkCsv(q.get('id'), fredData[q.get('id')]) }
+  }
+  if (u === M.FOMC_CAL_URL || u === M.CPI_CAL_URL) {
+    const kind = u === M.FOMC_CAL_URL ? 'fomc' : 'cpi'; evCalls.push(kind)
+    assert.equal(init.headers['User-Agent'], 'asset-dashboard/1.0', '개인 정보 없는 일반 이름으로 받는다')
+    const page = kind === 'fomc' ? fedPage : blsPage
+    if (typeof page === 'number') return { ok: false, status: page, text: async () => 'Access Denied' }
+    return { ok: true, status: 200, text: async () => page }
   }
   throw new Error('unexpected ' + u)
 }
@@ -210,21 +218,160 @@ assert.ok(JSON.stringify(P).length < 60000, '화면이 받는 크기')
   assert.equal(M.macroPayload(c).asOf, '2026-11-27')
 }
 
+// ── 경제 이벤트 일정(2026-12-10 사용자 '일정도 트래킹해서 넣으면 되잖아') — 연준 FOMC 일정표·노동통계국 CPI 발표 일정 ──
+assert.equal(M.FOMC_CAL_URL, 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm')
+assert.equal(M.CPI_CAL_URL, 'https://www.bls.gov/schedule/news_release/cpi.htm')
+// 뉴욕 시각 → UTC(서머타임 = 3월 둘째 일요일 ~ 11월 첫째 일요일)
+assert.equal(M.easternInstant('2026-12-09', 14, 0), '2026-12-09T19:00:00.000Z')
+assert.equal(M.easternInstant('2027-03-10', 8, 30), '2027-03-10T13:30:00.000Z', '2027 서머타임은 3/14 부터')
+assert.equal(M.easternInstant('2027-03-17', 14, 0), '2027-03-17T18:00:00.000Z')
+assert.equal(M.easternInstant('2027-11-05', 8, 30), '2027-11-05T12:30:00.000Z', '11/7 까지 서머타임')
+assert.equal(M.easternInstant('2027-11-10', 8, 30), '2027-11-10T13:30:00.000Z')
+// 연준 일정표 — 실제 페이지 꼴을 본뜬 조각: 해마다 'YYYY FOMC Meetings' 아래 달 칸 + 날짜 칸, 지난 회의 뒤 자료 링크,
+// 경제 전망(*), 서면 의결·임시 회의(결정 일정 아님), 두 달에 걸친 'Apr/May 30-1', 한 줄 'Jan 30-31',
+// 2027년 10월 전략 회의(연준 2026-11-12 발표 — 그 회의는 정책 결정을 발표하지 않는다)
+const fomcRow = (month, dates, extra = '') => `<div class="row fomc-meeting"><div class="fomc-meeting__month col-xs-5 col-sm-3 col-md-2"><strong>${month}</strong></div><div class="fomc-meeting__date col-xs-4 col-sm-9 col-md-10 col-lg-1">${dates}</div>${extra}</div>`
+const PAST = '<div class="col-xs-12 col-md-4 col-lg-4"><strong>Statement:</strong><br><a href="/s.pdf">PDF</a> | <a href="/s.htm">HTML</a><br><a href="/i.htm">Implementation Note</a></div><div class="col-xs-12 col-md-4 col-lg-2"><a href="/pc.htm">Press Conference</a></div><div class="col-xs-12 col-md-4 col-lg-4">Minutes: <a href="/m.pdf">PDF</a> | <a href="/m.htm">HTML</a><br>(Released February 18, 2026)</div>'
+const FOMC_HTML = `<!DOCTYPE html><html lang="en"><head><title>The Fed - Meeting calendars and information</title>
+<script>window.x = "<h4>2031 FOMC Meetings</h4>";</script><style>.fomc-meeting{color:red}</style></head><body>
+<div id="article"><h3 class="title">Meeting calendars and information</h3>
+<!-- <h4>2030 FOMC Meetings</h4><strong>March</strong> 1-2 -->
+<p>The FOMC holds eight regularly scheduled meetings during the year and other meetings as needed.</p>
+<div class="panel panel-default"><div class="panel-heading"><h4><a id="56135">2026 FOMC Meetings</a></h4></div>
+${fomcRow('January', '27-28', '<div class="col-xs-12">Longer-Run Goals and Monetary Policy Strategy</div>' + PAST)}
+${fomcRow('March', '17-18*', PAST)}${fomcRow('April', '28-29', PAST)}${fomcRow('June', '16-17*', PAST)}${fomcRow('July', '28-29', PAST)}
+${fomcRow('August', '21 (notation vote)')}
+${fomcRow('September', '15-16*', PAST)}${fomcRow('October', '27-28', PAST)}
+${fomcRow('November', '5', '<div class="col-xs-12">Unscheduled</div>')}
+${fomcRow('December', '8-9*', '<div class="col-xs-12 col-md-4 col-lg-4"><strong>Statement:</strong><br><a href="/s.pdf">PDF</a> | <a href="/s.htm">HTML</a></div>')}
+<p class="footnote">* Meeting associated with a Summary of Economic Projections.</p></div>
+<div class="panel panel-default"><div class="panel-heading"><h4><a id="2027">2027 FOMC Meetings</a></h4></div>
+${fomcRow('January', '26-27')}${fomcRow('March', '16-17*')}${fomcRow('April', '27-28')}${fomcRow('June', '8-9*')}${fomcRow('July', '27-28')}${fomcRow('September', '14-15*')}
+${fomcRow('October', '26-27', '<div class="col-xs-12 col-md-4"><p>Monetary Policy Strategy Meeting</p></div>')}
+${fomcRow('November', '16-17*')}
+<p>Each meeting date is tentative until confirmed at the meeting immediately preceding it.</p></div>
+<div class="panel panel-default"><div class="panel-heading"><h4>2024 FOMC Meetings</h4></div>
+<p><strong>Jan</strong> 30-31</p>${fomcRow('Apr/May', '30-1', PAST)}${fomcRow('Dec', '17-18*', PAST)}</div>
+<div id="lastUpdate">Last Update: November 12, 2026</div></div></body></html>`
+{
+  const rows = J(M.parseFomcCalendar(FOMC_HTML))
+  assert.deepEqual(rows.map(r => r[1]), ['2024-01-31', '2024-05-01', '2024-12-18',
+    '2026-01-28', '2026-03-18', '2026-04-29', '2026-06-17', '2026-07-29', '2026-09-16', '2026-10-28', '2026-12-09',
+    '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'],
+  '결정일 = 둘째 날 · 서면 의결·임시 회의·전략 회의는 뺀다 · 1월 성명 링크의 Strategy 에는 걸리지 않는다 · 주석·스크립트 속 글자는 읽지 않는다')
+  assert.deepEqual(rows.find(r => r[1] === '2026-12-09'), ['fomc', '2026-12-09', '2026-12-09T19:00:00.000Z'], '결정 발표 14:00(뉴욕)')
+  assert.deepEqual(rows.find(r => r[1] === '2027-06-09'), ['fomc', '2027-06-09', '2027-06-09T18:00:00.000Z'])
+  assert.deepEqual(J(M.parseFomcCalendar('<h4>2030 FOMC Meetings</h4><div><strong>Dec/Jan</strong></div><div>31-1</div><p><strong>March</strong> 16-17*</p><p>Sept 21-22</p>')).map(r => r[1]),
+    ['2030-03-17', '2030-09-22', '2031-01-01'], '해를 넘는 회의(다음 해 1/1) · 한 줄에 달과 날짜 · Sept 줄임 · 결정일 순')
+}
+// 노동통계국 CPI 발표 일정 — 표(참고 달 | 발표일 | 발표 시각). 취소된 달·각주·다른 표는 건너뛴다.
+const cpiTr = (ref, rel, time = '08:30 AM', th = false) => `<tr>${th ? `<th scope="row">${ref}</th>` : `<td>${ref}</td>`}<td>${rel}</td><td>${time}</td></tr>`
+const CPI_ROWS = [['October 2026', 'Nov. 10, 2026'], ['November 2026', 'Dec. 10, 2026'], ['December 2026', 'Jan. 13, 2027'], ['January 2027', 'Feb. 11, 2027'], ['February 2027', 'Mar. 10, 2027'], ['March 2027', 'Apr. 13, 2027'], ['April 2027', 'May 12, 2027'],
+  ['May 2027', 'June 10, 2027'], ['June 2027', 'Jul. 14, 2027'], ['July 2027', 'Aug. 11, 2027'], ['August 2027', 'Sept. 14, 2027'], ['September 2027', 'Oct. 14, 2027'], ['October 2027', 'Nov. 10, 2027'], ['November 2027', 'Dec. 10, 2027']]
+const CPI_HTML = `<!DOCTYPE html><html><head><title>Schedule of Releases for the Consumer Price Index</title></head><body>
+<div id="bodytext"><h1>Schedule of Releases for the Consumer Price Index</h1>
+<table class="release-list"><thead><tr><th>Reference Month</th><th>Release Date</th><th>Release Time</th></tr></thead><tbody>
+${cpiTr('October 2025', 'Cancelled<sup>(1)</sup>', '')}
+${CPI_ROWS.map(([ref, rel], k) => cpiTr(ref, rel, ref === 'November 2026' ? '08:30&nbsp;AM' : ref === 'August 2027' ? '8:30 a.m.' : '08:30 AM', k === 1)).join('\n')}
+</tbody></table><p>(1) Not published.</p>
+<table><tr><td>Last Modified Date: November 20, 2026</td></tr></table></div></body></html>`
+{
+  const rows = J(M.parseCpiSchedule(CPI_HTML))
+  assert.equal(rows.length, 14, '취소된 달은 건너뛴다')
+  assert.deepEqual(rows[1], ['cpi', '2026-12-10', '2026-12-10T13:30:00.000Z', '2026-11'], '08:30(뉴욕) · 어느 달 자료인지')
+  assert.deepEqual(rows.find(r => r[3] === '2027-03'), ['cpi', '2027-04-13', '2027-04-13T12:30:00.000Z', '2027-03'], '서머타임')
+  assert.deepEqual(rows.find(r => r[3] === '2027-08'), ['cpi', '2027-09-14', '2027-09-14T12:30:00.000Z', '2027-08'], 'Sept. · a.m. 꼴')
+  assert.deepEqual(rows.at(-1), ['cpi', '2027-12-10', '2027-12-10T13:30:00.000Z', '2027-11'])
+}
+// 읽은 목록 검사 — 형식이 바뀌어 엉뚱한 줄을 읽으면 저장하지 않는다
+{
+  const now = Date.parse('2026-12-10T12:00:00Z')
+  const fomc = M.checkEventRows('fomc', M.parseFomcCalendar(FOMC_HTML), now)
+  assert.deepEqual(J(fomc).map(r => r[1]), ['2026-09-16', '2026-10-28', '2026-12-09', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17'], '120일 전부터 3년 뒤까지만')
+  assert.throws(() => M.checkEventRows('fomc', M.parseFomcCalendar('<html><body><h1>Access Denied</h1></body></html>'), now), /fomc_too_few/)
+  assert.equal(M.checkEventRows('fomc', M.parseFomcCalendar(FOMC_HTML), Date.parse('2027-08-01T00:00:00Z')).length, 5, '다음 해 일정이 아직 없어도 남은 회의가 둘이면 받는다')
+  assert.throws(() => M.checkEventRows('fomc', M.parseFomcCalendar(FOMC_HTML), Date.parse('2027-10-01T00:00:00Z')), /fomc_too_few/, '앞으로 남은 회의가 하나면 거부')
+  assert.throws(() => M.checkEventRows('fomc', [...fomc, ['fomc', '2026-12-16', '2026-12-16T19:00:00.000Z']].sort((a, b) => a[1] < b[1] ? -1 : 1), now), /fomc_too_close/)
+  const cpi = M.parseCpiSchedule(CPI_HTML)
+  assert.equal(M.checkEventRows('cpi', cpi, now).length, 14)
+  assert.throws(() => M.checkEventRows('cpi', cpi.map(r => [...r.slice(0, 3), '2026-01']), now), /cpi_bad_month/, '참고 달과 발표일이 안 맞으면 거부')
+  assert.throws(() => M.checkEventRows('cpi', cpi.slice(0, 3), now), /cpi_too_few/)
+}
+// 하루 한 번 받아 KV(macro_events)에 — 종류마다 따로, 못 받은 쪽은 마지막 목록을 지키고 다음 실행이 다시 받는다
+{
+  fedPage = FOMC_HTML; blsPage = CPI_HTML; evCalls = []
+  const T0 = Date.parse('2026-12-10T12:00:00Z')
+  let er = await M.refreshEventCalendar({ now: T0, fetchImpl: fakeFetch })
+  assert.equal(er.ok, true); assert.deepEqual([...evCalls].sort(), ['cpi', 'fomc'])
+  assert.deepEqual(J(er.report), { fomc: { status: 'updated', count: 10, last: '2027-11-17' }, cpi: { status: 'updated', count: 14, last: '2027-12-10' } })
+  let st = JSON.parse(kv.get(M.EVENTS_KEY))
+  assert.equal(st.v, 1); assert.equal(st.fomc.fetchedAt, new Date(T0).toISOString()); assert.ok(!st.fomc.list.some(r => r[1] === '2027-10-27'), '전략 회의는 결정 일정이 아니다')
+  assert.ok(!['assets', 'ext_data', 'data_freshness'].includes(M.EVENTS_KEY), '화면용 KV allowlist 밖의 키(브라우저는 /api/macro 로만 받는다)')
+  evCalls = []
+  assert.equal((await M.refreshEventCalendar({ now: T0 + 3600000, fetchImpl: fakeFetch })).skipped, 'fresh'); assert.equal(evCalls.length, 0, '20시간 안에는 다시 받지 않는다')
+  // 다음 날 — 노동통계국이 막으면 CPI 는 지난 목록 그대로 + 오류, 연준은 다시 받아 그대로
+  blsPage = 403
+  er = await M.refreshEventCalendar({ now: T0 + 21 * 3600000, fetchImpl: fakeFetch })
+  assert.equal(er.ok, false); assert.equal(er.report.fomc.status, 'unchanged')
+  assert.deepEqual(J(er.report.cpi), { status: 'failed', count: 14, last: '2027-12-10', error: 'http_403' })
+  st = JSON.parse(kv.get(M.EVENTS_KEY))
+  assert.equal(st.cpi.list.length, 14); assert.equal(st.cpi.fetchedAt, new Date(T0).toISOString()); assert.equal(st.cpi.error, 'http_403')
+  assert.equal(st.fomc.fetchedAt, new Date(T0 + 21 * 3600000).toISOString())
+  // 한 시간 뒤 다른 예약 실행 — 연준은 방금 받았으니 건너뛰고 CPI 만 다시 받는다
+  blsPage = CPI_HTML; evCalls = []
+  er = await M.refreshEventCalendar({ now: T0 + 22 * 3600000, fetchImpl: fakeFetch })
+  assert.deepEqual(evCalls, ['cpi']); assert.equal(er.ok, true); assert.equal(er.report.fomc.status, 'fresh'); assert.equal(er.report.cpi.status, 'unchanged')
+  assert.equal(JSON.parse(kv.get(M.EVENTS_KEY)).cpi.error, undefined, '다시 받으면 오류 표시를 지운다')
+  // 연준 페이지 꼴이 바뀌어 읽은 줄이 모자라면 — 저장된 목록을 지킨다
+  fedPage = '<html><body><h1>Meeting calendars and information</h1><p>New layout</p></body></html>'
+  er = await M.refreshEventCalendar({ now: T0 + 48 * 3600000, fetchImpl: fakeFetch })
+  assert.deepEqual(J(er.report.fomc), { status: 'failed', count: 10, last: '2027-11-17', error: 'fomc_too_few' })
+  assert.equal(JSON.parse(kv.get(M.EVENTS_KEY)).fomc.list.length, 10)
+  fedPage = FOMC_HTML; evCalls = []
+  er = await M.refreshEventCalendar({ now: T0 + 48 * 3600000 + 60000, force: true, fetchImpl: fakeFetch })
+  assert.deepEqual([...evCalls].sort(), ['cpi', 'fomc'], 'force 는 둘 다 다시 받는다(손으로 돌릴 때)'); assert.equal(er.ok, true)
+  // 한 번도 못 받았으면 화면에 주지 않는다(화면이 내장 일정을 쓴다)
+  const m0 = M.mergeEvents(null, { fomc: new Error('http_403'), cpi: new Error('timeout') }, '2026-12-10T00:00:00.000Z')
+  assert.equal(m0.ok, 0); assert.equal(m0.failed, 2)
+  assert.deepEqual(J(m0.store.fomc), { list: [], fetchedAt: null, checkedAt: '2026-12-10T00:00:00.000Z', error: 'http_403' })
+  assert.equal(M.eventsPayload(m0.store), null)
+  assert.equal(M.eventsPayload(null), null)
+  // 화면에 주는 꼴 — 두 종류를 발표 시각 순으로 + 받은 시각
+  st = JSON.parse(kv.get(M.EVENTS_KEY))
+  const EP = J(M.eventsPayload(st))
+  assert.deepEqual(Object.keys(EP).sort(), ['list', 'sources'])
+  assert.deepEqual(EP.sources, { fomc: { fetchedAt: st.fomc.fetchedAt, count: 10 }, cpi: { fetchedAt: st.cpi.fetchedAt, count: 14 } })
+  assert.equal(EP.list.length, 24); assert.ok(EP.list.every((r, k) => k === 0 || r[2] >= EP.list[k - 1][2]), '발표 시각 순')
+  assert.deepEqual(J(M.macroPayload(JSON.parse(kv.get(M.CACHE_KEY)), st).events), EP)
+  assert.equal(M.macroPayload(JSON.parse(kv.get(M.CACHE_KEY))).events, null)
+  // CPI 하나만 받은 상태 — 받은 종류만 준다
+  assert.deepEqual(Object.keys(M.eventsPayload({ v: 1, cpi: st.cpi, fomc: { list: [], fetchedAt: null, checkedAt: 'x', error: 'http_403' } }).sources), ['cpi'])
+}
+
 // ── HTTP: 세션 GET 은 KV 만 읽고, 예약 실행만 FRED 를 부른다 ──
 process.env.SESSION_SECRET = 'test-session-secret-that-is-long-enough'
 process.env.CRON_SECRET = 'cron-test-secret'
 const cookie = authHelper.sessionCookie(authHelper.createSessionValue().value).split(';')[0]
 const savedFetch = globalThis.fetch
-globalThis.fetch = async (u, i) => { if (String(u).startsWith(M.FRED_CSV_URL)) throw new Error('browser path must not call FRED'); return fakeFetch(u, i) }
+globalThis.fetch = async (u, i) => { if (String(u).startsWith(M.FRED_CSV_URL) || u === M.FOMC_CAL_URL || u === M.CPI_CAL_URL) throw new Error('browser path must not call FRED or event pages'); return fakeFetch(u, i) }
 try {
   const M2 = load()
   let res = recorder(); await M2.default({ method: 'GET', headers: {}, query: {} }, res); assert.equal(res.statusCode, 401)
   res = recorder(); await M2.default({ method: 'GET', headers: { authorization: 'Bearer wrong' }, query: {} }, res); assert.equal(res.statusCode, 401)
   res = recorder(); await M2.default({ method: 'GET', headers: { cookie }, query: { refresh: '1' } }, res)
   assert.equal(res.statusCode, 200); assert.equal(res.body.success, true); assert.equal(res.body.series.BAMLH0A0HYM2.source, 'FRED · BAMLH0A0HYM2')
+  assert.equal(res.body.events.list.length, 24, '받아 둔 경제 이벤트 일정을 함께 준다')
   globalThis.fetch = fakeFetch
   res = recorder(); await M2.default({ method: 'GET', headers: { authorization: 'Bearer cron-test-secret' }, query: {} }, res)
-  assert.equal(res.statusCode, 200); assert.equal(res.body.ok, true)
+  assert.equal(res.statusCode, 200); assert.equal(res.body.ok, true); assert.ok('events' in res.body, '예약 실행이 일정도 받는다')
+  // 일정 저장소를 못 읽어도 FRED 결과는 그대로 돌려준다
+  globalThis.fetch = async (u, i) => { if (String(u).startsWith('https://kv.test') && JSON.parse(i.body)[1] === M.EVENTS_KEY) return { ok: false, status: 500, json: async () => ({}) }; return fakeFetch(u, i) }
+  res = recorder(); await M2.default({ method: 'GET', headers: { authorization: 'Bearer cron-test-secret' }, query: {} }, res)
+  assert.equal(res.statusCode, 200); assert.equal(res.body.ok, true); assert.deepEqual(J(res.body.events), { ok: false })
+  // 세션 GET 도 — 일정만 못 읽으면 일정 없이(화면은 내장 일정)
+  delete process.env.CRON_SECRET
+  res = recorder(); await M2.default({ method: 'GET', headers: { cookie }, query: {} }, res)
+  assert.equal(res.statusCode, 200); assert.equal(res.body.success, true); assert.equal(res.body.events, null)
 } finally { globalThis.fetch = savedFetch; delete process.env.CRON_SECRET }
 
 // ── vercel.json: 함수 제한시간·평일 예약 실행(UTC 22:30 = 뉴욕 장 마감 뒤) ──
@@ -300,12 +447,20 @@ assert.match(ctx.macSrcHtml({ ...P.series.DGS10, date: '2020-01-02' }), /오래�
   const batchSrc = fs.readFileSync(new URL('../macro_fred_refresh.mjs', import.meta.url), 'utf8')
   assert.doesNotMatch(batchSrc, /fredgraph|stlouisfed/, '배치는 받는 주소를 따로 적지 않는다(중복 구현 금지)')
   assert.match(batchSrc, /refreshFredCache\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)/, '예약 실행은 force 없이 — 건너뛰기 규칙을 그대로 따른다(손으로 돌릴 때만 고를 수 있다)')
+  assert.match(batchSrc, /refreshEventCalendar\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)\.catch\(/, '경제 이벤트 일정도 같은 실행이 받고, 실패해도 FRED 받기를 막지 않는다')
+  assert.doesNotMatch(batchSrc, /federalreserve|bls\.gov/, '일정 주소도 따로 적지 않는다')
+  const check = batchSrc.slice(batchSrc.indexOf("'--events-check'"), batchSrc.indexOf('process.exit(bad'))
+  assert.ok(check.includes('probeEventSource') && !/refresh|kvCommand|SET/.test(check), '읽어 보기는 받아 읽기만 한다(KV 를 쓰지 않는다)')
   const wf = fs.readFileSync(new URL('../../.github/workflows/macro-fred.yml', import.meta.url), 'utf8')
   assert.match(wf, /cron: '0 23 \* \* 1-5'/); assert.match(wf, /cron: '0 2 \* \* 2-6'/)
   assert.match(wf, /secrets\.KV_REST_API_URL/); assert.match(wf, /secrets\.KV_REST_API_TOKEN/)
   assert.match(wf, /contents: read/, '리포에 쓰지 않는다')
   assert.match(wf, /MACRO_FORCE: \$\{\{ inputs\.force \}\}/, '손으로 돌릴 때만 force 를 켤 수 있다(예약 실행은 inputs 가 비어 false)')
   assert.match(wf, /node scripts\/tests\/test_macro_fred\.mjs[\s\S]*node scripts\/macro_fred_refresh\.mjs/, '테스트를 먼저 통과시킨다')
+  // 손으로 돌릴 때 events_check 를 켜면 일정만 읽어 본다 — 그 단계에는 KV 비밀값을 주지 않는다
+  const checkStep = wf.slice(wf.indexOf('if: ${{ inputs.events_check }}'), wf.indexOf('if: ${{ !inputs.events_check }}'))
+  assert.match(checkStep, /node scripts\/macro_fred_refresh\.mjs --events-check/); assert.doesNotMatch(checkStep, /secrets\./)
+  assert.match(wf, /events_check:\s*\n\s*description: [^\n]+\n\s*type: boolean\n\s*default: false/)
 }
 
 console.log('test_macro_fred: ok')

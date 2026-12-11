@@ -215,7 +215,9 @@ function mtlWeek(now){
   return {monday, cut:mtlAddDays(monday,-3), next:mtlAddDays(monday,7)};
 }
 // 미국 일정(한국 시간) — 연준 FOMC 성명(둘째 날 14:00 ET)·미국 CPI 발표(08:30 ET, 괄호 = 어느 달 자료).
-// 출처: 연준 FOMC 일정표(federalreserve.gov, 2027년은 잠정)·BLS CPI 발표 일정(bls.gov) — 2026-12-10 확인. 해가 바뀌면 이 표를 늘린다.
+// 일정은 서버가 날마다 받는다(2026-12-10 사용자 '일정도 트래킹해서 넣으면 되잖아') — 연준 FOMC 일정표·노동통계국 CPI 발표 일정을
+// api/macro.ts 가 읽어 /api/macro 의 events 로 준다(mtlEventRows). 이 표는 아직 못 받았거나 받은 목록이 끝난 뒤를 잇는 예비 일정이다.
+// 2026-12-10 확인. 2027년 10월 26~27일 회의는 연준이 2026-11-12 에 정책 결정을 발표하지 않는 전략 회의로 정해 뺐다.
 const MTL_EVENTS = [
   ['fomc','2026-10-28','2026-10-29T03:00:00+09:00'],
   ['cpi','2026-11-10','2026-11-10T22:30:00+09:00','2026-10'],
@@ -237,7 +239,6 @@ const MTL_EVENTS = [
   ['cpi','2027-09-14','2027-09-14T21:30:00+09:00','2027-08'],
   ['fomc','2027-09-15','2027-09-16T03:00:00+09:00'],
   ['cpi','2027-10-14','2027-10-14T21:30:00+09:00','2027-09'],
-  ['fomc','2027-10-27','2027-10-28T03:00:00+09:00'],
   ['cpi','2027-11-10','2027-11-10T22:30:00+09:00','2027-10'],
   ['fomc','2027-11-17','2027-11-18T04:00:00+09:00'],
   ['cpi','2027-12-10','2027-12-10T22:30:00+09:00','2027-11'],
@@ -248,18 +249,36 @@ function mtlEventReflected(e, M){
   if (e[0]==='cpi') return !!(M && M.cpi && M.cpi.month >= e[3]);
   const ft = M && M.fedTarget; return !!(ft && ft.date > e[1]);
 }
+// 받은 일정 + 예비 일정 — 종류마다 받은 목록이 있으면 그 기간은 받은 것만 쓰고(옮겨지거나 빠진 회의를 따른다), 그 앞뒤는 예비 일정으로 잇는다.
+// 못 받은 종류는 예비 일정 그대로. src[종류] = 받은 시각(못 받았으면 null).
+function mtlEventRows(M){
+  const ev = M && M.events, got = ev && Array.isArray(ev.list) ? ev.list : [];
+  const okRow = r => Array.isArray(r) && /^\d{4}-\d{2}-\d{2}$/.test(String(r[1])) && Number.isFinite(Date.parse(r[2]))
+    && (r[0]==='fomc' || (r[0]==='cpi' && /^\d{4}-\d{2}$/.test(String(r[3]))));
+  const rows = [], src = {};
+  ['fomc','cpi'].forEach(k=>{
+    const mine = got.filter(r=>okRow(r) && r[0]===k).sort((p,q)=>p[1]<q[1]?-1:p[1]>q[1]?1:0);
+    const fall = MTL_EVENTS.filter(e=>e[0]===k);
+    if (!mine.length){ rows.push(...fall); src[k] = null; return; }
+    const first = mine[0][1], last = mine[mine.length-1][1], s = ev.sources && ev.sources[k];
+    rows.push(...fall.filter(e=>e[1]<first), ...mine, ...fall.filter(e=>e[1]>last));
+    src[k] = s && s.fetchedAt || null;
+  });
+  return {rows: rows.sort((p,q)=>Date.parse(p[2])-Date.parse(q[2])), src};
+}
 function mtlEvents(M, now){
-  const list = MTL_EVENTS.map(e=>({kind:e[0], day:e[1], at:Date.parse(e[2]), month:e[3]||null, name:mtlEventName(e), reflected:mtlEventReflected(e, M)}));
+  const R = mtlEventRows(M);
+  const list = R.rows.map(e=>({kind:e[0], day:e[1], at:Date.parse(e[2]), month:e[3]||null, name:mtlEventName(e), reflected:mtlEventReflected(e, M)}));
   const passed = list.filter(e=>e.at<=now), next = list.find(e=>e.at>now) || null;
   const waiting = passed.filter(e=>!e.reflected && now-e.at < 21*86400000);   // 3주 넘게 안 들어오면 표에서 뺀다(오래됨 표시가 맡는다)
-  // 달력이 60일 안에 끝나면 알린다 — 채우지 않으면 이벤트 직후 검토가 조용히 멈춘다
+  // 일정이 60일 안에 끝나면 알린다 — 받기가 멈춘 채 예비 일정까지 끝나면 이벤트 직후 검토가 조용히 멈춘다
   const last = list[list.length-1], ends = last && last.at - now < 60*86400000 ? {day:last.day} : null;
-  return {list, passed, next, waiting, ends};
+  return {list, passed, next, waiting, ends, rows:R.rows, src:R.src};
 }
 // 연준 결정일 — 목표범위가 바뀐 날(적용일)의 바로 앞 FOMC 둘째 날. 일정표에 없으면(긴급 결정) 적용일 전날.
-function mtlFedDecisionDay(changedAt){
+function mtlFedDecisionDay(changedAt, rows){
   if (!changedAt) return null;
-  const hit = MTL_EVENTS.filter(e=>e[0]==='fomc' && e[1]<changedAt && e[1]>=mtlAddDays(changedAt,-4)).pop();
+  const hit = (rows || MTL_EVENTS).filter(e=>e[0]==='fomc' && e[1]<changedAt && e[1]>=mtlAddDays(changedAt,-4)).pop();
   return hit ? hit[1] : mtlAddDays(changedAt,-1);
 }
 // 원/달러 일봉(Yahoo KRW=X) → 날짜·종가·하루 변동(%)
@@ -303,7 +322,7 @@ function mtlTriggers(M, fxBars, cut, cfg, now){
       off:`이번 주 하루 변동이 ${cfg.fxDayPct}% 안`, undo:'다음 정기 검토(월요일) 뒤 빠집니다'});
   }
   // 연준: 이번 검토 기간의 결정(인상 +, 인하 −, 동결 0)
-  const ft = M && M.fedTarget, dd = ft && ft.dir ? mtlFedDecisionDay(ft.changedAt) : null;
+  const ft = M && M.fedTarget, dd = ft && ft.dir ? mtlFedDecisionDay(ft.changedAt, mtlEventRows(M).rows) : null;
   const onFed = !!(dd && dd>cut);
   out.push({key:'fed', on:onFed, dir:ft && ft.dir<0 ? -1 : 1, day:dd,
     label: onFed ? `연준 ${ft.dir>0?'인상':'인하'}` : '연준 금리 결정', off: ft ? '이번 주 연준 금리 변화 없음' : '연준 목표범위 자료 없음', undo:'다음 정기 검토(월요일) 뒤 빠집니다'});
@@ -325,7 +344,7 @@ function mtlRegime(M, fxBars, now, cfg){
   const ev = [];
   const E = mtlEvents(M, now);
   E.passed.forEach(e=>ev.push({day:e.day, name:e.name}));
-  if (M && M.fedTarget && M.fedTarget.changedAt) ev.push({day:mtlFedDecisionDay(M.fedTarget.changedAt), name:'연준 금리 결정'});
+  if (M && M.fedTarget && M.fedTarget.changedAt) ev.push({day:mtlFedDecisionDay(M.fedTarget.changedAt, E.rows), name:'연준 금리 결정'});
   (fxBars||[]).forEach(b=>{ if (Number.isFinite(b.chg) && Math.abs(b.chg)>=cfg.fxDayPct) ev.push({day:b.day, name:'원/달러 급변'}); });
   mtlT10State(hist.map(h=>({day:h.day, v:Number(h.t10)})), cfg.t10Line).flips.forEach(f=>ev.push({day:f.day, name:f.on?'10년물 기준선 위로':'10년물 기준선 아래로'}));
   let review = regular, by = null;
@@ -459,7 +478,7 @@ function mtlNumsHtml(a){
   const M = a.M || null, S = M && M.series || {}, E = a.reg.events;
   const tile = (name, value, meta, extra, what, cls='') => `<div class="mtl-num${cls}"><span class="mtl-num-name">${name}</span><b class="cb-num">${value}</b><small>${meta}</small>${extra?`<small class="mtl-num-x">${extra}</small>`:''}<small class="mtl-num-what">${what}</small></div>`;
   const ft = M && M.fedTarget, fedWait = E.waiting.some(e=>e.kind==='fomc');
-  const dd = ft && ft.changedAt ? mtlFedDecisionDay(ft.changedAt) : null;
+  const dd = ft && ft.changedAt ? mtlFedDecisionDay(ft.changedAt, E.rows) : null;
   const fed = ft ? tile('연준 기준금리', `${ft.lo.toFixed(2)}~${ft.hi.toFixed(2)}%`, `중간 ${ft.mid.toFixed(2)}% · ${mtlMd(ft.date)} · FRED 목표범위`,
       fedWait ? '<b class="is-wait">결정 반영 대기</b>' : ft.dir ? `${mtlMd(dd)} ${Math.abs(ft.hi-(ft.prevHi||ft.hi)).toFixed(2)}%p ${ft.dir>0?'인상':'인하'}` : '최근 1년 변화 없음',
       '미국 정책 금리 — 오르면 주식·채권 값에 부담', fedWait?' is-wait':'')
@@ -517,7 +536,7 @@ function mtlHeadHtml(a){
   if (!a.chk.ok) notes.push(`설정 오류로 제안하지 않았습니다 — ${cbEsc(a.chk.errors.join(' · '))}`);
   // 자료를 통째로 못 받은 건 표 위 안내(mtl-empty)가 말한다 — 머리에서 같은 말을 두 번 하지 않는다(2026-12-10 전면 검수)
   if (reg.hold && a.M) notes.push(cbEsc(reg.hold));
-  if (reg.events.ends){ const [y, m, d] = reg.events.ends.day.split('-').map(Number); notes.push(`경제 이벤트 달력(FOMC·미국 CPI)이 ${y}년 ${m}월 ${d}일까지입니다 — 다음 해 일정을 채워야 이벤트 직후 검토가 이어집니다`); }
+  if (reg.events.ends){ const [y, m, d] = reg.events.ends.day.split('-').map(Number); notes.push(`경제 이벤트 일정(FOMC·미국 CPI)이 ${y}년 ${m}월 ${d}일까지만 있습니다 — 일정 받기(연준·미국 노동통계국)가 멈췄는지 확인이 필요합니다`); }
   if (reg.mismatch) notes.push(`확정 국면(${word[reg.regime]})과 점수 부호가 어긋나 국면 기울기를 0 으로 뒀습니다`);
   if (reg.newConf) notes.push(`판정이 '${word[reg.newConf]}'(으)로 확정됐습니다 — 다음 검토(${mtlMdw(reg.week.next)})에 반영합니다`);
   else if (reg.pending) notes.push(`판정 전환 대기 중 — '${word[reg.pending.to]}' ${reg.pending.run}/${reg.pending.of}번`);
