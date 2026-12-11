@@ -3,6 +3,7 @@ import type { ApiRequest, ApiResponse } from './_types';
 const { authenticateRequest, sendAuthFailure, safeEqual } = require('./_auth.js');
 
 // 종목 찾기 > 매크로(시장 신호등) 자료 — 미국 연준 FRED 의 일별 지표 4개(2026-11-26 사용자 결정).
+// (경제 이벤트 일정·한국은행 ECOS 기준금리·한국 CPI 도 같은 예약 실행이 받는다 — 아래 각 절. ECOS 만 인증키가 필요하다.)
 //  - 받는 곳은 공개 CSV 다운로드 주소 하나뿐이다(API 키 없음, HTML 을 읽지 않음, 지표마다 한 번씩 — 여러 개를 한 번에 부르면 zip 이 온다).
 //  - 브라우저는 FRED 를 부르지 않는다. 화면은 이 함수의 GET(로그인 세션)으로 KV 에 저장된 값만 읽는다.
 //  - 새로 받는 일은 예약 실행만 한다 — Vercel crons(Authorization: Bearer CRON_SECRET)와 GitHub Actions(macro-fred.yml, Vercel 에서 FRED 가 응답하지 않아 2026-12-02 더함).
@@ -274,8 +275,8 @@ export function fedTargetOf(S: Record<string, SeriesEntry>) {
   return { hi: U.value, lo: L.value, mid: +((U.value + L.value) / 2).toFixed(4), date: U.date < L.date ? U.date : L.date, changedAt, prevHi, prevLo, dir };
 }
 // 미국 소비자물가 — 지난 12개월 상승률(%)과 그 앞 달 상승률. 12개월 전 값이 없으면 지어내지 않는다.
-export function cpiOf(S: Record<string, SeriesEntry>) {
-  const e = S.CPIAUCNS; if (!e || !Array.isArray(e.obs) || !e.obs.length) return null;
+export function cpiOf(S: Record<string, { date: string | null; value: number; obs: Obs[] }>, id = 'CPIAUCNS') {
+  const e = S && S[id]; if (!e || !e.date || !Array.isArray(e.obs) || !e.obs.length) return null;
   const at = new Map(e.obs.map(o => [o[0].slice(0, 7), o[1]]));
   const yoy = (month: string) => { const [y, m] = month.split('-').map(Number); const a = at.get(month), b = at.get(`${y - 1}-${String(m).padStart(2, '0')}`); return a != null && b ? +((a / b - 1) * 100).toFixed(2) : null; };
   const month = e.date.slice(0, 7), [y, m] = month.split('-').map(Number);
@@ -509,7 +510,170 @@ export function eventsPayload(store: EventStore | null) {
   list.sort((a, b) => a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
   return { sources, list };
 }
-export function macroPayload(cache: MacroCache | null, events: EventStore | null = null) {
+// ── 한국은행 ECOS(2026-12-11 사용자 — 인증키를 GitHub 리포 시크릿 ECOS_API_KEY 로 넣음) ──
+// 매크로 비중 제안의 한국은행 기준금리·한국 CPI 칸과 '한국은행 금리 결정' 트리거. 한국은행 경제통계시스템 Open API(StatisticSearch):
+//  - 기준금리: 722Y001(한국은행 기준금리 및 여수신금리)·항목 0101000, 일(D) — 값이 바뀐 날 = 금융통화위원회 결정일
+//  - 소비자물가지수: 901Y009(2020=100)·항목 0(총지수), 월(M) — 지난 12개월 상승률은 지수로 계산(미국 CPI 와 같은 cpiOf)
+//  - 인증키가 주소에 들어가므로 주소·응답 원문을 로그·KV·오류 글에 남기지 않는다(오류는 ecos_* 이름만, 키는 *** 로 가림).
+//  - 키는 GitHub 시크릿에만 있다 — 키가 없는 곳(Vercel 예약 실행)은 건너뛰고 GitHub `macro-fred.yml` 이 받는다.
+//  - 종류마다 받은 지 BOK_REFRESH_HOURS 안이면 건너뛰고, 실패하면 마지막 정상 값을 지킨다. 한 달 호출 한도(1만 번)의 1% 도 안 쓴다.
+export const BOK_KEY = 'macro_bok';
+export const ECOS_URL = 'https://ecos.bok.or.kr/api/StatisticSearch';
+const ECOS_ITEMS_URL = 'https://ecos.bok.or.kr/api/StatisticItemList';
+export const BOK_SERIES: Record<string, { stat: string; item: string; cycle: 'D' | 'M'; name: string; min: number; max: number; rows: number }> = {
+  KRBASE: { stat: '722Y001', item: '0101000', cycle: 'D', name: '한국은행 기준금리', min: 0, max: 20, rows: 20 },
+  KRCPI: { stat: '901Y009', item: '0', cycle: 'M', name: '총지수', min: 50, max: 300, rows: 13 },
+};
+const BOK_REFRESH_HOURS = 20, BOK_TIMEOUT_MS = 20000, BOK_DAILY_BACK = 400, BOK_MONTHLY_BACK = 30;
+// seenAt(일 자료만) = 마지막으로 값이 바뀐 날을 이 서버가 처음 본 때. ECOS 일 자료는 2~3일 늦게 들어와(2026-12-11 실제 확인 —
+// 금요일 아침에 화요일까지) 결정 주가 지난 뒤에야 보일 수 있어, 화면이 '결정이 보인 날'로 트리거 기간을 잰다. 처음 받을 때는 바뀐 날 그대로.
+interface BokEntry { id: string; date: string | null; value: number; obs: Obs[]; fetchedAt: string | null; checkedAt: string; error?: string; seenAt?: string | null }
+export interface BokStore { v: 1; series: Record<string, BokEntry> }
+const kstDayOf = (t: number) => isoDay(t + 9 * 3600000);
+export const hideKey = (text: string, key: string) => key ? String(text).split(key).join('***').split(encodeURIComponent(key)).join('***') : String(text);
+// 오류 글 — 키를 먼저 가리고 자른다(자른 뒤 가리면 잘린 키 앞부분이 남을 수 있다)
+const ecosErr = (e: any, key: string) => hideKey(String(e && e.message || e || 'error'), key).slice(0, 80);
+// 받을 기간(한국 날짜) — 일 자료 400일, 월 자료 30달(12개월 전 달과 그 앞 달까지)
+export function ecosRange(id: string, now: number): [string, string] {
+  const s = BOK_SERIES[id], end = kstDayOf(now);
+  if (s.cycle === 'D') return [kstDayOf(now - BOK_DAILY_BACK * 86400000).replace(/-/g, ''), end.replace(/-/g, '')];
+  const [y, m] = end.split('-').map(Number), k = y * 12 + (m - 1) - BOK_MONTHLY_BACK;
+  return [`${Math.floor(k / 12)}${String(k % 12 + 1).padStart(2, '0')}`, `${y}${String(m).padStart(2, '0')}`];
+}
+export function ecosUrl(id: string, key: string, now: number): string {
+  const s = BOK_SERIES[id], [a, b] = ecosRange(id, now);
+  return `${ECOS_URL}/${encodeURIComponent(key)}/json/kr/1/1000/${s.stat}/${s.cycle}/${a}/${b}/${s.item}`;
+}
+// 응답 → [날짜, 값]. RESULT(인증키 오류·자료 없음 등)면 그 코드로 거부하고, 다른 통계표·항목 줄은 버리고, 줄 수·값 범위가 이상하면 거부.
+export function parseEcos(body: any, id: string): Obs[] {
+  const s = BOK_SERIES[id];
+  if (body && body.RESULT) throw new Error(`ecos_${String(body.RESULT.CODE || 'error').replace(/[^A-Za-z0-9-]/g, '').slice(0, 20)}`);
+  const rows = body && body.StatisticSearch && Array.isArray(body.StatisticSearch.row) ? body.StatisticSearch.row : null;
+  if (!rows) throw new Error('ecos_bad_body');
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    if (!r || (r.STAT_CODE && String(r.STAT_CODE) !== s.stat) || (r.ITEM_CODE1 != null && String(r.ITEM_CODE1) !== s.item)) continue;
+    const t = String(r.TIME || ''), raw = r.DATA_VALUE, v = Number(raw);
+    const day = s.cycle === 'D' && /^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`
+      : s.cycle === 'M' && /^\d{6}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-01` : '';
+    if (!DATE_RE.test(day) || raw == null || String(raw).trim() === '' || !Number.isFinite(v)) continue;
+    out.set(day, v);
+  }
+  const obs: Obs[] = [...out.entries()].sort((p, q) => p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0);
+  if (obs.length < s.rows) throw new Error('ecos_too_few');
+  if (obs.some(o => o[1] < s.min || o[1] > s.max)) throw new Error('ecos_bad_value');
+  return obs;
+}
+async function fetchEcosJson(url: string, key: string, fetchImpl: typeof fetch): Promise<any> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BOK_TIMEOUT_MS);
+  try {
+    const r = await fetchImpl(url, { headers: { 'User-Agent': 'asset-dashboard/1.0', Accept: 'application/json' }, signal: controller.signal });
+    if (!r.ok) throw new Error(`ecos_http_${r.status}`);
+    const text = await r.text();
+    try { return JSON.parse(text); } catch { throw new Error('ecos_bad_json'); }
+  } catch (e: any) {
+    // 우리 오류(ecos_*)는 그대로, 그 밖(연결 오류 등 — 주소가 글에 들어갈 수 있다)은 원문을 버리고 이름·연결 오류 코드만
+    if (controller.signal.aborted) throw new Error('ecos_timeout');
+    const msg = String(e && e.message || ''), code = String(e && e.cause && e.cause.code || '');
+    if (/^ecos_[A-Za-z0-9_-]+$/.test(msg)) throw new Error(msg);
+    throw new Error(/^[A-Z][A-Z0-9_]{1,40}$/.test(code) ? `ecos_fetch_failed ${code}` : 'ecos_fetch_failed');
+  } finally { clearTimeout(timer); }
+}
+export async function readBok(fetchImpl: typeof fetch = fetch): Promise<BokStore | null> {
+  const raw = await kvCommand(['GET', BOK_KEY], fetchImpl);
+  if (typeof raw !== 'string' || !raw) return null;
+  try { const b = JSON.parse(raw); return b && b.v === 1 && b.series && typeof b.series === 'object' ? b : null; } catch { return null; }
+}
+// 저장본과 새로 받은 것을 합친다 — 받은 지표는 새 관측으로(더 오래된 응답은 덮지 않음), 실패는 마지막 정상 값 + 오류, 안 받은 지표는 그대로.
+export function mergeBok(prev: BokStore | null, got: Record<string, Obs[] | Error>, nowIso: string) {
+  const out: BokStore = { v: 1, series: {} };
+  const report: Record<string, { status: 'updated' | 'unchanged' | 'failed' | 'fresh'; date: string | null; value?: number; error?: string }> = {};
+  let ok = 0, failed = 0;
+  for (const id of Object.keys(BOK_SERIES)) {
+    const old = prev && prev.series && prev.series[id], g = got[id];
+    if (!(id in got)) { if (old) out.series[id] = old; report[id] = { status: 'fresh', date: old ? old.date : null }; continue; }
+    if (!Array.isArray(g)) {
+      const error = g && (g as Error).message ? String((g as Error).message) : 'missing';
+      failed += 1;
+      out.series[id] = old ? { ...old, error, checkedAt: nowIso } : { id, date: null, value: NaN, obs: [], fetchedAt: null, checkedAt: nowIso, error };
+      report[id] = { status: 'failed', date: old ? old.date : null, error };
+      continue;
+    }
+    ok += 1;
+    const last = g[g.length - 1];
+    if (old && old.date && last[0] < old.date) { out.series[id] = { ...old, fetchedAt: nowIso, checkedAt: nowIso, error: undefined }; report[id] = { status: 'unchanged', date: old.date, value: old.value }; continue; }
+    const same = !!old && JSON.stringify(old.obs) === JSON.stringify(g);
+    const entry: BokEntry = { id, date: last[0], value: last[1], obs: g, fetchedAt: nowIso, checkedAt: nowIso };
+    if (BOK_SERIES[id].cycle === 'D') {
+      // 새로 보인 변화면 지금, 같은 변화면 처음 본 때 그대로, 처음 받는 것(저장본 없음·빈 항목)은 바뀐 날(한국 0시) — 지난 결정을 새 결정으로 보지 않는다
+      const c = lastChangeDay(g), had = !!(old && Array.isArray(old.obs) && old.obs.length), oc = had ? lastChangeDay(old!.obs) : null;
+      entry.seenAt = !c ? null : had && c !== oc ? nowIso : had && old!.seenAt ? old!.seenAt : `${c}T00:00:00+09:00`;
+    }
+    out.series[id] = entry;
+    report[id] = { status: same ? 'unchanged' : 'updated', date: last[0], value: last[1] };
+  }
+  return { store: out, report, ok, failed };
+}
+export async function refreshBokCache(opts: { now?: number; force?: boolean; fetchImpl?: typeof fetch; key?: string } = {}) {
+  const key = String(opts.key ?? process.env.ECOS_API_KEY ?? '').trim();
+  if (!key) return { ok: true, skipped: 'no_key' };
+  const now = opts.now ?? Date.now(), f = opts.fetchImpl || fetch;
+  const prev = await readBok(f);
+  const fresh = (id: string) => { const e = prev && prev.series && prev.series[id]; return !!(e && e.fetchedAt && e.obs && e.obs.length && now - Date.parse(e.fetchedAt) < BOK_REFRESH_HOURS * 3600000); };
+  const due = Object.keys(BOK_SERIES).filter(id => opts.force || !fresh(id));
+  if (!due.length) return { ok: true, skipped: 'fresh' };
+  const got: Record<string, Obs[] | Error> = {};
+  await Promise.all(due.map(async id => {
+    try { got[id] = parseEcos(await fetchEcosJson(ecosUrl(id, key, now), key, f), id); }
+    catch (e: any) { got[id] = new Error(ecosErr(e, key)); }
+  }));
+  const merged = mergeBok(prev, got, new Date(now).toISOString());
+  await kvCommand(['SET', BOK_KEY, JSON.stringify(merged.store)], f);
+  console.log('[Macro BOK refresh]', Object.keys(BOK_SERIES).map(id => { const x = merged.report[id]; return `${id}=${x.status}(${x.date || '—'}${x.error ? ` ${x.error}` : ''})`; }).join(' '));
+  return { ok: merged.failed === 0, report: merged.report };
+}
+// 손으로 돌리는 확인용 — 받은 줄 수·처음·끝과 화면에 줄 값(저장 안 함). 받기에 실패하면 같은 통계표의 항목 목록에서 이름이 맞는
+// 항목을 찾아 돌려준다(항목 코드가 바뀌었을 때 고치기 쉽게). 키·주소는 돌려주지 않는다.
+export async function probeBok(id: string, now: number, fetchImpl: typeof fetch = fetch, key = String(process.env.ECOS_API_KEY || '').trim()) {
+  const s = BOK_SERIES[id];
+  const out: { id: string; code: string; rows: number; first: Obs | null; last: Obs[]; view: any; error: string | null; items: string[][] | null } = { id, code: `${s.stat}/${s.cycle}/${s.item}`, rows: 0, first: null, last: [], view: null, error: null, items: null };
+  if (!key) { out.error = 'no_key'; return out; }
+  try {
+    const obs = parseEcos(await fetchEcosJson(ecosUrl(id, key, now), key, fetchImpl), id);
+    out.rows = obs.length; out.first = obs[0]; out.last = obs.slice(-3);
+    const one = mergeBok(null, { [id]: obs }, new Date(now).toISOString()).store;
+    out.view = id === 'KRBASE' ? krRateOf(one) : krCpiOf(one);
+  } catch (e: any) {
+    out.error = ecosErr(e, key);
+    try {
+      const b = await fetchEcosJson(`${ECOS_ITEMS_URL}/${encodeURIComponent(key)}/json/kr/1/2000/${s.stat}`, key, fetchImpl);
+      const rows = b && b.StatisticItemList && Array.isArray(b.StatisticItemList.row) ? b.StatisticItemList.row : [];
+      out.items = rows.filter((r: any) => String(r && r.ITEM_NAME || '').includes(s.name)).slice(0, 10)
+        .map((r: any) => [r.ITEM_CODE, r.ITEM_NAME, r.CYCLE, r.START_TIME, r.END_TIME].map(x => String(x == null ? '' : x)));
+    } catch { /* 항목 목록도 못 받으면 오류만 */ }
+  }
+  return out;
+}
+// 값이 마지막으로 바뀐 날(없으면 null)
+function lastChangeDay(obs: Obs[]): string | null {
+  for (let i = obs.length - 1; i > 0; i -= 1) if (obs[i][1] !== obs[i - 1][1]) return obs[i][0];
+  return null;
+}
+// 화면에 줄 값 — 기준금리(지금·날짜·마지막으로 바뀐 날·그 앞 값·방향·그 변화를 처음 본 때)와 한국 CPI(미국 CPI 와 같은 꼴). 못 받았으면 null(지어내지 않는다).
+export function krRateOf(store: BokStore | null) {
+  const e = store && store.series && store.series.KRBASE;
+  if (!e || !e.date || !Number.isFinite(e.value) || !Array.isArray(e.obs) || !e.obs.length) return null;
+  const changedAt = lastChangeDay(e.obs), at = changedAt ? e.obs.findIndex(o => o[0] === changedAt) : -1;
+  const prev = at > 0 ? e.obs[at - 1][1] : null;
+  const dir = prev == null ? 0 : e.value > prev ? 1 : e.value < prev ? -1 : 0;
+  return { now: e.value, date: e.date, changedAt, prev, dir, seenAt: changedAt ? e.seenAt || null : null, fetchedAt: e.fetchedAt, source: '한국은행 ECOS · 722Y001' };
+}
+export function krCpiOf(store: BokStore | null) {
+  const c = store && store.series ? cpiOf(store.series, 'KRCPI') : null;
+  return c ? { ...c, fetchedAt: store!.series.KRCPI.fetchedAt, source: '한국은행 ECOS · 901Y009' } : null;
+}
+export function macroPayload(cache: MacroCache | null, events: EventStore | null = null, bok: BokStore | null = null) {
   const S = cache && cache.series || {};
   const pub = (id: string) => {
     const e = S[id]; if (!e || !DATE_RE.test(e.date) || !Number.isFinite(e.value)) return null;
@@ -531,6 +695,8 @@ export function macroPayload(cache: MacroCache | null, events: EventStore | null
     cpi: cpiOf(S),
     hist: signalHistory(S),
     events: eventsPayload(events),   // 경제 이벤트 일정(연준·노동통계국에서 받은 것, 없으면 null → 화면 내장 일정)
+    krRate: krRateOf(bok),           // 한국은행 기준금리(ECOS, 없으면 null)
+    krCpi: krCpiOf(bok),             // 한국 소비자물가(ECOS, 없으면 null)
   };
 }
 
@@ -549,17 +715,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ error: 'Method not allowed' }); }
 
   if (isCronRequest(req)) {
-    // 이벤트 일정은 FRED 와 함께(따로 실패해도 FRED 결과는 그대로 돌려준다).
+    // 이벤트 일정·한국은행 자료는 FRED 와 함께(따로 실패해도 FRED 결과는 그대로 돌려준다). 한국은행은 키가 없으면 건너뛴다.
     const events = refreshEventCalendar().catch((e: any) => { console.error('[Macro events refresh]', errorText(e)); return { ok: false }; });
-    try { const r = await refreshFredCache(); return res.status(200).json({ ...r, events: await events }); }
-    catch (e: any) { console.error('[Macro FRED refresh]', e && e.message || e); await events; return res.status(502).json({ ok: false, error: 'refresh_failed' }); }
+    const bok = refreshBokCache().catch((e: any) => { console.error('[Macro BOK refresh]', ecosErr(e, String(process.env.ECOS_API_KEY || '').trim())); return { ok: false }; });
+    try { const r = await refreshFredCache(); return res.status(200).json({ ...r, events: await events, bok: await bok }); }
+    catch (e: any) { console.error('[Macro FRED refresh]', e && e.message || e); await Promise.all([events, bok]); return res.status(502).json({ ok: false, error: 'refresh_failed' }); }
   }
 
   const auth = authenticateRequest(req);
   if (!auth.ok) return sendAuthFailure(res, auth);
   try {
-    const [cache, events] = await Promise.all([readCache(), readEvents().catch(() => null)]);
-    return res.status(200).json(macroPayload(cache, events));
+    const [cache, events, bok] = await Promise.all([readCache(), readEvents().catch(() => null), readBok().catch(() => null)]);
+    return res.status(200).json(macroPayload(cache, events, bok));
   }
   catch (e: any) { console.error('[Macro cache read]', e && e.message || e); return res.status(502).json({ success: false, error: 'cache_unavailable' }); }
 }

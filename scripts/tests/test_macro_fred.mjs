@@ -16,10 +16,10 @@ const require = createRequire(import.meta.url)
 const authHelper = require(fileURLToPath(new URL('../../api/_auth.js', import.meta.url)))
 const quiet = { log() {}, warn() {}, error() {} }
 const src = fs.readFileSync(new URL('../../api/macro.ts', import.meta.url), 'utf8')
-const load = () => {
+const load = (con = quiet) => {
   const mod = { exports: {} }
   const out = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  vm.runInContext(out, vm.createContext({ module: mod, exports: mod.exports, process, console: quiet, Buffer, AbortController, URL, Intl, Date, setTimeout, clearTimeout, fetch: (...a) => globalThis.fetch(...a),
+  vm.runInContext(out, vm.createContext({ module: mod, exports: mod.exports, process, console: con, Buffer, AbortController, URL, Intl, Date, setTimeout, clearTimeout, fetch: (...a) => globalThis.fetch(...a),
     require(id) { if (id === './_auth.js') return authHelper; return require(id) } }))
   return mod.exports
 }
@@ -28,7 +28,7 @@ const M = load()
 const J = x => JSON.parse(JSON.stringify(x))
 
 // ── 키·비밀값이 코드에 없다 ──
-assert.doesNotMatch(src, /api\.stlouisfed\.org|api_key/i, 'API 키가 필요한 주소를 쓰지 않는다')
+assert.doesNotMatch(src, /api\.stlouisfed\.org|api_key=/i, 'FRED 는 API 키가 필요한 주소를 쓰지 않는다(키가 필요한 것은 한국은행 ECOS 뿐 — 아래 절)')
 assert.deepEqual([...M.FRED_SERIES], ['DGS10', 'T10Y2Y', 'BAMLH0A0HYM2', 'DTWEXBGS', 'DGS2', 'DFF', 'WALCL', 'SP500', 'SAHMREALTIME', 'VIXCLS', 'IRLTLT01KRM156N', 'DFEDTARU', 'DFEDTARL', 'CPIAUCNS'])
 const NS = M.FRED_SERIES.length
 // 물가는 월간·한 달 반 늦게 나와 12개월 전 달까지 잡으려면 더 길게 받는다
@@ -52,8 +52,30 @@ let fredData = { DGS10: series(4.0, 0.0004), T10Y2Y: series(0.2, 0.001), BAMLH0A
   DFEDTARU: daily7('2026-11-25', d => d >= '2026-10-30' ? 4.25 : 4.0), DFEDTARL: daily7('2026-11-25', d => d >= '2026-10-30' ? 4.0 : 3.75), CPIAUCNS: cpiRows }
 const kv = new Map(); let sets = 0, fredCalls = [], fredFail = new Set(), fredFlaky = new Map(), runSetFail = false
 let fedPage = '', blsPage = '', evCalls = []   // 경제 이벤트 일정 페이지(아래 '경제 이벤트 일정' 절에서 채운다)
+let ecosRows = {}, ecosCalls = [], ecosFail = new Map()   // 한국은행 ECOS(아래 '한국은행' 절에서 채운다)
 const fakeFetch = async (url, init) => {
   const u = String(url)
+  if (u.startsWith('https://ecos.bok.or.kr/api/')) {
+    // 주소 꼴: /api/{서비스}/{키}/json/kr/{시작}/{끝}/{통계표}/{주기}/{처음}/{마지막}/{항목}
+    const [svc, key, fmt, lang, , , stat, cycle, a, b, item] = u.slice('https://ecos.bok.or.kr/api/'.length).split('/')
+    ecosCalls.push({ svc, key: decodeURIComponent(key), stat, cycle, a, b, item })
+    assert.equal(fmt, 'json'); assert.equal(lang, 'kr')
+    assert.equal(init.headers['User-Agent'], 'asset-dashboard/1.0', '개인 정보 없는 일반 이름으로 받는다')
+    const id = Object.keys(M.BOK_SERIES).find(k => M.BOK_SERIES[k].stat === stat), fail = ecosFail.get(id)
+    if (fail === 'throw') throw Object.assign(new TypeError(`fetch failed ${u}`), { cause: { code: 'ECONNRESET' } })   // 주소(키 포함)가 오류 글에 들어가는 경우
+    if (typeof fail === 'number') return { ok: false, status: fail, text: async () => 'down' }
+    if (svc === 'StatisticItemList') {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ StatisticItemList: { list_total_count: 3, row: [
+        { STAT_CODE: stat, ITEM_CODE: 'T0', ITEM_NAME: '총지수', CYCLE: 'M', START_TIME: '196501', END_TIME: '202611' },
+        { STAT_CODE: stat, ITEM_CODE: 'A', ITEM_NAME: '식료품 및 비주류음료', CYCLE: 'M', START_TIME: '196501', END_TIME: '202611' },
+        { STAT_CODE: stat, ITEM_CODE: '0101000', ITEM_NAME: '한국은행 기준금리', CYCLE: 'D', START_TIME: '19990506', END_TIME: '20261120' }] } }) }
+    }
+    if (fail && typeof fail === 'object') return { ok: true, status: 200, text: async () => JSON.stringify(fail) }
+    const s = M.BOK_SERIES[id], key8 = t => s.cycle === 'D' ? t : t.slice(0, 6)
+    const rows = (ecosRows[id] || []).filter(([d]) => key8(d.replace(/-/g, '')) >= a && key8(d.replace(/-/g, '')) <= b)
+      .map(([d, v]) => ({ STAT_CODE: stat, STAT_NAME: '가상', ITEM_CODE1: item, ITEM_NAME1: s.name, UNIT_NAME: '', TIME: key8(d.replace(/-/g, '')), DATA_VALUE: String(v) }))
+    return { ok: true, status: 200, text: async () => JSON.stringify({ StatisticSearch: { list_total_count: rows.length, row: rows } }) }
+  }
   if (u.startsWith('https://kv.test')) {
     const cmd = JSON.parse(init.body)
     if (cmd[0] === 'GET') return { ok: true, json: async () => ({ result: kv.has(cmd[1]) ? kv.get(cmd[1]) : null }) }
@@ -348,12 +370,128 @@ ${CPI_ROWS.map(([ref, rel], k) => cpiTr(ref, rel, ref === 'November 2026' ? '08:
   assert.deepEqual(Object.keys(M.eventsPayload({ v: 1, cpi: st.cpi, fomc: { list: [], fetchedAt: null, checkedAt: 'x', error: 'http_403' } }).sources), ['cpi'])
 }
 
+// ── 한국은행 ECOS(2026-12-11 사용자 — 인증키를 리포 시크릿 ECOS_API_KEY 로 넣음): 기준금리·한국 CPI ──
+// 키가 주소에 들어가므로 주소·키를 저장본·로그·오류 글·확인 결과에 남기지 않는다. 키가 없는 곳(Vercel 예약 실행)은 건너뛴다.
+{
+  delete process.env.ECOS_API_KEY   // 테스트는 가짜 키만 — 셸에 진짜 키가 있어도 쓰지 않는다
+  const KEY = 'ECOSTESTKEY0123456789'
+  const T = Date.parse('2026-11-20T23:00:00Z')   // 한국 11/21(토) 08:00
+  assert.deepEqual(J(M.BOK_SERIES.KRBASE), { stat: '722Y001', item: '0101000', cycle: 'D', name: '한국은행 기준금리', min: 0, max: 20, rows: 20 })
+  assert.deepEqual(J([M.BOK_SERIES.KRCPI.stat, M.BOK_SERIES.KRCPI.cycle, M.BOK_SERIES.KRCPI.item]), ['901Y009', 'M', '0'])
+  // 받을 기간 — 한국 날짜로 일 자료 400일·월 자료 30달(12개월 전 달과 그 앞 달까지)
+  assert.deepEqual(J(M.ecosRange('KRBASE', T)), ['20251017', '20261121'])
+  assert.deepEqual(J(M.ecosRange('KRCPI', T)), ['202405', '202611'])
+  assert.deepEqual(J(M.ecosRange('KRCPI', Date.parse('2027-01-10T00:00:00Z'))), ['202407', '202701'])
+  assert.equal(M.ecosUrl('KRBASE', 'a/b c', T), 'https://ecos.bok.or.kr/api/StatisticSearch/a%2Fb%20c/json/kr/1/1000/722Y001/D/20251017/20261121/0101000', '키는 주소 한 칸(인코딩)')
+  assert.equal(M.hideKey(`x ${KEY} y`, KEY), 'x *** y'); assert.equal(M.hideKey('a%2Fb and a/b', 'a/b'), '*** and ***'); assert.equal(M.hideKey('x', ''), 'x')
+  // 응답 읽기 — RESULT(인증키 오류·자료 없음)는 그 코드로 거부, 다른 통계표·항목·빈 값·꼴이 틀린 날짜는 버리고, 줄 수·값 범위가 이상하면 거부
+  const row = (t, v, more = {}) => ({ STAT_CODE: '722Y001', ITEM_CODE1: '0101000', TIME: t, DATA_VALUE: v, ...more })
+  const days = n => Array.from({ length: n }, (_, k) => row(`202611${String(k + 1).padStart(2, '0')}`, '2.5'))
+  assert.equal(M.parseEcos({ StatisticSearch: { row: days(20) } }, 'KRBASE').length, 20)
+  assert.throws(() => M.parseEcos({ RESULT: { CODE: 'INFO-100', MESSAGE: '인증키가 유효하지 않습니다.' } }, 'KRBASE'), /^Error: ecos_INFO-100$/)
+  assert.throws(() => M.parseEcos({ foo: 1 }, 'KRBASE'), /ecos_bad_body/)
+  assert.throws(() => M.parseEcos({ StatisticSearch: { row: days(19) } }, 'KRBASE'), /ecos_too_few/)
+  assert.throws(() => M.parseEcos({ StatisticSearch: { row: [...days(20), row('20261121', '25')] } }, 'KRBASE'), /ecos_bad_value/, '기준금리 25% 같은 값은 거부')
+  const mixed = [...days(20), row('20261121', '9', { ITEM_CODE1: '0102000' }), row('20261122', ''), row('20261123', 'x'), row('2026112', '2.5'), row('20261124', '2.5', { STAT_CODE: '817Y002' })]
+  assert.deepEqual(J(M.parseEcos({ StatisticSearch: { row: mixed } }, 'KRBASE').slice(-1)), [['2026-11-20', 2.5]])
+  const mrows = Array.from({ length: 13 }, (_, k) => ({ STAT_CODE: '901Y009', ITEM_CODE1: '0', TIME: `${2025 + Math.floor(k / 12)}${String(k % 12 + 1).padStart(2, '0')}`, DATA_VALUE: String(110 + k) }))
+  assert.deepEqual(J(M.parseEcos({ StatisticSearch: { row: mrows } }, 'KRCPI').map(o => o[0]).slice(0, 2)), ['2025-01-01', '2025-02-01'], '월 자료는 그달 1일')
+
+  // 가상 자료 — 기준금리 2.75% → 2025-11-27 2.50% → 2026-11-19 2.25%(가상 인하), 소비자물가지수 2024-05~2026-10 달마다 0.2씩
+  const dayList = (from, to) => { const out = []; for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += 86400000) out.push(new Date(t).toISOString().slice(0, 10)); return out }
+  ecosRows.KRBASE = dayList('2025-06-01', '2026-11-20').map(d => [d, d >= '2026-11-19' ? 2.25 : d >= '2025-11-27' ? 2.5 : 2.75])
+  ecosRows.KRCPI = Array.from({ length: 30 }, (_, k) => [`${2024 + Math.floor((4 + k) / 12)}-${String((4 + k) % 12 + 1).padStart(2, '0')}-01`, +(110 + k * 0.2).toFixed(2)])
+
+  // 키가 없으면 아무것도 부르지 않고 건너뛴다
+  assert.deepEqual(J(await M.refreshBokCache({ now: T, fetchImpl: fakeFetch })), { ok: true, skipped: 'no_key' })
+  assert.deepEqual(J(await M.refreshBokCache({ now: T, fetchImpl: fakeFetch, key: '  ' })), { ok: true, skipped: 'no_key' })
+  assert.equal(ecosCalls.length, 0); assert.equal(kv.has(M.BOK_KEY), false)
+  assert.equal((await M.probeBok('KRBASE', T, fakeFetch, '')).error, 'no_key')
+
+  // 첫 받기 — 두 지표 저장, 로그에는 상태·날짜만
+  const logs = [], cap = { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')) }
+  const MB = load(cap)
+  let br = await MB.refreshBokCache({ now: T, fetchImpl: fakeFetch, key: KEY })
+  assert.equal(br.ok, true)
+  assert.deepEqual(J(br.report), { KRBASE: { status: 'updated', date: '2026-11-20', value: 2.25 }, KRCPI: { status: 'updated', date: '2026-10-01', value: 115.8 } })
+  assert.deepEqual(J(ecosCalls.map(c => [c.svc, c.key, c.stat, c.cycle, c.a, c.b, c.item]).sort()), [['StatisticSearch', KEY, '722Y001', 'D', '20251017', '20261121', '0101000'], ['StatisticSearch', KEY, '901Y009', 'M', '202405', '202611', '0']])
+  let bs = JSON.parse(kv.get(M.BOK_KEY))
+  assert.equal(bs.series.KRBASE.obs.length, 400); assert.equal(bs.series.KRCPI.obs.length, 30)
+  assert.deepEqual(J(MB.krRateOf(bs)), { now: 2.25, date: '2026-11-20', changedAt: '2026-11-19', prev: 2.5, dir: -1, seenAt: '2026-11-19T00:00:00+09:00', fetchedAt: new Date(T).toISOString(), source: '한국은행 ECOS · 722Y001' })
+  assert.equal(bs.series.KRCPI.seenAt, undefined, '월 자료에는 처음 본 때를 두지 않는다')
+  const kc = J(MB.krCpiOf(bs))
+  assert.equal(kc.month, '2026-10'); assert.equal(kc.yoy, +((115.8 / 113.4 - 1) * 100).toFixed(2)); assert.equal(kc.prevYoy, +((115.6 / 113.2 - 1) * 100).toFixed(2)); assert.equal(kc.source, '한국은행 ECOS · 901Y009')
+  assert.ok(!kv.get(M.BOK_KEY).includes(KEY), '저장본에 키 없음')
+  assert.equal(logs.at(-1), '[Macro BOK refresh] KRBASE=updated(2026-11-20) KRCPI=updated(2026-10-01)')
+  // 20시간 안에는 다시 받지 않는다
+  ecosCalls = []
+  assert.deepEqual(J(await MB.refreshBokCache({ now: T + 3600000, fetchImpl: fakeFetch, key: KEY })), { ok: true, skipped: 'fresh' }); assert.equal(ecosCalls.length, 0)
+  // 21시간 뒤 — 금리는 주소가 든 연결 오류(원문을 버린다), 물가는 서버 오류: 둘 다 마지막 정상 값을 지키고 오류만 적는다
+  ecosFail.set('KRBASE', 'throw'); ecosFail.set('KRCPI', 500)
+  br = await MB.refreshBokCache({ now: T + 21 * 3600000, fetchImpl: fakeFetch, key: KEY })
+  assert.equal(br.ok, false)
+  assert.deepEqual(J(br.report), { KRBASE: { status: 'failed', date: '2026-11-20', error: 'ecos_fetch_failed ECONNRESET' }, KRCPI: { status: 'failed', date: '2026-10-01', error: 'ecos_http_500' } })
+  bs = JSON.parse(kv.get(M.BOK_KEY))
+  assert.equal(bs.series.KRBASE.obs.length, 400); assert.equal(bs.series.KRBASE.fetchedAt, new Date(T).toISOString()); assert.equal(MB.krRateOf(bs).now, 2.25, '실패해도 화면은 마지막 정상 값')
+  // 다음 실행이 다시 받는다(마지막으로 받은 지 20시간이 넘었으므로) — 일 자료는 기간이 하루 밀려 새로 쓰고, 월 자료는 같다
+  ecosFail.clear(); ecosCalls = []
+  br = await MB.refreshBokCache({ now: T + 22 * 3600000, fetchImpl: fakeFetch, key: KEY })
+  assert.equal(br.ok, true); assert.equal(ecosCalls.length, 2); assert.deepEqual(J([br.report.KRBASE.status, br.report.KRCPI.status]), ['updated', 'unchanged'])
+  assert.equal(JSON.parse(kv.get(M.BOK_KEY)).series.KRBASE.error, undefined, '받으면 오류를 지운다')
+  // 더 오래된 응답(마지막 날짜가 저장본보다 앞)은 덮지 않는다 · 안 받은 지표는 그대로
+  const keep = MB.mergeBok(JSON.parse(kv.get(M.BOK_KEY)), { KRBASE: [['2026-11-01', 3.0]] }, '2026-11-23T00:00:00.000Z')
+  assert.deepEqual(J([keep.report.KRBASE.status, keep.store.series.KRBASE.date, keep.report.KRCPI.status]), ['unchanged', '2026-11-20', 'fresh'])
+  // 손으로 돌릴 때(force) — 20시간 안이어도 받는다
+  ecosCalls = []
+  br = await MB.refreshBokCache({ now: T + 22 * 3600000 + 60000, force: true, fetchImpl: fakeFetch, key: KEY }); assert.equal(ecosCalls.length, 2); assert.equal(br.ok, true)
+  // 키가 어디에도 남지 않았다 — 저장본·로그(주소도)
+  assert.ok(!kv.get(M.BOK_KEY).includes(KEY)); assert.ok(logs.length >= 4 && logs.every(l => !l.includes(KEY) && !l.includes('ecos.bok.or.kr')), logs.join('\n'))
+  // 화면에 주는 꼴 — macroPayload 에 krRate·krCpi, 한국은행 자료가 없으면 null(지어내지 않는다)
+  const P5 = J(MB.macroPayload(JSON.parse(kv.get(M.CACHE_KEY)), null, JSON.parse(kv.get(M.BOK_KEY))))
+  assert.equal(P5.krRate.now, 2.25); assert.equal(P5.krRate.changedAt, '2026-11-19'); assert.equal(P5.krCpi.month, '2026-10')
+  assert.deepEqual(J([M.macroPayload(JSON.parse(kv.get(M.CACHE_KEY))).krRate, M.macroPayload(JSON.parse(kv.get(M.CACHE_KEY))).krCpi]), [null, null])
+  // 손으로 돌리는 확인(저장 안 함) — 받은 줄·화면 값, 실패하면 이름이 맞는 항목 목록(항목 코드가 틀렸을 때 고칠 값). 키·주소는 돌려주지 않는다
+  const before = kv.get(M.BOK_KEY)
+  const pb = J(await MB.probeBok('KRBASE', T, fakeFetch, KEY))
+  assert.equal(pb.rows, 400); assert.deepEqual(pb.first, ['2025-10-17', 2.75]); assert.equal(pb.last.length, 3); assert.equal(pb.view.changedAt, '2026-11-19'); assert.equal(pb.error, null); assert.equal(pb.code, '722Y001/D/0101000')
+  ecosFail.set('KRCPI', { RESULT: { CODE: 'INFO-200', MESSAGE: '해당하는 데이터가 없습니다.' } })
+  const pc = J(await MB.probeBok('KRCPI', T, fakeFetch, KEY))
+  assert.equal(pc.error, 'ecos_INFO-200'); assert.deepEqual(pc.items, [['T0', '총지수', 'M', '196501', '202611']]); assert.equal(pc.view, null)
+  assert.equal(kv.get(M.BOK_KEY), before, '확인은 KV 를 쓰지 않는다'); assert.ok(!JSON.stringify([pb, pc]).includes(KEY))
+  // 인증키가 틀리면(INFO-100) 저장본이 없는 첫 실행은 빈 항목 + 오류 — 화면은 '—', 다음 실행이 다시 받는다
+  kv.delete(M.BOK_KEY)
+  const bad = { RESULT: { CODE: 'INFO-100', MESSAGE: '인증키가 유효하지 않습니다. 인증키를 확인하십시오!' } }
+  ecosFail.set('KRBASE', bad); ecosFail.set('KRCPI', bad)
+  br = await MB.refreshBokCache({ now: T, fetchImpl: fakeFetch, key: KEY })
+  assert.equal(br.ok, false); assert.deepEqual(J(Object.values(br.report).map(x => x.error)), ['ecos_INFO-100', 'ecos_INFO-100'])
+  bs = JSON.parse(kv.get(M.BOK_KEY)); assert.deepEqual(J([MB.krRateOf(bs), MB.krCpiOf(bs)]), [null, null])
+  ecosFail.clear(); ecosCalls = []
+  br = await MB.refreshBokCache({ now: T + 60000, fetchImpl: fakeFetch, key: KEY })
+  assert.equal(br.ok, true); assert.equal(ecosCalls.length, 2, '빈 항목은 20시간 안이어도 다시 받는다')
+  // 결정을 처음 본 때(seenAt) — ECOS 일 자료는 2~3일 늦게 들어와(2026-12-11 실제 확인) 화면이 '결정이 보인 날'로 트리거 기간을 잰다.
+  // 처음 받을 때는 바뀐 날(지난 결정을 새 결정으로 보지 않는다), 같은 변화는 처음 본 때 그대로, 새 변화가 보이면 그때.
+  const rate = (from, to, f) => dayList(from, to).map(d => [d, f(d)])
+  const s1 = MB.mergeBok(null, { KRBASE: rate('2026-10-01', '2026-11-20', d => d >= '2026-11-19' ? 2.25 : 2.5) }, '2026-11-21T00:00:00.000Z').store
+  assert.equal(s1.series.KRBASE.seenAt, '2026-11-19T00:00:00+09:00')
+  const s2 = MB.mergeBok(s1, { KRBASE: rate('2026-10-02', '2026-11-21', d => d >= '2026-11-19' ? 2.25 : 2.5) }, '2026-11-22T00:00:00.000Z').store
+  assert.equal(s2.series.KRBASE.seenAt, '2026-11-19T00:00:00+09:00', '같은 변화(기간만 밀림)는 그대로')
+  const up = rate('2026-10-05', '2026-11-26', d => d >= '2026-11-26' ? 2.5 : d >= '2026-11-19' ? 2.25 : 2.5)
+  const s3 = MB.mergeBok(s2, { KRBASE: up }, '2026-11-30T00:30:00.000Z').store
+  assert.equal(s3.series.KRBASE.seenAt, '2026-11-30T00:30:00.000Z', '새 변화(11/26 인상)가 보인 때')
+  assert.deepEqual(J([MB.krRateOf(s3).changedAt, MB.krRateOf(s3).dir, MB.krRateOf(s3).prev, MB.krRateOf(s3).seenAt]), ['2026-11-26', 1, 2.25, '2026-11-30T00:30:00.000Z'])
+  assert.equal(MB.mergeBok(s3, { KRBASE: [['2026-11-01', 9]] }, 'x').store.series.KRBASE.seenAt, '2026-11-30T00:30:00.000Z', '더 오래된 응답은 그대로')
+  const empty = { v: 1, series: { KRBASE: { ...s3.series.KRBASE, obs: [], date: null, seenAt: null } } }
+  assert.equal(MB.mergeBok(empty, { KRBASE: up }, '2026-12-01T00:00:00.000Z').store.series.KRBASE.seenAt, '2026-11-26T00:00:00+09:00', '빈 항목 뒤 처음 받는 것도 바뀐 날')
+  assert.equal(MB.mergeBok(null, { KRBASE: rate('2026-10-01', '2026-11-20', () => 2.5) }, 'x').store.series.KRBASE.seenAt, null, '변화가 없으면 없음')
+  assert.equal(MB.krRateOf(MB.mergeBok(null, { KRBASE: rate('2026-10-01', '2026-11-20', () => 2.5) }, 'x').store).seenAt, null)
+}
+
 // ── HTTP: 세션 GET 은 KV 만 읽고, 예약 실행만 FRED 를 부른다 ──
 process.env.SESSION_SECRET = 'test-session-secret-that-is-long-enough'
 process.env.CRON_SECRET = 'cron-test-secret'
 const cookie = authHelper.sessionCookie(authHelper.createSessionValue().value).split(';')[0]
 const savedFetch = globalThis.fetch
-globalThis.fetch = async (u, i) => { if (String(u).startsWith(M.FRED_CSV_URL) || u === M.FOMC_CAL_URL || u === M.CPI_CAL_URL) throw new Error('browser path must not call FRED or event pages'); return fakeFetch(u, i) }
+globalThis.fetch = async (u, i) => { if (String(u).startsWith(M.FRED_CSV_URL) || u === M.FOMC_CAL_URL || u === M.CPI_CAL_URL || String(u).startsWith('https://ecos.bok.or.kr')) throw new Error('browser path must not call FRED, event pages or ECOS'); return fakeFetch(u, i) }
 try {
   const M2 = load()
   let res = recorder(); await M2.default({ method: 'GET', headers: {}, query: {} }, res); assert.equal(res.statusCode, 401)
@@ -361,9 +499,11 @@ try {
   res = recorder(); await M2.default({ method: 'GET', headers: { cookie }, query: { refresh: '1' } }, res)
   assert.equal(res.statusCode, 200); assert.equal(res.body.success, true); assert.equal(res.body.series.BAMLH0A0HYM2.source, 'FRED · BAMLH0A0HYM2')
   assert.equal(res.body.events.list.length, 24, '받아 둔 경제 이벤트 일정을 함께 준다')
+  assert.equal(res.body.krRate.now, 2.25, '받아 둔 한국은행 기준금리를 함께 준다'); assert.equal(res.body.krCpi.month, '2026-10')
   globalThis.fetch = fakeFetch
   res = recorder(); await M2.default({ method: 'GET', headers: { authorization: 'Bearer cron-test-secret' }, query: {} }, res)
   assert.equal(res.statusCode, 200); assert.equal(res.body.ok, true); assert.ok('events' in res.body, '예약 실행이 일정도 받는다')
+  assert.deepEqual(J(res.body.bok), { ok: true, skipped: 'no_key' }, '키가 없는 곳(Vercel 예약 실행)은 한국은행을 건너뛴다')
   // 일정 저장소를 못 읽어도 FRED 결과는 그대로 돌려준다
   globalThis.fetch = async (u, i) => { if (String(u).startsWith('https://kv.test') && JSON.parse(i.body)[1] === M.EVENTS_KEY) return { ok: false, status: 500, json: async () => ({}) }; return fakeFetch(u, i) }
   res = recorder(); await M2.default({ method: 'GET', headers: { authorization: 'Bearer cron-test-secret' }, query: {} }, res)
@@ -448,19 +588,27 @@ assert.match(ctx.macSrcHtml({ ...P.series.DGS10, date: '2020-01-02' }), /오래�
   assert.doesNotMatch(batchSrc, /fredgraph|stlouisfed/, '배치는 받는 주소를 따로 적지 않는다(중복 구현 금지)')
   assert.match(batchSrc, /refreshFredCache\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)/, '예약 실행은 force 없이 — 건너뛰기 규칙을 그대로 따른다(손으로 돌릴 때만 고를 수 있다)')
   assert.match(batchSrc, /refreshEventCalendar\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)\.catch\(/, '경제 이벤트 일정도 같은 실행이 받고, 실패해도 FRED 받기를 막지 않는다')
-  assert.doesNotMatch(batchSrc, /federalreserve|bls\.gov/, '일정 주소도 따로 적지 않는다')
-  const check = batchSrc.slice(batchSrc.indexOf("'--events-check'"), batchSrc.indexOf('process.exit(bad'))
-  assert.ok(check.includes('probeEventSource') && !/refresh|kvCommand|SET/.test(check), '읽어 보기는 받아 읽기만 한다(KV 를 쓰지 않는다)')
+  assert.match(batchSrc, /refreshBokCache\(\{ force: process\.env\.MACRO_FORCE === 'true' \}\)\.catch\(/, '한국은행 자료도 같은 실행이 받고, 실패해도 FRED 받기를 막지 않는다')
+  assert.doesNotMatch(batchSrc, /federalreserve|bls\.gov|ecos\.bok/, '일정·한국은행 주소도 따로 적지 않는다')
+  const check = batchSrc.slice(batchSrc.indexOf("'--check'"), batchSrc.indexOf('process.exit(bad'))
+  assert.ok(check.includes('probeEventSource') && check.includes('probeBok') && !/refresh|kvCommand|SET/.test(check), '읽어 보기는 받아 읽기만 한다(KV 를 쓰지 않는다)')
+  assert.doesNotMatch(check, /ECOS_API_KEY|ecosUrl/, '읽어 보기는 키·주소를 찍지 않는다')
   const wf = fs.readFileSync(new URL('../../.github/workflows/macro-fred.yml', import.meta.url), 'utf8')
   assert.match(wf, /cron: '0 23 \* \* 1-5'/); assert.match(wf, /cron: '0 2 \* \* 2-6'/)
   assert.match(wf, /secrets\.KV_REST_API_URL/); assert.match(wf, /secrets\.KV_REST_API_TOKEN/)
   assert.match(wf, /contents: read/, '리포에 쓰지 않는다')
   assert.match(wf, /MACRO_FORCE: \$\{\{ inputs\.force \}\}/, '손으로 돌릴 때만 force 를 켤 수 있다(예약 실행은 inputs 가 비어 false)')
   assert.match(wf, /node scripts\/tests\/test_macro_fred\.mjs[\s\S]*node scripts\/macro_fred_refresh\.mjs/, '테스트를 먼저 통과시킨다')
-  // 손으로 돌릴 때 events_check 를 켜면 일정만 읽어 본다 — 그 단계에는 KV 비밀값을 주지 않는다
-  const checkStep = wf.slice(wf.indexOf('if: ${{ inputs.events_check }}'), wf.indexOf('if: ${{ !inputs.events_check }}'))
-  assert.match(checkStep, /node scripts\/macro_fred_refresh\.mjs --events-check/); assert.doesNotMatch(checkStep, /secrets\./)
-  assert.match(wf, /events_check:\s*\n\s*description: [^\n]+\n\s*type: boolean\n\s*default: false/)
+  // 테스트 단계에는 비밀값이 없다(가짜 키로만 검사)
+  assert.doesNotMatch(wf.slice(wf.indexOf('- name: 계산 규칙 테스트'), wf.indexOf('if: ${{ inputs.check }}')), /secrets\./)
+  // 손으로 돌릴 때 check 를 켜면 일정·한국은행 자료만 읽어 본다 — 그 단계에는 KV 비밀값을 주지 않는다(한국은행 키만)
+  const checkStep = wf.slice(wf.indexOf('if: ${{ inputs.check }}'), wf.indexOf('if: ${{ !inputs.check }}'))
+  assert.match(checkStep, /node scripts\/macro_fred_refresh\.mjs --check/); assert.doesNotMatch(checkStep, /secrets\.KV_/)
+  assert.match(checkStep, /ECOS_API_KEY: \$\{\{ secrets\.ECOS_API_KEY \}\}/)
+  const runStep = wf.slice(wf.indexOf('if: ${{ !inputs.check }}'))
+  assert.match(runStep, /ECOS_API_KEY: \$\{\{ secrets\.ECOS_API_KEY \}\}/, '예약 실행이 한국은행 자료도 받는다'); assert.match(runStep, /secrets\.KV_REST_API_TOKEN/)
+  assert.match(wf, /\n {6}check:\s*\n\s*description: [^\n]+\n\s*type: boolean\n\s*default: false/)
+  assert.doesNotMatch(wf, /events_check|--events-check/, '예전 이름(일정만 읽어 보기)은 남기지 않는다')
 }
 
 console.log('test_macro_fred: ok')

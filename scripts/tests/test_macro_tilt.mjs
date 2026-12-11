@@ -48,6 +48,9 @@ assert.deepEqual(J(C.mtlCfgCheck(cfg)), { ok: true, errors: [] })
 assert.deepEqual(J(cfg.regime.g), { cash: -3, kr: 1.5, us: 2, ai: 2.5, bond: -2, fx: -1, etc: 0 }, '유리 국면 최대 기울기(스펙 7.3)')
 assert.deepEqual(J(cfg.regime.r), { cash: 3.5, kr: -1.5, us: -1.5, ai: -3, bond: 1.5, fx: 1, etc: 0 }, '불리 국면 최대 기울기')
 assert.deepEqual(J(cfg.trig.t10), { cash: 2.5, kr: 0, us: -0.5, ai: -1.5, bond: -0.5, fx: 0, etc: 0 })
+assert.deepEqual(J(cfg.trig.bok), J(cfg.trig.fed), '한국은행 인상 = 연준 인상과 같은 표(스펙 7.4 금리 인상 결정일)')
+assert.deepEqual(J(Object.keys(cfg.trig)), ['t10', 'fx', 'cpi', 'fed', 'bok'])
+assert.deepEqual(J(C.mtlCfgCheck(C.mtlCfg({ trig: { bok: { cash: 2 } } })).errors), ['한국은행 트리거 기울기 합계 +1%p'])
 assert.deepEqual(J(cfg.maxTilt), { cash: 6, kr: 4, us: 4, ai: 5, bond: 4, fx: 3, etc: 0 })
 for (const t of [cfg.regime.g, cfg.regime.r, ...Object.values(cfg.trig)]) assert.ok(near(sum(t), 0), '기울기 표 합계 0(스펙 9-7)')
 assert.equal(C.mtlCfg({ minMove: 3 }).minMove, 3, '설정을 바꾸면 그대로 쓴다')
@@ -101,7 +104,7 @@ assert.deepEqual(J(C.mtlSuggest({ ...base3, fx: 0 }, regime('r'), cfg)), { ok: f
     const b = C.mtlRound1(Object.fromEntries(KEYS.map((k, i) => [k, raw[i] / tot * 100])))
     const parts = []
     if (rnd() < 0.8) parts.push(...regime(rnd() < 0.5 ? 'g' : 'r', rnd()))
-    for (const key of ['t10', 'fx', 'fed', 'cpi']) if (rnd() < 0.35) parts.push(trig(key, rnd() < 0.5 ? 1 : -1))
+    for (const key of ['t10', 'fx', 'fed', 'cpi', 'bok']) if (rnd() < 0.35) parts.push(trig(key, rnd() < 0.5 ? 1 : -1))
     const s = C.mtlSuggest(b, parts, cfg)
     assert.equal(s.ok, true)
     assert.ok(near(sum(s.sugg), 100, 1e-6), `합계 100 (${n})`); assert.ok(near(sum(s.tilt), 0, 1e-6), `기울기 합 0 (${n})`)
@@ -218,12 +221,42 @@ assert.deepEqual(J(C.mtlWeek(WED)), { monday: '2026-11-16', cut: '2026-11-13', n
   assert.equal(C.mtlFedDecisionDay('2026-12-10'), '2026-12-09'); assert.equal(C.mtlFedDecisionDay('2026-10-29'), '2026-10-28')
   assert.equal(C.mtlFedDecisionDay('2026-11-16'), '2026-11-15', '일정에 없는 결정은 적용일 전날')
   assert.deepEqual(on({ ...M, fedTarget: { ...FED0, changedAt: '2026-11-16', dir: -1 } }), [['fed', -1]])
-  // CPI 서프라이즈는 예상치 자료가 없어 꺼 두고(추정 숫자를 만들지 않는다), 한국은행은 인증키를 받으면
+  // CPI 서프라이즈는 예상치 자료가 없어 꺼 둔다(추정 숫자를 만들지 않는다)
   const all = C.mtlTriggers(M, fxUp, '2026-11-13', cfg, WED)
-  assert.deepEqual(J(all.filter(t => ['cpi', 'bok'].includes(t.key)).map(t => [t.key, t.on, t.off])), [['cpi', false, '예상치 자료가 없어 끔'], ['bok', false, '인증키를 받으면 켭니다']])
+  assert.deepEqual(J(all.filter(t => t.key === 'cpi').map(t => [t.key, t.on, t.off])), [['cpi', false, '예상치 자료가 없어 끔']])
+  // 한국은행(ECOS 기준금리, 2026-12-11): 값이 바뀐 날 = 결정일 — 이번 검토 기간이면 켠다(인하는 부호 반대).
+  // 자료 없음·오래된 자료(10일 넘게)·지난 검토 전 변화는 끈다. 연준과 같은 주면 둘 다 켜져 두 몫을 더한다(스펙)
+  const bok = MM => C.mtlTriggers(MM, null, '2026-11-13', cfg, WED).find(t => t.key === 'bok')
+  assert.deepEqual(J([bok(M).on, bok(M).off]), [false, '한국은행 기준금리 자료 없음'])
+  const KB = { now: 2.25, date: '2026-11-17', changedAt: '2026-11-16', prev: 2.5, dir: -1 }
+  assert.deepEqual(on({ ...M, krRate: KB }), [['bok', -1]])
+  assert.deepEqual(J([bok({ ...M, krRate: KB }).label, bok({ ...M, krRate: KB }).day, bok({ ...M, krRate: KB }).undo]), ['한국은행 인하', '2026-11-16', '다음 정기 검토(월요일) 뒤 빠집니다'])
+  assert.deepEqual(on({ ...M, krRate: { ...KB, now: 2.75, dir: 1 } }), [['bok', 1]]); assert.equal(bok({ ...M, krRate: { ...KB, now: 2.75, dir: 1 } }).label, '한국은행 인상')
+  assert.deepEqual(on({ ...M, krRate: { ...KB, changedAt: '2026-11-12' } }), [], '지난 검토 전의 결정은 이미 반영')
+  assert.deepEqual(on({ ...M, krRate: { ...KB, changedAt: '2026-11-12', seenAt: '2026-11-12T00:00:00+09:00' } }), [], '처음 받을 때 본 지난 결정도 이미 반영')
+  // ECOS 일 자료는 2~3일 늦게 들어온다(2026-12-11 확인) — 지난 주 목요일 결정이 이번 주 월요일에 보였으면 이번 검토 기간의 결정으로 켠다(날짜는 결정일)
+  const late = { ...KB, changedAt: '2026-11-12', seenAt: '2026-11-16T00:30:00.000Z' }   // 한국 11/16 09:30 에 처음 봄
+  assert.deepEqual(on({ ...M, krRate: late }), [['bok', -1]]); assert.equal(bok({ ...M, krRate: late }).day, '2026-11-12')
+  assert.deepEqual(J([C.mtlRegime({ ...M, krRate: late }, null, WED, cfg).review, C.mtlRegime({ ...M, krRate: late }, null, WED, cfg).by.name]), ['2026-11-16', '한국은행 금리 결정'], '검토도 결정이 보인 날 자료로')
+  assert.deepEqual(on({ ...M, krRate: { ...late, seenAt: 'x' } }), [], '처음 본 때가 꼴이 틀리면 결정일로만')
+  assert.equal(bok({ ...M, krRate: { ...KB, changedAt: null, prev: null, dir: 0 } }).off, '이번 주 한국은행 금리 변화 없음')
+  assert.deepEqual(on({ ...M, krRate: { ...KB, date: '2026-11-05' } }), [], '오래된 자료로는 판단하지 않는다')
+  assert.equal(bok({ ...M, krRate: { ...KB, date: '2026-11-05' } }).off, '한국은행 자료가 오래돼 판단 보류')
+  assert.equal(bok({ ...M, krRate: { ...KB, now: 'x' } }).off, '한국은행 기준금리 자료 없음', '꼴이 틀린 값은 없는 것으로')
+  assert.deepEqual(on({ ...M, krRate: KB, fedTarget: { ...FED0, changedAt: '2026-11-16', dir: -1 } }), [['fed', -1], ['bok', -1]])
   // 시장 트리거 직후 다시 검토 — 원/달러 급변 날(11/16) 자료로
   const R = C.mtlRegime(M, fxUp, WED, cfg)
   assert.equal(R.review, '2026-11-16'); assert.equal(R.by.name, '원/달러 급변')
+  // 한국은행 결정 직후에도 그날 자료로 다시 검토(오래된 자료면 아님)
+  const RB = C.mtlRegime({ ...M, krRate: KB }, null, WED, cfg)
+  assert.equal(RB.review, '2026-11-16'); assert.equal(RB.by.name, '한국은행 금리 결정')
+  assert.equal(C.mtlRegime({ ...M, krRate: { ...KB, date: '2026-11-05' } }, null, WED, cfg).by, null)
+  // 제안에 들어가는 몫 — 한국은행 인하는 현금 −1·채권 +1(연준 인상 표의 부호 반대)
+  const X0 = makeCtx(); X0.__rows = [{ i: { owner: '본인', grp: '현금', cur: 'KRW', tkr: 'KRW', name: '원화' }, val: 50_000_000 }, { i: { owner: '본인', grp: '주식', cur: 'KRW', tkr: '148070', name: 'KOSEF 국고채10년', c: 'kr' }, val: 50_000_000 }]
+  X0._macroTilt = { base: { 전체: { at: '2026-11-16', w: { cash: 50, kr: 0, us: 0, ai: 0, bond: 50, fx: 0, etc: 0 } } } }
+  X0._trdMacro = { ...mkMacro('y'), krRate: KB }; vm.runInContext('_mtlFx = null', X0)
+  const p = X0.mtlAnalysis(null, WED).parts.find(x => x.src === 'bok')
+  assert.deepEqual(J([p.label, p.tilt.cash, p.tilt.bond]), ['한국은행 인하', -1, 1])
 }
 
 // ── 경제 이벤트(FOMC·CPI 발표, 한국 시간) — 지나갔는데 자료에 아직 없으면 '반영 대기'(스펙 9-10) ──
@@ -265,6 +298,21 @@ assert.deepEqual(J(C.mtlWeek(WED)), { monday: '2026-11-16', cut: '2026-11-13', n
   assert.equal(T.find(t => t.key === 'fed').on, false, '10/28 결정은 지난 검토 전')
   assert.equal(C.mtlEvents(P, WED).waiting.length, 0, 'CPI 10월분·10월 FOMC 모두 반영')
   assert.deepEqual(J(C.mtlEvents(P, WED).src), { fomc: null, cpi: null }, '받은 일정이 없으면 예비 일정')
+  // 한국은행(ECOS) 저장 꼴 → macroPayload → 화면: 이름(krRate·krCpi)과 꼴이 서로 맞는다. 없으면 null → '—'
+  assert.deepEqual(J([P.krRate, P.krCpi]), [null, null]); assert.equal(T.find(t => t.key === 'bok').off, '한국은행 기준금리 자료 없음')
+  {
+    const kb = daily7(d => d >= '2026-11-16' ? 2.25 : 2.5)   // 가상 인하(11/16)
+    const kc = Array.from({ length: 30 }, (_, k) => [`${2024 + Math.floor((4 + k) / 12)}-${String((4 + k) % 12 + 1).padStart(2, '0')}-01`, +(110 + k * 0.2).toFixed(2)])
+    const bok = A.mergeBok(null, { KRBASE: kb, KRCPI: kc }, '2026-11-18T00:00:00.000Z').store
+    const PB = J(A.macroPayload(A.mergeCache(null, fetched, '2026-11-18T00:00:00Z').cache, null, bok))
+    assert.deepEqual(J([PB.krRate.now, PB.krRate.changedAt, PB.krRate.dir, PB.krCpi.month]), [2.25, '2026-11-16', -1, '2026-10'])
+    const TB = C.mtlTriggers(PB, null, R.week.cut, cfg, WED).find(t => t.key === 'bok')
+    assert.deepEqual(J([TB.on, TB.dir, TB.day, TB.label]), [true, -1, '2026-11-16', '한국은행 인하'])
+    const X1 = makeCtx(); X1._trdMacro = PB; vm.runInContext('_mtlFx = null', X1)
+    const nums = X1.mtlNumsHtml(X1.mtlAnalysis(null, WED))
+    assert.match(nums, /한국 CPI<\/span><b class="cb-num">2\.12%<\/b><small>10월분 · 한국은행 ECOS<\/small><small class="mtl-num-x">지난 12개월 · 앞 달 2\.12%<\/small>/)
+    assert.match(nums, /한국은행 기준금리<\/span><b class="cb-num">2\.25%<\/b><small>11\/17 · 한국은행 ECOS<\/small><small class="mtl-num-x">11\/16 0\.25%p 인하<\/small>/)
+  }
 
   // ── 받은 경제 이벤트 일정(2026-12-10 사용자 '일정도 트래킹해서 넣으면 되잖아') — 서버가 연준·노동통계국에서 받은 것을 먼저 쓴다 ──
   const EV = vm.runInContext('MTL_EVENTS', C)
@@ -354,12 +402,26 @@ const ROWS = [
   // 소유주 범위 — 기준 비중이 없는 사람은 제안을 비운다(지어내지 않는다)
   const w = X.mtlAnalysis('아내', WED)
   assert.equal(w.base, null); assert.equal(w.sug, null); assert.ok(w.rows.every(r => r.judge == null && r.sugg == null))
-  // 카드(스펙 8절·9-11·9-13): 핵심 숫자 여섯 칸(자기 날짜·출처), 한국은행 둘은 '—', 고지 늘, 매수·매도 지시 없음
+  // 카드(스펙 8절·9-11·9-13): 핵심 숫자 여섯 칸(자기 날짜·출처), 한국은행 자료가 없으면 둘은 '—', 고지 늘, 매수·매도 지시 없음
   const html = X.mtlCardHtml(null)
   for (const s of ['매크로 비중 제안', '가구 전체', '투자 권유가 아닙니다. 최종 판단은 본인이 합니다.', 'id="fin-nm-cash"', '점검 필요 2개 자산군', '기준 비중 · 11/16 보유 비중을 찍어 둔 값', 'FRED DGS10', 'FRED 목표범위', 'FRED CPIAUCNS', 'Yahoo KRW=X'])
     assert.ok(html.includes(s), s)
   assert.equal((html.match(/class="mtl-num[ "]/g) || []).length, 6)
-  assert.equal((html.match(/인증키를 받으면 채웁니다/g) || []).length, 2)
+  assert.equal((html.match(/<b class="cb-num">—<\/b><small>한국은행 ECOS<\/small>/g) || []).length, 2, '한국은행 자료가 없으면 지어내지 않는다')
+  assert.doesNotMatch(html + tiltSrc, /인증키를 받으면/, '키를 넣었으니 예전 안내는 없다')
+  // 한국은행 자료가 오래되면 칸을 흐리게(값은 그대로, 지어내지 않는다) — 금리 10일, CPI 는 지금보다 석 달 넘게 앞선 달
+  {
+    const X2 = makeCtx(); X2.__rows = ROWS; X2._macroTilt = X._macroTilt; vm.runInContext('_mtlFx = null', X2)
+    X2._trdMacro = { ...mkMacro('r'), krRate: { now: 2.5, date: '2026-11-17', changedAt: null, prev: null, dir: 0 }, krCpi: { month: '2026-10', date: '2026-10-01', index: 117.1, yoy: 2.4, prevYoy: 2.1 } }
+    const ok = X2.mtlNumsHtml(X2.mtlAnalysis(null, WED))
+    assert.match(ok, /<div class="mtl-num"><span class="mtl-num-name">한국은행 기준금리<\/span><b class="cb-num">2\.50%<\/b><small>11\/17 · 한국은행 ECOS<\/small><small class="mtl-num-x">최근 1년 변화 없음<\/small>/)
+    assert.match(ok, /<div class="mtl-num"><span class="mtl-num-name">한국 CPI<\/span><b class="cb-num">2\.40%<\/b>/)
+    X2._trdMacro = { ...X2._trdMacro, krRate: { ...X2._trdMacro.krRate, date: '2026-11-05' }, krCpi: { ...X2._trdMacro.krCpi, month: '2026-08' } }
+    const old = X2.mtlNumsHtml(X2.mtlAnalysis(null, WED))
+    assert.match(old, /<div class="mtl-num is-off"><span class="mtl-num-name">한국은행 기준금리<\/span><b class="cb-num">2\.50%<\/b><small>11\/5 · 한국은행 ECOS<\/small><small class="mtl-num-x">자료가 오래됨<\/small>/)
+    assert.match(old, /<div class="mtl-num is-off"><span class="mtl-num-name">한국 CPI<\/span><b class="cb-num">2\.40%<\/b><small>8월분 · 한국은행 ECOS<\/small><small class="mtl-num-x">새 달 자료가 들어오지 않음<\/small>/)
+    assert.equal(X2.mtlMonthsBehind('2026-10', WED), 1); assert.equal(X2.mtlMonthsBehind('2026-08', WED), 3); assert.equal(X2.mtlMonthsBehind('x', WED), Infinity)
+  }
   assert.match(html, /mtl-j is-over">과다<\/em><small title="제안보다 ₩3,000,000 많음">₩3,000,000<\/small>/)
   assert.match(html, /mtl-j is-under">부족/)
   assert.doesNotMatch(html + tiltSrc, /매수하세요|매도하세요|사세요|파세요|사십시오|파십시오/, '지시 문구 없음')
