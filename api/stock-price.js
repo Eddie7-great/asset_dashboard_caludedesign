@@ -9,6 +9,10 @@
 //    · 장중(평일 KST 09:00~15:40, 사용자 결정 2026-12-11)에는 오늘 줄의 '지금 가격'을 price 로, 전 거래일 종가를
 //      prevClose 로 주고 live:true 를 붙인다(pickLivePrice) — 화면의 평가액·오늘 손익이 국내 장 흐름을 따라간다.
 //    · 그 밖에는 장이 끝난 마지막 거래일의 종가(pickLastClose). 15:40 전 오늘 줄은 건너뛴다.
+//    · 종가는 KRX 공식 종가(15:30 장 마감 동시호가)다(사용자 결정 2026-12-12 '공식종가를 기준으로') — 일별 줄의 closePrice 는
+//      넥스트레이드(NXT) 시간외(15:40~20:00)까지 섞인 마지막 가격이라 NXT 에서도 거래되는 개별 종목은 공식 종가와 다르다
+//      (2026-12-11 SK하이닉스 줄 1,194,000 · KRX 1,165,000). 그래서 그 전 거래일 종가는 '줄 가격 − 전일비'(전일비는 KRX 공식
+//      전일 종가와 견준 값)로, 가장 최근에 끝난 날의 종가는 그 날 15:30 분봉(closeBarUrl·pickCloseBar)으로 읽는다.
 //    · 매일 기록(배치 scripts/net_worth_snapshot.py → api/dashboard.py naver_last_close)은 장중 값을 쓰지 않고
 //      pickLastClose 와 같은 '직전 종가' 규칙만 쓴다 — 두 함수의 '직전 종가' 결과는 test_market_sources.py 가 대조한다.
 //  - 2차: finance.naver.com 종목 페이지 스크래핑(같은 시간 규칙으로 현재가/전일종가 중 고른다).
@@ -123,34 +127,95 @@ function naverRows(rows) {
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
-/**
- * 일별 시세 줄(최신순)에서 '장이 끝난 마지막 거래일'의 종가를 고른다.
- * 반환: { price, prevClose, change, asOf } 또는 null.
- */
-function pickLastClose(rows, now) {
-  const list = naverRows(rows);
+/** 그 줄 앞 거래일의 KRX 공식 종가 — 전일비는 공식 전일 종가와 견준 값이라 '줄 가격 − 전일비'(줄 가격이 NXT 시간외라도 맞다). */
+function officialPrevClose(row) {
+  const v = row ? row.close - row.diff : 0;
+  return v > 0 ? v : null;
+}
+
+/** 장이 끝난 마지막 거래일(오늘 줄은 15:40 뒤에만). 일별 줄 최신순 목록과 그 위치. */
+function lastDoneRow(list, now) {
   const k = kstParts(now);
-  const done = list.filter(r => r.date < k.date || (r.date === k.date && !todayStillTrading(now)));
-  if (!done.length) return null;
-  const last = done[0];
-  const prev = done[1];
-  const prevClose = prev ? prev.close : (last.close - last.diff);
-  return { price: last.close, prevClose: prevClose > 0 ? prevClose : last.close, change: last.close - (prevClose > 0 ? prevClose : last.close), asOf: last.date };
+  const idx = list.findIndex(r => r.date < k.date || (r.date === k.date && !todayStillTrading(now)));
+  return idx < 0 ? null : { row: list[idx], newer: idx > 0 ? list[idx - 1] : null, older: list[idx + 1] || null };
 }
 
 /**
- * 화면용 시세 — 장중(평일 09:00~15:40)이고 오늘 줄이 있으면 오늘 줄의 지금 가격과 전 거래일 종가를,
- * 아니면 pickLastClose 와 같은 직전 종가를 준다. 반환에 live:true 가 붙으면 장중 값이다.
+ * 15:30 분봉이 있어야 공식 종가를 아는 날 — 마지막 거래일 뒤에 줄(다음 거래일·오늘 장중 줄)이 없으면 그 날짜, 있으면 null.
+ * 장중·장 열기 전 아침(NXT 프리마켓 줄이 있으면)에는 다음 줄의 전일비로 알 수 있어 분봉을 받지 않는다.
  */
-function pickLivePrice(rows, now) {
-  const last = pickLastClose(rows, now);
+function closeBarDateNeeded(rows, now) {
+  const d = lastDoneRow(naverRows(rows), now);
+  return d && !d.newer ? d.row.date : null;
+}
+
+/** 네이버 분봉 — 그 날 15:20~15:39. */
+function closeBarUrl(ticker, date) {
+  const ymd = String(date).replace(/-/g, '');
+  return `https://api.stock.naver.com/chart/domestic/item/${ticker}/minute?startDateTime=${ymd}1520&endDateTime=${ymd}1539`;
+}
+
+/**
+ * 분봉 목록에서 그 날 15:30 장 마감 봉의 가격. 15:30 봉이 그 구간의 마지막이어야 한다 —
+ * 15:31~15:39 봉이 있으면(수능 날처럼 장이 늦게 끝나는 날) 15:30 은 마감가가 아니라 null(지어낸 값 대신 일별 줄로 돌아간다).
+ */
+function pickCloseBar(bars, date) {
+  const ymd = String(date || '').replace(/-/g, '');
+  const list = (Array.isArray(bars) ? bars : [])
+    .map(b => ({ t: String(b && b.localDateTime || ''), p: Number(b && b.currentPrice) }))
+    .filter(b => b.t.slice(0, 8) === ymd && b.t.slice(8, 12) >= '1520' && b.t.slice(8, 12) <= '1539')
+    .sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+  const last = list[list.length - 1];
+  return last && last.t.slice(8, 12) === '1530' && last.p > 0 ? last.p : null;
+}
+
+/**
+ * 일별 시세 줄(최신순)에서 '장이 끝난 마지막 거래일'의 KRX 공식 종가를 고른다.
+ * closeBars = {날짜: 15:30 분봉 가격} — closeBarDateNeeded 가 준 날짜만 필요하다.
+ * 공식 종가 = 다음 줄의 전일비로 되짚은 값 → 15:30 분봉 → (둘 다 없으면) 일별 줄 가격(official:false).
+ * 반환: { price, prevClose, change, asOf, official } 또는 null.
+ */
+function pickLastClose(rows, now, closeBars) {
+  const d = lastDoneRow(naverRows(rows), now);
+  if (!d) return null;
+  const last = d.row;
+  const bar = closeBars && Number(closeBars[last.date]);
+  let price = d.newer ? officialPrevClose(d.newer) : null;
+  if (!(price > 0) && bar > 0) price = bar;
+  const official = price > 0;
+  if (!official) price = last.close;
+  let prevClose = officialPrevClose(last) || (d.older ? d.older.close : null);
+  if (!(prevClose > 0)) prevClose = price;
+  return { price, prevClose, change: price - prevClose, asOf: last.date, official };
+}
+
+/**
+ * 화면용 시세 — 장중(평일 09:00~15:40)이고 오늘 줄이 있으면 오늘 줄의 지금 가격과 전 거래일 공식 종가를,
+ * 아니면 pickLastClose 와 같은 직전 공식 종가를 준다. 반환에 live:true 가 붙으면 장중 값이다.
+ */
+function pickLivePrice(rows, now, closeBars) {
+  const last = pickLastClose(rows, now, closeBars);
   if (!marketOpenNow(now)) return last;
   const k = kstParts(now);
   const today = naverRows(rows).find(r => r.date === k.date);
   if (!today) return last;   // 휴장일·아직 체결 없음
-  const prevClose = last && last.asOf < k.date ? last.price : (today.close - today.diff);
+  const prevClose = officialPrevClose(today) || (last && last.asOf < k.date ? last.price : null);
   if (!(prevClose > 0)) return last;
-  return { price: today.close, prevClose, change: today.close - prevClose, asOf: today.date, live: true };
+  return { price: today.close, prevClose, change: today.close - prevClose, asOf: today.date, live: true, official: true };
+}
+
+/** 15:30 분봉 가격 — 못 받으면 null(일별 줄 가격으로 돌아간다). */
+async function fetchCloseBar(ticker, date) {
+  try {
+    const { data } = await axios.get(closeBarUrl(ticker, date), {
+      headers: { ...NAVER_HEADERS, Accept: 'application/json', Referer: 'https://m.stock.naver.com/' },
+      timeout: 5000,
+    });
+    return pickCloseBar(typeof data === 'string' ? JSON.parse(data) : data, date);
+  } catch (e) {
+    console.warn('[stock-price] close bar failed', ticker, e && e.message);
+    return null;
+  }
 }
 
 async function fetchNaverDaily(ticker) {
@@ -159,15 +224,19 @@ async function fetchNaverDaily(ticker) {
     headers: { ...NAVER_HEADERS, Accept: 'application/json', Referer: 'https://m.stock.naver.com/' },
     timeout: 8000,
   });
-  const picked = pickLivePrice(typeof data === 'string' ? JSON.parse(data) : data);
+  const rows = typeof data === 'string' ? JSON.parse(data) : data;
+  const barDate = closeBarDateNeeded(rows);
+  const bar = barDate ? await fetchCloseBar(ticker, barDate) : null;
+  const picked = pickLivePrice(rows, undefined, bar ? { [barDate]: bar } : null);
   if (!picked) return null;
+  if (!picked.official) console.warn('[stock-price] official close unknown, using daily row', ticker, picked.asOf);
   return {
     success: true,
     ticker,
     symbol: ticker,
     name: '',
-    price: picked.price,          // 장중이면 지금 가격, 아니면 직전 종가 (KRW)
-    prevClose: picked.prevClose,  // 그 전 거래일 종가
+    price: picked.price,          // 장중이면 지금 가격, 아니면 직전 공식 종가 (KRW)
+    prevClose: picked.prevClose,  // 그 전 거래일 공식 종가
     live: picked.live === true,
     change: picked.change,
     changeRate: picked.prevClose ? Math.round((picked.change / picked.prevClose) * 10000) / 100 : 0,
@@ -363,6 +432,8 @@ module.exports = async function handler(req, res) {
 
 module.exports.pickLastClose = pickLastClose;
 module.exports.pickLivePrice = pickLivePrice;
+module.exports.pickCloseBar = pickCloseBar;
+module.exports.closeBarDateNeeded = closeBarDateNeeded;
 
 // Vercel Node.js Serverless Function 설정
 module.exports.config = {

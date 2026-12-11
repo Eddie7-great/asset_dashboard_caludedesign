@@ -44,14 +44,36 @@ at = lambda iso: datetime.datetime.fromisoformat(iso).replace(tzinfo=UTC)
 
 print('[국내 직전 종가 — stock-price.js pickLastClose 와 같은 표]')
 r = dashboard.pick_last_close(ROWS, at('2026-11-23T01:00:00'))
-check('장중(KST 10:00)에는 전 거래일 종가', r == {'price': 71200, 'prevClose': 70000, 'change': 1200, 'asOf': '2026-11-20'}, r)
+check('장중(KST 10:00)에는 전 거래일 종가', r == {'price': 71200, 'prevClose': 70000, 'change': 1200, 'asOf': '2026-11-20', 'official': True}, r)
+check('장중엔 분봉을 받지 않는다', dashboard.close_bar_date_needed(ROWS, at('2026-11-23T01:00:00')) is None)
+r = dashboard.pick_last_close(ROWS, at('2026-11-23T07:00:00'), {'2026-11-23': 71800})
+check('15:40 뒤(KST 16:00)에는 오늘 공식 종가(15:30 분봉)', r['price'] == 71800 and r['prevClose'] == 71200 and r['official'], r)
 r = dashboard.pick_last_close(ROWS, at('2026-11-23T07:00:00'))
-check('15:40 뒤(KST 16:00)에는 오늘 종가', r['price'] == 72000 and r['prevClose'] == 71200, r)
-r = dashboard.pick_last_close(ROWS[1:], at('2026-11-22T01:00:00'))
+check('분봉을 못 받으면 일별 줄 가격(official False)', r['price'] == 72000 and not r['official'], r)
+r = dashboard.pick_last_close(ROWS[1:], at('2026-11-22T01:00:00'), {'2026-11-20': 71200})
 check('주말에는 금요일 종가', r['price'] == 71200 and r['asOf'] == '2026-11-20', r)
 r = dashboard.pick_last_close(ROWS[:1], at('2026-11-23T07:00:00'))
 check('한 줄뿐이면 등락으로 전일 종가를 되짚는다', r['prevClose'] == 71200, r)
 check('형식이 어긋나면 None', dashboard.pick_last_close('oops') is None and dashboard.pick_last_close([{'x': 1}]) is None)
+
+print('\n[국내 공식 종가 — 일별 줄은 넥스트레이드 시간외가 섞인 값(사용자 결정 2026-12-12), test_price_fallbacks.mjs 와 같은 표]')
+NXT = [
+    {'localTradedAt': '2026-12-11', 'closePrice': '1,194,000', 'compareToPreviousClosePrice': '-74,000'},
+    {'localTradedAt': '2026-12-10', 'closePrice': '1,253,000', 'compareToPreviousClosePrice': '24,000'},
+    {'localTradedAt': '2026-12-09', 'closePrice': '1,232,000', 'compareToPreviousClosePrice': '-38,000'},
+]
+BARS = [{'localDateTime': '20261211152000', 'currentPrice': 1166000.0}, {'localDateTime': '20261211153000', 'currentPrice': 1165000.0}]
+sat = at('2026-12-12T01:00:00')
+check('토요일엔 금요일 분봉이 필요', dashboard.close_bar_date_needed(NXT, sat) == '2026-12-11')
+check('15:30 분봉 = 공식 종가', dashboard.pick_close_bar(BARS, '2026-12-11') == 1165000)
+check('15:30 뒤 봉이 있으면 마감가로 보지 않는다',
+      dashboard.pick_close_bar(BARS + [{'localDateTime': '20261211153500', 'currentPrice': 1170000}], '2026-12-11') is None)
+check('다른 날 봉·이상한 값은 쓰지 않는다', dashboard.pick_close_bar(BARS, '2026-12-10') is None and dashboard.pick_close_bar('oops', '2026-12-11') is None)
+r = dashboard.pick_last_close(NXT, sat, {'2026-12-11': 1165000})
+check('어제 공식 종가 = 줄 가격 − 전일비', r == {'price': 1165000, 'prevClose': 1268000, 'change': -103000, 'asOf': '2026-12-11', 'official': True}, r)
+r = dashboard.pick_last_close(NXT, at('2026-12-10T23:30:00'))
+check('장 열기 전 아침(오늘 줄 있음)엔 분봉 없이 전일비로',
+      r == {'price': 1268000, 'prevClose': 1229000, 'change': 39000, 'asOf': '2026-12-10', 'official': True}, r)
 
 print('\n[금 — price.ts naverGoldClose 와 같은 규칙]')
 gold = {'closePrice': '156,560', 'marketStatus': 'OPEN',

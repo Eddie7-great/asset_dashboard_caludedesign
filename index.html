@@ -562,7 +562,7 @@
         </div>
         <div style="display:flex;gap:10px;">
           <div class="form-group f-col" style="flex:1"><label class="form-label" for="add-dca-cycle">DCA 주기</label><select id="add-dca-cycle" class="form-input" onchange="toggleDcaDay()"><option value="매월">매월</option><option value="매주">매주</option><option value="매일">매일</option></select></div>
-          <div class="form-group f-col" style="flex:2" id="wrap-dca-amt"><label class="form-label" for="add-dca-amt">1회 매수금액</label><div style="display:flex;gap:6px;align-items:center"><input type="text" id="add-dca-amt" class="form-input" placeholder="예: 500,000" inputmode="numeric" style="flex:1"><select id="add-dca-cur" class="form-input" aria-label="DCA 매수 통화" style="width:75px;flex-shrink:0"><option value="KRW">₩ KRW</option><option value="USD">$ USD</option></select></div></div>
+          <div class="form-group f-col" style="flex:2" id="wrap-dca-amt"><label class="form-label" for="add-dca-amt">1회 매수금액</label><div style="display:flex;gap:6px;align-items:center"><input type="text" id="add-dca-amt" class="form-input" placeholder="예: 500,000" inputmode="numeric" style="flex:1"><select id="add-dca-cur" class="form-input dca-cur-select" aria-label="DCA 매수 통화"><option value="KRW">₩ KRW</option><option value="USD">$ USD</option></select></div></div>
           <div class="form-group f-col" style="flex:1;display:none" id="wrap-dca-qty"><label class="form-label" for="add-dca-qty">1회 매수수량 (주)</label><input type="text" id="add-dca-qty" class="form-input" placeholder="예: 1" inputmode="decimal" data-decimal="1"></div>
         </div>
         <div id="wrap-dca-day-week" style="display:none;margin-top:8px;">
