@@ -63,8 +63,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   const bokFailed = bk.report ? Object.values(bk.report).filter(x => x && x.status === 'failed').length : 0
   console.log(JSON.stringify({ ok: r.ok, skipped: r.skipped || null, day: r.day, cacheUpdated: !!r.cacheUpdated, failed,
     events: ev.skipped || (ev.report ? Object.fromEntries(Object.entries(ev.report).map(([k, x]) => [k, x.error ? `${x.status} ${x.error}` : `${x.status} ${x.count}`])) : ev.error || null),
-    bok: bk.skipped || (bk.report ? Object.fromEntries(Object.entries(bk.report).map(([k, x]) => [k, `${x.status} ${x.date || '—'}${x.error ? ` ${x.error}` : ''}`])) : bk.error || null) }))
+    bok: bk.skipped || (bk.report ? Object.fromEntries(Object.entries(bk.report).map(([k, x]) => [k, `${x.status} ${x.date || '—'}${x.error ? ` ${x.error}` : ''}`])) : bk.error || null),
+    bokRetried: bk.retried && bk.retried.length ? bk.retried : undefined }))
   // 모두 실패한 날은 실행을 빨갛게 — 조용히 넘어가면 아무도 모른다(FRED 전부, 또는 한국은행 전부 — 인증키가 틀렸을 때도 여기서 드러난다).
+  // 한국은행이 연결 문제로만 실패했고 사흘 안에 받은 값이 있으면(bk.soft) 경고만 남긴다 — 다음 실행이 다시 받는다('경보는 진짜 신호만',
+  // docs/invariants.md. 2026-12-11 운영 첫 실행에서 한 러너만 연결 시간 초과). 인증키 오류·처음 받기 실패·사흘 넘게 못 받은 것은 빨갛게.
   if (r.report && failed === M.FRED_SERIES.length) process.exit(1)
-  if (bk.report && bokFailed === Object.keys(M.BOK_SERIES).length) process.exit(1)
+  if (bk.soft) console.log(`::warning title=한국은행 자료::연결이 안 돼 마지막 값을 지킴(다음 실행이 다시 받음) ${Object.entries(bk.report).filter(([, x]) => x.status === 'failed').map(([k, x]) => `${k} ${x.error}`).join(' · ')}`)
+  if (bk.report && bokFailed === Object.keys(M.BOK_SERIES).length && !bk.soft) process.exit(1)
 }
