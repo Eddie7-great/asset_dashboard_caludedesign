@@ -1031,7 +1031,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .rep-flow-sum>small{display:block;font-size:var(--fs-cap);color:var(--mut)}
 .rep-flow-sum>b{font-size:var(--fs-card);font-weight:800}
 .rep-flow-sum>em{display:block;font-style:normal;font-size:var(--fs-cap);color:var(--lab)}
-.rep-flow-sum.is-in>b{color:var(--flow-in)}.rep-flow-sum.is-gain>b{color:var(--flow-gain)}.rep-flow-sum.is-loss>b{color:var(--flow-loss)}
+.rep-flow-sum.is-in>b{color:var(--flow-add)}.rep-flow-sum.is-gain>b{color:var(--flow-gain)}.rep-flow-sum.is-loss>b{color:var(--flow-loss)}
 .rep-flow-chart{display:flex;gap:6px;height:180px;border-bottom:0}
 .rep-flow.is-compact .rep-flow-chart{height:120px}
 .rep-flow-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center}
@@ -1039,7 +1039,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .rep-flow-dn{height:var(--flow-dn);width:62%;max-width:56px;display:flex;flex-direction:column}
 .rep-flow-col.is-none .rep-flow-up{height:var(--flow-up)}
 .rep-flow-seg{display:block;flex:0 0 auto;width:100%}
-.rep-flow-seg.is-in{background:var(--flow-in)}.rep-flow-seg.is-out{background:color-mix(in srgb,var(--flow-loss) 55%,transparent)}
+.rep-flow-seg.is-in{background:var(--flow-add)}.rep-flow-seg.is-out{background:color-mix(in srgb,var(--flow-loss) 55%,transparent)}
 .rep-flow-seg.is-gain{background:var(--flow-gain)}.rep-flow-seg.is-loss{background:var(--flow-loss)}
 .rep-flow-seg.is-none{height:40%;background:repeating-linear-gradient(45deg,var(--bd2) 0 3px,transparent 3px 7px);border-radius:var(--r-sm) var(--r-sm) 0 0}
 .rep-flow-up>.rep-flow-seg:last-child{border-radius:var(--r-sm) var(--r-sm) 0 0}
@@ -1049,7 +1049,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .rep-flow-labels>span{flex:1 1 0;min-width:0;text-align:center;font-size:var(--fs-cap);color:var(--mut)}
 .rep-flow-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:var(--fs-cap);color:var(--mut)}
 .rep-flow-legend i{display:inline-block;width:10px;height:10px;border-radius:var(--r-sm);margin-right:5px;vertical-align:-1px}
-.rep-flow-legend i.is-in{background:var(--flow-in)}.rep-flow-legend i.is-gain{background:var(--flow-gain)}.rep-flow-legend i.is-loss{background:var(--flow-loss)}
+.rep-flow-legend i.is-in{background:var(--flow-add)}.rep-flow-legend i.is-gain{background:var(--flow-gain)}.rep-flow-legend i.is-loss{background:var(--flow-loss)}
 .rep-flow-legend i.is-none{background:repeating-linear-gradient(45deg,var(--bd2) 0 2px,transparent 2px 5px)}
 .fin-flow-block{margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)}
 .fin-flow-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -2164,11 +2164,11 @@ button,input,select,textarea{font-family:var(--font-ui)}
 
 /* 결산 표지 핵심 숫자(2026-11-23) */
 /* 결산 표지(2026-12-02 재설계, 사용자 결정) — 한 줄 문장 + 넣은 돈 | 값 변동 두 조각 막대 + 두 금액, 아래에 핵심 숫자 한 줄.
-   예전 네모 칸 4개는 1장 큰 숫자·3장 나눗셈 막대와 같은 숫자를 되풀이했다. 색: 넣은 돈 --flow-in, 오른 몫 --up, 내린 몫 --dn. */
+   예전 네모 칸 4개는 1장 큰 숫자·3장 나눗셈 막대와 같은 숫자를 되풀이했다. 색: 넣은 돈 --flow-add(회색), 오른 몫 --up, 내린 몫 --dn. */
 .rep-cover p.rep-cover-say{max-width:none;margin:clamp(18px,4vh,30px) 0 0;font-size:clamp(var(--fs-lead),2.6vw,var(--fs-big));font-weight:800;line-height:1.3;letter-spacing:-.01em;color:var(--tx);font-variant-numeric:tabular-nums}
 .rep-cover-split{display:flex;gap:3px;max-width:760px;height:18px;margin-top:20px;border-radius:999px;overflow:hidden}
 .rep-cover-split>i{display:block;min-width:4px}
-.rep-cover-split>.is-in,.rep-cover-legend i.is-in{background:var(--flow-in)}
+.rep-cover-split>.is-in,.rep-cover-legend i.is-in{background:var(--flow-add)}
 .rep-cover-split>.is-up,.rep-cover-legend i.is-up{background:var(--up)}
 .rep-cover-split>.is-dn,.rep-cover-legend i.is-dn{background:var(--dn)}
 .rep-cover-legend{display:flex;flex-wrap:wrap;gap:10px 32px;max-width:760px;margin-top:12px}
