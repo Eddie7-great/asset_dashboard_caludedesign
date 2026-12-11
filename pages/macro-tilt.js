@@ -8,8 +8,9 @@
 //     집에서 모든 기울기를 0 으로 만든다(사용자 선택 2026-12-10 '0% 자산군 건너뛰고 만들기'). 하한·상한도 같은 방식.
 //  ④ 10년물 기준선은 '위에 있는 동안'(두 관측 연속)만 기울인다 — 아래로 내려오면 그 몫이 빠질 뿐 반대로 기울이지 않는다.
 //  ⑤ 기준 비중이 하한·상한 밖이면 그 자산군만 더 밖으로 못 간다(스펙은 제안을 통째로 막는다 — 현금 5% 미만인 집은 아무것도 못 본다).
-//  ⑥ 원/달러 하루 변동은 Yahoo KRW=X 일봉(차트 공부와 같은 출처). 급변·연준 결정 몫은 다음 정기 검토(월요일)까지만.
-//  ⑦ CPI 서프라이즈는 예상치 자료가 없어 끈다. 한국은행 금리·한국 CPI 는 인증키(ECOS)를 받으면(사용자 2026-12-10).
+//  ⑥ 원/달러 하루 변동은 Yahoo KRW=X 일봉(차트 공부와 같은 출처). 급변·연준·한국은행 결정 몫은 다음 정기 검토(월요일)까지만.
+//  ⑦ CPI 서프라이즈는 예상치 자료가 없어 끈다. 한국은행 기준금리·한국 CPI 는 한국은행 ECOS(사용자가 인증키를 넣음 2026-12-11) —
+//     기준금리가 바뀐 날(ECOS 일 자료) = 결정일, 연준과 같은 주면 두 몫을 더한다(스펙).
 // 계산은 순수 함수(mtl*)로 두고 화면 함수는 값만 읽는다. 매수·매도 지시 문구를 쓰지 않는다('점검하세요' 수준).
 // =====================================================================
 
@@ -52,8 +53,11 @@ const MTL_DEFAULTS = {
     fx:{fx:1.0, kr:-1.0},                           // 원/달러 급등(급락은 부호 반대)
     cpi:{cash:1.5, bond:-1.0, ai:-0.5},             // CPI 예상 상회 — 예상치 자료가 없어 꺼 둔다
     fed:{cash:1.0, bond:-1.0},                      // 연준 인상(인하는 부호 반대, 동결 0)
+    bok:{cash:1.0, bond:-1.0},                      // 한국은행 인상(인하는 부호 반대, 동결 0) — 연준과 같은 주면 둘 다 더한다
   },
 };
+// 한국은행 기준금리 자료(ECOS 일 자료)가 이보다 오래되면 '한국은행 결정' 판단을 쉬고 칸을 흐리게(긴 연휴 넉넉히)
+const MTL_BOK_STALE_DAYS = 10;
 const MTL_REGIME_WORD = {g:'유리', y:'중립', r:'불리', n:'판정 보류'};
 const MTL_TRIG_WORD = {t10:'10년물 기준선 위', fx:'원/달러 급변', cpi:'CPI 서프라이즈', fed:'연준 금리 결정', bok:'한국은행 금리 결정'};
 
@@ -75,7 +79,7 @@ function mtlCfg(over){
 function mtlCfgCheck(cfg){
   const errors = [];
   const sum = t => MTL_KEYS.reduce((s,k)=>s+(Number(t[k])||0),0);
-  const name = {g:'유리 국면', r:'불리 국면', t10:'10년물 트리거', fx:'원/달러 트리거', cpi:'CPI 트리거', fed:'연준 트리거'};
+  const name = {g:'유리 국면', r:'불리 국면', t10:'10년물 트리거', fx:'원/달러 트리거', cpi:'CPI 트리거', fed:'연준 트리거', bok:'한국은행 트리거'};
   [['g',cfg.regime.g],['r',cfg.regime.r],...Object.entries(cfg.trig)].forEach(([k,t])=>{
     const s = Math.round(sum(t)*1000)/1000;
     if (s!==0) errors.push(`${name[k]||k} 기울기 합계 ${s>0?'+':''}${s}%p`);
@@ -327,8 +331,23 @@ function mtlTriggers(M, fxBars, cut, cfg, now){
   out.push({key:'fed', on:onFed, dir:ft && ft.dir<0 ? -1 : 1, day:dd,
     label: onFed ? `연준 ${ft.dir>0?'인상':'인하'}` : '연준 금리 결정', off: ft ? '이번 주 연준 금리 변화 없음' : '연준 목표범위 자료 없음', undo:'다음 정기 검토(월요일) 뒤 빠집니다'});
   out.push({key:'cpi', on:false, label:'CPI 서프라이즈', off:'예상치 자료가 없어 끔'});
-  out.push({key:'bok', on:false, label:'한국은행 결정', off:'인증키를 받으면 켭니다'});
+  // 한국은행: 이번 검토 기간에 기준금리가 바뀌었나(ECOS 일 자료에서 값이 바뀐 날 = 금융통화위원회 결정일, 인상 +, 인하 −)
+  const kb = mtlKrRate(M, now), onBok = !!(kb && !kb.stale && kb.dir && kb.changedAt && kb.changedAt>cut);
+  out.push({key:'bok', on:onBok, dir:kb && kb.dir<0 ? -1 : 1, day:kb && kb.dir ? kb.changedAt : null,
+    label: onBok ? `한국은행 ${kb.dir>0?'인상':'인하'}` : '한국은행 금리 결정',
+    off: !kb ? '한국은행 기준금리 자료 없음' : kb.stale ? '한국은행 자료가 오래돼 판단 보류' : '이번 주 한국은행 금리 변화 없음', undo:'다음 정기 검토(월요일) 뒤 빠집니다'});
   return out;
+}
+// 한국은행 기준금리(서버 krRate, ECOS) — 자료 날짜가 MTL_BOK_STALE_DAYS 넘게 지났으면 stale(판단 보류·칸 흐리게). 없거나 꼴이 틀리면 null
+function mtlKrRate(M, now){
+  const kb = M && M.krRate;
+  if (!kb || !Number.isFinite(Number(kb.now)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(kb.date))) return null;
+  return {...kb, now:Number(kb.now), stale:(now - Date.parse(kb.date+'T00:00:00Z'))/86400000 > MTL_BOK_STALE_DAYS};
+}
+// 한 달 자료(YYYY-MM)가 지금(한국 날짜)보다 몇 달 앞인가 — 한국 CPI 는 다음 달 초에 나오니 보통 1~2
+function mtlMonthsBehind(month, now){
+  const [y, m] = String(month||'').split('-').map(Number), d = new Date(now);
+  return y && m ? d.getFullYear()*12 + d.getMonth() + 1 - (y*12 + m) : Infinity;
 }
 
 // ── 국면(스펙 7.2·7.6) — 검토 날의 확정 국면·점수·강도 ──
@@ -345,6 +364,7 @@ function mtlRegime(M, fxBars, now, cfg){
   const E = mtlEvents(M, now);
   E.passed.forEach(e=>ev.push({day:e.day, name:e.name}));
   if (M && M.fedTarget && M.fedTarget.changedAt) ev.push({day:mtlFedDecisionDay(M.fedTarget.changedAt, E.rows), name:'연준 금리 결정'});
+  const kb = mtlKrRate(M, now); if (kb && !kb.stale && kb.dir && kb.changedAt) ev.push({day:kb.changedAt, name:'한국은행 금리 결정'});
   (fxBars||[]).forEach(b=>{ if (Number.isFinite(b.chg) && Math.abs(b.chg)>=cfg.fxDayPct) ev.push({day:b.day, name:'원/달러 급변'}); });
   mtlT10State(hist.map(h=>({day:h.day, v:Number(h.t10)})), cfg.t10Line).flips.forEach(f=>ev.push({day:f.day, name:f.on?'10년물 기준선 위로':'10년물 기준선 아래로'}));
   let review = regular, by = null;
@@ -494,8 +514,19 @@ function mtlNumsHtml(a){
       cpiWait ? `<b class="is-wait">${Number(cpiWait.month.slice(5))}월분 반영 대기</b>` : Number.isFinite(cpi.prevYoy) ? `지난 12개월 · 앞 달 ${cpi.prevYoy.toFixed(2)}%` : '지난 12개월',
       '미국 물가 — 오르면 금리 인상 압력', cpiWait?' is-wait':'')
     : tile('미국 CPI','—','FRED CPIAUCNS','','미국 물가 — 오르면 금리 인상 압력');
-  const kr = (n, w) => tile(n, '—', '한국은행 ECOS', '인증키를 받으면 채웁니다', w, ' is-off');
-  return `<div class="mtl-nums">${fed}${t10}${fx}${cpiT}${kr('한국 CPI','한국 물가 — 오르면 금리 인하가 어려움')}${kr('한국은행 기준금리','한국 정책 금리 — 오르면 주식에 부담')}</div>`;
+  // 한국 CPI·한국은행 기준금리 — 한국은행 ECOS(서버가 GitHub 예약 실행에서 받는다). 새 자료가 안 들어오면 흐리게(통계표가 바뀌었을 수 있다 —
+  // 국가데이터처가 2026-12-31 소비자물가 기준을 2025=100 으로 바꾼다). CPI 상승률은 미국 칸처럼 지수로 계산한 소수 둘째 자리.
+  const kc = M && M.krCpi, kcOld = !!kc && mtlMonthsBehind(kc.month, a.now) >= 3;
+  const krCpiT = kc && Number.isFinite(kc.yoy) ? tile('한국 CPI', `${kc.yoy.toFixed(2)}%`, `${Number(kc.month.slice(5))}월분 · 한국은행 ECOS`,
+      kcOld ? '새 달 자료가 들어오지 않음' : Number.isFinite(kc.prevYoy) ? `지난 12개월 · 앞 달 ${kc.prevYoy.toFixed(2)}%` : '지난 12개월',
+      '한국 물가 — 오르면 금리 인하가 어려움', kcOld ? ' is-off' : '')
+    : tile('한국 CPI','—','한국은행 ECOS','','한국 물가 — 오르면 금리 인하가 어려움');
+  const kb = mtlKrRate(M, a.now);
+  const krRateT = kb ? tile('한국은행 기준금리', `${kb.now.toFixed(2)}%`, `${mtlMd(kb.date)} · 한국은행 ECOS`,
+      kb.stale ? '자료가 오래됨' : kb.dir && kb.changedAt && Number.isFinite(Number(kb.prev)) ? `${mtlMd(kb.changedAt)} ${Math.abs(kb.now-Number(kb.prev)).toFixed(2)}%p ${kb.dir>0?'인상':'인하'}` : '최근 1년 변화 없음',
+      '한국 정책 금리 — 오르면 주식에 부담', kb.stale ? ' is-off' : '')
+    : tile('한국은행 기준금리','—','한국은행 ECOS','','한국 정책 금리 — 오르면 주식에 부담');
+  return `<div class="mtl-nums">${fed}${t10}${fx}${cpiT}${krCpiT}${krRateT}</div>`;
 }
 // 자산군 한 줄의 근거(어느 몫이 국면·트리거에서 왔나)와 생각이 바뀌는 조건
 function mtlWhyHtml(r, a){
@@ -507,7 +538,7 @@ function mtlWhyHtml(r, a){
   const ifs = [];
   (r.src||[]).forEach(x=>{
     if (x.src==='regime') ifs.push(`판정이 바뀌어 ${cfg.confirmN}번 이어지면 국면 몫이 바뀝니다`);
-    else { const t = a.trig.find(y=>y.key===x.src); if (t && t.undo) ifs.push(`${t.key==='t10'?'':(t.key==='fx'?'원/달러 몫은 ':'연준 몫은 ')}${t.undo}`); }
+    else { const t = a.trig.find(y=>y.key===x.src); if (t && t.undo) ifs.push(`${({fx:'원/달러 몫은 ', fed:'연준 몫은 ', bok:'한국은행 몫은 '})[t.key]||''}${t.undo}`); }
   });
   if (r.k==='etc') ifs.push('기울기 표에 없는 자산이라 매크로로 기울이지 않습니다');
   else if (!ifs.length && r.judge==='keep') ifs.push(`현재와 제안이 ${cfg.minMove}%p 넘게 벌어지면 과다·부족으로 바뀝니다`);
@@ -582,7 +613,7 @@ function mtlClsHtml(a){
 function mtlCfgHtml(a){
   const c = a.cfg, row = (name, t) => `<tr><th>${name}</th>${MTL_KEYS.map(k=>`<td class="cb-num">${Number(t[k]||0) ? mtlPp(Number(t[k])) : '0'}</td>`).join('')}</tr>`;
   return `<details class="mtl-cfg"><summary><span class="mtl-link">기울기·한도 보기</span></summary><div class="mtl-cfg-scroll"><table class="mtl-cfg-t"><thead><tr><th></th>${MTL_KEYS.map(k=>`<th>${MTL_LABEL[k]}</th>`).join('')}</tr></thead><tbody>
-    ${row('유리 국면(최대)', c.regime.g)}${row('불리 국면(최대)', c.regime.r)}${row(`10년물 ${c.t10Line}% 위`, c.trig.t10)}${row('원/달러 급등', c.trig.fx)}${row('연준 인상', c.trig.fed)}${row('CPI 예상 상회(꺼짐)', c.trig.cpi)}
+    ${row('유리 국면(최대)', c.regime.g)}${row('불리 국면(최대)', c.regime.r)}${row(`10년물 ${c.t10Line}% 위`, c.trig.t10)}${row('원/달러 급등', c.trig.fx)}${row('연준 인상', c.trig.fed)}${row('한국은행 인상', c.trig.bok)}${row('CPI 예상 상회(꺼짐)', c.trig.cpi)}
     <tr><th>최대 기울기 폭</th>${MTL_KEYS.map(k=>`<td class="cb-num">±${c.maxTilt[k]}%p</td>`).join('')}</tr></tbody></table></div>
     <small class="fin-disclaimer">강도 = |점수| ÷ ${c.refScore}(1 이 최대) · 판정 전환은 ${c.confirmN}번 이어져야 확정 · 현금 하한 ${c.cashFloor}% · 한 자산군 상한 ${c.cap}% · 원/달러 급변 ${c.fxDayPct}% · ${c.minMove}%p 안이면 유지. 반대 방향(급락·인하)은 부호를 뒤집습니다. 기본값은 시작점일 뿐 최적값이라는 근거는 없습니다.</small></details>`;
 }

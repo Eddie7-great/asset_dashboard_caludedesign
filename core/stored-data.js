@@ -428,7 +428,7 @@ function _normalizeMacroTilt(value){
     [['confirmN',1,10],['t10Line',0,20],['fxDayPct',0.1,10],['refScore',0.01,1],['minMove',0,20],['floor',0,100],['cashFloor',0,100],['cap',0,100]].forEach(([k,lo,hi])=>{ if(c[k]!=null&&Number.isFinite(Number(c[k]))) out[k]=_safeStoredNumber(c[k],{min:lo,max:hi}); });
     const mt=table(c.maxTilt,0,50); if(mt) out.maxTilt=mt;
     if(plain(c.regime)){ const g=table(c.regime.g,-50,50), r=table(c.regime.r,-50,50); if(g||r) out.regime={...(g?{g}:{}),...(r?{r}:{})}; }
-    if(plain(c.trig)){ const tr={}; ['t10','fx','cpi','fed'].forEach(k=>{ const t=table(c.trig[k],-50,50); if(t) tr[k]=t; }); if(Object.keys(tr).length) out.trig=tr; }
+    if(plain(c.trig)){ const tr={}; ['t10','fx','cpi','fed','bok'].forEach(k=>{ const t=table(c.trig[k],-50,50); if(t) tr[k]=t; }); if(Object.keys(tr).length) out.trig=tr; }
     if(Object.keys(out).length) cfg=out;
   }
   return base||Object.keys(cls).length||cfg?{base,cls,cfg}:null;
