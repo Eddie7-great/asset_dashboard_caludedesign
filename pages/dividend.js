@@ -206,7 +206,12 @@ function cbDivMoreToggle(){ _cbDivShowAll=!_cbDivShowAll; cbRenderDiv(); cbResto
 // 국내 ETF 운용사 상표(KODEX·TIGER 등)를 뗀 짧은 이름 — 상표는 아래 '어느 종목에서 받나' 표에 그대로 있다.
 // 그래도 칸보다 길면 말줄임(…)으로 끝내고 전체 이름은 마우스를 올리면 보인다(title).
 const CB_DIV_ETF_BRANDS=/^(?:KODEX|TIGER|RISE|ACE|SOL|KIWOOM|PLUS|HANARO|KOSEF|ARIRANG|TIMEFOLIO|TIME|KBSTAR|KINDEX|1Q|WON|BNK|UNICORN|FOCUS|TREX|HK|VITA|ITF|KCGI|DAISHIN343|마이다스|에셋플러스|파워|마이티|히어로즈|HEROES)\s+(?=\S)/i;
-function cbDivMonthName(d){ return d.ticker&&/^[A-Z]/.test(d.ticker)?d.ticker:String(d.title||d.ticker||'—').replace(CB_DIV_ETF_BRANDS,''); }
+// 국내 ETF 는 운용사 이름을 떼서 짧게 — 떼고 숫자만 남으면('KODEX 200' → '200') 무슨 종목인지 모르니 그대로 둔다(2026-12-12)
+function cbDivMonthName(d){
+  if (d.ticker&&/^[A-Z]/.test(d.ticker)) return d.ticker;
+  const full=String(d.title||d.ticker||'—'), short=full.replace(CB_DIV_ETF_BRANDS,'');
+  return /^[\d\s.]+$/.test(short)?full:short;
+}
 // 작년 실제(2026-12-06 사용자 결정) — 현금 흐름 '배당금' 기록(reportDividendYear 그대로, 세후 입금액)을 같은 달 막대 뒤에 점선 테두리로.
 // prev = {amt:[12], cmp:bool} — cmp 가 참(세후 기준)일 때만 '작년 같은 달보다 ▲▼%'를 적는다(세전 예상과 세후 입금을 견주지 않는다).
 function cbDivMonthsHtml(cal, nowMonth, prev){
@@ -430,7 +435,9 @@ function cbRenderDiv(){
        <select class="cb-input" data-div-year="1" onchange="cbDivYear(this.value)" style="padding:6px 9px">${years.map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}년</option>`).join('')}</select>
      </label>`
   );
-  const heroArg = {list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?'이력 조회 중…':`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, upcoming:upcomingDividends, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)};
+  // 배당 이력 요청이 끝났는데(실패·일부만) 이 종목들 이력이 하나도 없으면 '조회 중'으로 멈춰 두지 않는다 — 다음에 이 화면을 열면 다시 받는다.
+  const histTried = ['error','partial','complete'].includes(window._divHistoryCoverage?.status);
+  const heroArg = {list, divAnnual, divCost, top3Div, top3DivShare, avgG, growthLine:avgG==null&&rawHistoryList.length===0?(histTried?'이력을 받지 못했습니다':'이력 조회 중…'):`산출 ${gList.length}/${list.length} · 원본 ${rawHistoryList.length}/${list.length}`, growthHistoryTip, basisLabel, year, nowY, cal, nowMonth:divNowMonth, calTotal, next:upcomingDividends.find(x=>!x.boundary)||null, upcoming:upcomingDividends, ownerF, prevYear:cbDivPrevYear(year, nowY, ownerF, netBasis)};
   const owners = alloc.owners.filter(o=>o.gross>0).sort((a,b)=>OWNERS.indexOf(a.owner)-OWNERS.indexOf(b.owner));
   const ownerMax = Math.max(1,...owners.map(o=>o.gross||0));
   const taxSum = alloc.owners.reduce((s,o)=>s+(o.tax||0),0);

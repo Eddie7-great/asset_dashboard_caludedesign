@@ -30,6 +30,8 @@ const CB_GIFT_SPOUSE_LIMIT=_taxRuleValue('gift.spouseDeductionKrw',600_000_000);
 // SVG 에서 CSS 변수를 쓰려면 fill 속성이 아니라 style 로 준다.
 const CB_GIFT_SPOUSE_COLOR   = 'var(--acc)';
 const CB_GIFT_GREY           = 'var(--lab)';
+// 두 그래프의 안쪽 여백(그림 좌표 = 실제 px — cbGiftChartSize 가 그림 폭을 칸 폭에 맞춘다). 왼쪽은 눈금 '5,000만'이 잘리지 않는 폭.
+const CB_GIFT_CHART_PAD = {l:60, r:10, t:12, b:24};
 
 // 증여 계획은 소유주별로 나뉜 값이 아니라 가구 공통 계획 하나다(자녀 한 명, 배우자 한 명).
 // 그래서 소유주 탭은 금액을 다시 계산하지 않고 **그 소유주가 당사자인 계획만** 남긴다.
@@ -357,7 +359,8 @@ function cbGiftChildPlan(){
     const monthly = cbGiftChildAmt(k);
     const nominal = monthly * 120;
     const pv = monthly * f120;
-    return { ...g, idx:k, color:(g.limit>0&&pv>=g.limit)?'var(--warn)':'var(--acc)', monthly, nominal, pv,
+    // 보통 구간 = --acc2(다크 테마는 밝은 회색), 한도 넘음 = --warn — 다크의 강조색(호박색)은 --warn 과 거의 같아 둘이 구분되지 않았다(2026-12-12)
+    return { ...g, idx:k, color:(g.limit>0&&pv>=g.limit)?'var(--warn)':'var(--acc2)', monthly, nominal, pv,
       usePct: g.limit>0 ? pv/g.limit*100 : 0 };
   });
 }
@@ -402,7 +405,7 @@ function cbGiftChildChartSvg(w,h){
   const step = cbNiceStep(Math.max(cumNom*1.12, 1)/5);
   const maxV = Math.max(step, Math.ceil(cumNom*1.12/step)*step);
   const gridN = Math.round(maxV/step);
-  const padL=60, padR=10, padT=12, padB=24;   // 왼쪽 눈금 '5,000만'이 잘리지 않는 폭
+  const {l:padL, r:padR, t:padT, b:padB} = CB_GIFT_CHART_PAD;
   const plotW=w-padL-padR, plotH=h-padT-padB;
   const X=k=>padL + k*(plotW/years);
   const Y=v=>padT + plotH - (v/maxV)*plotH;
@@ -447,7 +450,7 @@ function cbGiftSpouseChartSvg(w,h){
 
   const maxV = Math.max(CB_GIFT_SPOUSE_LIMIT, cumAll*1.12);
   const step = maxV/5;
-  const padL=60, padR=10, padT=12, padB=24;   // 왼쪽 눈금 '5,000만'이 잘리지 않는 폭
+  const {l:padL, r:padR, t:padT, b:padB} = CB_GIFT_CHART_PAD;
   const plotW=w-padL-padR, plotH=h-padT-padB;
   const X=k=>padL + k*(plotW/years);
   const Y=v=>padT + plotH - (v/maxV)*plotH;
@@ -527,6 +530,7 @@ function cbRenderGift(){
     Promise.resolve(saveExtDataToKV()).catch(e=>console.error('[gift cashflow sync]',e));
   const years = cbGiftYears(), rate = cbGiftRate();
   const child = cbGiftChildPlan(), spouse = cbGiftSpousePlan();
+  const gs = cbGiftChartSize(el.querySelector('.cb-gift-chart')?.clientWidth);   // 지난번 그린 칸 폭(처음이면 기본값 → 넣은 뒤 cbGiftChartFit)
   const childPvT  = child.reduce((s,g)=>s+g.pv,0);
   const spouseT   = spouse.reduce((s,g)=>s+g.total,0);
   const childPrior=cbGiftPrior('child'), spousePrior=cbGiftPrior('spouse');
@@ -575,7 +579,7 @@ function cbRenderGift(){
   // 금액이 전부 0 인 계획은 빈 막대·빈 그래프 대신 한 줄 안내를 띄우고 수정란을 펴 둔다.
   // 그래프 아래는 '계획 수정' 한 줄뿐이다(2026-12-08 소연 '두 줄 합치기' → 이어서 '확인 체크까지 해야 하나'로 실제 증여 확인란을 없앴다).
   // 남은 공제는 기록장 합계(오늘 기준, 기록이 없으면 0원)로 바로 계산하고, 기록장이 비었을 때만 수기 합계 칸을 이 안에 둔다.
-  const giftEditBox=(kind,inner,empty,prior)=>`<details class="cb-gift-edit"${(_cbGiftEditOpen[kind]||empty)?' open':''} ontoggle="_cbGiftEditOpen.${kind}=this.open"><summary>계획 수정 <small>기간·금액을 바꾸면 위 결과가 바로 다시 계산됩니다</small></summary>${inner}${priorAmountField(kind,prior)}</details>`;
+  const giftEditBox=(kind,inner,empty,prior)=>`<details class="cb-gift-edit"${(_cbGiftEditOpen[kind]||empty)?' open':''} ontoggle="_cbGiftEditOpen.${kind}=this.open"><summary><span class="cb-gift-edit-t">계획 수정</span><small>기간·금액을 바꾸면 위 결과가 바로 다시 계산됩니다</small></summary>${inner}${priorAmountField(kind,prior)}</details>`;
   const giftEmptyNote='<div class="cb-gift-empty-plan" role="status">아직 입력한 계획 금액이 없습니다. 아래 \'계획 수정\'에서 금액을 넣으면 구간별 규모와 그래프가 나타납니다.</div>';
   // 계획 수정 입력칸은 한 줄(2026-12-08 소연 '입력칸이 두 줄이라 보기 싫다') — 설정 3칸 + 연령대 금액 4칸. 같은 안내는 탭 위 설명줄에 있다.
   const childSettings=`
@@ -594,11 +598,14 @@ function cbRenderGift(){
               g.usePct)).join('')}
         </div>
 
-        <div style="position:relative;margin-top:12px" onmouseleave="cbGiftHide()">
-          ${cbGiftChildChartSvg(560,300)}
-          <div style="position:absolute;left:9.64%;right:1.79%;top:0;bottom:24px;display:flex">
-            ${Array.from({length:years},(_,k)=>`<div style="flex:1;cursor:crosshair" onmousemove="cbGiftChildHover(event,${k})"></div>`).join('')}
+        <div class="cb-gift-chart-col">
+        <div class="cb-gift-chart" data-chart="child" onmouseleave="cbGiftHide()">
+          ${cbGiftChildChartSvg(gs.w,gs.h)}
+          <div class="cb-gift-chart-hit" style="left:${gs.l}%;right:${gs.r}%">
+            ${Array.from({length:years},(_,k)=>`<div onmousemove="cbGiftChildHover(event,${k})"></div>`).join('')}
           </div>
+        </div>
+        <div class="pro-legend cb-gift-legend"><span><i style="background:${CB_GIFT_GREY};opacity:.35"></i>지금부터 넣는 돈 합계</span><span><i style="background:var(--acc2)"></i>연령대 안에서 쌓인 돈(현재가치)</span>${child.some(g=>g.limit>0&&g.pv>=g.limit)?'<span><i style="background:var(--warn)"></i>공제 한도를 넘는 연령대</span>':''}</div>
         </div>
 `;
   const spouseSettings=`
@@ -614,11 +621,14 @@ function cbRenderGift(){
               cbKrw(g.total), `공제액 대비 계획 규모 ${g.usePct.toFixed(1)}%${g.total>g.limit?' · 공제 한도 넘음':''} · 갱신 판정 아님`, g.usePct)).join('')}
         </div>
 
-        <div style="position:relative;margin-top:12px" onmouseleave="cbGiftHide()">
-          ${cbGiftSpouseChartSvg(560,300)}
-          <div style="position:absolute;left:9.64%;right:1.79%;top:0;bottom:24px;display:flex">
-            ${Array.from({length:years},(_,k)=>`<div style="flex:1;cursor:crosshair" onmousemove="cbGiftSpouseHover(event,${k})"></div>`).join('')}
+        <div class="cb-gift-chart-col">
+        <div class="cb-gift-chart" data-chart="spouse" onmouseleave="cbGiftHide()">
+          ${cbGiftSpouseChartSvg(gs.w,gs.h)}
+          <div class="cb-gift-chart-hit" style="left:${gs.l}%;right:${gs.r}%">
+            ${Array.from({length:years},(_,k)=>`<div onmousemove="cbGiftSpouseHover(event,${k})"></div>`).join('')}
           </div>
+        </div>
+        <div class="pro-legend cb-gift-legend"><span><i style="background:${CB_GIFT_GREY};opacity:.35"></i>전체 계획 합계</span><span><i style="background:${CB_GIFT_SPOUSE_COLOR}"></i>그 10년 구간 안에서 쌓인 돈</span></div>
         </div>
 `;
 
@@ -654,6 +664,32 @@ function cbRenderGift(){
       할인율(상속세 및 증여세법 시행규칙상 현재 연 3.0%)과 공제액은 규칙 버전에서 관리하며 변경될 수 있습니다.
     </div>
     ${typeof assetTaxRuleDisclosureHtml==='function'?assetTaxRuleDisclosureHtml('gift',new Date().getFullYear()):''}`;
+  cbGiftChartFit(el);
+}
+
+// ── 그래프 폭 ────────────────────────────────────────────────
+// 그림 좌표를 칸의 실제 폭(px)에 맞춘다 — 560 폭 그림을 휴대폰 336px 칸에 줄이면 눈금 글자가 7px 이었다(2026-12-12).
+// 높이는 예전 비율(300/560), 휴대폰은 200 아래로 낮추지 않는다. l·r = 마우스 칸(.cb-gift-chart-hit)의 좌우 여백 %.
+function cbGiftChartSize(w){
+  const W = Math.round(w>0 ? w : 560);
+  return { w:W, h:Math.max(200, Math.round(300*W/560)),
+    l:(CB_GIFT_CHART_PAD.l/W*100).toFixed(2), r:(CB_GIFT_CHART_PAD.r/W*100).toFixed(2) };
+}
+// 넣은 뒤 칸 폭을 재서 다르면 그림만 다시 그린다(처음 그릴 때·창 크기가 바뀔 때).
+function cbGiftChartFit(el){
+  const box = el && el.querySelector('.cb-gift-chart'), svg = box && box.querySelector('svg');
+  if (svg) {
+    const w = box.clientWidth, vb = svg.viewBox && svg.viewBox.baseVal;
+    if (w>0 && vb && Math.abs(w-vb.width)>=2) {
+      const s = cbGiftChartSize(w), hit = box.querySelector('.cb-gift-chart-hit');
+      svg.outerHTML = box.dataset.chart==='spouse' ? cbGiftSpouseChartSvg(s.w,s.h) : cbGiftChildChartSvg(s.w,s.h);
+      if (hit) { hit.style.left = s.l+'%'; hit.style.right = s.r+'%'; }
+    }
+  }
+  if (!cbGiftChartFit._on && typeof window!=='undefined' && typeof window.addEventListener==='function') {
+    cbGiftChartFit._on = true; let q = 0;
+    window.addEventListener('resize', ()=>{ if(!q) q = requestAnimationFrame(()=>{ q = 0; cbGiftChartFit(document.getElementById('cb-gift2')); }); });
+  }
 }
 
 // ── 차트 hover ───────────────────────────────────────────────

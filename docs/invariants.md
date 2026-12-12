@@ -473,6 +473,7 @@ GitHub 의 예약 실행(`schedule`)은 공용 스케줄러라 **몇 시간씩 �
 | 배당 기록 삭제는 확실한 근거만 | 네트워크 한 번 끊기면 기록 소실 | `test_dividend_tax.mjs` |
 | 소유주 필터 전면 적용 | 남의 자산이 내 것으로 표시됨 | `test_risk_page.mjs`, `test_lookthrough_owner_scope.mjs` |
 | 신선도는 기록으로만 판정 | 영구 가짜 초록불 | `test_data_loading_state.mjs` |
+| SVG 글자는 그려진 크기로 12px 이상(칸 폭으로 다시 그리기) | 1280px 창·휴대폰에서 그래프 눈금이 7~9px | `test_ui_followups.mjs`(코드 모양만) — 새 그래프는 화면마다 `글자 × 그려진 폭 ÷ viewBox 폭` 을 재 볼 것 |
 | 워크플로 `run:` 값에 `": "` 금지 | CI 가 통째로 멈춤 | `test_workflow_yaml.mjs` |
 | 터치 툴팁 유예 창 유지 | 폰에서 설명이 안 보임 | `test_accessibility_static.mjs` |
 | 반응형 폭은 인라인이 아니라 CSS 클래스로 | 모바일에서 금액이 잘려 **틀린 숫자로 읽힘** | `test_layout_guards.mjs`, `test_ui_followups.mjs` |

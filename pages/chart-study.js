@@ -469,7 +469,9 @@ async function chsFetchBars(tkr, frame='D'){
   const F = CHS_FRAMES[frame] || CHS_FRAMES.D;
   const r = await authFetch(`/api/price?type=ohlcv&tkr=${encodeURIComponent(tkr)}&range=${F.range}${F.interval!=='1d'?'&interval='+F.interval:''}`);
   const d = await r.json();
-  let bars = (d&&d.success&&Array.isArray(d.bars) ? d.bars : [])
+  // 서버가 실패로 답하면 '봉이 30개보다 적다'가 아니라 못 받은 것이다(2026-12-12 — 예전엔 둘 다 개수 부족으로 보였다)
+  if (!(d && d.success)) throw new Error('시세 서버가 답하지 않았습니다');
+  let bars = (Array.isArray(d.bars) ? d.bars : [])
     .filter(b=>b && b.complete!==false && [b.o,b.h,b.l,b.c].every(v=>Number.isFinite(v)&&v>0));
   if (frame!=='D') bars = chsMergeBars(bars, frame);
   const need = frame==='D' ? 30 : frame==='Y' ? 2 : 10;
