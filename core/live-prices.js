@@ -43,18 +43,44 @@ function handlePLAmtInput(el) {
   el.value = (neg ? '-' : '') + parseInt(digits, 10).toLocaleString();
 }
 
-// 대시보드 전역: inputmode=numeric / decimal 인 모든 입력칸에 자동 콤마 삽입
-// - inputmode=numeric → 정수(handleAmtInput)
-// - inputmode=decimal → 소수 허용 (입력 중엔 콤마 넣지 않고, blur 시 정수부만 콤마 삽입)
+// 코드가 칸에 넣는 값(수정 창을 열 때 미리 채우는 값 등)의 쉼표 표기 — 숫자 글자일 때만 정수부에 쉼표를 넣고
+// 소수 자릿수·부호는 그대로 둔다(toLocaleString() 은 소수 셋째 자리에서 잘라 코인 수량이 줄었다).
+// '—'·'12.'·'-' 처럼 숫자가 아니거나 입력 중인 글자는 건드리지 않는다. 0.00000015 같은 아주 작은 수는 지수 표기 대신 풀어 쓴다.
+function commaInputText(v) {
+  if (v == null) return '';
+  let s = String(v).trim();
+  if (/^-?\d+(\.\d+)?e[-+]?\d+$/i.test(s) && Number.isFinite(Number(s))) s = Number(s).toFixed(12).replace(/\.?0+$/, '');
+  if (!/^-?\d[\d,]*(\.\d+)?$/.test(s)) return String(v);
+  return formatDecimalInput(s, true);
+}
+
+// 대시보드 전역: inputmode=numeric / decimal 인 모든 입력칸에 자동 쉼표
+// - inputmode=numeric → 정수(handleAmtInput), inputmode=decimal → 소수 허용(handleDecimalInput, 정수부에만 쉼표)
+// - 직접 칠 때뿐 아니라 코드가 넣은 값에도 쉼표 — 칸을 처음 잡을 때 지금 값을 고치고, 그 뒤 `el.value = 300000` 처럼
+//   넣는 값은 이 칸에만 붙인 value 설정자가 commaInputText 로 바꾼다(2026-12-12, 수정 창 1회 매수금액 300000·잔액 8000000).
+//   읽는 쪽은 늘 .replace(/,/g,'') 로 쉼표를 뗀다.
 // - data-no-comma="1" 또는 이미 commaApplied 된 요소는 스킵
 function initGlobalCommaInputs(root) {
   const scope = root || document;
   const inputs = scope.querySelectorAll('input[inputmode="numeric"], input[inputmode="decimal"]');
+  const proto = typeof HTMLInputElement !== 'undefined' ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value') : null;
   inputs.forEach(el => {
     if (el.dataset.commaApplied) return;
     if (el.dataset.noComma === '1') return;
     if (el.type === 'number') el.type = 'text';
     el.dataset.commaApplied = '1';
+    if (proto && proto.get && proto.set) {
+      Object.defineProperty(el, 'value', { configurable: true, enumerable: true,
+        get() { return proto.get.call(this); },
+        set(v) { proto.set.call(this, commaInputText(v)); } });
+      // 이미 들어 있는 값(템플릿의 value="..."·붙이기 전에 넣은 값) — 표 칸 수정처럼 전체 선택된 칸은 선택을 되살린다
+      const cur = proto.get.call(el), next = commaInputText(cur);
+      if (next !== cur) {
+        const all = document.activeElement === el && cur.length > 0 && el.selectionStart === 0 && el.selectionEnd === cur.length;
+        proto.set.call(el, next);
+        if (all) { try { el.select(); } catch (e) {} }
+      }
+    }
     // 입력하는 동안 쉼표를 넣는다 — 소수(decimal)는 정수부에만 쉼표·커서 위치 보존, 정수(numeric)는 실시간 쉼표.
     // 모드는 이벤트 때 읽는다(평균단가처럼 창을 열 때 decimal 로 바뀌는 칸이 있다).
     el.addEventListener('input', () => (el.getAttribute('inputmode') === 'decimal' ? handleDecimalInput(el) : handleAmtInput(el)));

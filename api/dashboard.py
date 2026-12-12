@@ -309,8 +309,8 @@ def today_still_trading(now=None):
     return k.weekday() < 5 and (k.hour * 60 + k.minute) < KRX_CLOSE_SETTLE_MIN
 
 
-def pick_last_close(rows, now=None):
-    """일별 시세 줄에서 '장이 끝난 마지막 거래일' 종가. stock-price.js pickLastClose 와 같은 결과."""
+def _naver_rows(rows):
+    """일별 시세 줄 → (날짜, 가격, 전일비) 최신순. stock-price.js naverRows 와 같다."""
     items = []
     for r in rows if isinstance(rows, list) else []:
         if not isinstance(r, dict):
@@ -320,16 +320,84 @@ def pick_last_close(rows, now=None):
         if re.fullmatch(r'\d{4}-\d{2}-\d{2}', date) and close:
             items.append((date, close, _signed(r.get('compareToPreviousClosePrice'))))
     items.sort(key=lambda x: x[0], reverse=True)
+    return items
+
+
+def _official_prev_close(item):
+    """그 줄 앞 거래일의 KRX 공식 종가 = 줄 가격 − 전일비(전일비는 공식 전일 종가와 견준 값). stock-price.js officialPrevClose."""
+    if not item:
+        return None
+    v = item[1] - item[2]
+    return v if v > 0 else None
+
+
+def _last_done(items, now=None):
     today = _kst_now(now).strftime('%Y-%m-%d')
     trading = today_still_trading(now)
-    done = [x for x in items if x[0] < today or (x[0] == today and not trading)]
-    if not done:
+    for i, x in enumerate(items):
+        if x[0] < today or (x[0] == today and not trading):
+            return x, (items[i - 1] if i > 0 else None), (items[i + 1] if i + 1 < len(items) else None)
+    return None, None, None
+
+
+def close_bar_date_needed(rows, now=None):
+    """15:30 분봉이 있어야 공식 종가를 아는 날(마지막 거래일 뒤에 줄이 없을 때). stock-price.js closeBarDateNeeded."""
+    last, newer, _ = _last_done(_naver_rows(rows), now)
+    return last[0] if last and not newer else None
+
+
+def pick_close_bar(bars, date):
+    """그 날 15:20~15:39 분봉에서 15:30 장 마감 봉의 가격 — 15:30 이 그 구간의 마지막 봉일 때만. stock-price.js pickCloseBar."""
+    ymd = str(date or '').replace('-', '')
+    items = []
+    for b in bars if isinstance(bars, list) else []:
+        if not isinstance(b, dict):
+            continue
+        t = str(b.get('localDateTime') or '')
+        try:
+            p = float(b.get('currentPrice'))
+        except (TypeError, ValueError):
+            continue
+        if t[:8] == ymd and '1520' <= t[8:12] <= '1539':
+            items.append((t, p))
+    items.sort()
+    if not items:
         return None
-    date, close, diff = done[0]
-    prev = done[1][1] if len(done) > 1 else close - diff
+    t, p = items[-1]
+    return p if t[8:12] == '1530' and math.isfinite(p) and p > 0 else None
+
+
+def pick_last_close(rows, now=None, close_bars=None):
+    """일별 시세 줄에서 '장이 끝난 마지막 거래일'의 KRX 공식 종가. stock-price.js pickLastClose 와 같은 결과.
+
+    일별 줄의 가격은 넥스트레이드 시간외(15:40~20:00)까지 섞인 마지막 가격이라(사용자 결정 2026-12-12 '공식종가를 기준으로')
+    공식 종가 = 다음 줄의 '가격 − 전일비' → 그 날 15:30 분봉(close_bars) → (둘 다 없으면) 줄 가격(official False).
+    """
+    last, newer, older = _last_done(_naver_rows(rows), now)
+    if not last:
+        return None
+    price = _official_prev_close(newer) if newer else None
+    bar = (close_bars or {}).get(last[0])
+    if not price and bar and bar > 0:
+        price = bar
+    official = bool(price)
+    if not official:
+        price = last[1]
+    prev = _official_prev_close(last) or (older[1] if older else None)
     if not prev or prev <= 0:
-        prev = close
-    return {'price': close, 'prevClose': prev, 'change': close - prev, 'asOf': date}
+        prev = price
+    return {'price': price, 'prevClose': prev, 'change': price - prev, 'asOf': last[0], 'official': official}
+
+
+def naver_close_bar(code, date):
+    ymd = str(date).replace('-', '')
+    try:
+        bars = _http_json('https://api.stock.naver.com/chart/domestic/item/%s/minute?startDateTime=%s1520&endDateTime=%s1539'
+                          % (code, ymd, ymd), timeout=5)
+    except Exception as e:
+        print('[naver] %s 15:30 분봉 실패: %s' % (code, type(e).__name__))
+        return None
+    return pick_close_bar(bars, date)
 
 
 def naver_last_close(code, now=None):
@@ -338,7 +406,12 @@ def naver_last_close(code, now=None):
     except Exception as e:
         print('[naver] %s 일별 시세 실패: %s' % (code, type(e).__name__))
         return None
-    return pick_last_close(rows, now)
+    day = close_bar_date_needed(rows, now)
+    bar = naver_close_bar(code, day) if day else None
+    r = pick_last_close(rows, now, {day: bar} if bar else None)
+    if r and not r['official']:
+        print('[naver] %s 공식 종가를 몰라 일별 줄 가격을 씀(%s)' % (code, r['asOf']))
+    return r
 
 
 def naver_market_index(category, code):

@@ -40,13 +40,18 @@ try {
     { localTradedAt: '2026-11-20', closePrice: '71,200', compareToPreviousClosePrice: '1,200' },
     { localTradedAt: '2026-11-19', closePrice: '70,000', compareToPreviousClosePrice: '-500' },
   ]
-  const loadStockPrice = (nowIso, { jsonOk = true } = {}) => {
+  // 15:30 분봉(장 마감 동시호가) — 마지막 거래일 뒤에 줄이 없을 때만 받는다(공식 종가, 사용자 결정 2026-12-12)
+  const minuteBars = { '20261123': [{ localDateTime: '20261123152000', currentPrice: 71900 }, { localDateTime: '20261123153000', currentPrice: 71800 }],
+    '20261120': [{ localDateTime: '20261120153000', currentPrice: 71200 }] }
+  const loadStockPrice = (nowIso, { jsonOk = true, rows = dailyRows, barsOk = true, urls = [] } = {}) => {
     const spModule = { exports: {} }
     vm.runInContext(read('api/stock-price.js'), vm.createContext({
       module: spModule, exports: spModule.exports, console: quiet, Date: fixedDate(nowIso), Map, Set, Promise, Array, Number, String, JSON, Math,
       require(id) {
         if (id === 'axios') return { get: async url => {
-          if (String(url).includes('m.stock.naver.com')) { if (!jsonOk) throw new Error('down'); return { data: dailyRows } }
+          urls.push(String(url))
+          if (String(url).includes('m.stock.naver.com')) { if (!jsonOk) throw new Error('down'); return { data: rows } }
+          if (String(url).includes('/minute?')) { if (!barsOk) throw new Error('down'); return { data: minuteBars[String(url).match(/startDateTime=(\d{8})/)[1]] || [] } }
           return { data: naverHtml }
         } }
         if (id === './_auth.js') return authHelper
@@ -63,7 +68,7 @@ try {
   assert.equal(res.body.result['0117V0'].prevClose, 71200, '견주는 값은 전 거래일 종가 — 오늘 손익 = 오늘 움직임')
   assert.equal(res.body.result['0117V0'].asOf, '2026-11-23')
   assert.equal(res.body.result['0117V0'].live, true)
-  assert.deepEqual({ ...stockPrice.pickLastClose(dailyRows) }, { price: 71200, prevClose: 70000, change: 1200, asOf: '2026-11-20' }, '배치와 같은 직전 종가 규칙은 장중에도 그대로')
+  assert.deepEqual({ ...stockPrice.pickLastClose(dailyRows) }, { price: 71200, prevClose: 70000, change: 1200, asOf: '2026-11-20', official: true }, '배치와 같은 직전 종가 규칙은 장중에도 그대로')
   res = recorder()
   await stockPrice({ method: 'GET', headers: { cookie }, query: { ticker: '005930' } }, res)
   assert.equal(res.body.price, 72000, 'ticker= 단일 조회는 평탄한 응답 유지')
@@ -79,11 +84,48 @@ try {
   stockPrice = loadStockPrice('2026-11-23T07:00:00Z')        // KST 16:00 마감 뒤
   res = recorder()
   await stockPrice({ method: 'GET', headers: { cookie }, query: { tickers: '005930' } }, res)
-  assert.equal(res.body.result['005930'].price, 72000, '15:40 뒤에는 오늘 종가')
+  assert.equal(res.body.result['005930'].price, 71800, '15:40 뒤에는 오늘 공식 종가(15:30 분봉) — 일별 줄 72,000 은 NXT 시간외가 섞인 값')
   assert.equal(res.body.result['005930'].prevClose, 71200)
   assert.equal(res.body.result['005930'].live, false, '마감 뒤 값은 장중 표시가 아니다')
+  stockPrice = loadStockPrice('2026-11-23T07:00:00Z', { barsOk: false })
+  res = recorder()
+  await stockPrice({ method: 'GET', headers: { cookie }, query: { tickers: '005930' } }, res)
+  assert.equal(res.body.result['005930'].price, 72000, '분봉을 못 받으면 일별 줄 가격(지어내지 않는다)')
   stockPrice = loadStockPrice('2026-11-22T01:00:00Z')        // 일요일: 금요일 종가
-  assert.deepEqual({ ...stockPrice.pickLastClose(dailyRows.slice(1)) }, { price: 71200, prevClose: 70000, change: 1200, asOf: '2026-11-20' })
+  assert.deepEqual({ ...stockPrice.pickLastClose(dailyRows.slice(1)) }, { price: 71200, prevClose: 70000, change: 1200, asOf: '2026-11-20', official: false }, '분봉 없이 부르면 줄 가격(official:false)')
+  assert.deepEqual({ ...stockPrice.pickLastClose(dailyRows.slice(1), undefined, { '2026-11-20': 71100 }) }, { price: 71100, prevClose: 70000, change: 1100, asOf: '2026-11-20', official: true })
+
+  // ── 1-1) 공식 종가(사용자 결정 2026-12-12 '공식종가를 기준으로') ─────────────
+  // 일별 줄 가격은 넥스트레이드 시간외(15:40~20:00)까지 섞인 마지막 가격이다. 2026-12-11 SK하이닉스 실제 응답:
+  // 줄 1,194,000(전일비 −74,000) · 1,253,000(+24,000) — KRX 공식 종가는 12-11 1,165,000(15:30 분봉) · 12-10 1,268,000.
+  {
+    const nxtRows = [
+      { localTradedAt: '2026-12-11', closePrice: '1,194,000', compareToPreviousClosePrice: '-74,000' },
+      { localTradedAt: '2026-12-10', closePrice: '1,253,000', compareToPreviousClosePrice: '24,000' },
+      { localTradedAt: '2026-12-09', closePrice: '1,232,000', compareToPreviousClosePrice: '-38,000' },
+    ]
+    const bars = [{ localDateTime: '20261211152000', currentPrice: 1166000 }, { localDateTime: '20261211153000', currentPrice: 1165000 }]
+    const sp = loadStockPrice('2026-12-11T02:00:00Z')   // 금 KST 11:00 장중
+    const live = sp.pickLivePrice(nxtRows)
+    assert.equal(live.price, 1194000, '장중엔 지금 가격')
+    assert.equal(live.prevClose, 1268000, '어제는 공식 종가(줄 가격 − 전일비) — 네이버 화면 등락과 같다')
+    assert.equal(sp.closeBarDateNeeded(nxtRows), null, '장중엔 분봉을 받지 않는다')
+    const sat = loadStockPrice('2026-12-12T01:00:00Z')  // 토요일
+    assert.equal(sat.closeBarDateNeeded(nxtRows), '2026-12-11', '마지막 거래일 뒤 줄이 없으면 그 날 분봉')
+    assert.equal(sat.pickCloseBar(bars, '2026-12-11'), 1165000)
+    assert.deepEqual({ ...sat.pickLastClose(nxtRows, undefined, { '2026-12-11': 1165000 }) }, { price: 1165000, prevClose: 1268000, change: -103000, asOf: '2026-12-11', official: true })
+    const beforeOpen = loadStockPrice('2026-12-10T23:30:00Z')   // 금 KST 08:30 — NXT 프리마켓으로 오늘 줄이 이미 있다
+    assert.deepEqual({ ...beforeOpen.pickLastClose(nxtRows) }, { price: 1268000, prevClose: 1229000, change: 39000, asOf: '2026-12-10', official: true }, '다음 줄이 있으면 분봉 없이 전일비로')
+    assert.equal(beforeOpen.closeBarDateNeeded(nxtRows), null)
+    assert.equal(sat.pickCloseBar([...bars, { localDateTime: '20261211153500', currentPrice: 1170000 }], '2026-12-11'), null, '15:30 뒤에도 봉이 있으면(장이 늦게 끝나는 날) 마감가로 보지 않는다')
+    assert.equal(sat.pickCloseBar(bars, '2026-12-10'), null, '다른 날 봉은 쓰지 않는다')
+    assert.equal(sat.pickCloseBar('oops', '2026-12-11'), null)
+    const urls = []
+    const fri = loadStockPrice('2026-12-11T07:00:00Z', { rows: nxtRows, urls })   // KST 16:00 — 분봉 하나를 더 받는다
+    res = recorder()
+    await fri({ method: 'GET', headers: { cookie }, query: { tickers: '000660' } }, res)
+    assert.ok(urls.some(u => u.includes('/chart/domestic/item/000660/minute?startDateTime=202612111520&endDateTime=202612111539')), urls.join(' '))
+  }
   // JSON 이 실패하면 종목 페이지로: 장중에는 현재가(live)와 전일 종가, 장 열기 전에는 전일 종가만, 마감 뒤에는 현재가
   stockPrice = loadStockPrice('2026-11-23T01:00:00Z', { jsonOk: false })
   res = recorder()

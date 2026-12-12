@@ -449,6 +449,8 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .form-label{font-weight:600;color:var(--t3)}
     .form-input{padding:8px 10px;border-radius:var(--r-md);border:1px solid var(--border-dark);background:var(--inner-bg);outline:none;transition:.2s;font-family:inherit;color:var(--t1)}
     .form-input:focus{background:var(--modal-bg);border-color:var(--acc);box-shadow:0 0 0 2px rgba(128,128,128,.32)}
+    /* 1회 매수금액 옆 통화 칸 — 고정 75px 이면 '₩ KRW' 가 '₩KR' 로 잘렸다(2026-12-11). 글자 폭만큼 */
+    .form-group .form-input.dca-cur-select{width:auto;flex:0 0 auto}
     .btn-submit{padding:0 14px;background:var(--inner);border:1px solid var(--bd2);color:var(--tx);border-radius:var(--r-md);font-weight:700;font-size:var(--fs-body);font-family:inherit;cursor:pointer;height:36px;transition:background .15s,color .15s}
     .btn-submit:hover{background:var(--hover-bg);border-color:var(--mut)}
     .modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,.55);display:none;justify-content:center;align-items:center;z-index:1000}
