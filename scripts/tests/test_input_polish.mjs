@@ -43,6 +43,47 @@ ctx.handleDecimalInput(el)
 assert.equal(el.value, '123,465')
 assert.equal(el.caret, 6, '커서는 쉼표를 건너 같은 숫자 뒤')
 assert.match(script, /\? handleDecimalInput\(el\) : handleAmtInput\(el\)/, '소수 칸도 입력 중 쉼표')
+
+// ── 코드가 넣은 값에도 쉼표(2026-12-12) — 수정 창 '1회 매수금액 300000'·'잔액 8000000' 이 쉼표 없이 떴다 ──
+vm.runInContext(extractFunction(script, 'commaInputText'), ctx)
+vm.runInContext(extractFunction(script, 'handleAmtInput'), ctx)
+vm.runInContext(extractFunction(script, 'initGlobalCommaInputs'), ctx)
+const c = ctx.commaInputText
+assert.equal(c(300000), '300,000')
+assert.equal(c('8000000'), '8,000,000')
+assert.equal(c(0.01234567), '0.01234567', '코인 수량 소수 자릿수를 자르지 않는다')
+assert.equal(c(1234.5678), '1,234.5678')
+assert.equal(c(-1500000), '-1,500,000', '부호는 그대로')
+assert.equal(c('1,234,567'), '1,234,567', '이미 쉼표가 있으면 그대로')
+assert.equal(c(1.5e-7), '0.00000015', '아주 작은 수는 지수 표기 대신 풀어 쓴다')
+for (const v of ['', '—', '12.', '-', '.5', 'abc']) assert.equal(c(v), v, `숫자가 아니거나 입력 중인 '${v}' 는 그대로`)
+assert.equal(c(null), '')
+// 칸을 잡을 때 지금 값을 고치고, 그 뒤 코드가 넣는 값도 바꾼다 — 읽을 때는 쉼표가 붙은 값
+class FakeInput {
+  constructor(v, im) { this._v = v; this._im = im; this.type = 'text'; this.dataset = {}; this.selectionStart = 0; this.selectionEnd = 0; this.on = {} }
+  getAttribute(k) { return k === 'inputmode' ? this._im : null }
+  addEventListener(t, fn) { this.on[t] = fn }
+  select() { this.selected = true }
+}
+Object.defineProperty(FakeInput.prototype, 'value', { configurable: true, get() { return this._v }, set(v) { this._v = String(v) } })
+const fresh = new FakeInput('300000', 'numeric'), inline = new FakeInput('8000000', 'decimal'), skip = new FakeInput('2026', 'numeric')
+inline.selectionEnd = 7; skip.dataset.noComma = '1'
+ctx.HTMLInputElement = FakeInput
+ctx.document.activeElement = inline
+ctx.document.querySelectorAll = () => [fresh, inline, skip]
+ctx.initGlobalCommaInputs()
+assert.equal(fresh.value, '300,000', '템플릿·붙이기 전에 들어 있던 값')
+assert.equal(inline.value, '8,000,000')
+assert.equal(inline.selected, true, '표 칸 수정처럼 전체 선택돼 있던 칸은 선택을 되살린다')
+assert.equal(skip.value, '2026', 'data-no-comma 칸은 건드리지 않는다')
+fresh.value = 1250000
+assert.equal(fresh.value, '1,250,000', '그 뒤 코드가 넣는 값(el.value = 숫자)에도 쉼표')
+fresh.value = ''
+assert.equal(fresh.value, '')
+fresh.value = '12345'; fresh.on.input()
+assert.equal(fresh.value, '12,345', '직접 칠 때 처리와 겹쳐도 같은 값')
+delete ctx.HTMLInputElement; ctx.document.activeElement = null
+assert.match(script, /document\.getElementById\('add-qty'\)\.value=item\.qty;/, '수정 창 수량은 toLocaleString(소수 셋째 자리에서 자름)을 쓰지 않는다')
 assert.doesNotMatch(script, /el\.addEventListener\('focus', \(\) => \{ el\.value = String\(el\.value\|\|''\)\.replace\(\/,\/g,''\); \}\);/, '포커스 때 쉼표를 떼지 않는다')
 assert.match(index, /id="trade-pl"[^>]*data-neg="1"/, '실현손익 칸은 음수 허용')
 

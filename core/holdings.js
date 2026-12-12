@@ -459,7 +459,9 @@ function editItem(owner,tkr,idx=-1) {
   const curEl=document.getElementById('add-currency-stock');if(curEl)curEl.value=item.cur||'USD';
   updateAvgpDecimalMode();
   const dec = item.cur === 'JPY' ? 1 : curMeta(item.cur).cashDecimals;
-  document.getElementById('add-qty').value=item.qty.toLocaleString();
+  // 쉼표는 전역 처리(commaInputText)가 자릿수 그대로 붙인다 — 예전 toLocaleString() 은 소수 셋째 자리에서 잘라
+  // 코인 0.01234567개가 0.012개로 보였고, 그대로 저장하면 수량이 줄었다(2026-12-12).
+  document.getElementById('add-qty').value=item.qty;
   const unitSel=document.getElementById('add-unit');
   if(unitSel)unitSel.value=item.unit||'g';
   // 가상화폐는 원화로 보여 주고 원화로 받는다(2026-12-10, 칸 이름 '평균단가 (원)')
