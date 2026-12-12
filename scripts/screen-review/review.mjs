@@ -59,7 +59,8 @@ function asset(key) {
 }
 
 async function openApp(browser, repo, width) {
-  const p = await browser.newPage({ viewport: { width, height: 1000 }, deviceScaleFactor: 1 })
+  // 앱의 날짜·시각은 브라우저 지역 시간이다 — 컨테이너 기본(UTC)으로 찍으면 FOMC 19:00·'오전 05:40'처럼 한국 시간과 다르게 보인다.
+  const p = await browser.newPage({ viewport: { width, height: 1000 }, deviceScaleFactor: 1, timezoneId: 'Asia/Seoul', locale: 'ko-KR' })
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   await p.route('**/*', async r => {
@@ -133,7 +134,9 @@ async function shot(o) {
           if (!(await p.evaluate(() => typeof window.impeccableDetectAsync === 'function'))) await p.addScriptTag({ path: path.resolve(o.impeccable) })
           row.impeccable = await p.evaluate(() => window.impeccableDetectAsync({ visualContrast: true }))
         }
-        await fullShot(p, file, width)
+        // 결산 리포트는 장마다 창 높이를 쓰는 화면이라 펼치면 끝없이 길어진다 — 보이는 창만 찍는다.
+        if (/^report/.test(view)) await p.screenshot({ path: file })
+        else await fullShot(p, file, width)
         report.push(row)
         console.log('찍음', file)
       }
@@ -169,6 +172,7 @@ async function contrast(o) {
       for (const el of document.querySelectorAll('body *')) {
         const txt = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('')
         if (!txt || el.closest('.modal,[hidden],#login-overlay,.boot-splash,[aria-hidden="true"]')) continue
+        if (el.closest('details:not([open])') && !el.closest('summary')) continue // 접힌 칸 속 글자는 상자는 잡혀도 화면에 없다
         const r = el.getBoundingClientRect(), st = getComputedStyle(el)
         if (r.width < 4 || r.height < 6 || r.bottom < 0 || r.top > H - 10 || r.right < 0 || r.left > W || st.visibility === 'hidden' || +st.opacity < .2) continue
         res.push({ txt: txt.slice(0, 24), color: st.color, tok: (tok[st.color] || []).join('/'), fs: st.fontSize, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) })

@@ -8,6 +8,8 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 
 - **글자·굵기·글꼴·모서리·막대·버튼 값은 style.css `:root` 토큰에서만.** 글자 `--fs-title 22 / --fs-kpi 26 / --fs-card 15 / --fs-body 13 / --fs-cap 12 / --fs-micro 12`, 모서리 `--r-sm 4 / --r-md 8 / --r-lg 12`, 막대 `--bar-h 6`·`--bar-h-lg 12`, 버튼 `--btn-h 36`. `550/650/750/850/bold` 굵기·토큰 밖 모서리를 쓰지 않는다. `test_design_tokens.mjs`.
 - **가장 작은 글자는 12px**(rem·12px 미만·SVG `font-size="11"` 이하 금지, `:where(small)` 12px). 예외: 휴대폰 검색 입력 16px, 23×15 가상화폐 배지.
+  - SVG 글자는 **그려진 크기**로 잰다 — viewBox 를 칸보다 넓게 잡으면 CSS 가 줄이면서 12px 글자도 9px 가 된다. 칸 폭이 창마다 다른 그림은 넣은 뒤 칸 폭을 재서 그 폭으로 다시 그린다(홈 추이 `cbTrendFit`, 증여 `cbGiftChartFit` — 높이는 예전 비율). 넓은 그림을 휴대폰에서 옆으로 미는 곳(성과·세금 `.cb-chart-scroll`)은 그대로. 검사: 화면마다 `글자 크기 × 그려진 폭 ÷ viewBox 폭`.
+  - 칸보다 넓은 날짜 글자(홈 '앞으로 2주' 띠의 '월/일')는 양옆 글자를 비워 붙어 읽히지 않게 한다('12/2 3' → '12/23').
 - **글자는 자르지 않는다(사용자 결정 2026-12-06)** — 말줄임(`text-overflow:ellipsis`·`-webkit-line-clamp`·`overflow:hidden`+`nowrap`)으로 이름·설명을 가리지 않고 줄바꿈한다. 좁은 칸의 긴 이름은 `cbEscWrap`(한글↔영문·숫자 사이에만 줄바꿈 자리, CSS `word-break:keep-all`)이나 비스듬한 열 이름(리스크 상관 표 `.cb-vc-col`). 카드를 줄일 때도 글자 대신 여백·칸 수를 줄인다. 예외: 배당 휴대폰 달 목록의 이름표(`.cb-divm-who`, 2026-12-07 사용자 요청 — 한 줄 + 말줄임 + `title`. PC 는 2026-12-09 부터 점 지도라 이름이 줄바꿈된다).
 - **글꼴 한 벌** `--font-ui` = `--font-num` = `'Manrope','Noto Sans KR',sans-serif`. 고정폭 글꼴 없이 `tabular-nums` — **앱 전체 `body{font-variant-numeric:tabular-nums}`**(2026-12-07 웹 점검표, workspace-ui.css '웹 점검표' 블록) 라 새 숫자 칸에 따로 적지 않아도 된다. 글꼴 이름을 CSS·JS·SVG 속성에 직접 적지 않는다(`svg text{font-family:var(--font-ui)}`; Plotly 만 문자열). 숫자 칸 폭을 줄이면 화면으로 잘림을 확인한다.
 - **세그먼트(바깥 틀 `--r-md` + 안쪽 여백 2~3px) 안 선택 버튼은 `--r-sm`** — 소유주 `.owner-btn`·사이드바 테마 `.side-seg-btn`·`.pro-seg>button`·`.trade-side button` 한 짝(안쪽이 바깥과 같은 모서리면 틀 안에서 눌려 보인다). 새 세그먼트도 같은 짝.

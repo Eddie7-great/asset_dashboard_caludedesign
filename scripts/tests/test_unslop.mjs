@@ -75,7 +75,7 @@ assert.match(ws, /\.cb-tax-quiet-hint\.is-touch\{display:none\}\n@media\(hover:n
 // ── 증여 그래프: 한 색 + 한도 넘는 구간만 경고색 ──
 const gift = fs.readFileSync('pages/gift.js', 'utf8');
 assert.doesNotMatch(gift, /CB_GIFT_SEG_COLORS|#5b9bff|#4ecdc4|#c084fc/, '구간마다 다른 색(무지개) 없음');
-assert.match(gift, /color:\(g\.limit>0&&pv>=g\.limit\)\?'var\(--warn\)':'var\(--acc\)'/, '공제 한도 이상 구간만 경고색');
+assert.match(gift, /color:\(g\.limit>0&&pv>=g\.limit\)\?'var\(--warn\)':'var\(--acc2\)'/, '공제 한도 이상 구간만 경고색 — 보통 구간은 --acc2(다크의 --acc 는 --warn 과 같은 호박색, 2026-12-12)');
 assert.doesNotMatch(gift, /<rect[^>]*fill="\$\{/, 'CSS 변수 색은 fill 속성이 아니라 style 로');
 
 // ── 리밸런싱 '과다·부족'은 판단 칸 배지 한 곳(매크로 비중 제안, 2026-12-10) ──

@@ -600,7 +600,7 @@ function cbRenderTax(){
             <div class="cb-tax-hist-row">
               <span style="color:var(--mut)">${parseInt(String(t.month).split('-')[1]||'0')}월</span>
               <span>${cbOwnerTag(ownerOf(t))}</span>
-              <span style="font-weight:800;color:${t.category==='domestic'?'var(--acc2)':'var(--warn-tx)'}">${t.category==='domestic'?'국내':'해외'}</span>
+              <span style="font-weight:800;color:${t.category==='domestic'?'var(--tx)':'var(--warn-tx)'}">${t.category==='domestic'?'국내':'해외'}</span>
               <span style="color:var(--mut)">${cbEsc(cbTaxAcctOf(t))}</span>
               <span><span class="cb-tax-treatment is-${treatment.tone}" data-tip="${cbEsc(treatment.tip)}">${cbEsc(treatment.label)}</span></span>
               <span class="cb-tax-memo-cell" data-overflow-tip="${cbEsc(t.memo||'')}" data-overflow-watch>${cbEsc(t.memo||'—')}</span>

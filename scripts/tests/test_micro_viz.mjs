@@ -99,6 +99,8 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
   assert.match(cols[0], /^<span class="is-now"><b>12\/30<\/b><\/span>$/, '오늘은 월/일')
   assert.match(cols[2], /<i class="is-in" style="--d:20px"><\/i><i class="is-out" style="--d:10px"><\/i><b>1\/1<\/b>/, '새 달 첫날은 월/일, 점 넓이 = 금액의 제곱근')
   assert.match(cols[5], /<i class="is-out" style="--d:7px"><\/i><b>4<\/b>/, '작은 금액도 7px')
+  assert.equal(cols[1], '<span class=""></span>', "'월/일' 바로 옆 날짜 글자는 비운다('12/30 31' 이 붙어 읽히지 않게)")
+  assert.doesNotMatch(cols[3], /<b>/, '달 첫날(1/1) 다음 날도 비운다')
   assert.equal(ctx.cbHomeSoonStripHtml({ start, dayIn: Array(14).fill(0), dayOut: Array(14).fill(0) }), '', '2주 안에 일정이 없으면 띠 없음')
   assert.match(cobalt, /items\.push\(row\(`\$\{md\(e\.date\)\} <small>\$\{WD\[e\.date\.getDay\(\)\]\}<\/small>`/, "목록 날짜와 요일은 한 줄('12/10 목', 2026-12-09 소연)")
   assert.match(css, /\.cb-home-soon-when\{[^}]*white-space:nowrap/, '날짜 칸은 줄을 바꾸지 않는다')
@@ -110,7 +112,7 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
   for (const [key, re] of [['nw', /viz:t30\?cbVizLine\(t30\.pts\.map\(p=>p\.v\)\):''/], ['day', /viz:dayBase>0\?cbVizDiv\(dayList\):''/], ['gain', /viz:costReal>0\?cbVizSeg\(/], ['ytd', /viz:ytd\?cbVizLine\(ytd\.line,\{ref:ytd\.spLine,zero:true,area:false\}\):''/], ['div', /viz:divCal\?cbVizCols\(divCal\.monthAmt,\{color:'var\(--div-bar\)',hi:\[new Date\(\)\.getMonth\(\)\]\}\):''/], ['risk', /viz:cbVizMeter\(risk\.score,100,/]])
     assert.match(homeKpi(key), re, '홈 지표 ' + key)
   assert.match(cobalt, /cbBarCell\(`\$\{nw>0\?\(r\.val\/nw\*100\)\.toFixed\(1\):'0\.0'\}%`,wMax>0\?r\.val\/wMax:0,wColor\(r\)\)/, '홈 보유 상위 비중 막대 = 자산군 색')
-  assert.match(cobalt, /el\.innerHTML = kpis\+chart\+alloc\+top\+side;\n  cbTopFit\(\);/, '표가 카드보다 넓으면 막대만 접는다')
+  assert.match(cobalt, /el\.innerHTML = kpis\+chart\+alloc\+top\+side;\n  cbTrendFit\(\);\n  cbTopFit\(\);/, '표가 카드보다 넓으면 막대만 접는다 · 추이 그림은 칸 실제 폭으로 다시 그린다')
   assert.match(css, /\.pro-home \.pro-top\.is-tight \.pro-barcell>\.home-weight-bar\{display:none\}/)
   // 자산 관리
   assert.match(script, /holdingsGainBarHtml\(/, '보유 표 수익률 막대')

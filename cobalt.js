@@ -1220,12 +1220,16 @@ function cbHomeSoon(rows, asOf, days=14){
 }
 // 앞으로 2주 날짜 띠 — 칸 = 하루(14칸 격자), 위 점 = 들어올 배당(--div-bar), 아래 점 = 적립 매수(회색), 점 넓이 = 금액(두 줄 같은 눈금).
 // 날짜 글자는 오늘·달 첫날만 '월/일', 나머지는 일만. 숫자는 아래 목록에 있으므로 띠는 aria-hidden.
+// '월/일'은 칸(1280px 창 21px)보다 넓어 바로 옆 날짜와 붙어 '12/2 3'이 '12/23'으로 읽혔다(2026-12-12) — 그 양옆 날짜 글자는 비운다.
 function cbHomeSoonStripHtml(soon){
   const inA=soon.dayIn||[], outA=soon.dayOut||[], n=inA.length;
   const mx=Math.max(0,...inA,...outA); if(!n||!(mx>0)) return '';
   const D=v=>v>0?Math.round(Math.max(7,20*Math.sqrt(v/mx))):0;
-  const cols=inA.map((v,k)=>{ const dt=new Date(soon.start.getFullYear(),soon.start.getMonth(),soon.start.getDate()+k), o=outA[k];
-    return `<span class="${k===0?'is-now':''}">${v>0?`<i class="is-in" style="--d:${D(v)}px"></i>`:''}${o>0?`<i class="is-out" style="--d:${D(o)}px"></i>`:''}<b>${k===0||dt.getDate()===1?`${dt.getMonth()+1}/${dt.getDate()}`:dt.getDate()}</b></span>`; }).join('');
+  const dts=inA.map((_,k)=>new Date(soon.start.getFullYear(),soon.start.getMonth(),soon.start.getDate()+k));
+  const wide=dts.map((dt,k)=>k===0||dt.getDate()===1);
+  const lab=k=>wide[k]?`${dts[k].getMonth()+1}/${dts[k].getDate()}`:(wide[k-1]||wide[k+1])?'':String(dts[k].getDate());
+  const cols=inA.map((v,k)=>{ const o=outA[k], t=lab(k);
+    return `<span class="${k===0?'is-now':''}">${v>0?`<i class="is-in" style="--d:${D(v)}px"></i>`:''}${o>0?`<i class="is-out" style="--d:${D(o)}px"></i>`:''}${t?`<b>${t}</b>`:''}</span>`; }).join('');
   return `<div class="cb-home-soon-strip" style="--n:${n}" aria-hidden="true">${cols}</div>`
     +`<div class="cb-home-soon-key" aria-hidden="true">${inA.some(v=>v>0)?'<span><i class="is-in"></i>배당 들어옴</span>':''}${outA.some(v=>v>0)?'<span><i class="is-out"></i>적립 매수</span>':''}<span>점 넓이 = 금액</span></div>`;
 }
@@ -1486,10 +1490,13 @@ function cbHomeYtd(ownerF, todayKey){
     line:[0,...ok.map(x=>x.cum)], spLine:any?[0,...spCum]:null};
 }
 // 투자자산 추이 그래프 — 매일 기록(cbInvestTrend)을 면 그래프로. 들어갈 때 선이 왼쪽부터 그려지고, 마우스를 올리면 십자선.
-function cbDashTrendSvg(pts){
+function cbDashTrendSvg(pts, fitW){
   // 휴대폰(≤768px)은 그림 폭을 화면 폭에 맞춰 그린다 — 820 폭 그림을 340px 남짓으로 줄이면 눈금 글자가 5px 쯤으로 작아졌다(2026-12-10).
+  // PC 도 칸이 820 보다 좁으면(1280px 창 634px) 눈금 글자가 9px 로 줄었다(2026-12-12) — cbTrendFit 이 잰 실제 폭(fitW)으로 다시 그린다.
+  // 높이는 예전 비율(236/820)을 지켜 카드 높이가 그대로다.
   const narrow=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width:768px)').matches;
-  const W=narrow?Math.max(300,Math.min(728,(Number(window.innerWidth)||390)-40)):820, H=narrow?200:236, pt=12, pb=26, pr=14;
+  const W=fitW>0?Math.round(fitW):narrow?Math.max(300,Math.min(728,(Number(window.innerWidth)||390)-40)):820;
+  const H=narrow?200:Math.round(236*W/820), pt=12, pb=26, pr=14;
   const vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs);
   const span=(mx-mn)||Math.max(Math.abs(mx)*0.02,10000);
   const step=cbNiceStep(span*1.25/4);
@@ -1499,7 +1506,7 @@ function cbDashTrendSvg(pts){
   const line=pts.map((p,k)=>(k?'L':'M')+X(k).toFixed(1)+','+Y(p.v).toFixed(1)).join('');
   const xt=cbPerfTickIdx(pts.length,narrow?4:6).map(k=>`<text x="${X(k).toFixed(1)}" y="${H-6}" text-anchor="${k===0?'start':k===pts.length-1?'end':'middle'}" class="pro-ax">${cbProMd(pts[k].date)}</text>`).join('');
   const last=pts[pts.length-1], first=pts[0];
-  window._cbProCharts.home={W,H,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
+  window._cbProCharts.home={W,H,src:pts,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
     pts:pts.map((p,k)=>({x:X(k),y:Y(p.v)})),
     tip:k=>{ const p=pts[k], prev=k?pts[k-1]:null;
       return `<em>${cbProWhen(p.date)}</em><b class="cb-num">${cbDisp(p.v)}</b>`
@@ -1616,7 +1623,17 @@ function cbRenderDash(){
     +cbHomeSoonHtml(cbHomeSoon(rows,new Date(),14),ownerF)+`</div>`;
   el.classList.remove('cb-home'); el.classList.add('pro','pro-home');
   el.innerHTML = kpis+chart+alloc+top+side;
+  cbTrendFit();
   cbTopFit();
+}
+// 투자자산 추이 그림을 칸의 실제 폭으로 다시 그린다 — viewBox 를 칸보다 넓게 잡으면 CSS 가 줄이면서 눈금 글자도 12px 아래로 작아진다.
+// 칸 폭은 창 폭·사이드바 접힘에 따라 달라 그리기 전에 알 수 없어, 넣은 뒤 재고 다르면 그 그림만 바꾼다(창 크기가 바뀌면 cbTopFit 이 다시 부른다).
+function cbTrendFit(){
+  if(typeof document==='undefined'||typeof document.querySelector!=='function') return;
+  const box=document.querySelector('#cb-cdash .pro-chart[data-chart="home"]'), c=window._cbProCharts&&window._cbProCharts.home;
+  if(!box||!c||!Array.isArray(c.src)) return;
+  const w=box.clientWidth;
+  if(w>0&&Math.abs(w-c.W)>=2) box.outerHTML=cbDashTrendSvg(c.src,w);
 }
 // 보유 상위 표 칸 막대(비중·수익률) — 표가 카드보다 넓어지면 막대만 접고 숫자는 그대로 둔다.
 // 표 폭은 종목 이름 길이·소유주 칸·'오늘' 값에 따라 달라 창 폭 하나로 정할 수 없다
@@ -1631,7 +1648,7 @@ function cbTopFit(){
   }
   if(!cbTopFit._on&&typeof window!=='undefined'&&typeof window.addEventListener==='function'){
     cbTopFit._on=true; let q=0;
-    window.addEventListener('resize',()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; cbTopFit(); }); });
+    window.addEventListener('resize',()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; cbTrendFit(); cbTopFit(); }); });
     document.fonts?.ready?.then(()=>cbTopFit());
   }
 }

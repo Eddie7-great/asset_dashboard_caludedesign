@@ -323,7 +323,8 @@ assert.doesNotMatch(scriptSource, /_drawBubbleExternalLabels|_repositionBubbleCe
 assert.match(cobaltSource, /const top3Div = \[\.\.\.list\]\.sort\(\(a,b\)=>b\.incomeKRW-a\.incomeKRW\)\.slice\(0,3\);/, '상위 3종목 = 배당 수입 큰 순')
 assert.match(cobaltSource, /<span data-tip="\$\{cbEsc\(topTip\)\}">상위 3종목<\/span>이 <b class="cb-num">\$\{top3DivShare\.toFixed\(0\)\}%<\/b>/, "상위 3종목 몫은 '누가 얼마 받나' 머리 오른쪽 한 번(2026-12-06 시안3)")
 assert.match(cobaltSource, /const topTip=[^;]*top3Div\.map\(\(x,k\)=>`\$\{k\+1\}\. \$\{\[ownerF\?'':x\.i\.owner,x\.title\|\|'종목명 미확인'\]\.filter\(Boolean\)\.join\(' · '\)\} \$\{cbDisp\(x\.incomeKRW\)\}`\)/, '말풍선에 소유주·종목명·금액(티커 없이)')
-assert.match(cobaltSource, /growthLine:avgG==null&&rawHistoryList\.length===0\?'이력 조회 중…':`산출 \$\{gList\.length\}\/\$\{list\.length\} · 원본 \$\{rawHistoryList\.length\}\/\$\{list\.length\}`/, '배당성장률 산출 수와 원본 이력 확보 수를 분리해 표시')
+assert.match(cobaltSource, /growthLine:avgG==null&&rawHistoryList\.length===0\?\(histTried\?'이력을 받지 못했습니다':'이력 조회 중…'\):`산출 \$\{gList\.length\}\/\$\{list\.length\} · 원본 \$\{rawHistoryList\.length\}\/\$\{list\.length\}`/, '배당성장률 산출 수와 원본 이력 확보 수를 분리해 표시 — 요청이 끝났는데 이력이 없으면 조회 중으로 멈추지 않는다')
+assert.match(cobaltSource, /const histTried = \['error','partial','complete'\]\.includes\(window\._divHistoryCoverage\?\.status\);/, '배당 이력 요청이 끝났는지는 fetchDividendHistory 의 _divHistoryCoverage 로 본다')
 assert.match(cobaltSource, /<span class="cb-div-history-status">\$\{o\.growthLine\}<\/span>/)
 assert.match(scriptSource, /const DIV_HIST_CACHE_VERSION = 3[\s\S]*const missingExpected = expectedDividendKeys\.filter[\s\S]*const missingRetryDue = missingExpected\.length>0 && age>=86400000[\s\S]*obj\.version===DIV_HIST_CACHE_VERSION[\s\S]*version:DIV_HIST_CACHE_VERSION/, '누락 이력은 하루 뒤 재검증하고 정상 이력 캐시는 버전·7일 기준으로 재사용')
 assert.match(priceApiSource, /const symbols = krMatch[\s\S]*`\$\{krMatch\[1\]\}\.KS`,`\$\{krMatch\[1\]\}\.KQ`[\s\S]*for \(const sym of symbols\)/, '국내 배당 이력은 코스피 조회 실패 시 코스닥 심볼로 재조회')
@@ -777,7 +778,7 @@ assert.equal(lateMonth[0].boundary,true,"90일 경계 월의 불확실성을 보
 {
   assert.doesNotMatch(cobaltSource + fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8'), /AssetAllocation3D|allocation-3d|cb-allocation-visual/, '입체 도넛(비중 왜곡)은 없앴다')
   assert.match(cobaltSource, /\$\{childPvT>0\?`<div class="cb-gift-detail">\$\{childBody\}<\/div>`:giftEmptyNote\}[\s\S]*?\$\{giftEditBox\('child',childSettings,!\(childPvT>0\),childPrior\)\}/, '가족 증여: 결과 → 계획 수정(한 줄로 접힘) 순서, 금액 0 이면 안내')
-  assert.match(cobaltSource, /const giftEditBox=[^\n]*<summary>계획 수정 <small>[^<]*<\/small><\/summary>\$\{inner\}\$\{priorAmountField\(kind,prior\)\}<\/details>/, "그래프 아래는 '계획 수정' 한 줄 — 실제 증여 확인란 없음(2026-12-08)")
+  assert.match(cobaltSource, /const giftEditBox=[^\n]*<summary><span class="cb-gift-edit-t">계획 수정<\/span><small>[^<]*<\/small><\/summary>\$\{inner\}\$\{priorAmountField\(kind,prior\)\}<\/details>/, "그래프 아래는 '계획 수정' 한 줄 — 실제 증여 확인란 없음(2026-12-08)")
   assert.match(cobaltSource, /const priorAmountField=\(kind,prior\)=>prior\.fromLedger&&prior\.count>0\?'':/, '수기 합계 칸은 기록장이 비었을 때만(기록장 합계는 위 표에 있다)')
   assert.doesNotMatch(cobaltSource, /cbGiftSetPrior\('\$\{kind\}','(confirmed|asOf)'|cb-gift-prior-check|giftEditState/, '확인 체크·기준일 칸을 다시 두지 않는다(2026-12-08 소연)')
   assert.match(cobaltSource, /\$\{spouseT>0\?`<div class="cb-gift-detail">\$\{spouseBody\}<\/div>`:giftEmptyNote\}/, '금액이 0 인 부부 계획은 빈 그래프 대신 안내')
@@ -970,3 +971,29 @@ assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0
 }
 console.log('PASS: 2026-11-23 작은 것들·표지·리밸런싱 표')
 for (const v of ['totalDue', 'genDue', 'isaDue']) assert.match(cobaltSource, new RegExp(`heroTone:${v}>0\\?'var\\(--dn\\)':'var\\(--lab\\)'`), `${v} 0원은 회색`)
+
+// 2026-12-12 전체 다시 점검 — 그래프 눈금 글자 실제 크기·합계 줄·짧은 이름·조회 중 멈춤
+{
+  const ctx = {}
+  vm.createContext(ctx)
+  vm.runInContext(cobaltSource.match(/const CB_DIV_ETF_BRANDS=[^\n]*\n/)[0].replace('const ', 'var '), ctx)
+  vm.runInContext(extractFunction(cobaltSource, 'cbDivMonthName'), ctx)
+  assert.equal(ctx.cbDivMonthName({ ticker: '360750', title: 'TIGER 미국S&P500' }), '미국S&P500', '국내 ETF 는 운용사 이름을 뗀다')
+  assert.equal(ctx.cbDivMonthName({ ticker: '069500', title: 'KODEX 200' }), 'KODEX 200', "떼면 숫자만 남는 이름('200')은 그대로")
+  assert.equal(ctx.cbDivMonthName({ ticker: 'SCHD', title: 'Schwab US Dividend' }), 'SCHD', '미국은 티커')
+  // 증여 그래프: 그림 좌표 = 칸 폭(px), 높이는 예전 비율·휴대폰 200 아래로 안 낮춤, 마우스 칸 여백은 그래프 여백과 같은 값
+  vm.runInContext(cobaltSource.match(/const CB_GIFT_CHART_PAD = [^\n]*\n/)[0].replace('const ', 'var '), ctx)
+  vm.runInContext(extractFunction(cobaltSource, 'cbGiftChartSize'), ctx)
+  assert.deepEqual({ ...ctx.cbGiftChartSize(507) }, { w: 507, h: 272, l: '11.83', r: '1.97' })
+  assert.deepEqual({ ...ctx.cbGiftChartSize(336) }, { w: 336, h: 200, l: '17.86', r: '2.98' })
+  assert.equal(ctx.cbGiftChartSize(undefined).w, 560, '처음 그릴 때(칸 없음)는 예전 폭 — 넣은 뒤 cbGiftChartFit 이 다시 잰다')
+  assert.doesNotMatch(cobaltSource, /left:9\.64%;right:1\.79%/, '마우스 칸 여백을 숫자로 박지 않는다(그래프 여백 60px 과 어긋났다)')
+  assert.match(cobaltSource, /cb-gift-legend/, '증여 그래프 색 뜻(회색·초록·주황)은 범례로')
+  // 홈 투자자산 추이: 넣은 뒤 칸 폭을 재서 다르면 그 그림만 다시 그린다
+  assert.match(cobaltSource, /function cbDashTrendSvg\(pts, fitW\)\{[\s\S]*?const W=fitW>0\?Math\.round\(fitW\):/, '추이 그림 폭 = 잰 칸 폭')
+  assert.match(cobaltSource, /const H=narrow\?200:Math\.round\(236\*W\/820\)/, 'PC 높이는 예전 비율 — 카드 높이 그대로')
+  assert.match(workspaceSource, /\.pro-attr-sum\{align-self:stretch;[^}]*border-top:1px solid var\(--bd2\)[^}]*\}\n\.pro-attr-sum~\.pro-attr-sum\{margin-left:-12px;padding-left:12px\}/, '손익 기여 합계 윗선은 세 칸이 한 줄(칸 사이 틈까지)')
+  assert.match(cobaltSource, /if \(!\(d && d\.success\)\) throw new Error\('시세 서버가 답하지 않았습니다'\)/, "서버 실패를 '봉 개수 부족'으로 보이지 않는다")
+  assert.doesNotMatch(cobaltSource, /<small>최신 조회 미확인 · 화면 가격은 이전 값일 수 있습니다\.<\/small>/, '시세 못 받은 종목마다 같은 문장을 되풀이하지 않는다')
+}
+console.log('PASS: 2026-12-12 전체 다시 점검')
